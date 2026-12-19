@@ -81,6 +81,15 @@ public:
               const ScreenPlanSpec &projectPlan);
     // Another scene chosen in the toolbar to go alongside ("" for none), once.
     std::optional<std::string> takeAlongsideChoice() { return std::exchange(alongsideChoice_, std::nullopt); }
+    // The game's languages (strings.csv's codes; none: no picker) and the one the preview shows,
+    // for the toolbar's language picker. Set before draw().
+    void setLanguages(std::vector<std::string> codes, std::string shown)
+    {
+        languages_ = std::move(codes);
+        language_ = std::move(shown);
+    }
+    // A language chosen in the toolbar, once.
+    std::optional<std::string> takeLanguageChoice() { return std::exchange(languageChoice_, std::nullopt); }
     void forget(const SceneDocument &doc) { views_.erase(&doc); }
 
     bool dragging() const { return tool_.dragging() || gizmos_.dragging() || view3D_.dragging(); }
@@ -148,6 +157,10 @@ private:
 
     std::map<const SceneDocument *, DocumentView> views_;
     std::optional<std::string> alongsideChoice_;
+    std::vector<std::string> languages_;
+    std::string language_;
+    std::optional<std::string> languageChoice_;
+    void drawLanguage();
     TransformTool tool_;
     GizmoSet gizmos_;
     std::string notice_;

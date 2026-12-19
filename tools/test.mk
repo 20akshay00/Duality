@@ -35,7 +35,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
         editor/project/node_types/type_catalog.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
         editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
-        editor/project/stories/story_outline.cpp editor/project/stories/story_playthrough.cpp editor/panels/story/ink_tokens.cpp \
+        editor/project/stories/story_outline.cpp editor/project/stories/story_playthrough.cpp editor/project/strings/string_sheet.cpp editor/project/strings/key_rename.cpp editor/panels/story/ink_tokens.cpp \
         remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
@@ -96,7 +96,7 @@ $(OUT)/dialogue/%.bin: tests/data/dialogue/%.ink.json $(DLSTORY)
 	@$(DLSTORY) $< $@
 
 # The same program duality.mk builds for games.
-DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp \
+DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp duality/asset_pipeline/fonts/latin1_text.cpp \
                 duality/asset_pipeline/project/color_text.cpp
 $(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  LD      $@"

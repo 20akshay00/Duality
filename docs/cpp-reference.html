@@ -151,6 +151,13 @@ if (surface == surfaces.end()) { /* none yet: add one */ }
 bool clash = std::any_of(maps.begin(), maps.end(), [&](const auto &m) { return m.first == name; });`,
     julia: "findfirst(pred, xs) and any(pred, xs).",
     where: ["duality/asset_pipeline/models/model_converter.cpp", "duality/asset_pipeline/scenes/scene_folder.cpp"] },
+  { name: "std::binary_search, std::lower_bound: searching a sorted range", since: "C++98", cat: "Library",
+    summary: "On a range already sorted by <, binary_search answers whether a value is there and lower_bound returns where it is or would go, in log2(n) comparisons instead of n. The range must be sorted the same way, or the answer is wrong without any error. PC only (the scene converter's string keys, the editor's type catalogue); the DS's string table does its own binary search over hashes (translation/string_table.cpp).",
+    code: `std::sort(keys.begin(), keys.end());
+bool known = std::binary_search(keys.begin(), keys.end(), text);
+auto at = std::lower_bound(types.begin(), types.end(), name); // insert here to stay sorted`,
+    julia: "insorted(x, xs) and searchsortedfirst(xs, x).",
+    where: ["duality/asset_pipeline/scenes/scene_converter.cpp", "editor/project/node_types/type_catalog.cpp"] },
   { name: "std::multiset: a sorted collection that keeps duplicates", since: "C++98", cat: "Library",
     summary: "Like std::set (sorted, compared with <), but equal elements are all kept, so two multisets are equal only when each element appears the same number of times. The strip test compares the triangles a mesh had with the triangles its strips draw this way: order doesn't matter, but a triangle drawn twice or missing does. Tests only.",
     code: `std::multiset<std::array<uint32_t, 3>> want, got;
@@ -497,6 +504,13 @@ sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
 palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
 std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
     where: ["duality/asset_pipeline/art/art_converter.cpp"] },
+  { name: "std::search with a predicate", since: "C++98", cat: "Types and syntax",
+    summary: "Finds the first place one range appears inside another, comparing elements with the predicate given; returns the end of the first range if there is none. With a predicate that lowers both characters it is a case-insensitive substring search, which std::string::find can't do. The Strings panel's filter and the inspector's key suggestions match this way.",
+    julia: "occursin(lowercase(part), lowercase(text)).",
+    code: `const bool found = std::search(text.begin(), text.end(), part.begin(), part.end(), [](char a, char b) {
+    return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+}) != text.end();`,
+    where: ["editor/widgets/text_match.h"] },
   { name: "std::none_of / any_of / all_of", since: "C++11", cat: "Types and syntax",
     summary: "Ask a question of every element of a range with a predicate: none_of is true if no element passes, any_of if one does, all_of if all do (true for an empty range, as in logic). They stop at the first element that decides the answer. The editor keeps a node from a multi-node edit when it lies inside another node already taken.",
     julia: "none(f, v), any(f, v), all(f, v).",

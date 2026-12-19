@@ -89,7 +89,9 @@ public:
     int limitUses(LimitUse *uses, int count) const;
 
     // story::load's and story::unload's.
-    bool open(const char *name);
+    bool open(const char *name, const char *language = "");
+    // The language of the file that was opened ("fr" for dialogue/NAME.fr.ink); "" for NAME.ink.
+    const char *language() const { return language_; }
     // Opens a compiled story already in memory and takes `bytes` (from new[]; close() frees it).
     // For the editor's play-through, which plays a LoadedStory of its own outside the list below.
     void openBytes(const char *name, uint8_t *bytes, int size);
@@ -103,6 +105,7 @@ private:
     void afterLine(); // sets the phase once nothing more is fetched (Choices, Ended or Waiting)
 
     char name_[32] = {};
+    char language_[8] = {};
     Phase phase_ = Phase::Waiting;
     const char *line_ = "";
     uint8_t *file_ = nullptr; // the compiled story, read from NitroFS
@@ -116,9 +119,10 @@ private:
 namespace story {
 
 // The story `dialogue/NAME.ink` (the build's NitroFS `dialogue/NAME.bin`): the one already loaded,
-// or loaded now. nullptr if there is no such file. Stops on the crash screen if DL_STORIES
-// stories are loaded already.
-LoadedStory *load(const char *name);
+// whatever its language, or loaded now. Given a `language` ("fr"), its translation
+// `dialogue/NAME.fr.ink` is taken when there is one. nullptr if there is no such file. Stops on
+// the crash screen if DL_STORIES stories are loaded already.
+LoadedStory *load(const char *name, const char *language = "");
 // The story if it is loaded, else nullptr.
 LoadedStory *find(const char *name);
 // Frees a story and forgets its state. Not while a DialogueRunner holds it.

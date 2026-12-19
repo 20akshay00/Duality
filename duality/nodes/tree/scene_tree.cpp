@@ -9,6 +9,7 @@
 #include "duality/core/hash.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/scene_stage.h"
+#include "duality/translation/string_table.h"
 
 // A tree on its own (PC only: tests and the editor), so its blocks come from the heap.
 struct SceneTree::OwnMemory
@@ -58,6 +59,7 @@ void SceneTree::setRoot(Node &root)
     DL_ASSERT(root.parent() == nullptr, "SceneTree::setRoot: the root can't have a parent");
     unload();
     root_ = &root;
+    languageRevision_ = translation::revision(); // its Labels translate as they enter: no change to announce
     root_->propagateTree(root_->receivedFromParent()); // global transforms before ready()
     root_->enterTree(*this); // recursive: children enter (and become ready) first
 }
@@ -288,6 +290,20 @@ void SceneTree::process()
     Node **list = frameMemory_->allocArray<Node *>(nodeCount_);
     size_t next = 0;
     listNodes(*root_, list, next);
+
+    // A language change at the start of this frame (translation::applyLanguageChange): every node
+    // hears of it before any node's process().
+    if (languageRevision_ != translation::revision())
+    {
+        languageRevision_ = translation::revision();
+        for (size_t i = 0; i < nodeCount_; i++)
+            if (list[i]->tree_ == this)
+            {
+                list[i]->engineLanguageChanged();
+                if (list[i]->tree_ == this)
+                    list[i]->onLanguageChanged();
+            }
+    }
 
     for (size_t i = 0; i < nodeCount_; i++)
     {

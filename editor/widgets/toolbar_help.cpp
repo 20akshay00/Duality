@@ -47,6 +47,10 @@ constexpr ToolbarHelpEntry ENTRIES[] = {
     {"beside", "Canvas", "Beside", "",
      "A one-screen scene shown dimmed on the other screen. It shows, in the Screens view, what the player "
      "sees beside this one. For reference only: it isn't saved in the scene."},
+    {"language", "Canvas", "Language", "",
+     "The language the canvas shows. A Label whose text is a key of strings.csv shows that key's text in "
+     "this language, unsaved edits in the Strings panel included. For the preview only: the game starts "
+     "in the console's language."},
     {"play.target", "Play", "Play target", "",
      "Where Play runs the game. An emulator: the game starts in it. DSi (Wi-Fi): a debug "
      "build, sent to a DSi running dlrun (docs/learning/remote-run.html)."},

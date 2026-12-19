@@ -11,9 +11,12 @@
 // Format) is plain text: per glyph an ENCODING (the character code), DWIDTH
 // (the advance), BBX (width, height, x and y offset of the bitmap from the pen
 // on the baseline, y up) and BITMAP (one hex row per line, leftmost pixel in
-// the top bit). Only printable ASCII (32..126) is kept for now.
+// the top bit). Characters 32..255 are kept: printable ASCII and Latin-1's letters (the build
+// writes text as one Latin-1 byte per character, docs/game-features-plan.md, F9); 127..159 are
+// control codes and become '?'.
 //
-// Baking: the line's height covers the tallest and deepest of those glyphs;
+// Baking: the line's height covers the tallest and deepest ASCII glyphs; accented capitals and
+// cedillas reach past it (a glyph's y may be negative), and the labels' strips make room for them;
 // each glyph becomes a 2-bit image (Font::INK = 3, Font::EDGE = 2) with the outline
 // (8 neighbours of every ink pixel) or the shadow (ink moved 1 right and 1
 // down) drawn under the ink, so drawing at run time is a plain copy.
@@ -40,21 +43,24 @@ struct BdfGlyph
     std::vector<std::vector<bool>> rows; // [height][width]
 };
 
+constexpr int FONT_FIRST_CHAR = 32, FONT_CHAR_COUNT = 224; // characters 32..255
+constexpr int FONT_ASCII_COUNT = 95;                         // 32..126: the line's height comes from these
+
 struct BdfFont
 {
-    BdfGlyph glyphs[95]; // characters 32..126
-    bool present[95] = {};
+    BdfGlyph glyphs[FONT_CHAR_COUNT];
+    bool present[FONT_CHAR_COUNT] = {};
 };
 
 struct BakedFont
 {
     std::string name;
     int lineHeight = 0;
-    std::vector<FontGlyph> glyphs; // characters 32..126
+    std::vector<FontGlyph> glyphs; // characters 32..255
     std::vector<uint8_t> pixels;
 };
 
-// Parses BDF text, keeping characters 32..126. Problems go to `errors`.
+// Parses BDF text, keeping characters 32..255. Problems go to `errors`.
 bool parseBdf(const std::string &text, BdfFont &out, std::vector<std::string> &errors);
 
 // Bakes a parsed font in a style. Characters the font lacks become its '?'

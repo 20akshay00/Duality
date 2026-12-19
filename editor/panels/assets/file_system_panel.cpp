@@ -367,6 +367,8 @@ const ProjectFileEntry *FileSystemPanel::selectedEntry() const
 std::optional<FileSystemAction> FileSystemPanel::openAction(const ProjectFileEntry &e) const
 {
     using Kind = FileSystemAction::Kind;
+    if (e.path == "strings.csv")
+        return FileSystemAction{Kind::OpenStrings, e.path, ""};
     switch (e.kind)
     {
     case ProjectFileKind::Folder: return std::nullopt;

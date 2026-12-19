@@ -10,34 +10,34 @@ namespace {
 bool same(const char *a, const char *b) { return std::strcmp(a, b) == 0; }
 } // namespace
 
-TEST(utf16_names_become_ascii)
+TEST(utf16_names_become_latin1)
 {
     char out[os::OWNER_NAME_MAX + 1];
     const uint16_t plain[] = {'A', 'k', 'i'};
-    CHECK(os::asciiFromUtf16(plain, 3, out, sizeof out) && same(out, "Aki"));
+    CHECK(os::latin1FromUtf16(plain, 3, out, sizeof out) && same(out, "Aki"));
 
     const uint16_t accented[] = {'H', 0xE9, 'l', 0xE8, 'n', 'e', 0xDF}; // Hélèneß
-    CHECK(os::asciiFromUtf16(accented, 7, out, sizeof out) && same(out, "Helenes"));
+    CHECK(os::latin1FromUtf16(accented, 7, out, sizeof out) && same(out, "H\xE9l\xE8ne\xDF"));
 
     const uint16_t japanese[] = {0x3042, 0x304D}; // あき: no ASCII form, so no name
-    CHECK(!os::asciiFromUtf16(japanese, 2, out, sizeof out) && same(out, ""));
+    CHECK(!os::latin1FromUtf16(japanese, 2, out, sizeof out) && same(out, ""));
 
     const uint16_t stops[] = {'A', 0, 'B'}; // a 0 ends the name early
-    CHECK(os::asciiFromUtf16(stops, 3, out, sizeof out) && same(out, "A"));
+    CHECK(os::latin1FromUtf16(stops, 3, out, sizeof out) && same(out, "A"));
 
     char small[4];
-    CHECK(os::asciiFromUtf16(plain, 3, small, 3) && same(small, "Ak")); // cut to capacity - 1
+    CHECK(os::latin1FromUtf16(plain, 3, small, 3) && same(small, "Ak")); // cut to capacity - 1
 }
 
-TEST(utf8_names_become_ascii)
+TEST(utf8_names_become_latin1)
 {
     char out[os::OWNER_NAME_MAX + 1];
-    CHECK(os::asciiFromUtf8("sam", out, sizeof out) && same(out, "sam"));
-    CHECK(os::asciiFromUtf8("Jos\xC3\xA9", out, sizeof out) && same(out, "Jose"));     // José
-    CHECK(!os::asciiFromUtf8("\xE3\x81\x82", out, sizeof out) && same(out, ""));      // あ
-    CHECK(!os::asciiFromUtf8("A\xC3", out, sizeof out) && same(out, ""));             // cut short
-    CHECK(!os::asciiFromUtf8("\x80", out, sizeof out) && same(out, ""));              // stray continuation
-    CHECK(os::asciiFromUtf8("Bartholomew-Smith", out, sizeof out) && same(out, "Bartholome"));
+    CHECK(os::latin1FromUtf8("sam", out, sizeof out) && same(out, "sam"));
+    CHECK(os::latin1FromUtf8("Jos\xC3\xA9", out, sizeof out) && same(out, "Jos\xE9"));  // José
+    CHECK(!os::latin1FromUtf8("\xE3\x81\x82", out, sizeof out) && same(out, ""));      // あ
+    CHECK(!os::latin1FromUtf8("A\xC3", out, sizeof out) && same(out, ""));             // cut short
+    CHECK(!os::latin1FromUtf8("\x80", out, sizeof out) && same(out, ""));              // stray continuation
+    CHECK(os::latin1FromUtf8("Bartholomew-Smith", out, sizeof out) && same(out, "Bartholome"));
 }
 
 TEST(theme_colours_are_the_firmware_ones)

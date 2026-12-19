@@ -1,11 +1,14 @@
 // The hub's menu (scenes/menu.scene.json, the bottom screen): four buttons, one per
 // vignette, each opening with a different transition. The background ripples (a WaveEffect under it).
 // Moving between the buttons and choosing one make chip sounds (sounds/ui/*.sfx.json: the DS's own
-// tone channels, no samples).
+// tone channels, no samples). L switches the language between English and French (strings.csv): the
+// labels' text is a key of it, so they follow by themselves.
 
 #pragma once
 
 #include "look.h"
+
+#include "language.h"
 
 #include "duality/audio/audio.h"
 
@@ -23,6 +26,8 @@ public:
         audio::playMusic("music/hub", 30);
         readyFrame_ = audio::frame();
     }
+
+    void process() override { switchLanguageOnL(); }
 
     /// A button took the focus: a short blip (not for the first button's, as the menu opens).
     void onFocusMoved()

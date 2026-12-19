@@ -433,9 +433,20 @@ $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
 	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
 	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
 
+# Strings (docs/game-features-plan.md, F9): STRINGSFILE (default strings.csv), a key column and one
+# column per language, -> build/nitrofs/strings/: languages.bin and one CODE.bin per language, by
+# dlscene (asset_pipeline/strings/string_table_builder.h). Without the file the folder is emptied.
+# The scene run checks Label text shaped like a key (MENU_START) against it.
+STRINGSFILE   ?= strings.csv
+STRINGS_STAMP := $(BUILDDIR)/strings.stamp
+$(STRINGS_STAMP): $(DLSCENE) FORCE
+	$(V)if [ -f "$(STRINGSFILE)" ]; then echo "  STRINGS $(STRINGSFILE)"; fi
+	$(V)$(DLSCENE) --strings-out $(ROMFS_DIR)/strings --strings "$(STRINGSFILE)"
+	@touch $@
+
 # Built once for all games, like dlproject.
 # It bakes RichTextLabel markup in the story's text (asset_pipeline/fonts/markup_baker.h).
-DLSTORY_SRCS := $(DUALITY)/tools/dlstory/main.cpp $(DUALITY)/duality/asset_pipeline/fonts/markup_baker.cpp \
+DLSTORY_SRCS := $(DUALITY)/tools/dlstory/main.cpp $(DUALITY)/duality/asset_pipeline/fonts/markup_baker.cpp $(DUALITY)/duality/asset_pipeline/fonts/latin1_text.cpp \
                 $(DUALITY)/duality/asset_pipeline/project/color_text.cpp
 $(DLSTORY): $(DLSTORY_SRCS) $(DUALITY)/duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  HOSTLD  [duality] $(notdir $@)"
@@ -481,7 +492,7 @@ $(ARM7ELF): $(ARM7_SRCS) $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
 	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
 endif
 
-$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) FORCE
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) $(STRINGS_STAMP) FORCE
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
 	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)
@@ -564,7 +575,7 @@ $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) FORCE
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
 	    --effect-root "$(EFFECTDIR)" --keyframe-root "$(KEYFRAMEDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
-	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
+	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) --strings "$(STRINGSFILE)" $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
 # source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
@@ -825,7 +836,7 @@ $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) 
 PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
-pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS)
+pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS) $(STRINGS_STAMP)
 
 $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@echo "  COPY    $@"

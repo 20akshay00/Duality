@@ -15,7 +15,9 @@ duality's compositor (docs/learning/compositor.html). A hub and its vignettes:
 | Swarm (`swarm`) | top (the menu stays below) | 2D drawn through the 3D engine (docs/learning/3d.html, 5g): 300 motes, each tinted, see-through and turning, circle a turning box. As hardware sprites that would need 300 palette copies, alphas and rotation matrices and 300 of 128 sprites; their `drawAs` is Auto, so they become quads. The scene uses the "3D" VRAM recipe and gives BG0 to 3D. X: hardware sprites only, to compare. A: a flash brighter than white (overbright `modulate`). |
 | Talk (`talk`, `talk_box`) | both | The dialogue views copied from duality's `templates/dialogue/` (not on the hub's menu yet: `run talk`): a `DialogueRunner` plays `dialogue/talk.ink`; a `SpeechBubble` over a box walking in 3D shows the box's lines, sized to each; the `DialogueBox` below shows the Guide's lines with name and portrait, and the choices as buttons. A: next, Up/Down + A or a tap: choose. |
 
-Start (or Select) goes back to the hub from anywhere.
+Start (or Select) goes back to the hub from anywhere. L switches between English and French, in the
+hub and in Talk (`strings.csv`: the labels' text is a key of it; `dialogue/talk.fr.ink`, the story in
+French). `replays/talk_language.txt` switches there and back.
 
 Skim (`skim`, bottom screen) is not in the hub: start it with `run pc skim` or `build START_SCENE=skim`.
 A stone on a pond, moved by stylus gestures (`input::Gestures`, through a full-screen Control's

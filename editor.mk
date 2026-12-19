@@ -93,7 +93,7 @@ endif
 # dlstory, which the Story panel runs after inklecate (editor/project/builds/story_compiler.h): the
 # same program duality.mk builds for games, in the same place.
 DLSTORY      := build/tools/dlstory$(EXE_SUFFIX)
-DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp \
+DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp duality/asset_pipeline/fonts/latin1_text.cpp \
                 duality/asset_pipeline/project/color_text.cpp
 
 .PHONY: all clean

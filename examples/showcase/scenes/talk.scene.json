@@ -18,7 +18,7 @@
     { "name": "Bubble", "instance": "speech_bubble", "parent": "Hud",
       "props": { "target": "../../Speaker", "story": "talk", "speaker": "Box" } },
     { "name": "Hint", "type": "Label", "parent": ".",
-      "props": { "text": "A: next  Up/Down: choose  Start: hub", "font": "ark10", "position": [128, 2],
+      "props": { "text": "TALK_HELP", "font": "ark10", "position": [128, 2],
                  "align": "Center", "color": "#a0c8ff" } }
   ]
 }

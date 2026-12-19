@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/story/loaded_story.h"
+#include "duality/translation/string_table.h"
 
 #include <cstring>
 
@@ -43,7 +44,7 @@ void DialogueRunner::engineEnterTree()
 {
     // A missing story stops the game only when it is used (story_()): the editor's preview has
     // no story files, and a scene with a runner must still show there.
-    loaded_ = story && story[0] ? story::load(story) : nullptr;
+    loaded_ = story && story[0] ? story::load(story, translation::language()) : nullptr;
     if (!loaded_)
     {
         debug::log("DialogueRunner '%s': no story '%s' (dialogue/%s.ink); it stays silent", name(), story, story);
@@ -194,3 +195,18 @@ bool DialogueRunner::restore(const uint8_t *data, int size)
 }
 
 void DialogueRunner::unloadStory(const char *storyName) { story::unload(storyName); }
+
+void DialogueRunner::reloadStory()
+{
+    if (!isInsideTree())
+    {
+        story::unload(story); // the next time it enters, it loads the current language's
+        return;
+    }
+    engineExitTree(); // lets go of the story, so it can be unloaded
+    story::unload(story);
+    const bool wasAutostart = autostart;
+    autostart = false; // the game starts it (it reloads after a language change, not a scene change)
+    engineEnterTree();
+    autostart = wasAutostart;
+}

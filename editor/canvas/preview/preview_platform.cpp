@@ -4,10 +4,14 @@
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/platform.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <map>
 #include <string>
+#include <vector>
 
 namespace core {
 
@@ -27,6 +31,22 @@ namespace preview_platform {
 
 namespace {
 uint16_t sharedPalette_[256] = {};
+
+// The ROM's files the editor made (setRomFiles), and the ones open.
+std::map<std::string, std::vector<uint8_t>> romFiles_;
+struct OpenRomFile
+{
+    const std::vector<uint8_t> *bytes = nullptr; // nullptr: free
+    uint32_t at = 0;
+};
+OpenRomFile open_[platform::ROM_FILES];
+} // namespace
+
+void setRomFiles(std::map<std::string, std::vector<uint8_t>> files)
+{
+    for (OpenRomFile &f : open_)
+        f = {};
+    romFiles_ = std::move(files);
 }
 
 DisplayEmulator &display()
@@ -116,10 +136,38 @@ void stopJingle() {}
 bool jinglePlaying() { return false; }
 void startPcmStream(int, int, PcmFill) {}
 void stopPcmStream() {}
-int openRomFile(const char *) { return -1; }
-int readRomFile(int, void *, int) { return 0; }
-bool seekRomFile(int, uint32_t) { return false; }
-void closeRomFile(int) {}
+// Only the files the editor made (preview_platform::setRomFiles): the strings table, for the
+// language picker.
+int openRomFile(const char *path)
+{
+    const auto it = preview_platform::romFiles_.find(path);
+    if (it == preview_platform::romFiles_.end())
+        return -1;
+    for (int i = 0; i < ROM_FILES; i++)
+        if (!preview_platform::open_[i].bytes)
+        {
+            preview_platform::open_[i] = {&it->second, 0};
+            return i;
+        }
+    return -1;
+}
+int readRomFile(int file, void *to, int bytes)
+{
+    preview_platform::OpenRomFile &f = preview_platform::open_[file];
+    const int n = std::max(0, std::min(bytes, int(f.bytes->size()) - int(f.at)));
+    std::memcpy(to, f.bytes->data() + f.at, size_t(n));
+    f.at += uint32_t(n);
+    return n;
+}
+bool seekRomFile(int file, uint32_t offset)
+{
+    preview_platform::OpenRomFile &f = preview_platform::open_[file];
+    if (offset > f.bytes->size())
+        return false;
+    f.at = offset;
+    return true;
+}
+void closeRomFile(int file) { preview_platform::open_[file] = {}; }
 
 int frameTimePercent() { return 0; }
 uint32_t vblankCount() { return 0; }

@@ -16,17 +16,20 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   connections, configuration warnings, the preview's assets); `builds/`: Play and export
   (`game_runner.h`), the registry build, the build's problems, the DSi watch, the toolchain's search and its install or
   removal (`toolchain_install.h`), the Story panel's compiles (`story_compiler.h`); `stories/`: a story's outline and
-  its play-through on the engine's own `LoadedStory`. The five don't include each other.
-- `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
+  its play-through on the engine's own `LoadedStory`; `strings/`: strings.csv as the Strings panel edits it
+  (`string_sheet.h`) and a key's rename into the scenes (`key_rename.h`). The six don't include each other.
+- `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, `text_match` (a filter's match), pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
   payloads, the screen plan's fields, and `AppCommandList` (named commands with shortcuts, drawn as menu
   items). Above `project/` because the icons read the type catalog.
-- `canvas/`: `preview/` (the scene in the real engine, `preview_platform.cpp`; textures made from its art)
+- `canvas/`: `preview/` (the scene in the real engine, `preview_platform.cpp`; textures made from its art;
+  the language it shows, `preview_language.h`)
   -> `source_tab/` (the scene file read-only), `view_2d/` (the world view, transform tools, `gizmos/`) ->
   `view_3d/` (the free 3D view drawn by the PC's models of the DS 3D engines; it reuses view_2d's
   `CanvasPoint`). `canvas_panel.h`, loose at the top, puts the tabs together.
 - `panels/`: `scene/` (scene tree, inspector, signals, the Animation panel's timeline and the dialogs that act on nodes), `assets/`
-  (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi), `story/` (an ink story's text editor, vendored ImGuiColorTextEdit, and its play-through); Docs,
-  project settings and the project list (shown while no game is open) at the top. The four don't include each other.
+  (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi), `story/` (an ink story's text editor, vendored ImGuiColorTextEdit, and its play-through), `strings/` (the
+  Strings panel); Docs, project settings and the project list (shown while no game is open) at the top. The
+  five don't include each other.
 - `app/`: `EditorApp` (start here: `editor_app.h`), `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play; per-user settings, the command
   palette, the external code editor and the window's place on the desktop.
@@ -42,6 +45,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   `style.TooltipPadding` (set in `applyScale`), so none needs pushing. A toolbar control's tooltip is
   `toolbarTooltip(id)`, its text an entry in `widgets/toolbar_help.cpp` (also the Docs panel's Toolbars page).
 - The Story panel's text editor isn't an ImGui text field: while it has the keyboard the app's shortcuts
-  stand down (`StoryPanel::textFocused`), or Ctrl+Z would undo a scene edit.
+  stand down (`StoryPanel::textFocused`), or Ctrl+Z would undo a scene edit. The Strings panel's
+  own undo works the same way (`StringsPanel::focused`).
 - Every gap and padding the editor sets comes from `widgets/editor_metrics.h` (scaled, on the 4 px grid);
   `tools/check_spacing.py` fails on a number in a `SameLine` gap or a pushed padding.

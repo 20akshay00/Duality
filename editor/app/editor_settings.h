@@ -71,6 +71,9 @@ public:
     // The DSi (its MAC) a project's Play sent to last, "" for none (docs/learning/remote-run.html, D10).
     std::string dsiMac(const std::string &project) const;
     void setDsiMac(const std::string &project, const std::string &mac) { dsiByProject_[project] = mac; }
+    // The language the canvas previews (strings.csv's code), per project folder; "" for the first.
+    std::string previewLanguage(const std::string &project) const;
+    void setPreviewLanguage(const std::string &project, const std::string &code) { languageByProject_[project] = code; }
 
     // The toolchain's folders set by hand (Paths); an empty one is found automatically.
     const ToolchainPaths &toolchainPaths() const { return toolchain_; }
@@ -107,6 +110,7 @@ private:
     std::string playEmulator_;
     PlayTarget playTarget_ = PlayTarget::PcHost;
     std::map<std::string, std::string> dsiByProject_; // project folder -> MAC
+    std::map<std::string, std::string> languageByProject_; // project folder -> preview language
     PlayOptions playOptions_;
     ToolchainPaths toolchain_;
     float uiScale_ = 1.1f;

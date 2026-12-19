@@ -30,6 +30,7 @@ LAYERS = {
     "duality/audio": 2,
     "duality/save": 2,
     "duality/story": 2,  # ink stories the engine holds (the vendored inkcpp below it)
+    "duality/translation": 2,  # the game's strings in the current language (stories pick theirs through it)
     "duality/nodes": 3,
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch, input_replay
     "remote_run": 4,
@@ -53,20 +54,21 @@ ORDERS = {
     # containers lay out the loose controls (control.h); nothing loose includes them.
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
+    # strings bakes its text with fonts' markup_baker and latin1_text; scenes checks Label keys against it.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
-                               "scenes"],
+                               "strings", "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary. animation_file
     # stands alone (no scene in it).
     "editor/document": ["animation_file", "scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
     "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
-    # project_list, game_folder, node_types, builds and stories don't include each other; their order here is arbitrary.
-    "editor/project": ["project_list", "game_folder", "node_types", "builds", "stories"],
+    # project_list, game_folder, node_types, builds, stories and strings don't include each other; their order here is arbitrary.
+    "editor/project": ["project_list", "game_folder", "node_types", "builds", "stories", "strings"],
     # source_tab and view_2d don't include each other; view_3d reuses view_2d's CanvasPoint.
     # canvas_panel.h, loose at the top, puts the tabs together.
     "editor/canvas": ["preview", "source_tab", "view_2d", "view_3d"],
-    # scene, assets, output and story don't include each other; their order here is arbitrary.
-    "editor/panels": ["scene", "assets", "output", "story"],
+    # scene, assets, output, story and strings don't include each other; their order here is arbitrary.
+    "editor/panels": ["scene", "assets", "output", "story", "strings"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

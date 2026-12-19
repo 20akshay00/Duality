@@ -20,12 +20,13 @@
 
 namespace {
 
-// A tiny BDF font: space, '?', 'A' and 'g' (with a descender).
+// A tiny BDF font: space, '?', 'A', 'g' (with a descender) and Latin-1's 'É' (201), whose accent
+// rises 2 px above the ASCII line.
 const char *const TEST_BDF = R"(STARTFONT 2.1
 FONT -test-Tiny
 SIZE 8 75 75
-FONTBOUNDINGBOX 4 6 0 -1
-CHARS 4
+FONTBOUNDINGBOX 4 7 0 -1
+CHARS 5
 STARTCHAR space
 ENCODING 32
 DWIDTH 3 0
@@ -62,6 +63,19 @@ A0
 E0
 20
 ENDCHAR
+STARTCHAR Eacute
+ENCODING 201
+DWIDTH 5 0
+BBX 4 7 0 0
+BITMAP
+20
+00
+F0
+80
+E0
+80
+F0
+ENDCHAR
 ENDFONT
 )";
 
@@ -77,7 +91,8 @@ BakedFont bake(FontStyle style, const char *name)
 
 // Fonts made the way the generated fonts.cpp makes them, from baked data.
 const BakedFont outlineData = bake(FontStyle::Outline, "test_outline");
-Font testFont("test_outline", outlineData.lineHeight, 32, 95, outlineData.glyphs.data(), outlineData.pixels.data());
+Font testFont("test_outline", outlineData.lineHeight, 32, int(outlineData.glyphs.size()), outlineData.glyphs.data(),
+              outlineData.pixels.data());
 
 // A tree with a root, rendered with the default layout (bottom screen at world y 256).
 struct Scene
@@ -188,7 +203,7 @@ TEST(font_converter_errors_and_cpp)
     CHECK(!convertFontFile("no/such/thing.font.json", out, errors) && !errors.empty());
 
     std::string cpp = fontToCpp(outlineData);
-    CHECK(cpp.find("Font font_test_outline(\"test_outline\", 8, 32, 95, font_test_outline_glyphs") !=
+    CHECK(cpp.find("Font font_test_outline(\"test_outline\", 8, 32, 224, font_test_outline_glyphs") !=
           std::string::npos);
 
     CHECK(Font::find("test_outline") == &testFont && !Font::find("nope"));
@@ -235,6 +250,37 @@ TEST(label_draws_into_a_strip_and_the_map)
     // Leaving the tree frees the tiles and the palette.
     label.removeFromParent();
     CHECK(label_text::tilesUsed(Engine::Main) == 0 && label_text::palettesUsed(Engine::Main) == 0);
+}
+
+TEST(latin1_glyphs_are_kept_and_overhang_the_line)
+{
+    // The line's height comes from ASCII alone (outline: A's 5 + g's 1 + 2), so 'É' starts 2 px
+    // above the line's top; 127..159 are control codes, drawn as '?'.
+    CHECK(outlineData.lineHeight == 8);
+    const FontGlyph &e = testFont.glyph(0xC9);
+    CHECK(e.y == -2 && e.height == 9);
+    const FontGlyph &control = testFont.glyph(0x85), &q = testFont.glyph('?');
+    CHECK(control.offset == q.offset && control.advance == q.advance && control.width == q.width);
+}
+
+TEST(a_label_strip_makes_room_for_an_accent_above_the_line)
+{
+    Scene s;
+    Label label;
+    addLabel(s.root, label, "\xC9", Vector2{16, 8}); // 'É' in Latin-1, its line's top on a cell boundary
+    s.frame();
+
+    // The accent reaches into the cell row above: the strip has two rows, the line's top 8 px down.
+    CHECK(label.strip.rise == 2 && label.strip.rows == 2 && label.strip.offsetY == 8);
+    CHECK(label_text::tilesUsed(Engine::Main) == 2);
+    CHECK(tileOf(s.cell(Engine::Main, 0, 2)) != 0 && tileOf(s.cell(Engine::Main, 1, 2)) != 0);
+    // The accent's ink: bitmap (2, 0), with the outline's 1 px padding (3, 1), 2 px above the line.
+    CHECK(stripPixel(s.uploads(Engine::Main), label.strip.firstTile, 1, 3, 8 - 2 + 1) == Font::INK);
+
+    // ASCII text again: back to one row.
+    label.setText("A");
+    s.frame();
+    CHECK(label.strip.rise == 0 && label.strip.rows == 1);
 }
 
 TEST(label_alignment_screens_and_visibility)

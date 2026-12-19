@@ -2004,8 +2004,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `os::init()` in `app::run`, after `platform::init`. On the DS, the ARM7 copies the
   firmware's settings a frame or two after start, so `readSettings` waits (at most 10
   frames) for the version byte. Names are UTF-16 on the DS and UTF-8 on the PC. Both are
-  turned into ASCII, because the fonts are ASCII: Latin-1 letters lose their accents,
-  and any other character makes the name `""`, so the game falls back to its own. The
+  turned into Latin-1, the fonts' one byte per character (ASCII only until F9, when accents were
+  dropped), and any other character makes the name `""`, so the game falls back to its own. The
   PC host reads `DUALITY_USER_NAME`, then `USERNAME` / `USER`, with `SDL_getenv`.
   Windows' `getenv` gives the ANSI code page, not UTF-8.
 - **The lid: the engine owns sleep.** libnds's ARM7 sleeps on its own a few frames after
@@ -3588,6 +3588,82 @@ the platformer's walker kicks up dust, and each coin bursts into sparks and free
   Seen in the showcase's `talk` (top: 3D speaker, runner, bubble; `talk_box` below), replay
   `replays/talk_views.txt`. Tests: `textSize` in tests/nodes/2d/test_rich_text_label.cpp, `playing`
   in tests/nodes/dialogue/test_dialogue_runner.cpp, tests/editor/project/test_view_templates.cpp.
+
+## Localization (F9, 2026-12-18; plan in docs/game-features-plan.md)
+
+Part 1: the engine, the build and the showcase. Part 2: the editor (Strings panel, language picker,
+key suggestions). Decisions (owners, 2026-12-18 and 2026-12-19) are in the plan; how they were built:
+
+- **The string table.** `strings.csv` in the game folder: `key`, then a column per language
+  (`en`, `fr`; the first is the default). dlscene's strings run (`asset_pipeline/strings/`) writes
+  `build/nitrofs/strings/languages.bin` and one `CODE.bin` per language
+  (`translation/string_file.h`): key hashes sorted, offsets, then the text as Latin-1 with markup
+  baked. Keys aren't in the ROM: a key is found by its FNV-1a hash (binary search), and the build stops
+  on two keys of one hash. An empty cell takes the first language's text, with a warning.
+- **`translation::` (`duality/translation/`, a layer beside story/)**: `init()` at start-up reads the
+  languages, makes one block the size of the largest table (the only allocation) and loads the
+  console's language (`os::language()` as "ja", "en", "fr", ...) or the first. `setLanguage(code)` only
+  asks: the main loop calls `applyLanguageChange()` at the start of the next frame, so no node reads a
+  half-changed table mid-frame. `revision()` moves with each change.
+- **A Label's text is the key.** `Label` keeps the key in its buffer and `shown_`, a pointer to the
+  translation (any length, no copy), with the revision it was looked up at; `autoTranslate` (default
+  on) turns it off. Whatever reads the text (`textBox()`, `displayedText()`) looks it up again first if
+  the revision moved, so a stale pointer is never read. `SceneTree::process` gives every node
+  `engineLanguageChanged()` (Label: redraw; RichTextLabel: reveal again) and then the game's
+  `onLanguageChanged()`, in a pass before any `process()`. A label out of the tree catches up as it
+  enters. `Node::tr(key)` for code; `format(tr("HUD_SCORE"), n)` for numbers.
+- **Stories**: `dialogue/NAME.fr.ink` beside `NAME.ink`. `story::load(name, language)` takes
+  `NAME.LANG.bin` when it exists; `DialogueRunner` passes the current language. A loaded story keeps its
+  language: `DialogueRunner::reloadStory()` loads it again in the new one, from the start (a
+  translation's state can't carry over: its string table differs).
+- **Latin-1.** Fonts keep characters 32..255 (127..159 and missing letters share the '?' image); the
+  line's height still comes from ASCII, so layouts don't move. Accented capitals reach above the line
+  (3 px in Ark Pixel 12) and cedillas below: `TileStrip` gains `rise` and `drop`, measured with the
+  text, and the strip starts that much higher and ends lower. ASCII text keeps exactly its old strip.
+  The scene converter, dlstory and the strings run turn UTF-8 into Latin-1 **before** baking markup
+  (a code's argument bytes go up to 255, so baked text isn't UTF-8); a character beyond Latin-1 is a
+  build error naming it. dlstory hands inkcpp's compiler the JSON object (`INK_EXPOSE_JSON`) instead of
+  its text, which would have to be UTF-8. The editor turns Latin-1 back into UTF-8 where it shows
+  engine text (scene values, the Story panel). Text baked into a texture (`textPixels`) still clips
+  at the line.
+- **Checks.** The scene run reads the keys (`setStringKeys`): a Label's text shaped like a key
+  (capitals, digits, '_', with a '_') that isn't one is a build error with a suggestion; other text is
+  never checked.
+- Showcase: `strings.csv` (English and French) for the hub menu and Talk's help line, `talk.fr.ink`;
+  L switches (Menu and Talk, `source/language.h`), and Talk starts its story again in the new language
+  (`onLanguageChanged` -> `reloadStory`). `replays/talk_language.txt` switches there and back: in
+  melonDS (measured before Talk moved onto the D4 views) the worst second dropped 1 frame (Talk's own replay drops none), render 5.1 ms: the switch
+  reads the table and the story's file and makes its inkcpp storage again in one frame. Fine from a
+  menu; not something to do mid-action.
+- Owners' names (`os::userName`) now keep their accented letters (`os::latin1FromUtf16` / `Utf8`).
+- **The editor.** The app holds strings.csv as a `StringSheet` (`editor/project/strings/`: the
+  table, snapshot undo, save), loaded with the game and again when the file changes outside (the
+  watcher reports `strings`). A file the build can't parse isn't loaded: the Strings panel shows its
+  errors, so it never writes over text it didn't understand. The **Strings panel**
+  (`editor/panels/strings/`, a dock tab: View > Strings or a double-click on strings.csv) edits cells
+  in place, with the selected row's texts below in multi-line boxes; an empty cell is marked and its
+  hint is the first language's text, which the game shows there; a character beyond Latin-1 is
+  marked as the build's error. Its Ctrl+Z / Ctrl+S act on the sheet while it has focus (the app's
+  shortcuts stand down, as for the Story panel); it saves on Ctrl+S, Play, closing and quitting.
+- **Renaming a key** (`key_rename.h`) sets "text" to the new key on every Label-typed node (by the
+  catalog; an instance's root and overrides by their text alone) in the game's scenes: open scenes
+  through one `CommandGroup` (undoable there), the others on disk through the same commands. The
+  sheet is saved at once, so the files the build reads agree. String literals naming the old key in
+  source/ are listed in the Output, never edited. An undo in the panel renames the table only.
+- **The canvas's language picker.** `PreviewLanguage` (`editor/canvas/preview/`) builds the sheet's
+  table, unsaved edits included, with the build's own `buildStringFiles`, and hands the files to the
+  preview platform's `openRomFile` (until now always "no file"); `translation::init` and
+  `setLanguage` then run as in the game. Labels translate as they enter the tree, so any change to
+  the table or the language rebuilds the preview. The choice is per project in the editor's settings
+  (`previewLanguage`), never in the game's files.
+- **Key suggestions.** A Label's text field (Label's own `text`, found by the member's address in the
+  catalog) lists the keys whose name or text contains what is typed, up to 8, in a tooltip under it;
+  Tab puts the first in. Not being typed in, it shows a key's text in the canvas's language under
+  it, or "not a key of strings.csv" for key-shaped text that isn't one (the build's error).
+- Tests: tests/editor/project/test_string_sheet.cpp (edits, undo, save, a file refused, the rename in
+  scenes and code), tests/translation/test_string_table.cpp, tests/asset_pipeline/test_string_table_builder.cpp,
+  the Latin-1 glyph and strip tests in tests/nodes/2d/test_label.cpp, the translated story in
+  tests/nodes/dialogue/test_dialogue_runner.cpp (`tests/data/dialogue/greeting.fr.ink`).
 
 ## Rules that keep a 3DS port possible
 

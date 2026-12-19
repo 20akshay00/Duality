@@ -77,6 +77,11 @@ ConvertResult convertScene(const std::string &json, const std::vector<std::strin
                            const std::vector<std::string> &soundNames = {},
                            const std::vector<std::string> &mapNames = {}, const SceneSource &sources = {});
 
+// The game's strings.csv keys (strings/string_table_builder.h): a Label's text shaped like a key
+// (MENU_START) must be one of them. Empty (the default): the game has no table, nothing is checked.
+// The scene run and the editor set it.
+void setStringKeys(std::vector<std::string> keys);
+
 // The editor's mode (the loader's "editor mode", docs/editor-plan.md, section 4.5):
 // the same conversion for a program that runs no game code, which knows the game's
 // types only as data (game_type_table.h). Unlike convertScene:

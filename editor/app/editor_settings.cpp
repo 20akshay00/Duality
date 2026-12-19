@@ -91,6 +91,10 @@ void EditorSettings::load()
         for (auto p = doc["dsiByProject"].begin(); p != doc["dsiByProject"].end(); ++p)
             if (p.value().is_string())
                 dsiByProject_[p.key()] = p.value().get<std::string>();
+    if (doc.is_object() && doc.contains("previewLanguage") && doc["previewLanguage"].is_object())
+        for (auto p = doc["previewLanguage"].begin(); p != doc["previewLanguage"].end(); ++p)
+            if (p.value().is_string())
+                languageByProject_[p.key()] = p.value().get<std::string>();
     if (doc.is_object() && doc.contains("playOptions") && doc["playOptions"].is_object())
     {
         const nlohmann::json &o = doc["playOptions"];
@@ -129,6 +133,12 @@ void EditorSettings::setAlongsideScene(const std::string &project, const std::st
         alongside_[project].erase(scene);
     else
         alongside_[project][scene] = other;
+}
+
+std::string EditorSettings::previewLanguage(const std::string &project) const
+{
+    const auto p = languageByProject_.find(project);
+    return p == languageByProject_.end() ? "" : p->second;
 }
 
 std::string EditorSettings::dsiMac(const std::string &project) const
@@ -174,6 +184,8 @@ void EditorSettings::save() const
                                                              : "pc";
     if (!dsiByProject_.empty())
         doc["dsiByProject"] = dsiByProject_;
+    if (!languageByProject_.empty())
+        doc["previewLanguage"] = languageByProject_;
     doc["playOptions"] = {{"shapes", playOptions_.shapes},
                           {"paused", playOptions_.paused},
                           {"monitor", playOptions_.monitor},

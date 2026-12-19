@@ -42,10 +42,14 @@ TEST(project_watcher_reports_outside_changes_once)
     touchLater(root / "project.json");
     touchLater(root / "source/walker.h");        // the registry refresh's, not this
     c = w.scan();
-    CHECK(c.assets && c.settings && c.scenes.empty());
+    CHECK(c.assets && c.settings && c.scenes.empty() && !c.strings);
 
     fs::remove(root / "scenes/world.scene.json"); // removed
     CHECK(w.scan().scenes.size() == 1);
+
+    write(root / "strings.csv", "key,en\n"); // the Strings panel's, not an asset
+    c = w.scan();
+    CHECK(c.strings && !c.assets && !c.settings);
 }
 
 TEST(project_watcher_skips_the_editors_own_moves)

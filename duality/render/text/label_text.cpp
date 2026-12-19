@@ -148,7 +148,7 @@ void drawText(const char *text, const Font &font, int s, int penX, const label_t
         const int bytesPerRow = (g.width + 3) / 4;
         for (int y = 0; y < g.height; y++)
         {
-            const int py = d.offsetY + g.y + y; // within the strip by construction (layout)
+            const int py = d.offsetY + g.y + y; // within the strip: offsetY >= rise, rows cover the drop
             uint32_t *row = strip + (py / 8) * d.cols * WORDS_PER_TILE + py % 8;
             const uint8_t *src = font.imageRow(g, y);
             for (int b = 0; b < bytesPerRow; b += 2) // 8 pixels at a time
@@ -194,6 +194,30 @@ void measure(const char *text, const Font &font, label_text::TileStrip &d)
     }
     d.minX = int16_t(minX);
     d.width = int16_t(any ? maxX - minX : 0);
+}
+
+// How far the text's glyphs reach above the line's top and below its bottom (accents on
+// capitals, cedillas: the font's line height covers ASCII only). Markup codes are skipped.
+void measureOverhang(const char *text, const Font &font, label_text::TileStrip &d)
+{
+    int rise = 0, drop = 0;
+    for (const char *p = text; *p;)
+    {
+        if (const int n = markup::codeLength(p))
+        {
+            p += n;
+            continue;
+        }
+        const FontGlyph &g = font.glyph(uint8_t(*p++));
+        if (g.height == 0)
+            continue;
+        if (-g.y > rise)
+            rise = -g.y;
+        if (g.y + g.height - font.lineHeight() > drop)
+            drop = g.y + g.height - font.lineHeight();
+    }
+    d.rise = int8_t(rise);
+    d.drop = int8_t(drop);
 }
 
 
@@ -317,8 +341,11 @@ void reserveStrip(label_text::TileStrip &d, int s, int count)
     if (d.screen != s && d.screen >= 0)
     {
         const bool changed = d.changed;
+        const int8_t rise = d.rise, drop = d.drop; // measured with the text, which didn't change
         label_text::release(d);
         d.changed = changed;
+        d.rise = rise;
+        d.drop = drop;
     }
     if (d.capacity < count)
     {
@@ -336,7 +363,10 @@ bool updateRich(const label_text::TextBox &box, const Font &font, int s, label_t
     text_lines::TextLines &lines = *box.lines;
     const bool relaid = d.changed;
     if (relaid)
+    {
         text_lines::layOut(box.text, font, box.wrapWidth, box.align, box.lineSpacing, MARKUP_INKS, lines, box.name);
+        measureOverhang(box.text, font, d); // every line's glyphs: a little more room than the first and last need
+    }
     if (lines.width == 0)
     {
         d.changed = false;
@@ -344,9 +374,9 @@ bool updateRich(const label_text::TextBox &box, const Font &font, int s, label_t
     }
     const int width = lines.width < layout.width ? lines.width : layout.width;
     const int boxLeft = box.x + lines.minX, boxTop = box.y - layout.worldTop[s];
-    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop, 8);
-    const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8;
-    const int height = (lines.count - 1) * lines.lineHeight + font.lineHeight();
+    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop - d.rise, 8);
+    const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8; // >= rise: room above the first line
+    const int height = (lines.count - 1) * lines.lineHeight + font.lineHeight() + d.drop;
     const int cols = (offsetX + width + 7) / 8, rows = (offsetY + height + 7) / 8;
     const int visible = box.visibleCount < 0 ? 0x7FFF : box.visibleCount;
 
@@ -411,16 +441,19 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
         return updateRich(box, *font, s, d, layout, out);
 
     if (d.changed) // new text or font: measure again (otherwise the last measurement holds)
+    {
         measure(box.text, *font, d);
+        measureOverhang(box.text, *font, d);
+    }
     if (d.width == 0)
         return false; // empty or all spaces: nothing to show
     const int width = d.width < layout.width ? d.width : layout.width; // at most a screen: the rest isn't drawn
 
     const int boxLeft = box.align == Align::Left ? x : box.align == Align::Right ? x - width : x - width / 2;
     const int boxTop = y - layout.worldTop[s];
-    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop, 8);
-    const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8;
-    const int cols = (offsetX + width + 7) / 8, rows = (offsetY + font->lineHeight() + 7) / 8;
+    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop - d.rise, 8);
+    const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8; // >= rise: room above the line
+    const int cols = (offsetX + width + 7) / 8, rows = (offsetY + font->lineHeight() + d.drop + 7) / 8;
 
     // Redraw if anything about the strip's pixels changed.
     const bool redraw = d.changed || d.screen != s || d.offsetX != offsetX || d.offsetY != offsetY ||
@@ -430,9 +463,12 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
         if (d.screen != s && d.screen >= 0)
         {
             const int16_t minX = d.minX, w = d.width;
+            const int8_t rise = d.rise, drop = d.drop;
             release(d);
             d.minX = minX; // keep the measurement: the text didn't change
             d.width = w;
+            d.rise = rise;
+            d.drop = drop;
         }
         if (d.capacity < cols * rows)
         {

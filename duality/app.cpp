@@ -13,6 +13,7 @@
 #include "duality/platform/platform.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/text/debug_text.h"
+#include "duality/translation/string_table.h"
 
 namespace app {
 
@@ -90,6 +91,7 @@ void start()
     os::init();         // the console's settings (the owner's name, language)
     audio::init();      // the soundbank to Maxmod (if the game has sounds)
     debug_text::init(); // the debug font's tiles
+    translation::init(); // the strings in the console's language (if the game has strings.csv)
     registry::verify(); // duplicate type/property/texture IDs stop here, with names
 }
 
@@ -105,6 +107,7 @@ void start()
         if (replay_.apply && replayFrame_ <= replay_.lastFrame)
             replay_.apply(replayFrame_++, raw);
         input::update(raw);
+        translation::applyLanguageChange(); // one asked for last frame: from here on, all text is the new language's
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())

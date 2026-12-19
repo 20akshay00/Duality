@@ -1,4 +1,5 @@
 #include "editor/app/editor_app.h"
+#include "editor/project/strings/key_rename.h"
 #include "editor/project/builds/toolchain_here.h"
 #include "editor/document/scene_queries/instance_insides.h"
 #include "editor/widgets/editor_checkbox.h"
@@ -237,6 +238,7 @@ void EditorApp::shutdown()
 {
     settings_.save();
     storyPanel_.close(); // saves the story's unsaved text
+    saveStrings();
     // The preview's nodes use the assets' textures and maps: they go first.
     preview_.reset();
     alongside_.reset();
@@ -279,6 +281,7 @@ void EditorApp::openProject(const std::string &folder)
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
+    loadStrings();
     registry_.watch(project_.folder(), engineFolder_, editorBuiltAt());
     watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
@@ -320,6 +323,9 @@ void EditorApp::closeProject()
     registry_.watch("", engineFolder_);
     watcher_.watch("");
     storyPanel_.close();
+    saveStrings();
+    strings_.close();
+    stringsErrors_.clear();
     storyCompiler_.follow("", "", "");
     inspectFile_ = false;
     project_ = EditorProject();
@@ -562,6 +568,7 @@ void EditorApp::refreshChoices()
     for (int bg = 0; bg < BG_COUNT; bg++)
         if (!plan.names[bg].empty())
             c.screenLayers.push_back(plan.names[bg]);
+    c.stringKeys = std::move(inspectorChoices_.stringKeys); // syncPreviewLanguage's
     inspectorChoices_ = std::move(c);
 }
 
@@ -1004,6 +1011,7 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
     case Kind::OpenScene: openScene = action.name; break;
     case Kind::OpenScript: codeEditor_.open(codeEditorCommand(), {{path, 1}}); break;
     case Kind::OpenStory: openStory(action.name); break;
+    case Kind::OpenStrings: openStrings(); break;
     case Kind::OpenExternal: openExternally(path); break;
     case Kind::ShowInFolder:
     {
@@ -1520,6 +1528,7 @@ void EditorApp::play(bool thisScene)
     for (int i = 0; i < scenes_.count(); i++)
         if (scenes_.at(i).isDirty())
             saveScene(scenes_.at(i));
+    saveStrings();
     const PlayRequest request = playRequest(thisScene);
     // Output to the front: the build's lines and Play's stages show there (a failed build later
     // brings Problems forward instead).
@@ -1657,6 +1666,21 @@ void EditorApp::pollOutsideChanges()
         preview_->unload();
         previewDoc_ = nullptr;
     }
+    if (changes.strings)
+    {
+        std::ifstream in(utf8Path(projectPath("strings.csv")), std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        const bool ownSave = strings_.isOpen() && in && text.str() == stringTableCsv(strings_.table());
+        if (!ownSave && strings_.isDirty())
+            log_.warning("strings.csv changed outside the editor; the Strings panel keeps its unsaved changes "
+                         "(saving writes over the outside change)");
+        else if (!ownSave)
+        {
+            loadStrings();
+            log_.info("Reloaded strings.csv (changed outside the editor)");
+        }
+    }
     if (changes.assets)
     {
         log_.info("Art, maps, fonts, sounds, models or materials changed: converting them again");
@@ -1782,6 +1806,123 @@ void EditorApp::drawStory(ImGuiID centralNode)
         storyCompiler_.follow("", "", "");
         problemsPanel_.set("Story", {});
     }
+}
+
+void EditorApp::loadStrings()
+{
+    strings_.close();
+    stringsErrors_.clear();
+    const std::string path = projectPath("strings.csv");
+    std::error_code ec;
+    if (project_.isOpen() && std::filesystem::exists(utf8Path(path), ec) && !strings_.load(path, stringsErrors_))
+        for (const std::string &e : stringsErrors_)
+            log_.warning(e);
+}
+
+void EditorApp::openStrings()
+{
+    stringsPanel_.open();
+    ImGui::SetWindowFocus(StringsPanel::WINDOW_ID); // its tab to the front, if it was open already
+}
+
+void EditorApp::saveStrings()
+{
+    std::string error;
+    if (!strings_.save(error))
+        log_.error(error);
+}
+
+void EditorApp::drawStrings(ImGuiID centralNode)
+{
+    if (!stringsPanel_.isOpen())
+        return;
+    ImGui::SetNextWindowDockID(centralNode, ImGuiCond_FirstUseEver); // beside the scene tabs
+    const StringsPanel::Request request = stringsPanel_.draw(strings_, stringsErrors_, fonts_.mono);
+    if (request.create)
+    {
+        strings_.create(projectPath("strings.csv"));
+        saveStrings();
+        project_.rescan();
+    }
+    if (request.reload)
+        loadStrings();
+    if (request.openInCodeEditor)
+        codeEditor_.open(codeEditorCommand(), {{projectPath("strings.csv"), 1}});
+    if (request.save)
+        saveStrings();
+    if (!request.renamedFrom.empty())
+        renameKeyInScenes(request.renamedFrom, request.renamedTo);
+    if (!stringsPanel_.isOpen()) // its close button
+        saveStrings();
+}
+
+void EditorApp::syncPreviewLanguage()
+{
+    if (!project_.isOpen())
+        return;
+    std::vector<std::string> problems;
+    const std::string chosen = settings_.previewLanguage(project_.folder());
+    if (previewLanguage_.sync(strings_.isOpen() ? &strings_.table() : nullptr, strings_.revision(), chosen, problems))
+    {
+        for (const std::string &p : problems)
+            log_.warning("The canvas shows the keys: " + p);
+        if (canvas_.dragging())
+            canvas_.cancelDrag(*preview_);
+        previewDoc_ = nullptr; // Labels translate as they enter: the preview is built again
+        // The inspector's key suggestions, with their text in the language shown.
+        std::vector<std::pair<std::string, std::string>> &keys = inspectorChoices_.stringKeys;
+        keys.clear();
+        if (strings_.isOpen())
+        {
+            int shown = 0;
+            for (int l = 0; l < strings_.languageCount(); l++)
+                if (strings_.table().languages[size_t(l)] == previewLanguage_.language())
+                    shown = l;
+            for (int r = 0; r < strings_.rowCount(); r++)
+                keys.emplace_back(strings_.table().rows[size_t(r)].key,
+                                  strings_.missing(r, shown) ? strings_.text(r, 0) : strings_.text(r, shown));
+            std::sort(keys.begin(), keys.end());
+        }
+    }
+    canvas_.setLanguages(strings_.isOpen() ? strings_.table().languages : std::vector<std::string>(),
+                         previewLanguage_.language());
+}
+
+// A key renamed in the Strings panel: Labels showing it follow, in open scenes through their
+// documents (undoable there), in the others on disk. Code is only reported.
+void EditorApp::renameKeyInScenes(const std::string &from, const std::string &to)
+{
+    const TypeCatalog &catalog = assets_.catalog();
+    auto isLabel = [&](const std::string &type) { return catalog.isA(type, "Label"); };
+    std::vector<std::string> open, changed, errors;
+    for (int i = 0; i < scenes_.count(); i++)
+    {
+        SceneDocument &doc = scenes_.at(i);
+        if (doc.untitled())
+            continue;
+        open.push_back(doc.sceneName());
+        if (std::unique_ptr<CommandGroup> command = keyRenameCommand(doc.file(), from, to, isLabel))
+        {
+            doc.execute(std::move(command));
+            changed.push_back(doc.sceneName() + " (open: unsaved)");
+        }
+    }
+    for (const std::string &name : renameKeyInSceneFiles(project_.folder(), from, to, isLabel, open, errors))
+        changed.push_back(name);
+    for (const std::string &e : errors)
+        log_.error(e);
+    if (changed.empty())
+        log_.info("Renamed the key " + from + " to " + to + "; no scene's Label used it");
+    else
+    {
+        std::string list;
+        for (const std::string &c : changed)
+            list += (list.empty() ? "" : ", ") + c;
+        log_.info("Renamed the key " + from + " to " + to + " in " + list);
+    }
+    for (const std::string &place : keyLiterals(project_.folder(), from))
+        log_.warning(place + ": the code still names " + from + " (rename it there to " + to + ")");
+    saveStrings(); // the scenes on disk name the new key now: so must the file the build reads
 }
 
 void EditorApp::openProblem(const BuildProblem &problem)
@@ -1931,6 +2072,7 @@ void EditorApp::drawProjectWindows()
                           project_.isOpen() ? project_.folder() : "", log_});
     drawProblems();
     drawStory(central ? central->ID : dockspace);
+    drawStrings(central ? central->ID : dockspace);
     if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace, fonts_))
         openExternally(engineFolder_ + "/docs/learning/" + *page);
     if (project_.isOpen())
@@ -1953,6 +2095,7 @@ void EditorApp::drawProjectWindows()
     if (animationPreview_.takeResetRequest() || particlesPreview_.takeResetRequest() ||
         animationPanel_.takePreviewReset())
         previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
+    syncPreviewLanguage();
     syncPreview();
     animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
     particlesPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
@@ -1972,7 +2115,7 @@ void EditorApp::frame()
 
     // The Story panel's text editor isn't an ImGui text field, so the app's shortcuts would take
     // its keys (Ctrl+Z, Ctrl+S): while it has the keyboard they stand down.
-    if (!storyPanel_.textFocused())
+    if (!storyPanel_.textFocused() && !stringsPanel_.focused())
         commands_.handleShortcuts();
     pollToolchainInstall();
     // One build at a time in the game's folder: the types update waits for Play's build,
@@ -2089,6 +2232,11 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
                     settings_.setAlongsideScene(project_.folder(), doc.sceneName(), *beside);
                     settings_.save();
                     syncAlongside(true);
+                }
+                if (std::optional<std::string> language = canvas_.takeLanguageChoice())
+                {
+                    settings_.setPreviewLanguage(project_.folder(), *language);
+                    settings_.save();
                 }
             }
             else

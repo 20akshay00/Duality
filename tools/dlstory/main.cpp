@@ -10,9 +10,14 @@
 // text into the codes the DS reads (duality/asset_pipeline/fonts/markup_baker.h). In ink's JSON a
 // line's text is a string starting with '^'; a tag's text sits between "#" and "/#" and is left as
 // it is. ink reads '[' and ']' in a choice line itself: markup there needs them escaped (\[, \]).
+// Every text, tags too, is turned into Latin-1, the fonts' one byte per character
+// (duality/asset_pipeline/fonts/latin1_text.h); the JSON goes to the compiler as an object, so
+// nothing writes those bytes out as JSON text (which must be UTF-8).
 
+#define INK_EXPOSE_JSON // compiler.h's run() for a JSON object (compiler.cpp always defines it)
 #include "compiler.h"
 #include "json.hpp" // inkcpp's copy of nlohmann::json
+#include "duality/asset_pipeline/fonts/latin1_text.h"
 #include "duality/asset_pipeline/fonts/markup_baker.h"
 
 #include <cstdio>
@@ -24,7 +29,8 @@
 
 namespace {
 
-// Bakes every text string in `node`; false (after printing why) at the first bad tag.
+// Bakes every text string in `node` and makes it Latin-1; false (after printing why) at the first bad
+// tag or character.
 bool bakeStory(nlohmann::json &node, const char *path)
 {
     if (node.is_object())
@@ -44,10 +50,17 @@ bool bakeStory(nlohmann::json &node, const char *path)
             const std::string &text = child.get_ref<const std::string &>();
             if (text == "#" || text == "/#")
                 inTag = text == "#";
-            else if (!inTag && text.size() > 1 && text[0] == '^')
+            else if (text.size() > 1 && text[0] == '^')
             {
-                std::string baked, error;
-                if (!bakeMarkup(text.substr(1), baked, error))
+                // Latin-1 first, then the markup: its codes' arguments may be any byte (not UTF-8).
+                std::string latin1, error;
+                if (!latin1FromUtf8(text.substr(1), latin1, error))
+                {
+                    std::fprintf(stderr, "%s: error: in \"%s\": %s\n", path, text.c_str() + 1, error.c_str());
+                    return false;
+                }
+                std::string baked = latin1;
+                if (!inTag && !bakeMarkup(latin1, baked, error))
                 {
                     std::fprintf(stderr, "%s: error: markup in \"%s\": %s\n", path, text.c_str() + 1, error.c_str());
                     return false;
@@ -82,8 +95,7 @@ int main(int argc, char **argv)
             std::remove(argv[2]);
             return 1;
         }
-        std::istringstream baked(story.dump());
-        ink::compiler::run(baked, argv[2], &results);
+        ink::compiler::run(story, argv[2], &results); // the object itself: its text is Latin-1 now, not UTF-8
     }
     catch (const std::exception &error) // inkcpp reports a file it can't read or parse by throwing
     {

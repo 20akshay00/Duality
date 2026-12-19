@@ -23,7 +23,7 @@ void readSettings(os::Settings &out)
     const int length = PersonalData->nameLen < os::OWNER_NAME_MAX ? PersonalData->nameLen : os::OWNER_NAME_MAX;
     for (int i = 0; i < length; i++)
         name[i] = uint16_t(PersonalData->name[i]);
-    os::asciiFromUtf16(name, length, out.name, sizeof out.name);
+    os::latin1FromUtf16(name, length, out.name, sizeof out.name);
 
     const int language = PersonalData->language;
     out.language = language <= int(os::Language::Chinese) ? os::Language(language) : os::Language::English;

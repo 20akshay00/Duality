@@ -326,6 +326,8 @@ void EditorApp::registerCommands()
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
+    commands_.add({"view.strings", "Strings", ImGuiKey_None, false, [this] { openStrings(); },
+                   [this] { return project_.isOpen(); }});
     commands_.add({"view.sideBySide", "Editor and code side by side", ImGuiKey_None, false,
                    [this] {
                        bool ok = false;

@@ -4,9 +4,12 @@
 // the DialogueBox on the bottom screen takes the others and the choices. This script only walks the
 // speaker, loads the box's scene and starts the story again after it ends. A: next, Up/Down + A or
 // a tap: choose, Start: hub.
+// L switches the language (with the menu below, both handle it): the story starts again in the new one
+// (dialogue/talk.fr.ink in French).
 
 #pragma once
 
+#include "language.h"
 #include "look.h"
 
 #include "duality/app.h"
@@ -38,6 +41,14 @@ public:
         story->start("start");
     }
 
+    /// The language changed: the story again, from the start, in the new language.
+    void onLanguageChanged() override
+    {
+        story->reloadStory();
+        ended_ = false;
+        story->start("start");
+    }
+
     void process() override
     {
         if (input::pressed("back"))
@@ -45,6 +56,7 @@ public:
             backToHub();
             return;
         }
+        switchLanguageOnL();
         speaker->rotation.y = (speaker->rotation.y + 200) & 0x7FFF;
         if (ended_ && input::pressed("ui_accept"))
         {

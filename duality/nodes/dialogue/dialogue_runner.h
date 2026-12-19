@@ -34,6 +34,12 @@ class LoadedStory;
 /// The story stays loaded when the scene changes, with its variables and its place, until
 /// `unloadStory()`: a runner in the next scene with the same `story` goes on from there. Only one
 /// runner per story may be in the tree. A loaded story takes about 20 KB of RAM besides its file.
+///
+/// A translated story sits beside its original as `dialogue/NAME.fr.ink` (the language's code from
+/// strings.csv). A runner loads the current language's story when there is one, else `NAME.ink`. A
+/// story already loaded keeps its language: after a language change (`onLanguageChanged()`), call
+/// `reloadStory()`, or `unloadStory()` it so the next runner loads the new one. Its variables and place
+/// are lost: the translations can't share them.
 class DialogueRunner : public Node
 {
     DL_NODE(DialogueRunner, Node)
@@ -107,6 +113,10 @@ public:
     /// Frees a story that no runner in the tree uses, and forgets its state. The next runner that
     /// names it starts it afresh.
     static void unloadStory(const char *story);
+    /// Loads the story again in the current language (`dialogue/NAME.fr.ink` in French, when there
+    /// is one), from its start: its variables and place are lost. Call it after a language change,
+    /// then `start()`. Takes a moment and some memory, like loading a scene.
+    void reloadStory();
     /// The runner in the tree that plays `story`, on either screen; nullptr if none does. A view in
     /// the other screen's scene finds its runner this way.
     static DialogueRunner *playing(const char *story);

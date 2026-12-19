@@ -12,6 +12,7 @@
 #include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
+#include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/object/registry.h"
 #include "third_party/nlohmann/json.hpp"
@@ -182,6 +183,12 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
         for (const ConvertedMaterial &c : m.materials)
             if (!StandardMaterial3D::find(c.name.c_str()))
                 materials.add(c);
+
+    // The string keys: a Label's text may be one (strings.csv's own problems are the strings run's).
+    {
+        std::vector<std::string> ignored;
+        setStringKeys(in.stringsFile.empty() ? std::vector<std::string>{} : stringTableKeys(in.stringsFile, ignored));
+    }
 
     // Fonts first: scenes name them.
     std::vector<std::string> fontNames;

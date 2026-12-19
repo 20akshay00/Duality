@@ -24,7 +24,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
-| F9 localization | part 1 (engine, build, showcase) committed 2026-12-19 on branch f9-localization (2467004), not merged yet |
+| F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
 
 ## F1 Timer node
 
@@ -158,3 +158,28 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   beyond Latin (Japanese) are the separate Unicode item in docs/2d-todo.md.
 - Decide: the table format; how the editor shows and edits keys.
 - Done when: an example switches between two languages, menus and one dialogue both.
+- Decided (owner, 2026-12-18):
+  - **One CSV**, `strings.csv` in the game folder: a `key` column, then one column per language
+    (`en`, `fr`, ...; the first is the default). The build writes one file per language into the ROM's
+    files; only the current language is in RAM.
+  - **A Label's text is the key** (Godot's way): text matching a key shows that key's translation and
+    follows language changes; `autoTranslate` turns this off per label. Code calls `tr("KEY")`.
+  - **Latin-1 on the DS**: the build turns UTF-8 into one byte per character (0xA0-0xFF), so layout,
+    lengths and the reveal don't change. Japanese stays the Unicode item in docs/2d-todo.md.
+  - **Accents overhang the line**: line heights stay as they are (ark12 14 px); a label's tile strip
+    grows when a glyph reaches above or below its line.
+  - **Editor**: a Strings panel (keys by languages, add / rename / remove, missing cells marked), a
+    language picker for the canvas preview, key suggestions in the inspector's text field.
+  - Stories: `dialogue/NAME.fr.ink` beside `NAME.ink`; a runner naming `NAME` gets the current
+    language's story when there is one.
+- Parts: 1 engine, build and example; 2 the editor.
+- Decided for part 2 (owner, 2026-12-19):
+  - The Strings panel is a dock tab beside Story: double-click strings.csv or View > Strings; without a
+    strings.csv, a button makes one (`key,en`).
+  - Cells edit inline on one line; the selected row also gets a multi-line box below the grid. The
+    panel's own Ctrl+Z while it has focus; saved on Ctrl+S, Play and close, as the Story panel.
+  - Renaming a key rewrites every Label in the game's scenes whose text is the old key (the open scene
+    through an undoable command); the Output lists the scenes changed and `tr("OLD")` calls in
+    source/, which are never edited.
+  - The canvas preview gets its string files built in memory from strings.csv, served through the
+    preview's `openRomFile`, so the engine's own `translation::` runs there.

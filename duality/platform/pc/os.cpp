@@ -22,7 +22,7 @@ void readSettings(os::Settings &out)
     if (!name)
         name = SDL_getenv("USER");
     if (name)
-        os::asciiFromUtf8(name, out.name, sizeof out.name);
+        os::latin1FromUtf8(name, out.name, sizeof out.name);
 
     int count = 0;
     if (SDL_Locale **locales = SDL_GetPreferredLocales(&count))
