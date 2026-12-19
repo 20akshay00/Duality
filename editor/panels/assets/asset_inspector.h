@@ -65,7 +65,8 @@ private:
 
     void drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawNinePatch(const BakedArt &art, const Texture &texture, CanvasTextures &textures);
-    void drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
+    void drawMap(const ProjectFileEntry &file, const std::string &absolutePath, const ProjectAssets &assets,
+                 CanvasTextures &textures);
     void drawFont(const ProjectFileEntry &file, CanvasTextures &textures);
     void drawEffect(const std::string &absolutePath, AssetAudio &audio);
     void drawReport(const AssetReport &report, const std::vector<std::string> &messages);

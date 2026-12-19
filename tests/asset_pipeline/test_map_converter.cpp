@@ -9,6 +9,7 @@
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "tests/check.h"
 
@@ -210,4 +211,50 @@ TEST(map_errors_for_what_the_ds_cant_show)
     errors.clear();
     CHECK(!convertMapFile("build/tests/maps", writeMap("my-level", mapJson(layer)), m, sets, errors, warnings));
     CHECK(hasError(errors, "letters, digits and _"));
+}
+
+// F8b: a layer wider than 64 cells goes to the chunk file, chunk by chunk, padded; an import
+// setting keeps it compiled in, and a bad one is an error.
+TEST(map_streams_large_layers_in_chunks)
+{
+    std::string data;
+    for (int k = 0; k < 70 * 2; k++)
+        data += std::string(k ? ", " : "") + std::to_string(k % 3); // 0 (empty), tile 0, tile 1
+    const std::string wide = R"({ "width": 70, "height": 2, "tilewidth": 16, "tileheight": 16, "orientation": "orthogonal",
+        "tilesets": [ { "firstgid": 1, "source": "tiles.tsj" } ],
+        "layers": [ { "type": "tilelayer", "name": "Ground", "width": 70, "height": 2, "data": [ )" + data + " ] } ] }";
+    const std::string path = writeMap("wide", wide);
+    std::filesystem::remove("build/tests/maps/wide.import.json");
+    std::vector<MapTileSet> sets;
+    std::vector<std::string> errors, warnings;
+    ConvertedMap m;
+    CHECK(convertMapFile("build/tests/maps", path, m, sets, errors, warnings) && m.stream == -1);
+
+    // Three chunks across, one down; cell (x, y) at chunk x / 32, place (y * 32 + x % 32).
+    const std::vector<uint16_t> chunks = layerChunks(m.layers[0]);
+    CHECK(chunks.size() == size_t(3 * map_chunks::CELLS));
+    CHECK(chunks[size_t(1 * 32 + 5)] == m.layers[0].cells[size_t(70 + 5)]);
+    CHECK(chunks[size_t(2 * map_chunks::CELLS + 1 * 32 + 69 % 32)] == m.layers[0].cells[size_t(70 + 69)]);
+    CHECK(chunks[size_t(2 * map_chunks::CELLS + 6)] == 0 && chunks.back() == 0); // padding
+
+    std::vector<uint8_t> file;
+    const std::string cpp = mapsToCpp(sets, {m}, &file);
+    CHECK(file.size() == size_t(3 * map_chunks::BYTES));
+    CHECK(file[2 * 1] == uint8_t(m.layers[0].cells[1] & 0xFF)); // little-endian
+    CHECK(cpp.find("static uint8_t dlMapSlots0[3] = {};") != std::string::npos);
+    CHECK(cpp.find("static TileMapData dlMap0(\"wide/Ground\", dlTileSet0, 70, 2, 0u, dlMapSlots0);") !=
+          std::string::npos);
+    CHECK(mapsToCpp(sets, {m}).find("dlMapCells0") != std::string::npos); // no chunk file: compiled in
+
+    std::ofstream("build/tests/maps/wide.import.json") << R"({ "stream": false })";
+    ConvertedMap kept;
+    CHECK(convertMapFile("build/tests/maps", path, kept, sets, errors, warnings) && kept.stream == 0);
+    file.clear();
+    CHECK(mapsToCpp(sets, {kept}, &file).find("dlMapCells0") != std::string::npos && file.empty());
+
+    std::ofstream("build/tests/maps/wide.import.json") << R"({ "streamed": true })";
+    ConvertedMap bad;
+    CHECK(!convertMapFile("build/tests/maps", path, bad, sets, errors, warnings));
+    CHECK(hasError(errors, "'streamed' isn't a map import setting"));
+    std::filesystem::remove("build/tests/maps/wide.import.json");
 }

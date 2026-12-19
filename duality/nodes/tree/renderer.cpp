@@ -27,6 +27,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/platform.h"
+#include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/text/debug_text.h"
@@ -69,6 +70,7 @@ bool hardwareMatrix(const Transform2D &global, AffineMatrix &out)
 
 void Renderer::beginFrame()
 {
+    MapChunkCache::instance().newFrame();
     animationClock_++;
     sprite_palettes::animate(animationClock_); // palette cycles (render/textures/texture.h)
     stats_ = {};
@@ -1396,6 +1398,17 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         {
             key.source = tiles->map();
             key.version = tiles->map()->tileSet().lastAnimationChange(animationClock_);
+        }
+        // A streamed map (F8b): its chunks under the window load now, those within MAP_PREFETCH_CELLS
+        // around it ahead of the camera, a few a frame, so a scroll finds them loaded.
+        if (tiles && tiles->map()->streamed() && rect.cols > 0)
+        {
+            const TileMapData &m = *tiles->map();
+            const int k = m.tileSet().cellsPerTile(), shift = k == 4 ? 2 : k - 1;
+            const int c0 = rect.col0 >> shift, r0 = rect.row0 >> shift;
+            const int c1 = (rect.col0 + rect.cols + k - 1) >> shift, r1 = (rect.row0 + rect.rows + k - 1) >> shift;
+            const int margin = MAP_PREFETCH_CELLS >> shift;
+            MapChunkCache::instance().prefetch(m, c0 - margin, r0 - margin, c1 + margin, r1 + margin, c0, r0, c1, r1);
         }
         if (keyboard)
             key = ImageWindowSource{keyboard, keyboard->version(), key.col0, key.row0, -1, -1, rect.cols, rect.rows, 0,

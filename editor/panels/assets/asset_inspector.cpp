@@ -1,5 +1,6 @@
 #include "editor/panels/assets/asset_inspector.h"
 
+#include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/sound/chip_sound_file.h"
@@ -149,7 +150,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     switch (file.kind)
     {
     case ProjectFileKind::Art: drawArt(file, assets, textures); break;
-    case ProjectFileKind::Map: drawMap(file, assets, textures); break;
+    case ProjectFileKind::Map: drawMap(file, absolutePath, assets, textures); break;
     case ProjectFileKind::Font: drawFont(file, textures); break;
     case ProjectFileKind::Model: drawModel(file, absolutePath, textures); break;
     case ProjectFileKind::Scene: drawScene(file, absolutePath, assets, selected); break;
@@ -283,7 +284,8 @@ void AssetInspector::drawArt(const ProjectFileEntry &file, const ProjectAssets &
     }
 }
 
-void AssetInspector::drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures)
+void AssetInspector::drawMap(const ProjectFileEntry &file, const std::string &absolutePath, const ProjectAssets &assets,
+                             CanvasTextures &textures)
 {
     // Its tile layers, drawn over each other, fitted to the panel's width.
     std::vector<const TileMapData *> layers;
@@ -325,6 +327,27 @@ void AssetInspector::drawMap(const ProjectFileEntry &file, const ProjectAssets &
                  std::to_string(m->width()) + " x " + std::to_string(m->height()) + " tiles of " +
                  std::to_string(m->tileSet().tileSize()) + ")";
     r.facts.push_back({"Tile layers", names});
+    // Where its layers live on the DS: compiled in, or read from the card by chunks (F8b).
+    int stream = -1;
+    std::vector<std::string> importErrors;
+    readMapImportSettings(absolutePath, stream, importErrors); // a bad file: the build's message says why
+    int streamedLayers = 0, chunks = 0, compiledBytes = 0;
+    for (const TileMapData *m : layers)
+        if (isLayerStreamed(m->width(), m->height(), stream))
+        {
+            streamedLayers++;
+            chunks += ((m->width() + 31) / 32) * ((m->height() + 31) / 32);
+        }
+        else
+            compiledBytes += m->width() * m->height() * 2;
+    std::string stored = compiledBytes ? std::to_string((compiledBytes + 1023) / 1024) + " KB compiled into the program" : "";
+    if (streamedLayers)
+        stored += std::string(stored.empty() ? "" : "; ") + std::to_string(streamedLayers) +
+                  (streamedLayers == 1 ? " layer" : " layers") + " read from the card as the camera nears, " +
+                  std::to_string(chunks) + " chunks of 2 KB";
+    stored += stream < 0 ? " (by size: layers past 64 cells are read from the card)"
+                         : " (set by " + file.assetName + ".import.json)";
+    r.facts.push_back({"Stored", stored});
     r.facts.push_back({"Its scene", "\"" + file.assetName + "\" (instance it: drag the file onto the canvas)"});
     drawReport(r, assets.fileMessages(file.path));
 }

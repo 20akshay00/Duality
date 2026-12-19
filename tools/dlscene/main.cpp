@@ -54,7 +54,8 @@
 //
 // Maps (duality/asset_pipeline/maps/map_converter.h): with --maps-out, every Tiled map under
 // --map-root gives its tile sets' images, TileSets and TileMapData, in one more
-// generated .cpp (the DS and the PC host both compile it in). With --out,
+// generated .cpp (the DS and the PC host both compile it in); large layers go to
+// --stream-out's maps/chunks.bin instead, read as the camera nears them. With --out,
 // --map-root adds the maps' scenes to the scene run (compiled into scenes.cpp with
 // the scene files: their objects may be instances of scene files, and scene files
 // may instance maps; docs/learning/scenes.html, section 8), and their layers' names for
@@ -270,7 +271,7 @@ int main(int argc, char **argv)
     if (!artOut.empty())
         return finish(makeArtCpp(scenes.artRoot), artOut, "art");
     if (!mapsOut.empty())
-        return finish(makeMapsCpp(scenes.mapRoot), mapsOut, "maps");
+        return finish(makeMapsCpp(scenes.mapRoot, streamOut), mapsOut, "maps");
     if (!modelsOut.empty())
     {
         AssetCosts costs;

@@ -63,6 +63,8 @@ enum class Counter : uint8_t
     GroupMemberships,                    // {group, node} pairs, of DL_GROUP_MEMBERSHIPS
     Effects,                             // sound effects playing, of 16 channels
     StreamGaps,                          // times streamed music ran dry since it started
+    MapChunks,                           // chunks of streamed maps in RAM, of DL_MAP_CHUNKS
+    MapChunkStalls,                      // chunks read because a cell was asked for before it was prefetched
     Polygons3D,                          // polygons the 3D hardware keeps, of 2048 (GeometryEngine)
     Vertices3D,                          // vertices it keeps, of 6144
     BusiestLine3D,                       // the most polygons on one line of the 3D picture (RenderingEngine)

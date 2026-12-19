@@ -2131,7 +2131,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   object (the object's class names the scene). Tile sets become 8x8 8bpp hardware tiles,
   deduplicated, sharing the image pool. Flips are free; animated tiles rewrite one tile's
   VRAM per animation frame. Custom properties can be queried (`tileAt`, `tileData`,
-  `localToMap`). Large maps scroll through a ring in the 64x64 hardware map (F8a, below). Autotiling (terrain
+  `localToMap`). Large maps scroll through a ring in the 64x64 hardware map (F8a, below), and
+  layers past 64 cells are read from the card by chunks (F8b, below). Autotiling (terrain
   painting) stays in the editor: Tiled now, ours later.
 - **Tile collision:** a `TileMapLayer` is one physics object, queried by walking the grid
   cells along a motion. The sweep primitive generalises to a **convex polygon grown by a
@@ -2267,7 +2268,27 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   0 dropped frames; no torn row. Worst cases (about 1.3 ms for both) were the same in either build:
   outside time (the music's interrupt) landing in the timed span. Test: a 1600x1280 map scrolled
   along a path, VRAM rebuilt only through `imageMapCopy`, equal to the map and to a fresh renderer's.
-  F8b (chunks from the card) is next.
+- **F8b, large maps from the card (2026-12-19):** a map layer wider or taller than 64 cells
+  (`STREAM_CELLS`) isn't compiled in: the map run writes it to the ROM file `maps/chunks.bin`, in
+  chunks of 32x32 cells (2 KB, row of chunks by row, edges padded empty), and its TileMapData holds
+  the file offset and a byte per chunk (the cache slot + 1). `maps/NAME.import.json`
+  `{ "stream": false }` keeps a map's layers compiled in; `true` streams small ones. One
+  `MapChunkCache` (`render/2d/map_chunk_cache.h`) serves every streamed layer: `DL_MAP_CHUNKS`
+  slots (default 32, 64 KB; project.json `"limits": { "mapChunks": N }`, the editor's Engine
+  limits), the chunk used longest ago dropped when full. `TileMapData::cell` stays the only way
+  in, so collision, navigation and code read the full map unchanged. Before it fills a window the
+  renderer loads the chunks under it at once and those within 64 px around it (`MAP_PREFETCH_CELLS`),
+  at most 2 of those a frame; a read of a chunk not loaded (collision or code far from the camera,
+  a NavigationRegion2D's bake of the whole map) loads it at once, a stall the resource monitor
+  counts ("Map chunk stalls", beside "Map chunks"). The file stays open after its first read (one
+  of the `ROM_FILES` handles). The editor converts maps in memory and never streams; its asset
+  inspector says which layers the DS reads from the card. Tests: the converter's chunk layout and
+  import setting, cells read through the cache equal to the compiled map, the oldest chunk dropped,
+  and a streamed map scrolled and jumped giving the same window as the compiled one with no stall.
+  Showcase `roam` (128x128 tiles, 16 chunks, streamed by size) with replay `roam_all_ways.txt` in
+  melonDS: 11 chunks read, about 0.6 ms each (1.25 ms for the first, which opens the file), 0
+  stalls, 0 dropped frames. Two margin reads in one frame cost about 1.2 ms; still to measure on
+  a DSi, whose game is read from the SD card.
 - **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
@@ -3720,7 +3741,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/learning/compositor.html) |
-| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | F8a 2026-12-19: the hardware map as a ring ("Phase 13"); F8b, chunks from the card, next |
+| Video 2D | Large maps: scrolling past 512x512 by streaming the map | Built 2026-12-19 | F8a: the hardware map as a ring; F8b: layers past 64 cells read from the card in 2 KB chunks ("Phase 13") |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
 | Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/learning/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |

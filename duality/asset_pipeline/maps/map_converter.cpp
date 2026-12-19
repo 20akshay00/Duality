@@ -1,5 +1,7 @@
 #include "duality/asset_pipeline/maps/map_converter.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 
+#include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/tile_map_data.h"
 
 #include "third_party/nlohmann/json.hpp"
@@ -329,6 +331,34 @@ std::string mapName(const std::string &root, const std::string &path)
     return slashes(fs::path(path).lexically_relative(root).replace_extension().string());
 }
 
+bool readMapImportSettings(const std::string &mapPath, int &stream, std::vector<std::string> &errors)
+{
+    stream = -1;
+    const std::string importPath = mapPath.substr(0, mapPath.size() - 4) + ".import.json";
+    if (!std::filesystem::exists(utf8Path(importPath)))
+        return true;
+    json settings;
+    if (!readJson(importPath, settings, errors))
+        return false;
+    if (!settings.is_object())
+    {
+        errors.push_back(importPath + ": error: import settings are an object, as { \"stream\": true }");
+        return false;
+    }
+    for (auto it = settings.begin(); it != settings.end(); ++it)
+    {
+        if (it.key() == "stream" && it.value().is_boolean())
+            stream = it.value().get<bool>() ? 1 : 0;
+        else
+        {
+            errors.push_back(importPath + ": error: '" + it.key() +
+                             "' isn't a map import setting (\"stream\": true or false is)");
+            return false;
+        }
+    }
+    return true;
+}
+
 bool convertMapFile(const std::string &root, const std::string &path, ConvertedMap &out,
                     std::vector<MapTileSet> &tileSets, std::vector<std::string> &errors,
                     std::vector<std::string> &warnings, bool withImages)
@@ -344,6 +374,8 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
     }
     json map;
     if (!readJson(path, map, errors))
+        return false;
+    if (!readMapImportSettings(path, out.stream, errors))
         return false;
     if (map.value("infinite", false))
     {
@@ -672,7 +704,20 @@ std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std:
     return names;
 }
 
-std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps)
+std::vector<uint16_t> layerChunks(const MapLayer &layer)
+{
+    constexpr int N = map_chunks::SIZE;
+    const int cols = (layer.width + N - 1) / N, rows = (layer.height + N - 1) / N;
+    std::vector<uint16_t> out(size_t(cols) * rows * map_chunks::CELLS, 0);
+    for (int y = 0; y < layer.height; y++)
+        for (int x = 0; x < layer.width; x++)
+            out[size_t((y / N) * cols + x / N) * map_chunks::CELLS + (y % N) * N + x % N] =
+                layer.cells[size_t(y) * layer.width + x];
+    return out;
+}
+
+std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps,
+                      std::vector<uint8_t> *chunkFile)
 {
     std::vector<BakedArt> images;
     for (const MapTileSet &t : tileSets)
@@ -776,6 +821,22 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
         for (const MapLayer &l : m.layers)
         {
             o << "\n// " << l.name << ": " << l.width << "x" << l.height << " tiles\n";
+            if (chunkFile && isLayerStreamed(l.width, l.height, m.stream))
+            {
+                // Streamed: its chunks in the file (little-endian, as both the DS and the PC read them).
+                const size_t offset = chunkFile->size();
+                const std::vector<uint16_t> chunks = layerChunks(l);
+                for (uint16_t c : chunks)
+                {
+                    chunkFile->push_back(uint8_t(c & 0xFF));
+                    chunkFile->push_back(uint8_t(c >> 8));
+                }
+                o << "static uint8_t dlMapSlots" << n << "[" << chunks.size() / map_chunks::CELLS << "] = {};\n";
+                o << "static TileMapData dlMap" << n << "(\"" << l.name << "\", dlTileSet" << l.tileSet << ", "
+                  << l.width << ", " << l.height << ", " << offset << "u, dlMapSlots" << n << ");\n";
+                n++;
+                continue;
+            }
             o << "static const uint16_t dlMapCells" << n << "[] = {";
             for (size_t k = 0; k < l.cells.size(); k++)
                 o << (k % 16 == 0 ? "\n    " : " ") << l.cells[k] << ",";
@@ -787,7 +848,7 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
     return o.str();
 }
 
-GeneratedCpp makeMapsCpp(const std::string &root)
+GeneratedCpp makeMapsCpp(const std::string &root, const std::string &streamOut)
 {
     GeneratedCpp out;
     std::vector<MapTileSet> tileSets;
@@ -804,8 +865,35 @@ GeneratedCpp makeMapsCpp(const std::string &root)
         if (existing && t.name + "/image" == existing->name())
             out.errors.push_back(t.source + ": error: a texture named '" + t.name + "/image' exists already");
     }
-    if (out.ok())
-        out.cpp = "// Generated by dlscene from the maps folder. Do not edit; edit the maps in Tiled.\n\n" +
-                  mapsToCpp(tileSets, maps);
+    if (!out.ok())
+        return out;
+    std::vector<uint8_t> chunkFile;
+    out.cpp = "// Generated by dlscene from the maps folder. Do not edit; edit the maps in Tiled.\n\n" +
+              mapsToCpp(tileSets, maps, streamOut.empty() ? nullptr : &chunkFile);
+    if (!streamOut.empty())
+    {
+        const std::filesystem::path file = utf8Path(streamOut + "/" + map_chunks::FILE);
+        std::error_code ec;
+        if (chunkFile.empty())
+            std::filesystem::remove(file, ec);
+        else
+        {
+            // Rewritten only when it changes, so the ROM's files keep their time.
+            std::ifstream in(file, std::ios::binary);
+            const std::vector<uint8_t> old((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            in.close();
+            if (old != chunkFile)
+            {
+                std::filesystem::create_directories(file.parent_path(), ec);
+                std::ofstream f(file, std::ios::binary);
+                f.write(reinterpret_cast<const char *>(chunkFile.data()), std::streamsize(chunkFile.size()));
+                if (!f)
+                    out.errors.push_back(utf8Text(file) + ": error: can't write the streamed maps' chunks");
+                else
+                    out.report.push_back("  " + std::string(map_chunks::FILE) + ": " +
+                                         std::to_string(chunkFile.size() / 1024) + " KB of streamed map chunks");
+            }
+        }
+    }
     return out;
 }
