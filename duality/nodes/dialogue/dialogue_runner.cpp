@@ -1,4 +1,5 @@
 #include "duality/nodes/dialogue/dialogue_runner.h"
+#include "duality/nodes/dialogue/story_item_functions.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
@@ -40,6 +41,13 @@ LoadedStory &DialogueRunner::story_() const
     return *loaded_;
 }
 
+void DialogueRunner::useItemBag(AnyItemBag &bag)
+{
+    itemBag_ = &bag;
+    if (loaded_)
+        ::useItemBag(*loaded_, &bag);
+}
+
 void DialogueRunner::engineEnterTree()
 {
     // A missing story stops the game only when it is used (story_()): the editor's preview has
@@ -52,6 +60,10 @@ void DialogueRunner::engineEnterTree()
     }
     DL_ASSERT(!loaded_->held, "DialogueRunner '%s': another runner in the tree plays '%s' already", name(), story);
     loaded_->held = true;
+    if (itemBag_)
+        ::useItemBag(*loaded_, itemBag_);
+    else if (!loaded_->hasFunctions()) // bound, so a call without a bag names the fix
+        ::useItemBag(*loaded_, nullptr);
     nextPlaying_ = firstPlaying_;
     firstPlaying_ = this;
     // A story carried over from another scene: choices still on offer are offered again (to this

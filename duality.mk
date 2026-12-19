@@ -437,6 +437,9 @@ ROMFS_DIR := $(BUILDDIR)/nitrofs
 # compiled by inklecate (inkle's ink compiler) to JSON and by dlstory to build/nitrofs/dialogue/NAME.bin,
 # which inkcpp plays. Files in subfolders are parts that stories INCLUDE, not stories. Any .ink change
 # recompiles every story (a story's includes aren't tracked one by one). No spaces in the names.
+# inklecate reads build/dialogue/source/, dlscene's copy of the folder with the engine's item
+# functions declared in each story and ink's item names checked against ITEMSFILE
+# (asset_pipeline/stories/story_sources.h).
 DIALOGUEDIR ?= dialogue
 INKLECATE   ?= $(DUALITY)/toolchain/inklecate/inklecate$(if $(filter Windows_NT,$(OS)),.exe,)
 DLSTORY     := $(DUALITY)/build/tools/dlstory$(if $(filter Windows_NT,$(OS)),.exe,)
@@ -447,12 +450,19 @@ STORY_BINS  := $(patsubst $(DIALOGUEDIR)/%.ink,$(ROMFS_DIR)/dialogue/%.bin,$(STO
 STALE_STORY_BINS := $(filter-out $(STORY_BINS),$(wildcard $(ROMFS_DIR)/dialogue/*.bin))
 $(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
 
-$(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
+STORY_SOURCES := $(BUILDDIR)/dialogue/source.stamp
+# dlscene order-only: it relinks whenever the game's code changes, which leaves the stories as they were.
+$(STORY_SOURCES): $(INK_FILES) $(wildcard $(ITEMSFILE)) | $(DLSCENE)
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --stories-out $(BUILDDIR)/dialogue/source --dialogue $(DIALOGUEDIR) --items "$(ITEMSFILE)"
+	@touch $@
+
+$(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(STORY_SOURCES) $(DLSTORY)
 	@echo "  INK     $<"
 	@test -f "$(INKLECATE)" || { echo "$<: error: inklecate, ink's compiler, not found at $(INKLECATE)." \
 	    "Put it there (github.com/inkle/ink/releases) or pass INKLECATE=its path." >&2; exit 1; }
 	@mkdir -p $(@D) $(BUILDDIR)/dialogue
-	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
+	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $(BUILDDIR)/dialogue/source/$*.ink
 	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
 
 # Strings (docs/game-features-plan.md, F9): STRINGSFILE (default strings.csv), a key column and one

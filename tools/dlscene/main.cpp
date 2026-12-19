@@ -16,6 +16,9 @@
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
 //   dlscene --strings-out build/nitrofs/strings --strings strings.csv
+//   dlscene --stories-out build/dialogue/source --dialogue dialogue [--items items.json]
+//   (the story sources inklecate compiles: the folder copied with the item functions declared, and
+//   ink's literal item names checked; duality/asset_pipeline/stories/story_sources.h)
 //   (the ROM's string tables, duality/asset_pipeline/strings/string_table_builder.h; the scene run
 //   takes --strings too, to check Label text shaped like a key)
 //   (scene runs take --material-root, --model-root, --effect-root and --keyframe-root too: scenes name materials,
@@ -92,6 +95,7 @@
 #include "duality/asset_pipeline/scenes/scene_folder.h"
 #include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/asset_pipeline/sound/sound_folder.h"
+#include "duality/asset_pipeline/stories/story_sources.h"
 #include "duality/nodes/object/registry.h"
 
 #include <cstdio>
@@ -179,7 +183,7 @@ int main(int argc, char **argv)
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
     std::string inputOut, inputFile, itemsOut, itemsFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
-    std::string stringsOut;
+    std::string stringsOut, storiesOut, dialogueDir;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -225,6 +229,8 @@ int main(int argc, char **argv)
                              : arg == "--texture-cache" ? &textureCache
                              : arg == "--strings-out"   ? &stringsOut
                              : arg == "--strings"       ? &scenes.stringsFile
+                             : arg == "--stories-out"   ? &storiesOut
+                             : arg == "--dialogue"      ? &dialogueDir
                                                         : nullptr;
         if (arg == "--format")
             format = true;
@@ -243,6 +249,13 @@ int main(int argc, char **argv)
         return finish(makeInputCpp(inputFile), inputOut, "input map");
     if (!itemsOut.empty())
         return finish(makeItemsCpp(itemsFile), itemsOut, "item table");
+    if (!storiesOut.empty())
+    {
+        const std::vector<StorySourceProblem> problems = prepareStorySources(dialogueDir, storiesOut, itemsFile);
+        for (const StorySourceProblem &p : problems)
+            std::fprintf(stderr, "%s\n", p.text().c_str());
+        return problems.empty() ? 0 : 1;
+    }
     if (!stringsOut.empty())
     {
         std::vector<std::string> errors, warnings;

@@ -15,4 +15,5 @@
 420-421   A       # the choices again
 440-441   Down
 450-451   Down
+460-461   Down    # past "A potion, please."
 470-471   A       # "Goodbye.": the Narrator, without a portrait

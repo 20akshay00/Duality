@@ -1,6 +1,7 @@
 // The talk scene's story (scenes/talk.scene.json, talk_box.scene.json, source/talk.h). Lines
 // tagged `#speaker: Box` show in the bubble over the walking box; the others, and the choices, in
-// the dialogue box below. A variable counts across the loop; Goodbye ends it.
+// the dialogue box below. A variable counts across the loop; the potion goes into the satchel
+// scene's bag (give_item, F10b: source/talk.h names the bag); Goodbye ends it.
 VAR asked = 0
 
 -> start
@@ -18,6 +19,10 @@ What would you like to know? #speaker: Guide
     -> menu
 + [How often I asked.]
     You asked about the bubble {asked} {asked == 1: time|times}. #speaker: Guide
+    -> menu
++ [A potion, please.]
+    ~ temp given = give_item("potion", 1)
+    {given > 0: Here you are: your satchel holds {item_count("potion")} now.|Your satchel can't hold another potion.} #speaker: Guide
     -> menu
 + [Goodbye.]
     Goodbye! A starts the story again. #speaker: Narrator

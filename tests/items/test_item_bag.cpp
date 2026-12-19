@@ -126,3 +126,26 @@ TEST(item_bag_drops_what_no_longer_fits_or_exists)
     CHECK(small.items.kinds() == 2 && small.items.count("potion") == 1 && small.items.count("old_key") == 1);
     useTable();
 }
+
+// A bag of any size through AnyItemBag (a story's item functions take one), and a copy that keeps
+// its own stacks.
+TEST(item_bag_works_through_any_item_bag_and_copies)
+{
+    useTable();
+    Small small;
+    AnyItemBag &any = small.items;
+    CHECK(any.capacity() == 2);
+    const uint32_t before = small.items.changes();
+    CHECK(any.add("potion", 5) == 5);
+    CHECK(any.add("old_key", 3) == 1); // its max
+    CHECK(any.add("pebble") == 0);     // no room for a third kind
+    CHECK(any.remove("potion", 2) == 2);
+    CHECK(small.items.count("potion") == 3);
+    CHECK(small.items.changes() == before + 3);
+
+    ItemBag<2> copy = small.items;
+    copy.add("potion", 1);
+    CHECK(copy.count("potion") == 4 && small.items.count("potion") == 3);
+    small.items = copy;
+    CHECK(small.items.count("potion") == 4 && small.items.count("old_key") == 1);
+}

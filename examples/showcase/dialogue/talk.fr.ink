@@ -18,6 +18,10 @@ Que voulez-vous savoir ? #speaker: Boîte
 + [Combien de fois j'ai demandé.]
     Vous avez demandé la bulle {asked} fois. #speaker: Boîte
     -> menu
++ [Une potion, s'il vous plaît.]
+    ~ temp given = give_item("potion", 1)
+    {given > 0: Voilà : votre sacoche en contient {item_count("potion")}.|Votre sacoche ne peut pas en contenir plus.} #speaker: Boîte
+    -> menu
 + [Au revoir.]
     Au revoir ! Y recommence l'histoire. #speaker: Narrateur
     -> END

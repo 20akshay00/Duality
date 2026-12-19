@@ -148,6 +148,7 @@ void StoryPanel::compiled(const StoryCompileResult &result)
         knotKnown = knotKnown || k == knot_;
     if (!knotKnown)
         knot_.clear(); // renamed or removed
+    items_.load(folder_ + "/items.json"); // its problems are the build's (Project Settings > Items)
     play_.load(story_, std::vector<uint8_t>(bin.begin(), bin.end()), knot_);
     edits_.clear();
     shownEntries_ = 0;
@@ -244,7 +245,7 @@ void StoryPanel::drawToolbar(Request &request)
     if (ImGui::Button("Step back"))
         play_.stepBack();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("Puts the story back to before the last choice, variables included");
+        ImGui::SetTooltip("Puts the story back to before the last choice, variables and bag included");
     ImGui::EndDisabled();
 
     ImGui::SameLine(0, editor_metrics::betweenGroups());
@@ -280,7 +281,7 @@ void StoryPanel::drawPlay()
         return;
     }
     // The transcript and the choices scroll; variables and limits sit below, at their own height.
-    const float rows = float(outline_.variables.size()) + 2.5f;
+    const float rows = float(outline_.variables.size()) + 3.5f;
     const float below = std::min(ImGui::GetFrameHeightWithSpacing() * rows, ImGui::GetContentRegionAvail().y * 0.5f);
     ImGui::BeginChild("transcript", {0, -below});
     for (const StoryPlaythrough::Entry &e : play_.transcript())
@@ -329,6 +330,7 @@ void StoryPanel::drawPlay()
 
     ImGui::BeginChild("state");
     drawVariables();
+    drawBag();
     drawLimits();
     ImGui::EndChild();
 }
@@ -381,6 +383,46 @@ void StoryPanel::drawVariables()
         }
         ImGui::TableSetColumnIndex(2);
         ImGui::TextColored(colour(monitor_style::FAINT), "%s", kindName(v.kind));
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
+void StoryPanel::drawBag()
+{
+    // The scratch bag the story's item functions use (give_item, has_item): kept by Restart, so a
+    // writer can hold an item and play from the top.
+    if (items::kindCount() == 0)
+        return;
+    int kinds = 0;
+    for (int i = 0; i < items::kindCount(); i++)
+        kinds += play_.itemCount(items::kindAt(i)) > 0;
+    char header[96];
+    std::snprintf(header, sizeof header, "Bag  \xC2\xB7  %d kind%s of item###bag", kinds, kinds == 1 ? "" : "s");
+    if (!ImGui::CollapsingHeader(header))
+        return;
+    if (ImGui::Button("Empty"))
+        play_.emptyBag();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Takes every item out. Restart keeps the bag; Step back undoes the story's gives and takes.");
+    if (!ImGui::BeginTable("bag", 2, ImGuiTableFlags_SizingStretchProp))
+        return;
+    ImGui::TableSetupColumn("item", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("count", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    for (int i = 0; i < items::kindCount(); i++)
+    {
+        const ItemDef &item = items::kindAt(i);
+        ImGui::PushID(item.id);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        const int count = play_.itemCount(item);
+        ImGui::TextColored(colour(count > 0 ? monitor_style::INK : monitor_style::MUTED), "%s", item.id);
+        ImGui::TableSetColumnIndex(1);
+        int edited = count;
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::InputInt("##count", &edited) && edited != count)
+            play_.setItemCount(item, edited < 0 ? 0 : edited);
         ImGui::PopID();
     }
     ImGui::EndTable();

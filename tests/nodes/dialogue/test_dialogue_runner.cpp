@@ -3,6 +3,8 @@
 // a scene change, saves into a game's buffer, and the crash screen naming a full ink limit.
 
 #include "duality/asset_pipeline/strings/string_table_builder.h"
+#include "duality/core/hash.h"
+#include "duality/items/item_bag.h"
 #include "duality/nodes/dialogue/dialogue_runner.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/story/loaded_story.h"
@@ -306,4 +308,71 @@ TEST(dialogue_runner_plays_the_current_languages_story)
     story::unload("greeting");
     host_platform::counters().romFiles.erase("strings/languages.bin");
     translation::reset();
+}
+
+namespace {
+
+const ItemDef SATCHEL_ITEMS[] = {
+    {"potion", core::hashName("potion"), "Potion", "", 0, 99, nullptr, 0, nullptr, 0},
+    {"old_key", core::hashName("old_key"), "Old key", "", 0, 1, nullptr, 0, nullptr, 0},
+};
+
+} // namespace
+
+// ink's item functions (F10b) on the bag the game names: a give happens once, even though ink runs
+// a line past its end looking for glue; their arguments arrive in order; a restore binds them again.
+TEST(dialogue_runner_item_functions_use_the_bag)
+{
+    items::setTable(SATCHEL_ITEMS, 2);
+    provideStory("satchel");
+    {
+        ItemBag<4> bag;
+        bag.add("potion", 1);
+        Scene s("satchel");
+        s.runner.useItemBag(bag);
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:Before: 1.");
+        s.runner.advance();
+        CHECK(s.transcript.events.back() == "line:Given 3, holding 4.");
+        CHECK(bag.count("potion") == 4);
+        s.runner.advance();
+        CHECK(s.transcript.events.back() == "line:The door is locked.");
+
+        uint8_t save[2048];
+        const int used = s.runner.save(save, int(sizeof save));
+        s.runner.advance(); // the choice
+        s.runner.choose(0);
+        CHECK(s.transcript.events.back() == "line:Took 4, holding 0.");
+        CHECK(bag.count("potion") == 0);
+
+        bag.add("potion", 2);
+        bag.add("old_key");
+        CHECK(s.runner.restore(save, used)); // a new ink runner: the functions are bound again
+        s.runner.advance();
+        s.runner.choose(0);
+        CHECK(s.transcript.events.back() == "line:Took 2, holding 0.");
+    }
+    story::unload("satchel");
+    items::setTable(nullptr, 0);
+}
+
+TEST(dialogue_story_item_functions_need_a_bag_and_known_items)
+{
+    items::setTable(SATCHEL_ITEMS, 1); // no old_key
+    provideStory("satchel");
+    {
+        Scene s("satchel");
+        CHECK_PANICS(s.runner.start("")); // no bag: the message names useItemBag
+    }
+    story::unload("satchel");
+    {
+        ItemBag<4> bag;
+        Scene s("satchel");
+        s.runner.useItemBag(bag);
+        s.runner.start("");
+        s.runner.advance();
+        CHECK_PANICS(s.runner.advance()); // has_item("old_key"): not in items.json
+    }
+    story::unload("satchel");
+    items::setTable(nullptr, 0);
 }

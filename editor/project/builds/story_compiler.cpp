@@ -1,6 +1,7 @@
 #include "editor/project/builds/story_compiler.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
+#include "duality/asset_pipeline/stories/story_sources.h"
 #include "editor/project/builds/run_process.h"
 
 #include <system_error>
@@ -36,12 +37,16 @@ StoryCompileResult compile(const std::string &engine, const std::string &game, c
                                           : "Build the editor again (tools\\editor.cmd build) to make it.");
             return r;
         }
-    const std::string ink = "dialogue/" + story + ".ink"; // as the build names it, so problems read the same
     const std::string out = "build/editor/dialogue/";
     fs::create_directories(utf8Path(game + "/" + out), ec);
-    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", ink}, "", game);
-    r.output = run.output;
-    if (run.started && run.exitCode == 0)
+    // As the build does: the folder copied with the item functions declared, item names checked.
+    for (const StorySourceProblem &p :
+         prepareStorySources(game + "/dialogue", game + "/" + out + "source", game + "/items.json"))
+        r.output += p.text() + "\n";
+    const bool sourcesOk = r.output.empty();
+    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", out + "source/" + story + ".ink"}, "", game);
+    r.output += run.output;
+    if (sourcesOk && run.started && run.exitCode == 0)
     {
         run = runProcess({dlstory, out + story + ".ink.json", out + story + ".bin"}, "", game);
         r.output += run.output;
@@ -85,6 +90,9 @@ bool StoryCompiler::scan()
         for (fs::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
             if (it->is_regular_file(ec) && it->path().extension() == ".ink")
                 now[it->path().generic_string()] = it->last_write_time(ec);
+    const fs::path items = utf8Path(game_ + "/items.json"); // item names in ink are checked against it
+    if (!game_.empty() && fs::is_regular_file(items, ec))
+        now[items.generic_string()] = fs::last_write_time(items, ec);
     const bool changed = now != stamps_;
     stamps_ = std::move(now);
     return changed;

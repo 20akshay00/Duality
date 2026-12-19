@@ -179,7 +179,8 @@ enough to drop a frame in a busy 3D scene.
   `getString` / `setString` by name.
 - The resource monitor shows each `DL_INK_*` limit's use (inkcpp's `statistics()`). The crash
   screen names the limit that filled up.
-- Not in D3: ink `EXTERNAL` functions bound to game code, and variable observers.
+- Not in D3: ink `EXTERNAL` functions bound to game code, and variable observers. (F10b added the
+  item functions: architecture.md, "Items".)
 - Steps: (1) the two inkcpp changes with tests (a budgeted fetch gives the same lines as a whole
   one, and a save fits or names its size); (2) story storage and the node, registered and with
   `///` docs; (3) tests on the PC host; (4) inspector story picker; (5) showcase: drive the `talk`

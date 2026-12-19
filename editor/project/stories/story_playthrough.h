@@ -6,11 +6,16 @@
 // choice and restored, so it is exact even where the story uses randomness. Variables changed
 // in the panel after that choice go back too.
 //
+// The story's item functions (give_item, has_item, ...) use a scratch bag (docs/game-features-plan.md,
+// F10b) over the engine's item table (RegisteredItemTable). Restart keeps it, so a writer can give
+// the player a key and play from the top; step back puts it as it was before the choice.
+//
 // An engine stop (a full DL_INK_* limit, a failed check) ends the play-through with its message
 // in error(); the editor carries on. Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
 
 #pragma once
 
+#include "duality/items/item_bag.h"
 #include "duality/story/loaded_story.h"
 #include "editor/project/stories/story_outline.h"
 
@@ -68,16 +73,24 @@ public:
     };
     std::vector<LimitRow> limits() const;
 
+    // The scratch bag: how many of an item it holds, and setting that (the panel's Items table).
+    int itemCount(const ItemDef &item) const { return bag_.count(item.hash); }
+    void setItemCount(const ItemDef &item, int count);
+    void emptyBag() { bag_.clear(); }
+
 private:
     // Fetches and records lines until choices, the end, an error or the line limit.
     void run();
     void stop(const std::string &why);
     void samplePeaks();
 
+    // items.json has tens of kinds; a bag of 1024 (8 KB) holds every one.
+    static constexpr int SCRATCH_KINDS = 1024;
     struct Step
     {
         std::vector<uint8_t> save; // LoadedStory::save before the choice
         size_t transcriptSize;
+        ItemBag<SCRATCH_KINDS> bag; // before the choice
     };
 
     std::string name_;
@@ -86,6 +99,7 @@ private:
     std::vector<Entry> transcript_;
     std::vector<std::string> choices_;
     std::vector<Step> steps_;
+    ItemBag<SCRATCH_KINDS> bag_;
     bool ended_ = false;
     std::string error_;
     std::vector<int> peaks_; // per limit, in limitUses' order

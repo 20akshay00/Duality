@@ -13,6 +13,9 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
   and its converter, items.json and its converter (`item_table_converter.h`), `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
   `text_file.h` (shared by the folder runs below), `utf8_path.h` (a UTF-8 string as a filesystem path:
   open every file through it, or non-ASCII names break on Windows).
+- `stories/`: a game's dialogue/ folder made ready for inklecate (`story_sources.h`): copied with the
+  engine's item functions declared, ink's item names checked against items.json. dlscene and the
+  editor's Story panel both run it.
 - `source_code/`: reads a game's C++ headers: `script_scanner.h` (what a class registers, for dlscript
   and the editor), `doc_extractor.h` (`///` comments -> docs.json).
 - `art/`: Aseprite and PNG -> 2D textures (`art_converter.h`) and 3D ones (`texture_3d_converter.h`).

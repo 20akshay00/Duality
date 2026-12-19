@@ -17,6 +17,7 @@
 
 #include "editor/project/builds/story_compiler.h"
 #include "editor/project/stories/story_outline.h"
+#include "editor/project/stories/registered_item_table.h"
 #include "editor/project/stories/story_playthrough.h"
 #include "third_party/imgui_color_text_edit/TextEditor.h"
 
@@ -64,6 +65,7 @@ private:
     void drawToolbar(Request &request);
     void drawPlay();
     void drawVariables();
+    void drawBag();
     void drawLimits();
 
     std::string folder_, story_;
@@ -73,6 +75,7 @@ private:
     bool changedOutside_ = false; // the file changed on disk while the text had unsaved changes
     bool textFocused_ = false;
     StoryOutline outline_;
+    RegisteredItemTable items_; // the game's items.json, read again at each compile
     StoryPlaythrough play_;
     std::string knot_; // where Restart starts ("" the beginning)
     enum class Compile
