@@ -12,6 +12,7 @@
 #include "duality/nodes/object/signal.h"
 #include <cstdint>
 
+class AnyItemBag;
 class LoadedStory;
 
 /// Plays an ink story: emits each line, the choices, and the tags, and waits for the game.
@@ -110,6 +111,12 @@ public:
     /// `advance()` shows the line after the one that was showing, or `choicesOffered` is emitted
     /// again for the choices that were offered. Takes a moment and some memory: call it while a scene loads.
     bool restore(const uint8_t *data, int size);
+    /// The bag the story's item functions use: in ink, `has_item("old_key")`, `item_count("coin")`,
+    /// `give_item("potion", 2)` and `take_item("coin", 5)` (the last two return how many moved).
+    /// Usually the bag in the game's save data: `runner->useItemBag(progress.items)`. The story
+    /// keeps it across scenes until it is unloaded; the bag must live as long. Call it before the
+    /// runner enters the tree if the story starts on its own (`autostart`) and uses an item at once.
+    void useItemBag(AnyItemBag &bag);
     /// Frees a story that no runner in the tree uses, and forgets its state. The next runner that
     /// names it starts it afresh.
     static void unloadStory(const char *story);
@@ -140,6 +147,7 @@ private:
     LoadedStory &story_() const;
 
     LoadedStory *loaded_ = nullptr;
+    AnyItemBag *itemBag_ = nullptr; // handed to the story when it is loaded (useItemBag before entering)
     DialogueRunner *nextPlaying_ = nullptr; // the list of runners with a story, both trees'
     static DialogueRunner *firstPlaying_;
     bool announced_ = false; // choicesOffered or ended emitted for the current phase

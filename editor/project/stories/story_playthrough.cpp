@@ -1,4 +1,5 @@
 #include "editor/project/stories/story_playthrough.h"
+#include "duality/nodes/dialogue/story_item_functions.h"
 
 #include "duality/asset_pipeline/fonts/latin1_text.h" // stories hold Latin-1; ImGui draws UTF-8
 #include "duality/asset_pipeline/fonts/markup_baker.h"
@@ -43,6 +44,7 @@ void StoryPlaythrough::restart(const std::string &knot)
         uint8_t *bytes = new uint8_t[compiled_.size()];
         std::copy(compiled_.begin(), compiled_.end(), bytes);
         story_.openBytes(name_.c_str(), bytes, int(compiled_.size()));
+        useItemBag(story_, &bag_);
         if (!story_.start(knot.c_str()))
             return stop("the story has no knot '" + knot + "'");
     }
@@ -67,6 +69,7 @@ void StoryPlaythrough::choose(int index)
         step.save.resize(SAVE_ROOM);
         step.save.resize(size_t(story_.save(step.save.data(), SAVE_ROOM)));
         step.transcriptSize = transcript_.size();
+        step.bag = bag_;
         transcript_.push_back({true, choices_[size_t(index)], {}});
         story_.choose(index);
         steps_.push_back(std::move(step));
@@ -90,6 +93,7 @@ void StoryPlaythrough::stepBack()
     Step step = std::move(steps_.back());
     steps_.pop_back();
     transcript_.resize(step.transcriptSize);
+    bag_ = step.bag;
     error_.clear();
     ended_ = false;
     try
@@ -233,4 +237,13 @@ std::vector<StoryPlaythrough::LimitRow> StoryPlaythrough::limits() const
         rows.push_back({uses[i].setting, uses[i].used, peak, uses[i].capacity});
     }
     return rows;
+}
+
+void StoryPlaythrough::setItemCount(const ItemDef &item, int count)
+{
+    const int now = bag_.count(item.hash);
+    if (count > now)
+        bag_.add(item.hash, count - now);
+    else if (count < now)
+        bag_.remove(item.hash, now - count);
 }

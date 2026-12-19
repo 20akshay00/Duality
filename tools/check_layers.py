@@ -56,7 +56,7 @@ ORDERS = {
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     # strings bakes its text with fonts' markup_baker and latin1_text; scenes checks Label keys against it.
-    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
+    "duality/asset_pipeline": ["project", "stories", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
                                "strings", "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary. animation_file
     # stands alone (no scene in it).

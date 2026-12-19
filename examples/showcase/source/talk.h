@@ -2,7 +2,8 @@
 // (docs/dialogue-plan.md, D4). A DialogueRunner plays dialogue/talk.ink; the views copied from
 // duality's templates show it: a SpeechBubble over a box walking in 3D takes the box's lines, and
 // the DialogueBox on the bottom screen takes the others and the choices. This script only walks the
-// speaker, loads the box's scene and starts the story again after it ends. A: next, Up/Down + A or
+// speaker, loads the box's scene and starts the story again after it ends. The story's potion goes
+// into the satchel scene's bag (source/satchel.h; ink's give_item, F10b). A: next, Up/Down + A or
 // a tap: choose, Start: hub.
 // L switches the language (with the menu below, both handle it): the story starts again in the new one
 // (dialogue/talk.fr.ink in French).
@@ -11,6 +12,7 @@
 
 #include "language.h"
 #include "look.h"
+#include "satchel.h"
 
 #include "duality/app.h"
 #include "duality/core/input/input.h"
@@ -38,6 +40,7 @@ public:
         walk.tweenProperty(*speaker, "position", Vector3{2, 0, -2}, 120).setTrans(Trans::Sine).setEase(Ease::InOut);
         walk.tweenProperty(*speaker, "position", Vector3{-2, 0, -4}, 120).setTrans(Trans::Sine).setEase(Ease::InOut);
         story->ended.connect<&Talk::storyEnded>(this);
+        story->useItemBag(satchelSave.items); // give_item("potion", 1) in talk.ink
         story->start("start");
     }
 

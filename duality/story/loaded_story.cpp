@@ -98,6 +98,8 @@ void LoadedStory::openBytes(const char *name, uint8_t *bytes, int size)
     handles->runner = story_->new_runner(handles->globals);
     handles_ = handles; // only now isOpen(): the crash screen reads open stories' limits
     std::strcpy(name_, name);
+    runnerBound_ = false;
+    bindFunctions();
     ink::ink_fail_full_limits = writeFullLimits;
     phase_ = Phase::Waiting;
     line_ = "";
@@ -114,6 +116,24 @@ void LoadedStory::close()
     name_[0] = 0;
     language_[0] = 0;
     held = false;
+    bind_ = nullptr;
+    context_ = nullptr;
+}
+
+void LoadedStory::useFunctions(BindFunctions bind, void *context)
+{
+    DL_ASSERT(!bind_ || bind_ == bind, "story '%s': its functions are bound already", name_);
+    bind_ = bind;
+    context_ = context;
+    bindFunctions();
+}
+
+void LoadedStory::bindFunctions()
+{
+    if (!bind_ || !handles_ || runnerBound_)
+        return;
+    bind_(*handles_->runner, *this);
+    runnerBound_ = true;
 }
 
 bool LoadedStory::start(const char *knot)
@@ -287,6 +307,8 @@ bool LoadedStory::restore(const uint8_t *data, int size)
         return false;
     handles_->runner = runner; // the old runner and globals go once nothing holds them
     handles_->globals = globals;
+    runnerBound_ = false; // a new runner has no functions bound
+    bindFunctions();
     line_ = "";
     afterLine();
     return true;

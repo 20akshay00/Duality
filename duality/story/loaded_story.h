@@ -98,11 +98,22 @@ public:
     void close();
     bool isOpen() const { return handles_ != nullptr; }
 
+    // The functions the story calls in the game (ink EXTERNAL): `bind` binds them to an inkcpp
+    // runner, and is called for each new one the story makes (now, if none is bound yet; at each
+    // restore). The functions read `context` (functionsContext()) when called, so changing it
+    // needs no new binding. One `bind` per story; close() forgets both. The item functions are
+    // the engine's one set (nodes/dialogue/story_item_functions.h, docs/game-features-plan.md F10b).
+    using BindFunctions = void (*)(ink::runtime::runner_interface &runner, LoadedStory &story);
+    void useFunctions(BindFunctions bind, void *context);
+    bool hasFunctions() const { return bind_ != nullptr; }
+    void *functionsContext() const { return context_; }
+
     // A DialogueRunner holds the story while it is in the tree; only one at a time may.
     bool held = false;
 
 private:
     void afterLine(); // sets the phase once nothing more is fetched (Choices, Ended or Waiting)
+    void bindFunctions(); // useFunctions' bind on the current runner, once
 
     char name_[32] = {};
     char language_[8] = {};
@@ -114,6 +125,9 @@ private:
     // header doesn't pull inkcpp in.
     struct Handles;
     Handles *handles_ = nullptr;
+    BindFunctions bind_ = nullptr;
+    void *context_ = nullptr;
+    bool runnerBound_ = false; // bind_ has run on the current runner (inkcpp can't unbind)
 };
 
 namespace story {

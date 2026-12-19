@@ -3528,7 +3528,8 @@ the platformer's walker kicks up dust, and each coin bursts into sparks and free
   - **Limits named.** The crash screen for a failed inkcpp check lists the `DL_INK_*` limits at
     capacity (a hook inkcpp's fail handler calls, so games without stories don't link the story
     code). The PC host's resource monitor shows each limit's use under "Stories".
-  - Not built: ink `EXTERNAL` functions bound to game code, and variable observers.
+  - `EXTERNAL` functions: the engine binds one set, the item functions (F10b, "Items" below), through
+    `LoadedStory::useFunctions`. Games can't bind their own yet; no variable observers.
   - In ink text a markup colour is written by name (`[color=gold]`): `#` starts a tag in ink, so
     `[color=#ffe070]` is cut in two and dlstory stops the build.
   - The converter (dlscene) and the editor now link inkcpp too: they register every node type,
@@ -3691,8 +3692,42 @@ save.h), stored as an Array32 record, so a bag may change size between versions 
   differs from what it last drew.
 - An id that isn't in items.json is a panic (a typo in code), not a silent 0.
 
-Costs: a bag is 8 bytes a stack plus 8; lookups are linear over the table and the bag (tens of items,
+Costs: a bag is 8 bytes a stack plus 16; lookups are linear over the table and the bag (tens of items,
 called on events, not every frame). Example: the showcase's `satchel` scene.
+
+`AnyItemBag` (`items/any_item_bag.h`) is a bag of any capacity: `ItemBag<N>` derives from it and only
+holds the array, so code that can't be a template on N takes an `AnyItemBag &`. A copy of a bag copies
+its stacks into its own array.
+
+**Ink's item functions (F10b, 2026-12-19).** A story calls `has_item("old_key")`, `item_count("coin")`,
+`give_item("potion", 2)` and `take_item("coin", 5)` (the last two return how many moved) on the bag the
+game names: `runner->useItemBag(progress.items)`. Decided with the owner:
+- **The bag is per story, named through its runner.** The engine-held story keeps it across scenes and
+  restores until it is unloaded. A call with no bag stops on the crash screen naming `useItemBag`; so
+  does an item items.json lacks, naming the story.
+- **The build declares the functions.** dlscene's stories run (`asset_pipeline/stories/`) copies the whole
+  `dialogue/` folder to `build/dialogue/source/` and adds to each story's copy the `EXTERNAL` lines its
+  text and its INCLUDEs lack, at the end: every line keeps its number in inklecate's messages. The whole
+  folder, because inklecate looks for every INCLUDE, a part's too, beside the story it compiles. A story
+  played in Inky needs the lines written in, or fallback functions.
+- **Item names are strings, checked at build time where written as literals.** The same run checks each
+  call with a literal name (comments skipped) against items.json and reports a miss in inklecate's form
+  (`ERROR: 'parts/shop.ink' line 4: ...`), so the editor's Problems panel lists it at its line. A name
+  built at run time is checked when the call runs.
+- **The Story panel's play-through has a scratch bag** (Bag, under the variables): counts can be edited,
+  Empty clears it, Restart keeps it (to play from the top holding a key), Step back puts it as it was
+  before the choice. The editor registers items.json as the engine's table (`RegisteredItemTable`) at
+  each compile, and recompiles when items.json changes.
+- How they are bound: story/ and items/ are sibling layers, so the functions live in
+  `nodes/dialogue/story_item_functions.h`. `LoadedStory::useFunctions(bind, context)` calls `bind` on each
+  new inkcpp runner (open, restore); the functions read the context (the bag) when called, since
+  inkcpp can't unbind. They take inkcpp's (length, values) form, whose argument order is fixed (its other
+  form pops them inside a call's argument list), and aren't safe to run ahead: ink runs a line past its
+  end looking for glue, and a give must happen once.
+Tests: tests/nodes/dialogue/test_dialogue_runner.cpp (`satchel.ink`), tests/asset_pipeline/test_story_sources.cpp,
+the scratch bag in tests/editor/project/test_story_playthrough.cpp, `AnyItemBag` in tests/items/test_item_bag.cpp.
+Seen in the showcase's `talk` ("A potion, please." fills the satchel scene's bag): its replay's worst
+second in melonDS is the same as before, the scene's opening (1 dropped, slowest 6.1 ms).
 
 ## Rules that keep a 3DS port possible
 

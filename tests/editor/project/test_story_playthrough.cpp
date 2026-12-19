@@ -1,9 +1,11 @@
 // The Story panel's play-through: lines and tags up to the choices, a choice, a step back that
 // puts the story and its variables back, starting at a knot, and errors that don't stop the editor.
 
+#include "editor/project/stories/registered_item_table.h"
 #include "editor/project/stories/story_playthrough.h"
 #include "tests/check.h"
 
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -76,4 +78,48 @@ TEST(story_playthrough_checks_values_it_sets)
     CHECK(!limits.empty());
     for (const StoryPlaythrough::LimitRow &l : limits)
         CHECK(l.peak >= l.now && l.capacity > 0);
+}
+
+namespace {
+
+// tests/data/dialogue/satchel.ink, which gives and takes potions (F10b).
+std::vector<uint8_t> satchel()
+{
+    std::ifstream file("build/tests/dialogue/satchel.bin", std::ios::binary);
+    CHECK(file.good());
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {});
+}
+
+} // namespace
+
+// The scratch bag: the story's gives land in it, Restart keeps it, Step back undoes a take, and
+// the table comes from the game's items.json.
+TEST(story_playthrough_scratch_bag)
+{
+    const std::filesystem::path itemsPath = std::filesystem::temp_directory_path() / "dl_playthrough_items.json";
+    std::ofstream(itemsPath, std::ios::binary) << "{ \"potion\": { \"max\": 99 }, \"old_key\": { \"max\": 1 } }\n";
+    RegisteredItemTable table;
+    CHECK(table.load(itemsPath.generic_string()).empty());
+    CHECK(items::kindCount() == 2);
+    const ItemDef &potion = *items::find("potion");
+    const ItemDef &key = *items::find("old_key");
+
+    StoryPlaythrough play;
+    play.load("satchel", satchel(), "");
+    CHECK(play.error().empty());
+    CHECK(play.itemCount(potion) == 3);
+    CHECK(play.transcript().back().text == "The door is locked.");
+
+    play.setItemCount(key, 1);
+    play.restart(""); // the bag stays: the potions given again, the key opens the door
+    CHECK(play.itemCount(potion) == 6);
+    CHECK(play.transcript().back().text == "The door opens.");
+
+    play.choose(0);
+    CHECK(play.transcript().back().text == "Took 5, holding 1.");
+    play.stepBack();
+    CHECK(play.itemCount(potion) == 6);
+    play.emptyBag();
+    CHECK(play.itemCount(potion) == 0 && play.itemCount(key) == 0);
+    std::filesystem::remove(itemsPath);
 }
