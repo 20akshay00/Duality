@@ -101,6 +101,7 @@ void ProjectSettingsWindow::open(const std::string &projectFolder)
     actionNames_.clear();
     limitDrafts_.clear();
     limitProblem_.clear();
+    items_.open(folder_);
     ImGui::SetWindowFocus("Project Settings");
 }
 
@@ -141,6 +142,11 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
             if (ImGui::BeginTabItem("Input map"))
             {
                 drawInputMap(log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Items"))
+            {
+                items_.draw(log);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Engine limits"))

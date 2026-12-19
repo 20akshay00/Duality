@@ -1,0 +1,13 @@
+# The satchel scene: two potions, the key twice (the second is refused: max 1), a pebble, a drink,
+# a save; then a second pebble and a load, which puts the bag back as it was saved.
+# PC: build\pc\showcase.exe --scene satchel --input replays/satchel_save_load.txt --frames 120 --print .:held
+# Expected: held 3 (a potion, the key, a pebble); 4 if the load failed.
+10 A
+20 A
+30 X
+40 X
+50 Y
+60 B
+70 L
+80 Y
+90 R

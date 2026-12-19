@@ -31,6 +31,7 @@ LAYERS = {
     "duality/save": 2,
     "duality/story": 2,  # ink stories the engine holds (the vendored inkcpp below it)
     "duality/translation": 2,  # the game's strings in the current language (stories pick theirs through it)
+    "duality/items": 2,  # the item table and ItemBag: plain data over core
     "duality/nodes": 3,
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch, input_replay
     "remote_run": 4,
