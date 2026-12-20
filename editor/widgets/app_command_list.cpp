@@ -29,13 +29,14 @@ void AppCommandList::handleShortcuts()
     }
 }
 
-void AppCommandList::menuItem(const std::string &id)
+void AppCommandList::menuItem(const std::string &id, const std::string &shortLabel)
 {
     const AppCommand *c = find(id);
     if (!c)
         return;
     const std::string keys = shortcutText(c->shortcut);
-    if (ImGui::MenuItem(c->label.c_str(), keys.empty() ? nullptr : keys.c_str(), false, c->isEnabled()))
+    const std::string &label = shortLabel.empty() ? c->label : shortLabel;
+    if (ImGui::MenuItem(label.c_str(), keys.empty() ? nullptr : keys.c_str(), false, c->isEnabled()))
         c->run();
 }
 

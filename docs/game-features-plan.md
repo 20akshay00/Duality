@@ -25,7 +25,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
 | F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
-| F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion; F10c (inventory view template) not started |
+| F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion. F10c built 2026-12-21 on branch f10c-inventory (architecture.md, "Items"): `templates/items/` InventoryView, the editor's Templates menu (dialogue views moved there), the `frameSize` import setting; showcase `satchel` (Select) + replay pass on PC and melonDS (worst second: 0 dropped, slowest 7.1 ms, propagate 2.5 ms; not yet traced to opening or the scene start) |
 | F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
 | F12 state machine | F12a (the machine) and F12b (a live Inspector during Play) not started; designed 2026-12-19, see F12 |
 | F13 sequencer | not started |
@@ -209,7 +209,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - F10b: ink functions `has_item`, `item_count`, `give_item`, `take_item` bound by DialogueRunner to a bag
   the game names; the Story panel's play-through gets a scratch bag; the build checks item names in ink.
   Depends: F10a, dialogue D3.
-- F10c: an inventory view template (Project > Add inventory view): a grid on F3's list with icon, count
+- F10c: an inventory view template (Templates > Items > Inventory): a grid on F3's list with icon, count
   and description, D-pad and stylus. Depends: F10a.
 - Done when: the showcase keeps a bag across a save and reload, an ink line gives an item, and the
   template shows it.

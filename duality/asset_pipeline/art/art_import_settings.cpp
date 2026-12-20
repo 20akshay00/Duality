@@ -134,9 +134,22 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
                 return error("\"ninePatch\" is [left, top, right, bottom], each 8, 16 or 32");
             out.ninePatch = std::array<int, 4>{v[0].get<int>(), v[1].get<int>(), v[2].get<int>(), v[3].get<int>()};
         }
+        else if (it.key() == "frameSize")
+        {
+            const auto &v = it.value();
+            bool ok = v.is_array() && v.size() == 2;
+            for (size_t i = 0; ok && i < 2; i++)
+            {
+                const int side = v[i].is_number_integer() ? v[i].get<int>() : 0;
+                ok = side == 8 || side == 16 || side == 32 || side == 64; // a hardware sprite's sides
+            }
+            if (!ok)
+                return error("\"frameSize\" is [width, height], each 8, 16, 32 or 64");
+            out.frameSize = std::array<int, 2>{v[0].get<int>(), v[1].get<int>()};
+        }
         else
             return error("unknown setting \"" + it.key() +
-                         "\" (known: progressFrames, fill, cycles, use, format3d, depthMap, ninePatch)");
+                         "\" (known: progressFrames, fill, cycles, use, format3d, depthMap, ninePatch, frameSize)");
     }
     if (out.depthMap)
     {
@@ -149,6 +162,9 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
     if (out.ninePatch && (out.use != ArtUse::TwoD || out.progressFrames > 0))
         return error("\"ninePatch\" is 2D only, and not a progress bar: it goes with neither \"use\" "
                      "(\"3d\" or \"both\") nor \"progressFrames\"");
+    if (out.frameSize && (out.use != ArtUse::TwoD || out.progressFrames > 0 || out.ninePatch))
+        return error("\"frameSize\" is a 2D sheet: it goes with none of \"use\" (\"3d\" or \"both\"), "
+                     "\"progressFrames\" and \"ninePatch\"");
     if (j.contains("fill") && out.progressFrames == 0)
         return error("\"fill\" goes with \"progressFrames\"");
     if (out.format3D && out.use == ArtUse::TwoD)
@@ -194,9 +210,46 @@ bool readImportSettings(const std::string &imagePath, ArtImportSettings &out, st
     return parseImportSettings(text.str(), path, out, errors);
 }
 
+namespace {
+
+// A sheet of frames cut into its cells, left to right, then top to bottom (frameSize).
+bool cutSheet(std::array<int, 2> cell, const std::string &path, ArtImage &image, std::vector<std::string> &errors)
+{
+    const int w = cell[0], h = cell[1];
+    if (image.frames.size() != 1 || image.width % w != 0 || image.height % h != 0)
+    {
+        errors.push_back(path + ": error: a sheet (frameSize " + std::to_string(w) + "x" + std::to_string(h) +
+                         ") is one image whose width and height are multiples of its cell's, not " +
+                         std::to_string(image.frames.size()) + " frame(s) of " + std::to_string(image.width) + "x" +
+                         std::to_string(image.height));
+        return false;
+    }
+    const std::vector<Rgba> sheet = image.frames[0];
+    const int sheetWidth = image.width;
+    image.frames.clear();
+    for (int top = 0; top < image.height; top += h)
+        for (int left = 0; left < sheetWidth; left += w)
+        {
+            std::vector<Rgba> frame(size_t(w * h));
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    frame[size_t(y * w + x)] = sheet[size_t((top + y) * sheetWidth + left + x)];
+            image.frames.push_back(std::move(frame));
+        }
+    image.width = w;
+    image.height = h;
+    image.durationsMs.assign(image.frames.size(), 100);
+    image.animations.clear(); // stills, not an animation
+    return true;
+}
+
+} // namespace
+
 bool applyImportSettings(const ArtImportSettings &settings, const std::string &path, ArtImage &image,
                          std::vector<std::string> &errors)
 {
+    if (settings.frameSize)
+        return cutSheet(*settings.frameSize, path, image, errors);
     if (settings.progressFrames == 0)
         return true;
     if (image.frames.size() != 1)

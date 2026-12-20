@@ -4,6 +4,7 @@
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "third_party/nlohmann/json.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <system_error>
 
@@ -26,7 +27,7 @@ bool staysInside(const std::string &path)
 
 } // namespace
 
-std::vector<ViewTemplate> readViewTemplates(const std::string &templateFolder, std::string &error)
+ViewTemplateFolder readViewTemplateFolder(const std::string &templateFolder, std::string &error)
 {
     error.clear();
     const std::string listPath = templateFolder + "/template.json";
@@ -36,10 +37,13 @@ std::vector<ViewTemplate> readViewTemplates(const std::string &templateFolder, s
         error = "no " + listPath;
         return {};
     }
-    std::vector<ViewTemplate> views;
+    ViewTemplateFolder result;
+    result.folder = templateFolder;
+    std::vector<ViewTemplate> &views = result.views;
     try
     {
         const json doc = json::parse(text, nullptr, true, true); // allow comments
+        result.menu = doc.at("menu").get<std::string>();
         for (const json &v : doc.at("views"))
         {
             ViewTemplate view;
@@ -68,7 +72,31 @@ std::vector<ViewTemplate> readViewTemplates(const std::string &templateFolder, s
         error = listPath + ": " + e.what();
         return {};
     }
-    return views;
+    return result;
+}
+
+std::vector<ViewTemplateFolder> readViewTemplateFolders(const std::string &templatesRoot,
+                                                        std::vector<std::string> &errors)
+{
+    std::vector<ViewTemplateFolder> folders;
+    std::error_code ec;
+    for (const fs::directory_entry &entry : fs::directory_iterator(utf8Path(templatesRoot), ec))
+    {
+        if (!entry.is_directory() || !fs::is_regular_file(entry.path() / "template.json"))
+            continue;
+        std::string error;
+        ViewTemplateFolder folder =
+            readViewTemplateFolder(templatesRoot + "/" + utf8Text(entry.path().filename()), error);
+        if (error.empty())
+            folders.push_back(std::move(folder));
+        else
+            errors.push_back(error);
+    }
+    if (ec)
+        errors.push_back(templatesRoot + ": " + ec.message());
+    std::sort(folders.begin(), folders.end(),
+              [](const ViewTemplateFolder &a, const ViewTemplateFolder &b) { return a.menu < b.menu; });
+    return folders;
 }
 
 ViewTemplateCopy copyViewTemplate(const ViewTemplate &view, const std::string &templateFolder,

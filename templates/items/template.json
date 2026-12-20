@@ -1,0 +1,14 @@
+{
+  // Item views a game copies in (the editor: Templates > Items). Each view lists its files, relative
+  // to this folder and to the game's; the editor never copies over a file that exists. make_art.py
+  // draws the art and is not copied.
+  "menu": "Items",
+  "views": [
+    { "name": "Inventory",
+      "description": "An item bag as a grid of slots on the bottom screen, with the focused item's name and description.",
+      "scene": "scenes/inventory_view.scene.json",
+      "files": ["source/inventory_view.h", "scenes/inventory_view.scene.json",
+                "art/items/inventory.png", "art/items/cursor.png",
+                "art/items/icons.png", "art/items/icons.import.json"] }
+  ]
+}

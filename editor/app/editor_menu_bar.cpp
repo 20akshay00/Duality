@@ -259,22 +259,30 @@ void EditorApp::drawMenus()
     {
         commands_.menuItem("project.settings");
         commands_.menuItem("project.export");
-        if (ImGui::BeginMenu("Add dialogue view", !dialogueViews_.empty()))
-        {
-            for (size_t i = 0; i < dialogueViews_.size(); i++)
-            {
-                commands_.menuItem("project.addDialogueView." + std::to_string(i));
-                if (ImGui::IsItemHovered() && !dialogueViews_[i].description.empty())
-                    ImGui::SetTooltip("%s", dialogueViews_[i].description.c_str());
-            }
-            ImGui::EndMenu();
-        }
         ImGui::Separator();
         // A DSi running dlrun or a debug build: its log lines in Output (docs/learning/remote-run.html).
         if (ImGui::MenuItem("Watch the DSi (Wi-Fi)", nullptr, dsiWatch_.watching()))
             dsiWatch_.toggle(log_);
         ImGui::Separator();
         commands_.menuItem("project.rescan");
+        ImGui::EndMenu();
+    }
+    // Views a game copies in and restyles: each templates/ folder is a submenu (view_templates.h).
+    if (ImGui::BeginMenu("Templates", !viewTemplates_.empty()))
+    {
+        for (size_t f = 0; f < viewTemplates_.size(); f++)
+        {
+            const ViewTemplateFolder &folder = viewTemplates_[f];
+            if (!ImGui::BeginMenu(folder.menu.c_str()))
+                continue;
+            for (size_t v = 0; v < folder.views.size(); v++)
+            {
+                commands_.menuItem("templates.add." + std::to_string(f) + "." + std::to_string(v), folder.views[v].name);
+                if (ImGui::IsItemHovered() && !folder.views[v].description.empty())
+                    ImGui::SetTooltip("%s", folder.views[v].description.c_str());
+            }
+            ImGui::EndMenu();
+        }
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Help"))

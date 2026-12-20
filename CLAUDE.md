@@ -103,7 +103,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `items.json` (item kinds). Showcase:
-  `examples/showcase`. `templates/dialogue/`: views a game copies in (Project > Add dialogue view, `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
+  `examples/showcase`. `templates/`: views a game copies in (`dialogue/`, `items/`; the editor's Templates menu, one submenu per folder's `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
   scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music

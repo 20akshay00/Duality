@@ -1,5 +1,5 @@
-// Import settings (duality/asset_pipeline/art/art_import_settings.h): reading NAME.import.json, and a
-// full progress bar cut into its fill levels.
+// Import settings (duality/asset_pipeline/art/art_import_settings.h): reading NAME.import.json, a
+// full progress bar cut into its fill levels, and a sheet cut into its frames.
 
 #include "duality/asset_pipeline/art/art_import_settings.h"
 #include "duality/core/color.h"
@@ -85,6 +85,39 @@ TEST(a_progress_bar_is_one_opaque_image)
     CHECK(!applyImportSettings(s, "x", empty, errors));
     ArtImage plain = bar();
     CHECK(applyImportSettings(ArtImportSettings{}, "x", plain, errors) && plain.frames.size() == 1); // no settings
+}
+
+// --- Sheets (frameSize) ------------------------------------------------------------------------
+
+TEST(a_sheet_is_cut_into_its_cells_row_by_row)
+{
+    ArtImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseImportSettings(R"({ "frameSize": [8, 16] })", "x", s, errors));
+    CHECK(s.frameSize && (*s.frameSize)[0] == 8 && (*s.frameSize)[1] == 16);
+    CHECK(!parseImportSettings(R"({ "frameSize": [24, 24] })", "x", s, errors)); // not a sprite side
+    CHECK(!parseImportSettings(R"({ "frameSize": [8, 8], "ninePatch": [8, 8, 8, 8] })", "x", s, errors));
+
+    // 16 x 32, cells 8 x 16: four cells, each filled with its number as red.
+    ArtImage image;
+    image.width = 16;
+    image.height = 32;
+    std::vector<Rgba> pixels(16 * 32);
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 16; x++)
+            pixels[size_t(y * 16 + x)] = {uint8_t((y / 16) * 2 + x / 8), 0, 0, 255};
+    image.frames.push_back(pixels);
+    image.durationsMs.push_back(100);
+    s = {};
+    s.frameSize = std::array<int, 2>{8, 16};
+    CHECK(applyImportSettings(s, "x", image, errors));
+    CHECK(image.width == 8 && image.height == 16 && image.frames.size() == 4 && image.durationsMs.size() == 4);
+    for (int k = 0; k < 4; k++)
+        CHECK(image.frames[size_t(k)][0].r == k && image.frames[size_t(k)][8 * 16 - 1].r == k);
+
+    ArtImage odd = bar(); // 12 x 2: not a multiple of 8 x 16
+    CHECK(!applyImportSettings(s, "x", odd, errors));
+    CHECK(errors.back().find("multiples") != std::string::npos);
 }
 
 // --- Palette cycles -----------------------------------------------------------------------------

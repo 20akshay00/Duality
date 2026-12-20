@@ -19,5 +19,6 @@
   "drink": ["B"],
   "save_bag": ["L"],
   "load_bag": ["R"],
+  "open_bag": ["Select"],
   "back": ["Start", "Select"]
 }

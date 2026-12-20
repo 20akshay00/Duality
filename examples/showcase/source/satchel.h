@@ -1,10 +1,13 @@
 // Satchel (scenes/satchel.scene.json, the bottom screen; not in the hub: `run pc satchel`): an
 // ItemBag (F10) filled from items.json's kinds. A picks up a potion (at most 9), X the old key (at
 // most 1), Y a pebble; B drinks a potion. L saves the bag, R loads it back. One row per kind, in the
-// order picked up; the bottom line says what the last press did.
+// order picked up; the bottom line says what the last press did. Select opens the inventory view
+// (source/inventory_view.h, the editor's Templates > Items > Inventory, F10c) on the same bag:
+// choosing a potion there drinks it, B closes it.
 
 #pragma once
 
+#include "inventory_view.h"
 #include "look.h"
 
 #include "duality/core/input/input.h"
@@ -28,21 +31,49 @@ class Satchel : public Node2D
     DL_NODE(Satchel, Node2D)
 
 public:
+    /// The satchel's text, hidden while the inventory is open: Labels are drawn in front of every
+    /// layer, so they would show through the view's window.
+    NodeRef<Node2D> page;
     /// The rows, one per kind of item held.
     NodeRef<Label> row1;
     NodeRef<Label> row2;
     NodeRef<Label> row3;
     /// The line saying what the last press did.
     NodeRef<Label> report;
+    /// The inventory view, hidden until Select opens it.
+    NodeRef<InventoryView> inventory;
 
     /// How many items the bag holds, of every kind.
     int held = 0;
 
-    void ready() override { setLook(rgb15(6, 4, 2)); }
+    void ready() override
+    {
+        setLook(rgb15(6, 4, 2));
+        inventory->useItemBag(satchelSave.items);
+        inventory->itemChosen.connect<&Satchel::onItemChosen>(this);
+    }
 
     void process() override
     {
         ItemBag<3> &bag = satchelSave.items;
+        // While the inventory is open its buttons are the view's; also in the frame B closed it, or B
+        // would drink a potion as well.
+        const bool inventoryWasOpen = inventoryOpen_;
+        inventoryOpen_ = inventory->visible;
+        page->visible = !inventoryOpen_;
+        if (inventoryOpen_ || inventoryWasOpen)
+        {
+            if (bag.changes() != drawn_)
+                showRows(bag);
+            return;
+        }
+        if (input::pressed("open_bag")) // Select: also "back", so it comes first
+        {
+            inventory->visible = true;
+            inventoryOpen_ = true;
+            page->visible = false;
+            return;
+        }
         if (input::pressed("back"))
         {
             backToHub();
@@ -55,7 +86,7 @@ public:
         if (input::pressed("pick_pebble"))
             report->format("picked up %d pebble", bag.add("pebble"));
         if (input::pressed("drink") && bag.remove("potion"))
-            report->format("healed %d", items::find("potion")->value("heal"));
+            report->format("healed %d", int(items::find("potion")->value("heal")));
         if (input::pressed("save_bag"))
             report->format("save: %s", save::resultName(save::store(satchelSave, "satchel")));
         if (input::pressed("load_bag"))
@@ -66,6 +97,15 @@ public:
     }
 
 private:
+    void onItemChosen(const char *id)
+    {
+        const ItemDef &item = *items::find(id);
+        if (item.hasTag("consumable") && satchelSave.items.remove(id))
+            report->format("healed %d", int(item.value("heal")));
+        else
+            report->format("%s: nothing happens", item.name);
+    }
+
     void showRows(const ItemBag<3> &bag)
     {
         Label *rows[] = {row1.get(), row2.get(), row3.get()};
@@ -85,4 +125,5 @@ private:
     }
 
     uint32_t drawn_ = ~0u; // the bag's changes() when the rows were last filled
+    bool inventoryOpen_ = false;
 };

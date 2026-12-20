@@ -75,8 +75,8 @@ private:
     bool init();
     void shutdown();
     void registerCommands();
-    void registerViewTemplateCommands(); // Project > Add dialogue view: needs the engine folder
-    void addDialogueView(const ViewTemplate &view);
+    void registerViewTemplateCommands(); // the Templates menu: needs the engine folder
+    void addViewTemplate(const ViewTemplateFolder &folder, const ViewTemplate &view);
     void frame();
 
     void openProject(const std::string &folder);
@@ -249,7 +249,7 @@ private:
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;
-    std::vector<ViewTemplate> dialogueViews_; // templates/dialogue/template.json, read at start
+    std::vector<ViewTemplateFolder> viewTemplates_; // templates/*/template.json, read at start
     ProjectAssets assets_;
     std::unique_ptr<PreviewScene> preview_; // large (scene memory): on the heap
     std::unique_ptr<CanvasTextures> canvasTextures_;

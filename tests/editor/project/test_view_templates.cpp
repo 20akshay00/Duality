@@ -1,5 +1,5 @@
-// Tests for view templates (editor/project/game_folder/view_templates.h): duality's own dialogue
-// templates list only files they have, a copy never overwrites the game's files, and a list that
+// Tests for view templates (editor/project/game_folder/view_templates.h): duality's own templates
+// (dialogue, items) list only files they have, a copy never overwrites the game's files, and a list that
 // names a missing file or a path outside its folder is refused.
 
 #include "editor/project/game_folder/view_templates.h"
@@ -34,19 +34,22 @@ fs::path freshFolder(const char *name)
 
 } // namespace
 
-TEST(view_templates_dialogue_lists_its_views)
+TEST(view_templates_duality_lists_its_folders_and_views)
 {
-    std::string error;
-    const std::vector<ViewTemplate> views = readViewTemplates("templates/dialogue", error);
-    CHECK(error.empty());
-    CHECK(views.size() == 2);
-    for (const ViewTemplate &view : views)
-    {
-        bool listsScene = false;
-        for (const std::string &file : view.files)
-            listsScene = listsScene || file == view.scene;
-        CHECK(listsScene);
-    }
+    std::vector<std::string> errors;
+    const std::vector<ViewTemplateFolder> folders = readViewTemplateFolders("templates", errors);
+    CHECK(errors.empty());
+    CHECK(folders.size() == 2);
+    CHECK(folders[0].menu == "Dialogue" && folders[0].views.size() == 2);
+    CHECK(folders[1].menu == "Items" && folders[1].views.size() == 1);
+    for (const ViewTemplateFolder &folder : folders)
+        for (const ViewTemplate &view : folder.views)
+        {
+            bool listsScene = false;
+            for (const std::string &file : view.files)
+                listsScene = listsScene || file == view.scene;
+            CHECK(listsScene);
+        }
 }
 
 TEST(view_templates_copy_keeps_the_games_files)
@@ -54,15 +57,16 @@ TEST(view_templates_copy_keeps_the_games_files)
     const fs::path templ = freshFolder("dl_view_template");
     const fs::path game = freshFolder("dl_view_template_game");
     write(templ / "template.json", R"({ // a comment
-        "views": [ { "name": "Box", "scene": "scenes/box.scene.json",
+        "menu": "Boxes", "views": [ { "name": "Box", "scene": "scenes/box.scene.json",
                      "files": ["scenes/box.scene.json", "art/dialogue/box.png"] } ] })");
     write(templ / "scenes/box.scene.json", "template scene");
     write(templ / "art/dialogue/box.png", "template art");
     write(game / "art/dialogue/box.png", "the game's own art");
 
     std::string error;
-    const std::vector<ViewTemplate> views = readViewTemplates(templ.string(), error);
-    CHECK(error.empty() && views.size() == 1 && views[0].name == "Box");
+    const ViewTemplateFolder folder = readViewTemplateFolder(templ.string(), error);
+    const std::vector<ViewTemplate> &views = folder.views;
+    CHECK(error.empty() && folder.menu == "Boxes" && views.size() == 1 && views[0].name == "Box");
     const ViewTemplateCopy copy = copyViewTemplate(views[0], templ.string(), game.string());
     CHECK(copy.errors.empty());
     CHECK(copy.copied == std::vector<std::string>{"scenes/box.scene.json"});
@@ -75,9 +79,9 @@ TEST(view_templates_refuse_missing_files_and_paths_outside)
 {
     const fs::path templ = freshFolder("dl_view_template_bad");
     std::string error;
-    write(templ / "template.json", R"({ "views": [ { "name": "Box", "scene": "a", "files": ["a"] } ] })");
-    CHECK(readViewTemplates(templ.string(), error).empty() && error.find("missing file: a") != std::string::npos);
-    write(templ / "template.json", R"({ "views": [ { "name": "Box", "scene": "a", "files": ["../a"] } ] })");
-    CHECK(readViewTemplates(templ.string(), error).empty() && error.find("outside its folder") != std::string::npos);
-    CHECK(readViewTemplates((templ / "nowhere").string(), error).empty() && !error.empty());
+    write(templ / "template.json", R"({ "menu": "M", "views": [ { "name": "Box", "scene": "a", "files": ["a"] } ] })");
+    CHECK(readViewTemplateFolder(templ.string(), error).views.empty() && error.find("missing file: a") != std::string::npos);
+    write(templ / "template.json", R"({ "menu": "M", "views": [ { "name": "Box", "scene": "a", "files": ["../a"] } ] })");
+    CHECK(readViewTemplateFolder(templ.string(), error).views.empty() && error.find("outside its folder") != std::string::npos);
+    CHECK(readViewTemplateFolder((templ / "nowhere").string(), error).views.empty() && !error.empty());
 }
