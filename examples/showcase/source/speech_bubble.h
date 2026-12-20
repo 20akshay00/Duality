@@ -1,6 +1,6 @@
 // The speech bubble (scenes/speech_bubble.scene.json): a view of a DialogueRunner that shows one
-// speaker's lines over its head, 2D or 3D, copied into the game by the editor (Project > Add
-// Dialogue View) and then the game's own to restyle. Lines whose `#speaker` tag is this bubble's
+// speaker's lines over its head, 2D or 3D, copied into the game by the editor (Templates >
+// Dialogue) and then the game's own to restyle. Lines whose `#speaker` tag is this bubble's
 // `speaker` show here, sized to the text; a DialogueBox shows the others, and the choices.
 //
 // The root rides its `target` (a ScreenAnchor2D). Its parts, under Body: Frame (a NinePatchRect

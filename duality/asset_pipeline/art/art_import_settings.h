@@ -24,6 +24,10 @@
 // ninePatch        [left, top, right, bottom]: a panel for NinePatchRect, cut by these margins
 //                  (8, 16 or 32 each) into corners, edges and a centre (render/textures/nine_patch.h).
 //                  One frame, 2D only; the image may be larger than a sprite.
+// frameSize        [width, height]: the image is a sheet of frames this size (each 8, 16, 32 or 64),
+//                  cut left to right, then top to bottom: frame k is the k-th cell. An icon sheet
+//                  for items (F10c) or any set of stills drawn in one PNG. Not an animation; one
+//                  image, 2D only.
 // depthMap         true: a greyscale depth image for RearPlane3D (white far), kept at 256 grey levels
 //                  (bakeDepthMap); 3D only, so it needs no "use".
 //
@@ -72,6 +76,7 @@ struct ArtImportSettings
     std::optional<TexelFormat> format3D; // nullopt: chosen by the converter
     bool depthMap = false;               // bakeDepthMap instead of bakeTexture3D
     std::optional<std::array<int, 4>> ninePatch; // margins: left, top, right, bottom
+    std::optional<std::array<int, 2>> frameSize; // a sheet's cell: width, height
     bool has2D() const { return use != ArtUse::ThreeD; }
     bool has3D() const { return use != ArtUse::TwoD; }
 };

@@ -36,8 +36,9 @@ public:
 
     // Runs the command whose global shortcut was pressed this frame (call once per frame).
     void handleShortcuts();
-    // A menu item for a command: its label, shortcut and enabled state.
-    void menuItem(const std::string &id);
+    // A menu item for a command: its label (or `shortLabel`, where a submenu already says the rest),
+    // shortcut and enabled state.
+    void menuItem(const std::string &id, const std::string &shortLabel = "");
     // Runs a command by id if enabled.
     void run(const std::string &id);
 

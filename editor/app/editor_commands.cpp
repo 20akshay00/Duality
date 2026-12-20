@@ -376,22 +376,26 @@ void EditorApp::registerCommands()
                    [this] { return project_.isOpen(); }});
 }
 
-// Project > Add dialogue view: one command per view in duality's templates/dialogue/ (docs/dialogue-plan.md, D4).
+// The Templates menu: one command per view in each of duality's templates/ folders (dialogue: D4 in
+// docs/dialogue-plan.md; items: F10c in docs/game-features-plan.md).
 void EditorApp::registerViewTemplateCommands()
 {
-    std::string error;
-    dialogueViews_ = readViewTemplates(engineFolder_ + "/templates/dialogue", error);
-    if (!error.empty())
-        log_.warning("Add dialogue view: " + error);
-    for (size_t i = 0; i < dialogueViews_.size(); i++)
-        commands_.add({"project.addDialogueView." + std::to_string(i), "Add dialogue view: " + dialogueViews_[i].name,
-                       ImGuiKey_None, false, [this, i] { addDialogueView(dialogueViews_[i]); },
-                       [this] { return project_.isOpen(); }});
+    std::vector<std::string> errors;
+    viewTemplates_ = readViewTemplateFolders(engineFolder_ + "/templates", errors);
+    for (const std::string &error : errors)
+        log_.warning("Templates: " + error);
+    for (size_t f = 0; f < viewTemplates_.size(); f++)
+        for (size_t v = 0; v < viewTemplates_[f].views.size(); v++)
+            commands_.add({"templates.add." + std::to_string(f) + "." + std::to_string(v),
+                           "Add template: " + viewTemplates_[f].menu + " > " + viewTemplates_[f].views[v].name,
+                           ImGuiKey_None, false,
+                           [this, f, v] { addViewTemplate(viewTemplates_[f], viewTemplates_[f].views[v]); },
+                           [this] { return project_.isOpen(); }});
 }
 
-void EditorApp::addDialogueView(const ViewTemplate &view)
+void EditorApp::addViewTemplate(const ViewTemplateFolder &folder, const ViewTemplate &view)
 {
-    const ViewTemplateCopy copy = copyViewTemplate(view, engineFolder_ + "/templates/dialogue", project_.folder());
+    const ViewTemplateCopy copy = copyViewTemplate(view, folder.folder, project_.folder());
     for (const std::string &file : copy.copied)
         log_.info(view.name + ": copied " + file);
     for (const std::string &file : copy.kept)
@@ -404,7 +408,7 @@ void EditorApp::addDialogueView(const ViewTemplate &view)
     const std::string prefix = "scenes/", suffix = ".scene.json";
     if (view.scene.rfind(prefix, 0) == 0 && view.scene.size() > prefix.size() + suffix.size())
         openScene(view.scene.substr(prefix.size(), view.scene.size() - prefix.size() - suffix.size()));
-    log_.info(view.name + ": instance its scene in yours and set its story; the scene's comment says the rest.");
+    log_.info(view.name + ": instance its scene in yours; its script's first comment says how to connect it.");
 }
 
 // --- Projects and scenes -----------------------------------------------------------------------

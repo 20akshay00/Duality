@@ -1,7 +1,9 @@
 // View templates: the scenes, scripts and art duality ships for a game to copy in and restyle, such
-// as the dialogue box and the speech bubble (templates/dialogue/, docs/dialogue-plan.md, D4). A
-// folder's template.json lists its views and each view's files, as paths that are the same in the
-// template folder and in the game. Plain C++, tested (tests/editor/test_view_templates.cpp).
+// as the dialogue box and the speech bubble (templates/dialogue/, docs/dialogue-plan.md, D4) or the
+// inventory (templates/items/, F10c). Each folder under templates/ with a template.json is one
+// submenu of the editor's Templates menu: the file names the submenu and lists its views and each
+// view's files, as paths that are the same in the template folder and in the game. Plain C++, tested
+// (tests/editor/project/test_view_templates.cpp).
 
 #pragma once
 
@@ -16,9 +18,21 @@ struct ViewTemplate
     std::vector<std::string> files;
 };
 
-// The views in `templateFolder`/template.json; an empty list and `error` set if it can't be read, or
-// if a view lists a file the folder lacks or a path that leaves the folder.
-std::vector<ViewTemplate> readViewTemplates(const std::string &templateFolder, std::string &error);
+struct ViewTemplateFolder
+{
+    std::string folder; // where its files are: templates/dialogue
+    std::string menu;   // its submenu's title, template.json's "menu": "Dialogue"
+    std::vector<ViewTemplate> views;
+};
+
+// `templateFolder`/template.json; no views and `error` set if it can't be read, or if a view lists a
+// file the folder lacks or a path that leaves the folder.
+ViewTemplateFolder readViewTemplateFolder(const std::string &templateFolder, std::string &error);
+
+// Every folder in `templatesRoot` that has a template.json, sorted by menu title. A folder that can't
+// be read is left out and its error added to `errors`.
+std::vector<ViewTemplateFolder> readViewTemplateFolders(const std::string &templatesRoot,
+                                                        std::vector<std::string> &errors);
 
 struct ViewTemplateCopy
 {

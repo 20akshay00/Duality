@@ -1,0 +1,19 @@
+# The satchel scene's inventory view (F10c): two potions, the key and a pebble picked up; Select
+# opens the view on them. The key is chosen with A (nothing happens), a tap on the potion's slot only
+# focuses it, a second tap drinks one; A on an empty slot does nothing; B closes the view without
+# drinking. Expected at the end: held 3 (a potion, the key, a pebble), Inventory:visible false.
+# PC: build\pc\showcase.exe --scene satchel --input replays/satchel_inventory.txt --frames 200
+#     --print .:held --print Inventory:visible
+# On the DS: build START_SCENE=satchel START_SCENE_OTHER= REPLAY=replays/satchel_inventory.txt
+10        A                 # a potion
+20        A                 # another
+30        X                 # the old key
+40        Y                 # a pebble
+60        Select            # opens the view: the focus on the first slot, the potions
+80        Right             # the key
+90        A                 # chosen: "Old key: nothing happens"
+100-102   touch 44 44       # a tap on the potions' slot: focuses it, no drink
+120-122   touch 44 44       # a tap on the focused slot: drinks one ("healed 20")
+140       Down              # an empty slot
+150       A                 # nothing
+170       B                 # closes the view; the satchel doesn't drink

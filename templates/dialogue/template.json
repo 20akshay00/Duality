@@ -1,7 +1,8 @@
 {
-  // Dialogue views a game copies in (the editor: Project > Add Dialogue View). Each view lists its
-  // files, relative to this folder and to the game's; the editor never copies over a file that exists.
+  // Dialogue views a game copies in (the editor: Templates > Dialogue). Each view lists its files,
+  // relative to this folder and to the game's; the editor never copies over a file that exists.
   // make_art.py draws the art and is not copied.
+  "menu": "Dialogue",
   "views": [
     { "name": "Dialogue box",
       "description": "The bottom screen's box: lines with the speaker's name and portrait, choices as buttons.",

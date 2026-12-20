@@ -1,5 +1,5 @@
 // The dialogue box (scenes/dialogue_box.scene.json): a view of a DialogueRunner for the bottom
-// screen, copied into the game by the editor (Project > Add Dialogue View) and then the game's own
+// screen, copied into the game by the editor (Templates > Dialogue) and then the game's own
 // to restyle. It shows each line in a frame with the speaker's name and portrait, and offers the
 // story's choices as buttons. A line whose speaker has a SpeechBubble goes to the bubble instead.
 //
