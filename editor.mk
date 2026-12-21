@@ -120,6 +120,24 @@ DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker
 .PHONY: all clean
 all: $(EXE) $(EDITOR_DLLS) $(DLSTORY)
 
+# The build's name (editor/app/editor_version.h), rewritten only when it changes: a commit then
+# recompiles one small file, not the editor. tools/editor.cmd hands it in as DL_VERSION (its git is
+# outside the MSYS2 shell's PATH).
+DL_VERSION   ?= $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+VERSION_CPP  := $(OUT)/gen/editor_version.cpp
+VERSION_OBJ  := $(OUT)/obj/gen/editor_version.o
+VERSION_TEXT := extern const char EDITOR_VERSION[] = "$(DL_VERSION)";
+ifneq ($(MAKECMDGOALS),clean)
+    ifneq ($(VERSION_TEXT),$(shell cat $(VERSION_CPP) 2>/dev/null))
+        $(shell mkdir -p $(OUT)/gen && echo '$(VERSION_TEXT)' > $(VERSION_CPP))
+    endif
+endif
+
+$(VERSION_OBJ): $(VERSION_CPP)
+	@echo "  CXX     $<"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O0 -I. -c -o $@ $<
+
 # The IBM Plex fonts as C++ arrays (duality/pc_tools/monitor/monitor_style.cpp), written by
 # embed_bytes: what #embed would do, for compilers without it. The tool is shared with duality.mk.
 EMBED_BYTES := build/tools/embed_bytes$(EXE_SUFFIX)
@@ -149,7 +167,7 @@ $(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) -I. $(STATIC_RUNTIME) -o $@ $(DLSTORY_SRCS) $(INKCPP_COMPILER_SRCS)
 
-$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(FONTS_OBJ) $(ICON_RES) $(SDL3_LIB)
+$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(FONTS_OBJ) $(VERSION_OBJ) $(ICON_RES) $(SDL3_LIB)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -o $@ $(filter-out $(SDL3_LIB),$^) $(SDL_LIBS) $(STATIC_RUNTIME)
 

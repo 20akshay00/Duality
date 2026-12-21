@@ -1,6 +1,7 @@
 // EditorApp's menu bar: the menus, and the Play widget at its right end. Split from editor_app.cpp.
 
 #include "editor/app/editor_app.h"
+#include "editor/app/editor_version.h"
 #include "editor/widgets/editor_checkbox.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
@@ -288,6 +289,10 @@ void EditorApp::drawMenus()
     if (ImGui::BeginMenu("Help"))
     {
         commands_.menuItem("help.docs");
+        commands_.menuItem("help.logs");
+        ImGui::Separator();
+        // Which build this is, for a bug report (the log file's first line says it too).
+        ImGui::TextDisabled("duality %s", EDITOR_VERSION);
         ImGui::EndMenu();
     }
     drawPlayButtons();
