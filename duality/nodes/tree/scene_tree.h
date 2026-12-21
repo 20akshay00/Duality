@@ -33,15 +33,15 @@
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/core/memory/engine_limits.h" // DL_SCENE_MEMORY, DL_FRAME_MEMORY, DL_FREE_QUEUE, DL_CAMERAS
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/physics_server.h"
-#include "duality/nodes/tree/physics_server3d.h"
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/physics_server.h"
+#include "duality/nodes/servers/physics_server3d.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/nodes/tree/raw_three_d_registers.h"
+#include "duality/nodes/servers/raw_three_d_registers.h"
 
 #include <cstddef>
 #include <memory>

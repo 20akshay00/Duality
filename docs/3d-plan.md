@@ -271,7 +271,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   reference); editor canvas still works.
 
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
-- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/tree/renderer,
+- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/servers/renderer,
   docs/learning/scenes.html.
 - Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
   rotation / scale, never accumulated.
@@ -282,7 +282,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: the cube scene on DS and PC; tests for transforms and tree walk.
 
 ### 3D-8 2D drawn through 3D
-- Depends: 3D-6 (3D-7 not needed). Read: nodes/tree/renderer, render/2d/palette_tints.h,
+- Depends: 3D-6 (3D-7 not needed). Read: nodes/servers/renderer, render/2d/palette_tints.h,
   render/2d/bitmap_sprites.h, architecture.md "Phase 15".
 - Build: on a screen with the 3D role, drawn 2D nodes may become quads (automatic when OAM can't do
   it: tint, own alpha, size >64, own rotation, more than 128; per-node `drawAs`: Auto / Sprite /
@@ -720,7 +720,7 @@ age and lifetime in fx12; its size, colour and alpha come from the layer's curve
 8. **Where the code goes** (check with tools/check_layers.py; propose different places if the layers say so):
    the simulation as plain C++ testable on the PC (pool, step, curves; fx12; `core/random.h`) in render/3d;
    writing the quads into the GeometryList beside `render/3d/sprite_quads.h`; the node in nodes/3d,
-   drawn by nodes/tree/renderer_3d; the effect converter in asset_pipeline. The simulation is shared with
+   drawn by nodes/servers/renderer_3d; the effect converter in asset_pipeline. The simulation is shared with
    a later `Particles2D` (main engine's sprites through 3D, sub engine's OAM), not built in this piece.
 - **Costs to measure on the DS (the DS-optimised rule):** simulation per particle (target: under 2 us; ARM
   code in ITCM if the measurement says so, `DL_HOT`), drawing words per particle (sprite quads: about 13;

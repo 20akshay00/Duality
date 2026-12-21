@@ -2,7 +2,7 @@
 // the renderer drawing it.
 
 #include "duality/nodes/gui/texture_progress_bar.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/render/textures/texture.h"

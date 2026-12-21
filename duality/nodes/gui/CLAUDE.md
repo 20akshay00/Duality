@@ -2,7 +2,7 @@
 
 The GUI node types, a reduced form of Godot's Control family. A Control is a box that takes the focus
 and touches; most controls draw nothing themselves, and their children (Labels, Sprite2Ds) are their
-look. The input side lives in `nodes/tree/gui_input.h`, the GUI pass that runs at the start of each
+look. The input side lives in `nodes/servers/gui_input.h`, the GUI pass that runs at the start of each
 frame, before `process()`. Walkthrough: docs/learning/transitions.html, section 9.
 
 ## Parts

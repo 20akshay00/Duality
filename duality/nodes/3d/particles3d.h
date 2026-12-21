@@ -1,5 +1,5 @@
 // Particles3D (3D-21): up to 4 particle layers, each a ParticleEmitter drawing its particles from the
-// stage's ParticlePool. The 3D renderer (nodes/tree/renderer_3d.cpp) draws a visible one's layers among the
+// stage's ParticlePool. The 3D renderer (nodes/servers/renderer_3d.cpp) draws a visible one's layers among the
 // translucent meshes, farthest first, by the node's origin (render/3d/particle_quads.h).
 //
 // A layer takes its room from the pool when it starts (in the tree) and gives it back when it is replaced

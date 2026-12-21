@@ -1,5 +1,5 @@
 // ShadowVolume3D: a mesh drawn as a shadow volume (docs/learning/3d.html, section 5i). The 3D renderer
-// (nodes/tree/renderer_3d.cpp) sends its mesh with a material of its own that has `shadowVolume` set:
+// (nodes/servers/renderer_3d.cpp) sends its mesh with a material of its own that has `shadowVolume` set:
 // twice, the mask then the shadow, after the solid meshes and before the see-through ones.
 //
 // Its shadow's polygon ID is its parent's: a MeshInstance3D parent's first material's polygonId, so the

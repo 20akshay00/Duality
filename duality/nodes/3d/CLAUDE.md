@@ -1,7 +1,7 @@
 # nodes/3d
 
 The 3D node types, Godot-shaped (units, axes and names are Godot's). They describe the world; the 3D
-renderer (`nodes/tree/renderer_3d.h`) and the PhysicsServer3D (`nodes/tree/physics_server3d.h`) walk the
+renderer (`nodes/servers/renderer_3d.h`) and the PhysicsServer3D (`nodes/servers/physics_server3d.h`) walk the
 tree once per frame and do the work. Below them, `render/3d/` holds meshes, materials, skeleton data and
 particle drawing, and `platform/` the command list and VRAM. Walkthrough: docs/learning/3d.html (each
 header names its section); design and decisions: docs/architecture.md, "Phase 19", and docs/3d-plan.md.

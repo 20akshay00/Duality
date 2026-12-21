@@ -2,7 +2,7 @@
 // runs per line, the tables a transition computes, and the PC host's display emulator drawing
 // a mask like windows 0 and 1 with WININ / WINOUT.
 
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/transition.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "tests/check.h"

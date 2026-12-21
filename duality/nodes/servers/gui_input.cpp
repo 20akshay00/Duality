@@ -1,4 +1,4 @@
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/gui_input.h"
 
 #include "duality/core/input/input.h"
 #include "duality/nodes/gui/control.h"

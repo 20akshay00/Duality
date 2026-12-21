@@ -1,4 +1,4 @@
-// Sky3D: the meshes under it are the sky. The 3D renderer (nodes/tree/renderer_3d.cpp) draws them before
+// Sky3D: the meshes under it are the sky. The 3D renderer (nodes/servers/renderer_3d.cpp) draws them before
 // everything else, moved so the node's origin sits on the camera, with a projection that puts every
 // pixel at the back of the depth range (Projection::atTheBack). Opaque polygons always write depth on
 // the DS (POLYGON_ATTR bit 11 lets only translucent ones skip it), so "behind everything" has to come

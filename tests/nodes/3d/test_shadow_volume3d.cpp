@@ -1,11 +1,11 @@
-// Tests for shadow volumes (3D-18): the material flag's two passes (nodes/tree/renderer_3d.cpp), the
+// Tests for shadow volumes (3D-18): the material flag's two passes (nodes/servers/renderer_3d.cpp), the
 // ShadowVolume3D node's polygon ID, and a whole frame through the PC model of the 3D hardware.
 
 #include "duality/core/color.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"

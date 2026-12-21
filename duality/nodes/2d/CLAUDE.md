@@ -1,7 +1,7 @@
 # nodes/2d
 
 The 2D node types a scene is made of, Godot-shaped. They describe what to show; the Renderer
-(`nodes/tree/renderer.cpp`) and the PhysicsServer (`nodes/tree/physics_server.h`) walk the tree once per
+(`nodes/servers/renderer.cpp`) and the PhysicsServer (`nodes/servers/physics_server.h`) walk the tree once per
 frame and do the work. Below them, `render/` holds the plain data drawn (textures, tile maps, text).
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)

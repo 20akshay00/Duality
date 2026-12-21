@@ -1,5 +1,5 @@
 // MeshInstance3D: draws a mesh (render/3d/mesh.h) where the node is (docs/learning/3d.html, sections 5f and
-// 5h). The 3D renderer (nodes/tree/renderer_3d.h) visits each visible one in the main engine's tree
+// 5h). The 3D renderer (nodes/servers/renderer_3d.h) visits each visible one in the main engine's tree
 // and adds its material, its matrix and its mesh's commands to the frame's list.
 //
 // Its materials' textures (one per surface) are held in 3D texture memory while the node is in the

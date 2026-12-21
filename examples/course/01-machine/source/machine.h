@@ -13,7 +13,7 @@
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h" // ticksToMicros
 #include "duality/render/textures/texture.h"

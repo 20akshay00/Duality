@@ -1,6 +1,6 @@
 #include "duality/nodes/gui/control.h"
 
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 DL_TYPE(Control,

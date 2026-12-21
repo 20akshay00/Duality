@@ -7,7 +7,7 @@
 #include "duality/nodes/gui/containers/scroll_container.h"
 #include "duality/nodes/gui/containers/v_box_container.h"
 #include "duality/nodes/gui/button.h"
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "tests/check.h"

@@ -1,6 +1,6 @@
 // Point casts: where a point moving along a straight line first touches a shape
 // (Godot's word for such queries: a raycast, a shape cast). The one primitive
-// behind raycasts and moving collision shapes (nodes/tree/physics_server.h;
+// behind raycasts and moving collision shapes (nodes/servers/physics_server.h;
 // walkthrough: docs/learning/physics.html). Shapes: a rounded box (below), a half-plane (a
 // world boundary), a convex polygon grown by a radius (convex_polygon.h).
 //

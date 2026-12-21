@@ -39,9 +39,10 @@ duality/                   (repository)
     audio/                 audio:: (effects, music, jingles) over the platform's Maxmod
     nodes/                 everything built on Node: one layer (its parts refer to each other)
       object/              what a node is: Node, the registry (DL_TYPE ...), Signal, NodeRef
-      tree/                running the tree: SceneTree, ScenePool, the Renderer (draw pass:
-                           nodes -> DisplayState), PhysicsServer (overlap pass, queries), GuiInput (focus and
-                           taps), Tween, transitions
+      tree/                running the tree: SceneTree, SceneStage, ScenePool, Tween, Timer, transitions
+      servers/             the passes that walk the node types: the Renderer (draw pass:
+                           nodes -> DisplayState) and its 3D twin, PhysicsServer (overlap pass, queries)
+                           and its 3D twin, GuiInput (focus and taps)
       io/                  scene files: SceneData, the binary format, the loader
       2d/                  node types: Node2D, Sprite2D, AnimatedSprite2D, Background2D, Label,
                            CollisionObject2D / Area2D
@@ -73,14 +74,25 @@ duality/                   (repository)
 **How files are placed (decided 2026-11-25).** Top-level folders are layers, and a layer uses
 only the layers below it: core -> platform -> render / audio / save -> nodes -> the game (tools/ beside,
 PC only). `core/` uses nothing else in the engine; `render/` and `audio/` know no nodes (the
-Renderer in nodes/tree/ reads the tree and hands render/ plain data: a Label passes a
+Renderer in nodes/servers/ reads the tree and hands render/ plain data: a Label passes a
 `label_text::TextBox`). Within a layer, subfolders are roles, by the question a file answers:
-in `nodes/`, what a node is (object/), running the tree (tree/), scene files (io/), and the node
-types by domain (2d/, audio/, gui/). "Scene" means a scene file, as in Godot. General-purpose
+in `nodes/`, what a node is (object/), running the tree (tree/), the passes that do a domain's
+work over the node types (servers/), scene files (io/), and the node types by domain (2d/, 3d/,
+audio/, gui/). "Scene" means a scene file, as in Godot. General-purpose
 maths goes in `core/math/`, never in the file that first needs it. Game code never includes
 `platform/`. The PC host's tooling that reads the tree (resource monitor, scene-file reloading, F2
 shapes) lives in `pc_tools/`, above the nodes; `platform/pc/` calls it through
 `pc_tool_hooks.h`, which the PC `main.cpp` fills in. Engine macros use the `DL_` prefix.
+
+**Servers read the nodes (decided 2026-12-21).** Duality's servers walk the tree and read the node
+types' own fields each frame, so `nodes/servers/` sits above the node types and includes them.
+Godot's servers sit below its scene layer and know no nodes: each node pushes its state into its
+server through a handle (`RID`), so the server can run on another thread and be swapped for another
+implementation. That push keeps a second copy of every body's and sprite's state, which the DS's
+4 MB of RAM can't spare, and Duality needs neither threads nor swappable servers. The cost is that
+`nodes/` has no order between its subfolders: the node types' `.cpp` files and three headers
+(`ray_cast2d.h`, `ray_cast3d.h`, `animation_player.h`) include `tree/` and `servers/`, and
+`scene_tree.h` includes the physics servers, which include the node headers.
 
 ## Using duality from a game
 
@@ -428,7 +440,7 @@ docs/learning/scenes.html, section 5, "Scripts".
 
 ## DS renderer
 
-`nodes/tree/renderer.cpp`, run every frame after the propagation pass. It contains no hardware calls
+`nodes/servers/renderer.cpp`, run every frame after the propagation pass. It contains no hardware calls
 (it only fills a `DisplayState`), so all of the following is unit-tested on the PC.
 
 1. Collect visible `Sprite2D`s that have a texture (`MAX_COLLECTED` = 512). For each, compute
@@ -1834,7 +1846,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `touched`; `grabFocus`, `releaseFocus`, `hasFocus`. A child named `Focus` is shown only while
     focused. `Button : Control` (`nodes/gui/button.*`): `disabled`, `focusSound`, `pressSound`,
     `pressed`, `press()`.
-  - The GUI pass, `GuiInput` (`nodes/tree/gui_input.*`, `tree.gui()`): the app loop runs it after
+  - The GUI pass, `GuiInput` (`nodes/servers/gui_input.*`, `tree.gui()`): the app loop runs it after
     `input::update`, before `process()`, so `pressed` arrives in the frame of the input. It keeps
     no list: a tap or a d-pad press walks the tree (pre-order = draw order, so the last hit is
     the topmost). D-pad: the least `ahead + 2 * |sideways|` between box centres with `ahead > 0`.
@@ -2059,7 +2071,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     what lets bodies slide and leave surfaces.
 
   Limits (asserted): a motion under 512 px, a radius under 256 px.
-- **`PhysicsServer`** (`nodes/tree/physics_server.*`, `SceneTree::physics()`): the old overlap
+- **`PhysicsServer`** (`nodes/servers/physics_server.*`, `SceneTree::physics()`): the old overlap
   pass, plus queries:
   - `raycast(RayQuery)`: bodies, and areas if asked; a mask; an object to exclude;
     `hitFromInside`;
@@ -2749,7 +2761,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   yet) are generated by the compiler: `render/3d/primitive_meshes.cpp` runs `platform/packed_command_writer.h`
   (`PackedCommandWriter<N>`, GeometryList's packing rules in constexpr) twice, the second time at the exact size.
   `GeometryList::appendPacked` copies a block in (closing the open group first) and counts it; light and material
-  commands got typed methods and encodings. **The 3D renderer** (`nodes/tree/renderer_3d.h`): `SceneStage::render`
+  commands got typed methods and encodings. **The 3D renderer** (`nodes/servers/renderer_3d.h`): `SceneStage::render`
   runs it for the main engine's tree after the game's raw commands, before SWAP_BUFFERS: viewport, the current
   camera's projection, **a default light until 3D-9** (owner: one white directional light from the upper left, fixed
   to the camera; white diffuse, grey ambient), polygon attributes (light 0, front faces, solid), no texture; then per
@@ -2786,7 +2798,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   highlight shading). The highlight formula follows melonDS's reading, not GBATEK's (to settle on a DS). **Monitor**:
   counters (sprites as quads, out of order, over budget, overbright left out) and a list of quads with their reasons.
   `examples/showcase` scene `swarm`: 300 tinted, turning, translucent motes around a box (X: hardware sprites, A:
-  flash). Tests: tests/nodes/tree/test_sprite_quads.cpp (untiling, placement, the Auto rule, IDs, pixels through the
+  flash). Tests: tests/nodes/servers/test_sprite_quads.cpp (untiling, placement, the Auto rule, IDs, pixels through the
   PC's engines, overbright).
 - **Built (3D-9, 2026-12-03): lights, materials and the 3D environment** (docs/learning/3d.html, section 5h; decisions in
   3d-plan.md "Made in 3D-9"). **`DirectionalLight3D`** (`lightColor`, `lightEnergy` 0..1, `lightCullMask`): the first
@@ -2837,7 +2849,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   covered, and a pixel hidden behind a partly covered one may become its layer beneath, so shared edges have no
   seam. Shadow polygons: the mask (ID 0) marks where it is hidden (melonDS's reading, confirmed by its
   screenshot); others draw translucent on marked pixels of another opaque ID, clearing the marks. Raw access:
-  `SceneTree::rawThreeD()` hands out `RawThreeDRegisters` (nodes/tree/raw_three_d_registers.h: a `ThreeDState`
+  `SceneTree::rawThreeD()` hands out `RawThreeDRegisters` (nodes/servers/raw_three_d_registers.h: a `ThreeDState`
   and a `GxSwap`), which replace the environment's for the frames they're asked for in (reset with the main
   engine's scene). `TextureMemory::allocateSlot` + `textures_3d::reserveRearPlane` / `writeRearPlane` (rows) /
   `releaseRearPlane` hold the bitmap (the `3DAllVram` recipe). `examples/cube`: RawCube switches `edgeMarking`,
@@ -2978,7 +2990,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   rays. Nodes in `nodes/3d/physics/`: `CollisionObject3D` (`shape` Sphere / Box / Capsule / WorldBoundary,
   `radius`, `halfSize`, `height`, `layer`, `mask`; no one-way in 3D, as in Godot), `Area3D`, `PhysicsBody3D`
   (`moveAndCollide`, `KinematicCollision3D`), `StaticBody3D`, `RayCast3D` (default target (0, -1, 0)).
-  `PhysicsServer3D` (`nodes/tree/physics_server3d.*`) copies PhysicsServer's overlap bookkeeping (a shared template
+  `PhysicsServer3D` (`nodes/servers/physics_server3d.*`) copies PhysicsServer's overlap bookkeeping (a shared template
   would remove the copy). Convex hulls come with mesh shapes in part 2 (Godot's `-convcol` hint).
 - **Built (3D-19 part 2, 2026-12-06): characters and mesh shapes.** `CharacterBody3D` is CharacterBody2D's
   `moveAndSlide` in 3D (metres per frame; floor snap 0.1 m). `CollisionShape3D::Mesh` + `collisionMesh`

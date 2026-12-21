@@ -4,7 +4,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/textures/screen_plan_change.h"
 

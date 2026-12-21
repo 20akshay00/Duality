@@ -1,7 +1,7 @@
 // CollisionObject2D: the base of everything that collides (its shape, layer and
 // mask); Area2D (area2d.h) detects, PhysicsBody2D (physics_body2d.h) blocks. They
 // are registered with the tree's PhysicsServer
-// (nodes/tree/physics_server.h), which runs the overlap pass once per frame and
+// (nodes/servers/physics_server.h), which runs the overlap pass once per frame and
 // answers queries (raycasts, moving shapes). Walkthroughs:
 // docs/learning/spawning-signals-collision.html, section 4; docs/learning/physics.html.
 //

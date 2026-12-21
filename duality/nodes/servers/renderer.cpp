@@ -1,5 +1,5 @@
 #include "duality/core/hash.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/render/textures/bitmap_palette.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/sprite_palettes.h"

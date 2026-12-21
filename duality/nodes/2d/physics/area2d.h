@@ -1,5 +1,5 @@
 // Area2D: a collision object that detects what enters and leaves it, as in Godot
-// (it blocks nothing). The overlap pass (nodes/tree/physics_server.h) tells it, each
+// (it blocks nothing). The overlap pass (nodes/servers/physics_server.h) tells it, each
 // frame, about the areas and bodies on a layer in its mask:
 //
 //     areaEntered / areaExited (Area2D &)     bodyEntered / bodyExited (PhysicsBody2D &)

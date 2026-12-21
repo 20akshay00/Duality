@@ -10,7 +10,7 @@
 #include "duality/core/color.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/render/textures/texture.h"
 
 #include <cstdint>

@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 
 struct Vec3f
 {

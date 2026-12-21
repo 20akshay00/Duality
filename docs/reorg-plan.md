@@ -53,7 +53,7 @@ CLAUDE.md "Keeping it navigable"; enforcement: `tools/check_layers.py`. Done: th
 
 - `ALLOWED` was already empty; no folder over the limit (largest: `nodes/gui`, 24). The size limit is now
   a failure, not a warning.
-- No merges: each small header with one user (`core/preprocessor.h`, `nodes/tree/raw_three_d_registers.h`,
+- No merges: each small header with one user (`core/preprocessor.h`, `nodes/servers/raw_three_d_registers.h`,
   `audio/recording.h`, `core/math/geometry/plane.h`) has a specific name and a documented idea.
 - Unused public API, kept and now tested: `AABB::intersects`, `grow`; `Plane::fromPoints`,
   `fromNormalAndPoint`; `Transform3D::translatedLocal`; `TileData::customFx12`; `sprite_palettes::screenTint`.

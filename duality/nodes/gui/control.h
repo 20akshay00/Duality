@@ -12,7 +12,7 @@
 //               d-pad. Button's default is All, Control's None.
 //   autofocus   take the focus on entering the tree (if nothing else has it).
 //
-// One control in the tree has the focus (or none). The GUI pass (nodes/tree/gui_input.h)
+// One control in the tree has the focus (or none). The GUI pass (nodes/servers/gui_input.h)
 // runs at the start of each frame, before process():
 //   - a tap: the topmost control under the stylus (the last one in tree order, as
 //     it is drawn last) gets `touched`, and the focus if its focusMode allows;

@@ -30,7 +30,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/render/textures/texture.h"
 
 using input::Button;

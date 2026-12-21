@@ -695,7 +695,7 @@ way: one white directional light from the upper left, fixed to the camera, on a 
 ambient.</p>
 
 <h3>What the renderer writes each frame</h3>
-<p><code>renderer_3d::build</code> (<code>nodes/tree/renderer_3d.h</code>) walks the main engine's tree in
+<p><code>renderer_3d::build</code> (<code>nodes/servers/renderer_3d.h</code>) walks the main engine's tree in
 <code>SceneStage::render()</code>, after the game's own raw commands, just before <code>SWAP_BUFFERS</code>:</p>
 <pre>VIEWPORT          0, 0, 255, 191                    <span class="c">// the whole screen</span>
 MTX_MODE 0        MTX_LOAD_4x4 camera projection     <span class="c">// fov or size, zNear, zFar, 4:3</span>
@@ -754,7 +754,7 @@ does instead:</p>
 <p>Quads exist only on the main engine's screen, and only when its screen plan gives BG0 the <code>3D</code> role. Every
 <code>Sprite2D</code>, <code>TextureButton</code> and <code>TextureProgressBar</code> has <code>drawAs</code>
 (<code>nodes/2d/canvas/sprite2d.h</code>, <code>DrawAs</code>): <code>Auto</code> (the default), <code>Sprite</code> or
-<code>Quad</code>. The renderer (<code>wantsQuad</code> in <code>nodes/tree/renderer.cpp</code>) makes a quad when the first
+<code>Quad</code>. The renderer (<code>wantsQuad</code> in <code>nodes/servers/renderer.cpp</code>) makes a quad when the first
 of these holds, and records it as the reason:</p>
 <div class="tbl-wrap"><table>
 <tr><th>Reason</th><th>Condition</th></tr>
@@ -1461,7 +1461,7 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 <p class="small">Code: <code>duality/render/3d/bone_pose.h</code> (<code>BonePose</code>, <code>blendPoses</code>),
 <code>skeleton_data.h</code>, <code>animation_data.h</code>, <code>skeletal_animation.cpp</code>;
 <code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
-<code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
+<code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/servers/renderer_3d.cpp</code>
 (<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
 <code>editor/canvas/preview/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/scene/inspector_panel.cpp</code>
 (the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:

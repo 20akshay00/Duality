@@ -1,4 +1,4 @@
-#include "duality/nodes/tree/physics_server.h"
+#include "duality/nodes/servers/physics_server.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/math/geometry/point_cast.h"

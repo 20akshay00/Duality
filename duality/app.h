@@ -10,7 +10,7 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 

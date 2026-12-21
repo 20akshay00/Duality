@@ -27,8 +27,8 @@
 
 #include "editor/document/scene_queries/instance_paths.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/renderer.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"

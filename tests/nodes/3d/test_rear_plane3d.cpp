@@ -5,7 +5,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/3d/rear_plane3d.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"

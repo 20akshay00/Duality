@@ -1,4 +1,4 @@
-// Sprite3D (G10): 2D pixel art standing in the 3D world. The 3D renderer (nodes/tree/renderer_3d.cpp) asks
+// Sprite3D (G10): 2D pixel art standing in the 3D world. The 3D renderer (nodes/servers/renderer_3d.cpp) asks
 // each visible one for a WorldSprite (render/3d/world_sprite_quads.h) and draws it among the meshes: an
 // opaque one at once, a see-through one with the translucent meshes, ordered by its pivot.
 //

@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/pc_tools/monitor/counter_marks.h"
 #include "duality/pc_tools/monitor/frame_history.h"
 #include "duality/pc_tools/monitor/monitor_panels.h"

@@ -3,7 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/math/geometry/point_cast.h"
 #include "duality/core/math/scalar/scalar.h"
-#include "duality/nodes/tree/physics_server.h"
+#include "duality/nodes/servers/physics_server.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>

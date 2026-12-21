@@ -1,4 +1,4 @@
-#include "duality/nodes/tree/physics_server3d.h"
+#include "duality/nodes/servers/physics_server3d.h"
 
 #include "duality/core/assert.h"
 #include "duality/nodes/3d/physics/area3d.h"

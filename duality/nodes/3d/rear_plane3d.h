@@ -1,5 +1,5 @@
 // RearPlane3D: the rear plane bitmap as a node (docs/learning/3d.html, section 5i). The 3D renderer
-// (nodes/tree/renderer_3d.cpp) finds it, turns gx_control::REAR_PLANE_BITMAP on, sets the scroll and calls
+// (nodes/servers/renderer_3d.cpp) finds it, turns gx_control::REAR_PLANE_BITMAP on, sets the scroll and calls
 // write(), which fills texture slots 2 and 3 (textures_3d::reserveRearPlane) only when something they
 // are made from changed: the textures, `depth`, the camera's near and far, the depth mode or fog. A
 // rewrite is 256 KB of video memory, so it must not happen every frame.

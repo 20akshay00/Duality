@@ -1,5 +1,5 @@
 // Camera3D: where the 3D world is seen from (docs/learning/3d.html, section 5f). The current camera of the
-// main engine's tree draws its 3D picture: the 3D renderer (nodes/tree/renderer_3d.h) loads its
+// main engine's tree draws its 3D picture: the 3D renderer (nodes/servers/renderer_3d.h) loads its
 // projection, then each mesh relative to it.
 //
 // Which camera is current: setting `current` on one clears it on the others in the same tree

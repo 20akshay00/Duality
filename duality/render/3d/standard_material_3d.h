@@ -13,7 +13,7 @@
 // in Godot. A script may also keep its own (a global StandardMaterial3D in its header) and point
 // a MeshInstance3D's materialOverride at it.
 //
-// What the DS does with each property (the renderer, nodes/tree/renderer_3d.cpp):
+// What the DS does with each property (the renderer, nodes/servers/renderer_3d.cpp):
 //   albedoColor     the diffuse colour (lit) or the vertex colour (Unshaded); its alpha the
 //                   polygon's (31 levels; 0 is invisible, not wireframe: see `wireframe`)
 //   albedoTexture   the texture's 3D form (Texture::acquireQuad), multiplied by the colour

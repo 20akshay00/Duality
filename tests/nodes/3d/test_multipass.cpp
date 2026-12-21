@@ -4,7 +4,7 @@
 
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/geometry_list.h"
