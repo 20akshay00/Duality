@@ -37,6 +37,7 @@
 #include "editor/panels/strings/strings_panel.h"
 #include "editor/project/strings/string_sheet.h"
 #include "editor/canvas/preview/preview_language.h"
+#include "editor/panels/scene/groups_panel.h"
 #include "editor/panels/scene/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/builds/dsi_watch.h"
@@ -234,6 +235,7 @@ private:
     void syncPreviewLanguage(); // every frame, before the preview: rebuilt when the text it shows changed
     void renameKeyInScenes(const std::string &from, const std::string &to);
     SignalsPanel signalsPanel_;
+    GroupsPanel groupsPanel_;
     AnimationPanel animationPanel_; // keyframe animations, a tab beside Output
     DocsPanel docsPanel_;
     void showDocs(); // F1: the Docs panel at the hovered toolbar control, else the selected node's type

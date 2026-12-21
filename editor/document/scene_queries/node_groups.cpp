@@ -48,6 +48,22 @@ std::vector<std::string> fromInstance(const SceneFile &file, int node, const Sce
     return rootGroups(entry["instance"], sources, 0);
 }
 
+std::vector<SceneGroup> inScene(const SceneFile &file)
+{
+    std::vector<SceneGroup> out;
+    for (const auto &node : file.nodes)
+        for (const std::string &g : groupsOf(node.value))
+        {
+            auto it = std::find_if(out.begin(), out.end(), [&](const SceneGroup &s) { return s.name == g; });
+            if (it == out.end())
+                out.push_back({g, 1});
+            else
+                it->nodes++;
+        }
+    std::sort(out.begin(), out.end(), [](const SceneGroup &a, const SceneGroup &b) { return a.name < b.name; });
+    return out;
+}
+
 std::string problem(const std::string &name)
 {
     if (name.empty())

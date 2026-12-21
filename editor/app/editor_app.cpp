@@ -2050,11 +2050,15 @@ void EditorApp::drawProjectWindows()
                                         inspector_.keyRequest->property, inspector_.keyRequest->value, log_);
         inspector_.keyRequest.reset();
     }
-    // Signals: a tab beside the Inspector (it joins the Inspector's tabs the first time).
-    if (const ImGuiWindow *inspector = ImGui::FindWindowByName("Inspector"); inspector && inspector->DockId)
-        ImGui::SetNextWindowDockID(inspector->DockId, ImGuiCond_FirstUseEver);
+    // Signals and Groups: tabs beside the Inspector (they join the Inspector's tabs the first time).
+    const ImGuiWindow *inspectorWindow = ImGui::FindWindowByName("Inspector");
+    if (inspectorWindow && inspectorWindow->DockId)
+        ImGui::SetNextWindowDockID(inspectorWindow->DockId, ImGuiCond_FirstUseEver);
     if (std::optional<SignalsPanelOpen> code = signalsPanel_.draw(active, assets_.catalog(), sources))
         codeEditor_.open(codeEditorCommand(), {{projectPath(code->file), code->line}});
+    if (inspectorWindow && inspectorWindow->DockId)
+        ImGui::SetNextWindowDockID(inspectorWindow->DockId, ImGuiCond_FirstUseEver);
+    groupsPanel_.draw(active, sources);
     if (inspector_.openScript)
     {
         inspector_.openScript = false;
@@ -2190,6 +2194,7 @@ void EditorApp::buildDefaultLayout(ImGuiID dockspace)
     ImGui::DockBuilderDockWindow("FileSystem", leftBottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderDockWindow(SignalsPanel::WINDOW_ID, right);
+    ImGui::DockBuilderDockWindow(GroupsPanel::WINDOW_ID, right);
     ImGui::DockBuilderDockWindow("Output", bottom);
     ImGui::DockBuilderDockWindow(ProblemsPanel::WINDOW_ID, bottom);
     for (int i = 0; i < scenes_.count(); i++) // the open scenes' tabs, in the middle again

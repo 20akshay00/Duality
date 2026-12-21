@@ -1,5 +1,6 @@
 // Groups in the editor (scene_queries/node_groups.h, value_edits/set_group_membership_command.h): saved
-// on the node's entry in the order added, undone, read back, and an instance's groups from its scene.
+// on the node's entry in the order added, undone, read back, an instance's groups from its scene, and
+// the scene's groups by name.
 
 #include "editor/document/open_scenes/scene_document.h"
 #include "editor/document/scene_queries/node_groups.h"
@@ -63,4 +64,20 @@ TEST(node_groups_names)
     CHECK(node_groups::problem("enemy boss").empty());
     CHECK(!node_groups::problem("").empty());
     CHECK(!node_groups::problem(" x").empty());
+}
+
+TEST(node_groups_of_a_scene_are_its_own_entries_by_name)
+{
+    SceneDocument doc;
+    std::string error;
+    CHECK(doc.loadText("level.scene.json", LEVEL, error));
+    doc.execute(std::make_unique<SetGroupMembershipCommand>(std::vector<int>{1, 2}, "solid", true));
+    doc.execute(std::make_unique<SetGroupMembershipCommand>(std::vector<int>{2}, "door", true));
+
+    // Bush's "burnable" and "green" come from its scenes: not counted here.
+    const std::vector<node_groups::SceneGroup> groups = node_groups::inScene(doc.file());
+    CHECK(groups.size() == 3);
+    CHECK(groups[0].name == "door" && groups[0].nodes == 1);
+    CHECK(groups[1].name == "light" && groups[1].nodes == 1);
+    CHECK(groups[2].name == "solid" && groups[2].nodes == 2);
 }

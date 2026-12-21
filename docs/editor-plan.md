@@ -287,7 +287,7 @@ Attaching one means making that class and changing the node's type to it.
 - **later:** Guides; smart alignment between nodes; previewing Tweens and AnimatedSprite2D
   animations on the canvas.
 
-### 5.7 Signals panel
+### 5.7 Signals and Groups panels
 
 - **v1:** For the selected node: its signals (from the registry, with their arguments) and, under
   each, its connections in this scene file.
@@ -303,6 +303,11 @@ Attaching one means making that class and changing the node's type to it.
   costlier than a copy and paste.
 - **v1:** Incoming connections: on the target node, which signals point at it.
 - **later:** Insert the stub automatically, in a marked place in the class's files.
+- **Groups** (2026-12-21; until then a section at the foot of the Inspector, easy to miss): a
+  third tab beside the Inspector and Signals. It lists every group a node of this scene file is
+  in, with how many nodes are, each with a box ticked when every selected node is in it; a click
+  puts them all in or takes them all out. A field adds a new group. Groups an instance gets from
+  its scene are shown apart, read-only: they are changed in that scene.
 
 ### 5.8 Assets panel
 
