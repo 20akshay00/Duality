@@ -1,10 +1,16 @@
-# The duel scene (F13): three hero turns of 12 damage melt the 30-hit-point slime; the slime answers
-# twice. A ends each hero turn; the slime's turns wait on the Beat timer by themselves.
-# Expected at the end: .:slimeHp -6, .:heroHp 14, .:turns 5, Slime:visible false.
-# PC: build\pc\showcase.exe --scene duel --input replays/duel_fight.txt --frames 600
-#     --print .:slimeHp --print .:heroHp --print .:turns --print Slime:visible
-# On the DS: build START_SCENE=duel REPLAY=replays/duel_fight.txt
-100       A       # the first hero turn waits for A from about frame 60
-300       A       # the slime's turn takes about 135 frames, the hero's about 60
-500       A       # the third hit: the slime melts over 30 frames
-580       L       # nothing presses L: the replay's end
+# The duel scene (F13, F16): three hero turns of 12 damage melt the 30-hit-point slime; the slime answers
+# twice. On the hero's turn the MessageLog waits for A twice (the attack, then the damage); on the
+# slime's it runs in Auto mode and moves on by itself.
+# Expected at the end: .:slimeHp -6, .:heroHp 14, .:turns 5, Slime:visible false,
+# Box/Log/Line3:text "DUEL_SLIME_MELTS".
+# PC: build\pc\showcase.exe --scene duel --input replays/duel_fight.txt --frames 800
+#     --print .:slimeHp --print .:heroHp --print .:turns --print Slime:visible --print Box/Log/Line3:text
+# On the DS: build START_SCENE=duel START_SCENE_OTHER= REPLAY=replays/duel_fight.txt (no hub below: its menu
+# would take the A presses too)
+30        A       # "The hero attacks!" waits from the first frame
+130       A       # the damage line, about 60 frames after the first A
+300       A       # the slime's turn takes about 135 frames, by itself
+400       A
+570       A       # the third hit: the slime melts over 30 frames
+670       A
+780       L       # nothing presses L: the replay's end

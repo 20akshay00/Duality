@@ -31,7 +31,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F13 coroutines | done 2026-12-21, commit "F13: coroutines" (architecture.md, "Coroutines"); showcase `duel` + replay pass on PC and melonDS (tweens + coroutines 7 µs worst second, 0 dropped); DS frames 56-88 bytes |
 | F14 data tables and weighted random tables | designed 2026-12-21 (see F14). F14a built 2026-12-21 on branch f14-data-tables (worktree ../duality-f14), commit "F14a: data tables" (architecture.md, "Data tables"): data/NAME.json -> tables.h by dltables, items moved to data/items.json, Project Settings > Data; showcase `satchel` reads `tables::items::potion.heal`, its replays pass on PC; ROM builds; the Data tab not yet tried by the owner. F14b (weighted columns, `random::game()`, the encounter) next |
 | F15 game flags | done 2026-12-21, commit "F15: game flags", merged (62e6df2) (architecture.md, "Game flags"): `duality/flags/`, data/flags.json as a data table with a `start` column, `GameFlags<N>` in DL_SAVE, ink's `get_flag` / `set_flag` / `add_flag` on the flags named by `DialogueRunner::useGameFlags`, the Story panel's scratch flags; showcase `talk` + `replays/talk_flags.txt` pass on PC; not run on the DS; the editor part not yet tried by the owner |
-| F16 message log | not started |
+| F16 message log | built 2026-12-21 on branch f16-message-log, commit "F16: message log" (architecture.md, "Message log"): `MessageLog` over its Label children, Wait and Auto modes, `idle` for coroutines; `templates/messages/` (Templates > Messages); showcase `duel` instances it, hero turns Wait and slime turns Auto; replay passes on PC and melonDS (worst second 0 dropped, process 33 µs); the template not yet tried by the owner in the editor |
 
 ## F1 Timer node
 
@@ -309,4 +309,9 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   are written again by every RPG, roguelike and tactics game.
 - Build: a text queue node over a Label (fixed line count, wait or auto-advance, `tr()` keys from F9),
   with a view template like F10c's.
+- Decided (2026-12-21): the log's lines are its `Label` children, top to bottom (styled in the scene).
+  `post()` formats at once (`tr()` + printf; a plain key stays a key, so its Label follows a language
+  change). Lines appear one at a time and older ones scroll up: in Wait mode each waits for an action
+  (`waiting` signal, for a prompt), in Auto mode each holds `lineSeconds`; `idle` fires when the queue
+  empties (`co_await log->idle`). A fixed queue of 16 pending lines; overflow panics, naming the log.
 - Done when: a showcase battle reports through it with both advance modes.

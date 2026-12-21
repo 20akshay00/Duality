@@ -11,3 +11,8 @@ MENU_PAINT_INFO,"draw below, walk on it above: bitmaps","dessinez en bas, marche
 MENU_SWARM,Swarm,Essaim
 MENU_SWARM_INFO,300 sprites through the 3D engine,300 sprites par le moteur 3D
 TALK_HELP,A: next  Up/Down: choose  L: français  Start: hub,A suite · Haut/Bas choix · L English · Start menu
+DUEL_HERO_ATTACKS,The hero attacks!,Le héros attaque !
+DUEL_SLIME_HIT,The slime takes %d damage.,Le slime subit %d dégâts.
+DUEL_SLIME_MOVES,The slime wobbles closer...,Le slime s'approche en tremblant...
+DUEL_HERO_HIT,The hero takes %d damage.,Le héros subit %d dégâts.
+DUEL_SLIME_MELTS,The slime melts away.,Le slime fond.

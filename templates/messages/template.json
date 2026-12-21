@@ -1,0 +1,13 @@
+{
+  // Message views a game copies in (the editor: Templates > Messages). Each view lists its files,
+  // relative to this folder and to the game's; the editor never copies over a file that exists.
+  // make_art.py draws the art and is not copied.
+  "menu": "Messages",
+  "views": [
+    { "name": "Message log",
+      "description": "Three lines in a frame on the top screen, one posted line after another, with an arrow while a line waits for A.",
+      "scene": "scenes/message_log_box.scene.json",
+      "files": ["source/message_log_box.h", "scenes/message_log_box.scene.json",
+                "art/messages/frame.png", "art/messages/frame.import.json", "art/messages/more.png"] }
+  ]
+}
