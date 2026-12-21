@@ -1,6 +1,6 @@
 // Story sources (asset_pipeline/stories/story_sources.h, F10b): the item functions declared at a
 // story's end where it and its parts don't declare them, its lines keeping their numbers, and the
-// item names ink writes checked against items.json.
+// item names ink writes checked against the items table (data/items.json).
 
 #include "duality/asset_pipeline/stories/story_sources.h"
 #include "tests/check.h"
@@ -70,18 +70,18 @@ TEST(story_sources_copy_the_folder_and_check_item_names)
     writeFile(root / "dialogue/intro.ink", "INCLUDE parts/shop.ink\n~ give_item(\"potion\", 1)\n-> shop\n");
     writeFile(root / "dialogue/parts/shop.ink",
               "EXTERNAL give_item(item, count)\n=== shop\n{has_item(\"gold_key\"): Open.}\n-> END\n");
-    writeFile(root / "items.json", "{ \"potion\": {} }\n");
+    writeFile(root / "data/items.json", "{ \"rows\": { \"potion\": {} } }\n");
     writeFile(root / "out/stale.ink", "left from before");
     const std::vector<StorySourceProblem> problems = prepareStorySources(
-        (root / "dialogue").generic_string(), (root / "out").generic_string(), (root / "items.json").generic_string());
+        (root / "dialogue").generic_string(), (root / "out").generic_string(), (root / "data/items.json").generic_string());
     CHECK(problems.size() == 1);
-    CHECK(problems[0].text() == "ERROR: 'parts/shop.ink' line 3: has_item(\"gold_key\"): items.json has no item 'gold_key'");
+    CHECK(problems[0].text() == "ERROR: 'parts/shop.ink' line 3: has_item(\"gold_key\"): data/items.json has no item 'gold_key'");
     CHECK(!fs::exists(root / "out/stale.ink"));
     CHECK(readFile(root / "out/parts/shop.ink") == readFile(root / "dialogue/parts/shop.ink")); // a part: as written
     const std::string intro = readFile(root / "out/intro.ink");
     CHECK(intro.find("EXTERNAL has_item(item)") != std::string::npos);
     CHECK(intro.find("EXTERNAL give_item") == std::string::npos); // its part declares it
-    // No items.json: every literal item name is a problem.
+    // No data/items.json: every literal item name is a problem.
     CHECK(prepareStorySources((root / "dialogue").generic_string(), (root / "out").generic_string(), "").size() == 2);
     fs::remove_all(root);
 }

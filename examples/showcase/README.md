@@ -32,7 +32,7 @@ focus onto hidden ones and the list scrolls to them; a drag or flick scrolls; A 
 `replays/shelf_scroll.txt` walks, drags, taps and flicks.
 
 Satchel (`satchel`, bottom screen) is not in the hub: `run pc satchel` or `build START_SCENE=satchel`.
-An `ItemBag` filled from the kinds in `items.json`: A picks up a potion (at most 9), X the old key (at
+An `ItemBag` filled from the kinds in `data/items.json`: A picks up a potion (at most 9), X the old key (at
 most 1), Y a pebble, B drinks a potion. L saves the bag in its own slot, R loads it back.
 `replays/satchel_save_load.txt` saves, changes the bag and loads it again.
 

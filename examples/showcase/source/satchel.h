@@ -1,5 +1,5 @@
 // Satchel (scenes/satchel.scene.json, the bottom screen; not in the hub: `run pc satchel`): an
-// ItemBag (F10) filled from items.json's kinds. A picks up a potion (at most 9), X the old key (at
+// ItemBag (F10) filled from data/items.json's kinds (a data table, F14: `heal` is its own column). A picks up a potion (at most 9), X the old key (at
 // most 1), Y a pebble; B drinks a potion. L saves the bag, R loads it back. One row per kind, in the
 // order picked up; the bottom line says what the last press did. Select opens the inventory view
 // (source/inventory_view.h, the editor's Templates > Items > Inventory, F10c) on the same bag:
@@ -9,6 +9,7 @@
 
 #include "inventory_view.h"
 #include "look.h"
+#include "tables.h"
 
 #include "duality/core/input/input.h"
 #include "duality/items/item_bag.h"
@@ -86,7 +87,7 @@ public:
         if (input::pressed("pick_pebble"))
             report->format("picked up %d pebble", bag.add("pebble"));
         if (input::pressed("drink") && bag.remove("potion"))
-            report->format("healed %d", int(items::find("potion")->value("heal")));
+            report->format("healed %d", int(tables::items::potion.heal));
         if (input::pressed("save_bag"))
             report->format("save: %s", save::resultName(save::store(satchelSave, "satchel")));
         if (input::pressed("load_bag"))
@@ -101,7 +102,7 @@ private:
     {
         const ItemDef &item = *items::find(id);
         if (item.hasTag("consumable") && satchelSave.items.remove(id))
-            report->format("healed %d", int(item.value("heal")));
+            report->format("healed %d", int(tables::items::find(id)->heal));
         else
             report->format("%s: nothing happens", item.name);
     }

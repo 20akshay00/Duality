@@ -148,7 +148,7 @@ void StoryPanel::compiled(const StoryCompileResult &result)
         knotKnown = knotKnown || k == knot_;
     if (!knotKnown)
         knot_.clear(); // renamed or removed
-    items_.load(folder_ + "/items.json"); // its problems are the build's (Project Settings > Items)
+    items_.load(folder_ + "/data/items.json"); // its problems are the build's (Project Settings > Data)
     play_.load(story_, std::vector<uint8_t>(bin.begin(), bin.end()), knot_);
     edits_.clear();
     shownEntries_ = 0;

@@ -7,7 +7,7 @@
 //   dlscene --sound-out build/sound.cpp --sound-root sounds --sound-work build/sounds
 //           --mmutil PATH --sound-target ds|pc
 //   dlscene --input-out build/input.cpp [--input input.json]
-//   dlscene --items-out build/items.cpp [--items items.json]
+//   dlscene --tables-out build/tables --data data   (writes tables.h and tables.cpp)
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --materials-out build/materials.cpp --material-root materials [--art-root art]
 //   dlscene --models-out build/models.cpp --model-root models [--art-root art] [--texture-cache DIR]
@@ -16,7 +16,7 @@
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
 //   dlscene --strings-out build/nitrofs/strings --strings strings.csv
-//   dlscene --stories-out build/dialogue/source --dialogue dialogue [--items items.json]
+//   dlscene --stories-out build/dialogue/source --dialogue dialogue [--items data/items.json]
 //   (the story sources inklecate compiles: the folder copied with the item functions declared, and
 //   ink's literal item names checked; duality/asset_pipeline/stories/story_sources.h)
 //   (the ROM's string tables, duality/asset_pipeline/strings/string_table_builder.h; the scene run
@@ -71,8 +71,10 @@
 // Input map (duality/asset_pipeline/project/input_converter.h): with --input-out, the game's
 // input.json (if --input names one that exists) becomes a generated .cpp that
 // binds its actions at start-up. Nothing else is done in that run.
-// Items (item_table_converter.h): with --items-out, the game's items.json (if any) becomes a
-// generated .cpp that registers the item table, the same way.
+// Data tables (duality/asset_pipeline/tables/tables_converter.h): with --tables-out, the game's data/
+// folder becomes tables.h (a typed struct per table, scripts include it) and tables.cpp (the rows, and
+// the items table registering the engine's item kinds). The build runs it as dltables, this program
+// linked without the game's sources: those include tables.h, so they can't be built before it.
 //
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
@@ -88,7 +90,6 @@
 #include "duality/asset_pipeline/scenes/keyframe_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/input_converter.h"
-#include "duality/asset_pipeline/project/item_table_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/scenes/scene_file.h"
@@ -96,6 +97,7 @@
 #include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/asset_pipeline/sound/sound_folder.h"
 #include "duality/asset_pipeline/stories/story_sources.h"
+#include "duality/asset_pipeline/tables/tables_converter.h"
 #include "duality/nodes/object/registry.h"
 
 #include <cstdio>
@@ -182,7 +184,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, itemsOut, itemsFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
+    std::string inputOut, inputFile, tablesOut, dataDir, itemsFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
     std::string stringsOut, storiesOut, dialogueDir;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
@@ -213,7 +215,8 @@ int main(int argc, char **argv)
                              : arg == "--stream-out"    ? &streamOut
                              : arg == "--input-out"     ? &inputOut
                              : arg == "--input"         ? &inputFile
-                             : arg == "--items-out"     ? &itemsOut
+                             : arg == "--tables-out"    ? &tablesOut
+                             : arg == "--data"          ? &dataDir
                              : arg == "--items"         ? &itemsFile
                              : arg == "--maps-out"      ? &mapsOut
                              : arg == "--map-root"      ? &scenes.mapRoot
@@ -247,8 +250,13 @@ int main(int argc, char **argv)
         return formatScenes(scenes.sceneFiles);
     if (!inputOut.empty())
         return finish(makeInputCpp(inputFile), inputOut, "input map");
-    if (!itemsOut.empty())
-        return finish(makeItemsCpp(itemsFile), itemsOut, "item table");
+    if (!tablesOut.empty())
+    {
+        const GeneratedTables tables = makeTablesCode(dataDir);
+        if (tables.source.ok())
+            writeTextIfChanged(tablesOut + "/tables.h", tables.header);
+        return finish(tables.source, tablesOut + "/tables.cpp", "data tables");
+    }
     if (!storiesOut.empty())
     {
         const std::vector<StorySourceProblem> problems = prepareStorySources(dialogueDir, storiesOut, itemsFile);

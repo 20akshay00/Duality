@@ -77,7 +77,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
   `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp), `translation/` (strings.csv's text in
-  the current language), `items/` (items.json's table, `ItemBag`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, keyframe animations, transitions,
+  the current language), `items/` (the item kinds from data/items.json, `ItemBag`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, keyframe animations, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`, `dialogue/` (DialogueRunner)) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
@@ -102,7 +102,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   change scenes only through commands. Its known limitations: architecture.md, "The editor's known limitations".
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
-  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `items.json` (item kinds). Showcase:
+  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds). Showcase:
   `examples/showcase`. `templates/`: views a game copies in (`dialogue/`, `items/`; the editor's Templates menu, one submenu per folder's `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
   scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art

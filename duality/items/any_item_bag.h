@@ -16,7 +16,7 @@ struct ItemStack
 };
 
 namespace items {
-uint32_t hashOf(const char *id); // panics if items.json has no such item
+uint32_t hashOf(const char *id); // panics if data/items.json has no such item
 } // namespace items
 
 /// An item bag of any capacity: what `ItemBag<N>` can do, for code that takes bags of every size.
@@ -27,7 +27,7 @@ public:
     AnyItemBag &operator=(const AnyItemBag &) = delete;
 
     /// Adds up to `count` of the item; returns how many went in (fewer if the item's max is
-    /// reached or the bag has no room for another kind). Panics on an id items.json doesn't list.
+    /// reached or the bag has no room for another kind). Panics on an id data/items.json doesn't list.
     int add(const char *id, int count = 1) { return add(items::hashOf(id), count); }
     int add(uint32_t item, int count = 1);
     /// Takes up to `count` of the item away; returns how many were taken.

@@ -93,11 +93,12 @@ std::vector<uint8_t> satchel()
 } // namespace
 
 // The scratch bag: the story's gives land in it, Restart keeps it, Step back undoes a take, and
-// the table comes from the game's items.json.
+// the table comes from the game's data/items.json.
 TEST(story_playthrough_scratch_bag)
 {
     const std::filesystem::path itemsPath = std::filesystem::temp_directory_path() / "dl_playthrough_items.json";
-    std::ofstream(itemsPath, std::ios::binary) << "{ \"potion\": { \"max\": 99 }, \"old_key\": { \"max\": 1 } }\n";
+    std::ofstream(itemsPath, std::ios::binary) << "{ \"columns\": { \"max\": \"int\" },\n"
+                                                  "  \"rows\": { \"potion\": { \"max\": 99 }, \"old_key\": { \"max\": 1 } } }\n";
     RegisteredItemTable table;
     CHECK(table.load(itemsPath.generic_string()).empty());
     CHECK(items::kindCount() == 2);

@@ -263,6 +263,13 @@ inline constexpr Vector3 Vector3::FORWARD{0, 0, -1};`,
     code: `inline Texture coinTexture = Texture::procedural("coin", 16, 16, drawCoin);
 inline int coinsCollected = 0; // over the whole run`,
     where: ["examples/platformer/source/coin.h"] },
+  { name: "inline references to an extern array's elements", since: "C++17", cat: "Compile time",
+    summary: "The generated tables.h declares each table's rows as `extern const Row rows[N]` (defined once, in tables.cpp) and names each row with an inline reference to its element. A misspelled row name is then a compile error, and reading `slime.hp` costs no lookup. A reference bound to an element of a global array is an address the linker fills in, so it needs no code at start-up. The array has to stay in the .cpp: rows point at rows of other tables, which a header-only definition couldn't order.",
+    julia: "Like a const binding to an element of a global array: a second name for the same row, not a copy.",
+    code: `extern const Row rows[2];
+inline const Row &slime = rows[0];
+inline const Row &bat = rows[1];`,
+    where: ["duality/asset_pipeline/tables/tables_converter.cpp"] },
   { name: "requires-expression", since: "C++20", cat: "Compile time",
     summary: "`requires { expression; }` is a bool known at compile time: true if the expression would compile, false if not (no error). The registry uses it to ask whether an enum has names for the editor: whether dlEnumInfo(value) can be called, which is true only for enums declared with DL_ENUM. A script's public field of such an enum is a property; of any other enum it's skipped.",
     julia: "Like hasmethod(f, Tuple{T}), answered by the compiler.",

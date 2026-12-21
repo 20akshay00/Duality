@@ -27,7 +27,7 @@
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   INPUTFILE     := input.json       # input actions, optional (default: input.json)
-#   ITEMSFILE     := items.json       # the item table, optional (default: items.json)
+#   DATADIR       := data             # data tables, optional (default: data)
 #   LIMIT_DEFINES := -DDL_LABELS=200  # engine limits, optional (duality/core/memory/engine_limits.h)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
@@ -44,8 +44,9 @@
 # dlscene and mmutil into a soundbank in build/sound.cpp (docs/learning/sound.html).
 # Input actions: INPUTFILE, if it exists, names the game's actions and their
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
-# Items: ITEMSFILE, if it exists, lists the game's item kinds; dlscene turns it into
-# build/items.cpp (duality/items/item_table.h).
+# Data tables: every DATADIR/NAME.json is a table (monsters, skills, levels; items.json the item
+# kinds); dltables turns them into build/tables/tables.h, which scripts include, and tables.cpp
+# (duality/asset_pipeline/tables/tables_converter.h).
 # Dialogue: every DIALOGUEDIR/NAME.ink (default dialogue/) is an ink story, compiled by
 # inklecate and dlstory into the ROM's files as dialogue/NAME.bin (docs/dialogue-plan.md).
 # The engine provides main(); games don't write one.
@@ -254,7 +255,7 @@ KEYFRAMEDIR ?= animations
 MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
-ITEMSFILE   ?= items.json
+DATADIR     ?= data
 
 # The converter: the engine minus platform/nds, platform/pc (but its SDL-free model of the DS's
 # tone channels, for chip sounds) and pc_tools, the game's sources, tools/dlscene.
@@ -276,7 +277,7 @@ CGLTF_ROOT       := $(DUALITY)
 include $(DUALITY)/third_party/cgltf/cgltf.mk
 MESHOPT_ROOT     := $(DUALITY)
 include $(DUALITY)/third_party/meshoptimizer/meshoptimizer.mk
-HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
+HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) $(HOSTDIR)/tables.cpp.o \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
                     $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
@@ -293,8 +294,10 @@ SOUND_CPP  := $(BUILDDIR)/sound.cpp
 SOUND_OBJ  := $(BUILDDIR)/sound$(DSI_DATA).cpp.o
 INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
-ITEMS_CPP  := $(BUILDDIR)/items.cpp
-ITEMS_OBJ  := $(BUILDDIR)/items.cpp.o
+TABLES_DIR := $(BUILDDIR)/tables
+TABLES_H   := $(TABLES_DIR)/tables.h
+TABLES_CPP := $(TABLES_DIR)/tables.cpp
+TABLES_OBJ := $(TABLES_DIR)/tables.cpp.o
 MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
 MATERIALS_CPP := $(BUILDDIR)/materials.cpp
@@ -402,7 +405,7 @@ INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-s
 DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(ITEMS_OBJ) $(MAPS_OBJ) \
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) \
         $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
@@ -438,7 +441,7 @@ ROMFS_DIR := $(BUILDDIR)/nitrofs
 # which inkcpp plays. Files in subfolders are parts that stories INCLUDE, not stories. Any .ink change
 # recompiles every story (a story's includes aren't tracked one by one). No spaces in the names.
 # inklecate reads build/dialogue/source/, dlscene's copy of the folder with the engine's item
-# functions declared in each story and ink's item names checked against ITEMSFILE
+# functions declared in each story and ink's item names checked against DATADIR/items.json
 # (asset_pipeline/stories/story_sources.h).
 DIALOGUEDIR ?= dialogue
 INKLECATE   ?= $(DUALITY)/toolchain/inklecate/inklecate$(if $(filter Windows_NT,$(OS)),.exe,)
@@ -452,9 +455,9 @@ $(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
 
 STORY_SOURCES := $(BUILDDIR)/dialogue/source.stamp
 # dlscene order-only: it relinks whenever the game's code changes, which leaves the stories as they were.
-$(STORY_SOURCES): $(INK_FILES) $(wildcard $(ITEMSFILE)) | $(DLSCENE)
+$(STORY_SOURCES): $(INK_FILES) $(wildcard $(DATADIR)/items.json) | $(DLSCENE)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --stories-out $(BUILDDIR)/dialogue/source --dialogue $(DIALOGUEDIR) --items "$(ITEMSFILE)"
+	$(V)$(DLSCENE) --stories-out $(BUILDDIR)/dialogue/source --dialogue $(DIALOGUEDIR) --items "$(DATADIR)/items.json"
 	@touch $@
 
 $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(STORY_SOURCES) $(DLSTORY)
@@ -641,7 +644,7 @@ HAS_LIBCLANG := $(if $(wildcard $(DLDOC)),$(shell "$(DLDOC)" >/dev/null 2>&1; te
                     $(DUALITY)/tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1))
 ifeq ($(HAS_LIBCLANG),1)
 DOC_INPUTS := $(shell find -L $(DUALITY)/duality $(SOURCEDIRS) -name '*.h' -o -name '*.cpp' 2>/dev/null)
-$(DOCS_JSON): $(DLDOC) $(DOC_INPUTS) $(GEN_SRCS)
+$(DOCS_JSON): $(DLDOC) $(DOC_INPUTS) $(GEN_SRCS) | $(TABLES_H)
 	@echo "  DLDOC   $@"
 	@mkdir -p $(@D)
 	$(V)$(DLDOC) --out $@ --engine-root "$(DUALITY)/duality" \
@@ -827,15 +830,36 @@ $(INPUT_OBJ): $(INPUT_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
-# The item table: the game's items.json (if any) as one generated .cpp.
-$(call converterInputs,$(BUILDDIR)/items,$(ITEMSFILE),$(ITEMSFILE),$(ITEMS_CPP))
-$(ITEMS_CPP): $(BUILDDIR)/items.stamp
+# The data tables: the game's data/ folder (if any) as tables.h and tables.cpp, shared by the DS,
+# the PC host and dlscene. dltables is dlscene without the game's sources (CONVERTER_OBJS): those
+# include tables.h, so dlscene can't be linked before it exists. The game's objects find the header
+# through an -I of their own (`private`: not the engine's, whose shared folders are named by their
+# flags) and wait for it before their first build; after that their .d files track it.
+DLTABLES := $(HOSTDIR)/dltables.exe
+$(DLTABLES): $(CONVERTER_OBJS)
+	@echo "  HOSTLD  $@"
+	@mkdir -p $(@D)
+	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(CONVERTER_OBJS)),$(CONVERTER_OBJS)))
+	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ @$@.objects
+$(call converterInputs,$(TABLES_DIR)/data,$(DATADIR),$(DATADIR),$(TABLES_CPP))
+$(TABLES_H) $(TABLES_CPP): $(TABLES_DIR)/data.stamp
 	@:
-$(BUILDDIR)/items.stamp: $(BUILDDIR)/items.inputs $(CONVERTER_OBJS) | $(DLSCENE)
-	$(V)$(DLSCENE) --items-out $(ITEMS_CPP) --items "$(ITEMSFILE)"
+$(TABLES_DIR)/data.stamp: $(TABLES_DIR)/data.inputs $(CONVERTER_OBJS) | $(DLTABLES)
+	@mkdir -p $(@D)
+	$(V)$(DLTABLES) --tables-out $(TABLES_DIR) --data "$(DATADIR)"
 	@touch $@
+$(GAME_OBJS): private CXXFLAGS += -I$(TABLES_DIR)
+$(GAME_OBJS): | $(TABLES_H)
+$(filter $(HOSTDIR)/game$(GAME_VARIANT)/%,$(HOST_OBJS)): private HOST_CXXFLAGS += -I$(TABLES_DIR)
+$(filter $(HOSTDIR)/game$(GAME_VARIANT)/%,$(HOST_OBJS)): | $(TABLES_H)
 
-$(ITEMS_OBJ): $(ITEMS_CPP)
+# dlscene links the game's sources, which use the rows.
+$(HOSTDIR)/tables.cpp.o: $(TABLES_CPP)
+	@echo "  HOSTCXX $<"
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+$(TABLES_OBJ): $(TABLES_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
@@ -869,7 +893,6 @@ PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
-PC_ITEMS_CPP   := $(PCDIR)/items.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
@@ -922,7 +945,7 @@ $(shell for d in $(DS_ENGINE_DIR) $(HOST_ENGINE_DIR) $(PC_ENGINE_DIR); do mkdir 
         done)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o $(PC_ITEMS_CPP).o \
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o $(PCDIR)/tables.cpp.o \
                   $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_KEYFRAMES_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
@@ -931,7 +954,7 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 # Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
-$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(ITEMS_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
+$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
     $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
@@ -1021,7 +1044,6 @@ $(call converterInputs,$(PCDIR)/materials,$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$
 $(call converterInputs,$(PCDIR)/keyframes,$(KEYFRAMEDIR),$(KEYFRAMEDIR),$(PC_KEYFRAMES_CPP))
 $(call converterInputs,$(PCDIR)/effects,$(EFFECTDIR) $(ARTDIR),$(EFFECTDIR) $(ARTDIR),$(PC_EFFECTS_CPP))
 $(call converterInputs,$(PCDIR)/input,$(INPUTFILE),$(INPUTFILE),$(PC_INPUT_CPP))
-$(call converterInputs,$(PCDIR)/items,$(ITEMSFILE),$(ITEMSFILE),$(PC_ITEMS_CPP))
 endif
 
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
@@ -1169,15 +1191,10 @@ $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
-# The item table, as for the DS.
-$(PC_ITEMS_CPP): $(PCDIR)/items.stamp
-	@:
-$(PCDIR)/items.stamp: $(PCDIR)/items.inputs $(CONVERTER_OBJS) | $(DLSCENE)
-	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --items-out $(PC_ITEMS_CPP) --items "$(ITEMSFILE)"
-	@touch $@
-
-$(PC_ITEMS_CPP).o: $(PC_ITEMS_CPP)
+# The data tables' rows (the header and .cpp are the DS's, in TABLES_DIR).
+$(PC_GAME_OBJS): private PC_CXXFLAGS += -I$(TABLES_DIR)
+$(PC_GAME_OBJS): | $(TABLES_H)
+$(PCDIR)/tables.cpp.o: $(TABLES_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)

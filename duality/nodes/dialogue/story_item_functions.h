@@ -5,7 +5,7 @@
 //     give_item("potion", 2)  adds; returns how many went in (an item's max, a full bag)
 //     take_item("coin", 5)    takes; returns how many were taken
 //
-// with items.json's ids, on the bag the game names (DialogueRunner::useItemBag). The build declares
+// with data/items.json's ids, on the bag the game names (DialogueRunner::useItemBag). The build declares
 // them (EXTERNAL) in every story (asset_pipeline/stories/story_sources.h) and checks the ids written
 // as literals. Here because they join a story (story/) and a bag (items/), two layers that don't
 // include each other.

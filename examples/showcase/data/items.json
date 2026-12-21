@@ -1,0 +1,9 @@
+// The satchel scene's items (source/satchel.h; docs/game-features-plan.md, F10 and F14).
+{
+  "columns": {"name": "text", "description": "text", "icon": "int", "max": "int", "tags": "tags", "heal": "int"},
+  "rows": {
+    "potion": {"name": "Potion", "description": "Heals 20.", "max": 9, "tags": ["consumable"], "heal": 20},
+    "old_key": {"name": "Old key", "description": "Rusty.", "icon": 1, "max": 1, "tags": ["key"]},
+    "pebble": {"name": "Pebble", "icon": 2}
+  }
+}

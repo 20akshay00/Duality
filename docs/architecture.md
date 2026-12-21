@@ -3706,11 +3706,12 @@ key suggestions). Decisions (owners, 2026-12-18 and 2026-12-19) are in the plan;
 
 ## Items (F10, 2026-12-19; plan in docs/game-features-plan.md)
 
-Items are data, not nodes. A game lists its kinds of item in `items.json` (beside project.json): per
-item an id, and optionally `name`, `description`, `icon`, `max`, `tags` and `data`. dlscene's items run
-(`asset_pipeline/project/item_table_converter.h`) turns it into build/items.cpp, which registers a table
-of `ItemDef`s at start-up (`duality/items/item_table.h`, as input.cpp does for actions). The editor edits
-the file in Project Settings > Items.
+Items are data, not nodes. A game lists its kinds of item in `data/items.json`, a data table (see
+"Data tables"; until F14 it was `items.json` beside project.json, with fixed fields and a `data` object):
+per item an id, and the columns `name`, `description`, `icon`, `max` and `tags` where it has them. The
+tables run also writes, from that table, a list of `ItemDef`s registered at start-up
+(`duality/items/item_table.h`, as input.cpp does for actions). The editor edits it in Project Settings >
+Data.
 
 `ItemBag<N>` (`duality/items/item_bag.h`) is what a player holds: up to N stacks of (item, count), in the
 order first added, no heap. It is a member of the game's `DL_SAVE` struct and saves with it: DL_SAVE
@@ -3721,14 +3722,15 @@ save.h), stored as an Array32 record, so a bag may change size between versions 
 - A stack is saved by the hash of the item's id, not its place in the table: reordering, adding or
   removing items keeps saves. The build refuses two ids that hash alike, or one that hashes to 0. An
   item gone from items.json drops out of a bag on load; so do duplicates and bad counts.
-- What varies by genre stays with the game: slots, weight, grids, equipment, shops. `tags` and `data`
-  (named whole numbers: price, heal) carry what those rules need; `max` (the most one bag holds) is the
+- What varies by genre stays with the game: slots, weight, grids, equipment, shops. `tags` and the
+  table's own columns (price, heal: `tables::items::potion.heal`; until F14, `data` values read with
+  `ItemDef::value`) carry what those rules need; `max` (the most one bag holds) is the
   one rule in the engine, since keys and quest items need it everywhere.
 - `icon` is a frame number in the game's own icon sheet, so the table needs nothing from the art run.
   `name` and `description` may be strings.csv keys (F9); a view shows them through `tr()`.
 - No signals: a bag is not a node. `changes()` goes up at every change, and a view redraws when it
   differs from what it last drew.
-- An id that isn't in items.json is a panic (a typo in code), not a silent 0.
+- An id that isn't in the items table is a panic (a typo in code), not a silent 0.
 
 Costs: a bag is 8 bytes a stack plus 16; lookups are linear over the table and the bag (tens of items,
 called on events, not every frame). Example: the showcase's `satchel` scene.
@@ -3790,6 +3792,54 @@ Seen in the showcase's `satchel` (Select opens the view) with `replays/satchel_i
 (`build START_SCENE=satchel START_SCENE_OTHER= REPLAY=...`: the project's other start scene would take
 the replay's presses). melonDS, worst second: 0 dropped, slowest frame 7.1 ms, propagate 2.5 ms (32
 slots); not yet traced to the opening or to the scene's start.
+
+## Data tables (F14a, 2026-12-21; plan in docs/game-features-plan.md)
+
+A game's data is tables, not C++ arrays: monsters, skills, classes, level curves, and the item kinds.
+Each table is a file, `data/NAME.json`, with `"columns"` (name -> type) and `"rows"` (id -> cells):
+
+    {
+      "columns": {"name": "text", "hp": "int", "speed": "fx", "drop": "ref items"},
+      "rows": {
+        "slime": {"name": "Slime", "hp": 12, "speed": 0.5, "drop": "potion"}
+      }
+    }
+
+Types: `int` (int32_t), `fx` (fx12, written as a decimal, kept to 1/4096), `bool`, `text` (shown to
+the player, or a strings.csv key read through `tr()`), `tags` (names: `row.tags.has("flying")`), `ref
+TABLE` (a row of another table, written as its id, read as a pointer). A cell a row leaves out is 0,
+"", false, no tags or no row. The build's tables run (`asset_pipeline/tables/tables_converter.h`) writes
+`build/tables/tables.h`, which scripts include, and `tables.cpp`, the rows. In the header each table is
+a namespace with a `Row` struct and a constant per row:
+
+    #include "tables.h"
+    int hp = tables::monsters::slime.hp;                  // a misspelled row or column fails to compile
+    const tables::monsters::Row *m = tables::monsters::find("bat");  // nullptr if none
+    // also find(hash) (a saved row), count(), at(index) in the file's order
+
+**Decided with the owner (2026-12-21):**
+- **Typed structs, not named values.** A field read is a load, checked by the compiler; the price is
+  that columns are declared. So row ids, column and table names are C++ identifiers (a letter first,
+  no keywords, not `id`, `hash`, `Row`, `rows`, `find`, `count`, `at`), checked when the file is read.
+- **Items are one of the tables** (`data/items.json`, moved there from items.json): its columns named
+  `name`, `description`, `icon`, `max` and `tags` fill the `ItemDef`s (checked for those types and
+  ranges), and any other column is the game's (`heal`). ItemDef lost `data` and `value()`.
+- **Rows are saved by the hash of their id**, as items are, with the same checks.
+- **One header for all tables**, so `ref` columns can point either way between tables (each `Row` is
+  declared first). A change to any table rebuilds the scripts that include it.
+- **dltables, not dlscene, runs it.** dlscene is linked with the game's sources, so that it knows their
+  node types; once those include tables.h, dlscene can't be built before the header exists. dltables is
+  the same program linked without them. The game's objects find the header through an `-I` of their
+  own (a `private` target variable in duality.mk), so the engine's shared object folders, named by their
+  flags, keep their names.
+- The editor's Project Settings > Data shows one table at a time: its columns (a name and a type, int
+  and fx converting into each other on a change, other changes emptying the column), then a grid of
+  rows with an editor per type. Renaming a row renames it in other tables' `ref` cells. The build's
+  problems are shown under it, as the editor sees them after each edit.
+
+Costs: a row is its fields plus 8 bytes (id pointer, hash); `find` is a linear search over hashes, for
+events, not every frame. Tests: tests/asset_pipeline/test_data_tables.cpp. Seen in the showcase's
+`satchel` (`tables::items::potion.heal`). Weighted random tables (F14b) come next.
 
 ## Rules that keep a 3DS port possible
 

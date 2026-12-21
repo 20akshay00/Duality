@@ -1,6 +1,6 @@
 // The inventory view (scenes/inventory_view.scene.json): an ItemBag as a grid of slots filling the
 // bottom screen, copied into the game by the editor (Templates > Items > Inventory) and then the
-// game's own to restyle. A slot shows its item's icon (items.json's "icon", a frame of
+// game's own to restyle. A slot shows its item's icon (data/items.json's "icon", a frame of
 // art/items/icons.png) and, past one, how many; the lines under the grid name the focused item and
 // describe it. The bag's stacks fill the slots in the order first added.
 //
@@ -40,7 +40,7 @@ class InventoryView : public Control
 
 public:
     /// The player chose a slot holding an item (A, or a tap on the focused slot): the item's id, as in
-    /// items.json ("potion").
+    /// data/items.json ("potion").
     Signal<const char *> itemChosen;
 
     static constexpr int MAX_SLOTS = 64;

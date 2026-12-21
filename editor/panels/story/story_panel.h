@@ -75,7 +75,7 @@ private:
     bool changedOutside_ = false; // the file changed on disk while the text had unsaved changes
     bool textFocused_ = false;
     StoryOutline outline_;
-    RegisteredItemTable items_; // the game's items.json, read again at each compile
+    RegisteredItemTable items_; // the game's data/items.json, read again at each compile
     StoryPlaythrough play_;
     std::string knot_; // where Restart starts ("" the beginning)
     enum class Compile

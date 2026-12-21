@@ -84,7 +84,7 @@ private:
     void stop(const std::string &why);
     void samplePeaks();
 
-    // items.json has tens of kinds; a bag of 1024 (8 KB) holds every one.
+    // data/items.json has tens of kinds; a bag of 1024 (8 KB) holds every one.
     static constexpr int SCRATCH_KINDS = 1024;
     struct Step
     {

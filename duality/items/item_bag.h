@@ -9,7 +9,7 @@
 //     if (progress.items.has("old_key")) ...
 //
 // Saved: each stack as two 32-bit words, the hash of the item's id and the count. A save made with
-// a smaller or larger N loads (what fits); an item no longer in items.json is dropped on load.
+// a smaller or larger N loads (what fits); an item no longer in data/items.json is dropped on load.
 
 #pragma once
 

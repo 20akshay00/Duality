@@ -17,14 +17,6 @@ bool ItemDef::hasTag(const char *tag) const
     return false;
 }
 
-int32_t ItemDef::value(const char *key, int32_t fallback) const
-{
-    for (int i = 0; i < valueCount; i++)
-        if (std::strcmp(values[i].key, key) == 0)
-            return values[i].value;
-    return fallback;
-}
-
 namespace items {
 
 // A linear search: tables are tens of items, and lookups happen on events, not every frame.

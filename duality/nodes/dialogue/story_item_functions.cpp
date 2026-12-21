@@ -26,7 +26,7 @@ uint32_t itemFor(const LoadedStory &story, const char *function, const char *id)
 {
     const ItemDef *def = items::find(id);
     if (!def)
-        DL_PANIC("story '%s': %s(\"%s\"): no such item in items.json", story.name(), function, id);
+        DL_PANIC("story '%s': %s(\"%s\"): no such item in data/items.json", story.name(), function, id);
     return def->hash;
 }
 

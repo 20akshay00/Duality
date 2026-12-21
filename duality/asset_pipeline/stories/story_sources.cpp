@@ -1,7 +1,7 @@
 #include "duality/asset_pipeline/stories/story_sources.h"
 
-#include "duality/asset_pipeline/project/item_table_file.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
+#include "duality/asset_pipeline/tables/data_table_file.h"
 
 #include <cctype>
 #include <filesystem>
@@ -220,10 +220,10 @@ std::vector<StorySourceProblem> prepareStorySources(const std::string &dialogueD
     std::string itemsText;
     if (!itemsPath.empty() && readText(utf8Path(itemsPath), itemsText))
     {
-        ItemTableFile table;
-        std::vector<std::string> errors; // the items run reports them
-        readItemTableFile(itemsText, table, errors);
-        for (const ItemEntry &item : table.items)
+        DataTableFile table;
+        std::vector<std::string> errors; // the tables run reports them
+        readDataTableFile(itemsText, table, errors);
+        for (const DataRow &item : table.rows)
             itemIds.insert(item.id);
     }
 
@@ -232,7 +232,7 @@ std::vector<StorySourceProblem> prepareStorySources(const std::string &dialogueD
         for (const InkItemCall &call : inkItemCalls(text))
             if (!itemIds.count(call.item))
                 problems.push_back({path, call.line,
-                                    call.function + "(\"" + call.item + "\"): items.json has no item '" + call.item + "'"});
+                                    call.function + "(\"" + call.item + "\"): data/items.json has no item '" + call.item + "'"});
 
         std::string written = text;
         if (path.find('/') == std::string::npos) // a story, not a part: gather what it and its parts declare

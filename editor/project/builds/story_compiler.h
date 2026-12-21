@@ -6,8 +6,8 @@
 // First the folder goes through the build's story sources (asset_pipeline/stories/story_sources.h):
 // copied to build/editor/dialogue/source/ with the item functions declared, item names checked.
 //
-// It watches the game's dialogue/ folder and items.json: a moment after any .ink file there is
-// saved (the story or a part it INCLUDEs), or items.json, the story compiles again. One run at a time, on a thread of its own; a save
+// It watches the game's dialogue/ folder and data/items.json: a moment after any .ink file there is
+// saved (the story or a part it INCLUDEs), or data/items.json, the story compiles again. One run at a time, on a thread of its own; a save
 // during a run starts another when it ends.
 //
 // inklecate is the engine's toolchain/inklecate/; dlstory is built with the editor

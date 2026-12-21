@@ -313,8 +313,8 @@ TEST(dialogue_runner_plays_the_current_languages_story)
 namespace {
 
 const ItemDef SATCHEL_ITEMS[] = {
-    {"potion", core::hashName("potion"), "Potion", "", 0, 99, nullptr, 0, nullptr, 0},
-    {"old_key", core::hashName("old_key"), "Old key", "", 0, 1, nullptr, 0, nullptr, 0},
+    {"potion", core::hashName("potion"), "Potion", "", 0, 99, nullptr, 0},
+    {"old_key", core::hashName("old_key"), "Old key", "", 0, 1, nullptr, 0},
 };
 
 } // namespace
@@ -371,7 +371,7 @@ TEST(dialogue_story_item_functions_need_a_bag_and_known_items)
         s.runner.useItemBag(bag);
         s.runner.start("");
         s.runner.advance();
-        CHECK_PANICS(s.runner.advance()); // has_item("old_key"): not in items.json
+        CHECK_PANICS(s.runner.advance()); // has_item("old_key"): not in the items table
     }
     story::unload("satchel");
     items::setTable(nullptr, 0);

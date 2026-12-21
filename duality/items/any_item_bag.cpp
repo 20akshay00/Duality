@@ -25,7 +25,7 @@ uint32_t hashOf(const char *id)
 {
     const ItemDef *def = items::find(id);
     if (!def)
-        DL_PANIC("items: no item \"%s\" in items.json", id);
+        DL_PANIC("items: no item \"%s\" in data/items.json", id);
     return def->hash;
 }
 
@@ -38,7 +38,7 @@ int AnyItemBag::add(uint32_t item, int count)
     const int capacity = capacity_;
     const ItemDef *def = items::find(item);
     if (!def)
-        DL_PANIC("items: no item with hash %08x in items.json", unsigned(item));
+        DL_PANIC("items: no item with hash %08x in data/items.json", unsigned(item));
     if (count <= 0)
         return 0;
     const int32_t max = def->max > 0 ? def->max : NO_LIMIT;

@@ -83,7 +83,7 @@ int main(int argc, char **argv)
     // -I: the engine's root's parent ("duality/..." includes) and the game's folder.
     const std::string repo = std::filesystem::path(engineRoot).parent_path().generic_string();
     std::vector<std::string> errors;
-    const std::vector<DeclarationDoc> declarations = readDeclarations(parsed, {repo.empty() ? "." : repo, "."}, errors);
+    const std::vector<DeclarationDoc> declarations = readDeclarations(parsed, {repo.empty() ? "." : repo, ".", "build/tables"}, errors); // build/tables: the game's tables.h
     const DocSet docs = extractDocs(files, declarations, errors);
     for (const std::string &e : errors)
         std::fprintf(stderr, "dldoc: warning: %s\n", e.c_str());

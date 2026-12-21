@@ -4,7 +4,7 @@ inventory.png is the whole bottom screen as one image layer (a Background2D): th
 grid of 24-pixel slots and the line over the description. Drawing the slots into the layer instead
 of as sprites leaves the 128 sprites a screen for the icons (one a slot) and the cursor.
 cursor.png is the focus frame, a 32x32 sprite around a slot. icons.png is the icon sheet, 16x16 frames
-in a row (icons.import.json: "frameSize"); items.json's "icon" is a frame number in it.
+in a row (icons.import.json: "frameSize"); data/items.json's "icon" is a frame number in it.
 A game that copies the view owns these files: redraw them in any editor, keeping the sizes and the
 slots' places (the scene's grid sits on them).
 """

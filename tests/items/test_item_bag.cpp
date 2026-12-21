@@ -11,11 +11,10 @@
 namespace {
 
 const char *const POTION_TAGS[] = {"consumable"};
-const ItemValue POTION_VALUES[] = {{"heal", 20}, {"price", 30}};
 const ItemDef TABLE[] = {
-    {"potion", core::hashName("potion"), "Potion", "Heals 20 HP.", 3, 99, POTION_TAGS, 1, POTION_VALUES, 2},
-    {"old_key", core::hashName("old_key"), "Old key", "", 7, 1, nullptr, 0, nullptr, 0},
-    {"pebble", core::hashName("pebble"), "Pebble", "", 0, 0, nullptr, 0, nullptr, 0},
+    {"potion", core::hashName("potion"), "Potion", "Heals 20 HP.", 3, 99, POTION_TAGS, 1},
+    {"old_key", core::hashName("old_key"), "Old key", "", 7, 1, nullptr, 0},
+    {"pebble", core::hashName("pebble"), "Pebble", "", 0, 0, nullptr, 0},
 };
 
 void useTable(int count = 3) { items::setTable(TABLE, count); }
@@ -43,13 +42,12 @@ std::vector<uint8_t> encoded(const T &t)
 
 } // namespace
 
-TEST(item_table_finds_items_and_their_data)
+TEST(item_table_finds_items_and_their_tags)
 {
     useTable();
     CHECK(items::kindCount() == 3);
     const ItemDef *potion = items::find("potion");
     CHECK(potion && potion->icon == 3 && potion->hasTag("consumable") && !potion->hasTag("key"));
-    CHECK(potion && potion->value("price") == 30 && potion->value("damage", -1) == -1);
     CHECK(items::find("sword") == nullptr);
     CHECK(&items::kindAt(1) == items::find(core::hashName("old_key")));
 }
@@ -120,7 +118,7 @@ TEST(item_bag_drops_what_no_longer_fits_or_exists)
     large.items.add("old_key", 1);
     std::vector<uint8_t> bytes = encoded(large);
 
-    useTable(2); // pebble is gone from items.json
+    useTable(2); // pebble is gone from the items table
     Small small;
     CHECK(save::decode(dlSaveType(&small), &small, bytes.data(), int(bytes.size())) == save::Result::Loaded);
     CHECK(small.items.kinds() == 2 && small.items.count("potion") == 1 && small.items.count("old_key") == 1);

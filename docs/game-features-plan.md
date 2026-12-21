@@ -29,7 +29,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
 | F12 state machine | F12a (the machine) and F12b (a live Inspector during Play) not started; designed 2026-12-19, see F12 |
 | F13 sequencer | not started |
-| F14 data tables and weighted random tables | not started |
+| F14 data tables and weighted random tables | designed 2026-12-21 (see F14). F14a built 2026-12-21 on branch f14-data-tables (worktree ../duality-f14), not committed (architecture.md, "Data tables"): data/NAME.json -> tables.h by dltables, items moved to data/items.json, Project Settings > Data; showcase `satchel` reads `tables::items::potion.heal`, its replays pass on PC; ROM builds; the Data tab not yet tried by the owner. F14b (weighted columns, `random::game()`, the encounter) next |
 | F15 game flags | not started |
 | F16 message log | not started |
 
@@ -264,6 +264,22 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   fields), items becoming one such table. Weighted random tables (encounters, loot, AI choices) in
   fixed point over a seeded generator, so replays stay deterministic. Depends: F10a.
 - Done when: the showcase draws an encounter from a table, the same in a replay each run.
+- Decided with the owner (2026-12-21):
+  - A table is `data/NAME.json`: `"columns"` (name -> type: `int`, `fx`, `bool`, `text`, `tags`,
+    `ref TABLE`; F14b adds `weighted TABLE`) and `"rows"` (id -> cells; a missing cell is 0, "", false,
+    none). The build writes one `build/tables.h` (a typed `Row` struct per table) and `tables.cpp`;
+    scripts `#include "tables.h"`. Rows are named constants (`tables::monsters::slime.hp`: a misspelled
+    column or row fails to compile), with `find(id)`, `find(hash)` (saves), `count()`, `at(i)`. Ids hash
+    as items' do, checked alike.
+  - Items move to `data/items.json`, a table like any other: its `name`, `description`, `icon`, `max`
+    and `tags` columns fill the `ItemDef`s bags and ink use; other columns replace items' `data`
+    values (`tables::items::potion.heal`).
+  - Weighted tables (F14b): a `weighted TABLE` column holds `[[row, weight], ...]` pairs, whole-number
+    weights, `""` for nothing; `.pick()` returns a row pointer or nullptr. They draw from
+    `random::game()`, an engine-held `Random` seeded from the clock, fixed in replays (PC `--input`,
+    DS `REPLAY=`), or from a `Random` the game passes.
+  - Two sessions: F14a tables, items moved, the editor's Data tab; F14b weighted columns,
+    `random::game()`, the showcase encounter and replay.
 
 ## F15 Game flags
 
