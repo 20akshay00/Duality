@@ -1461,17 +1461,16 @@ void EditorApp::drawBuildRefusedDialog()
     if (buildRefused_ == BuildRefusal::None)
         return;
     const char *POPUP = "##buildRefused";
-    const float em = ImGui::GetFontSize();
     if (!ImGui::IsPopupOpen(POPUP))
         ImGui::OpenPopup(POPUP);
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {1.6f * em, 1.4f * em});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, editor_metrics::dialogPadding());
     const bool shown = ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoTitleBar |
                                                                    ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PopStyleVar();
     if (!shown)
         return;
-    ImGui::PushTextWrapPos(30 * em);
+    ImGui::PushTextWrapPos(editor_metrics::dialogTextWidth());
     const bool busy = buildRefused_ == BuildRefusal::ToolchainBusy;
     const bool bundledBroken = toolchain_.bundledInstallable && toolchain_.bundledInstalled;
 
@@ -1479,7 +1478,7 @@ void EditorApp::drawBuildRefusedDialog()
     ImGui::PushFont(fonts_.sansBold);
     ImGui::TextUnformatted(busy ? "The toolchain is being installed" : "No DS toolchain found");
     ImGui::PopFont();
-    ImGui::Dummy({0, 0.4f * em});
+    ImGui::Dummy({0, editor_metrics::dialogParagraphGap()});
     if (busy)
         ImGui::TextUnformatted("duality's toolchain is being installed or removed. Try again when it's done; "
                                "the Output panel says when.");
@@ -1490,11 +1489,11 @@ void EditorApp::drawBuildRefusedDialog()
     // Where the editor looked, and why each place didn't work
     if (!busy)
     {
-        ImGui::Dummy({0, 0.6f * em});
+        ImGui::Dummy({0, editor_metrics::dialogSectionGap()});
         ImGui::TextUnformatted("Places looked in:");
         for (const ToolchainCandidate &c : toolchain_.tried)
         {
-            ImGui::Dummy({0, 0.15f * em});
+            ImGui::Dummy({0, editor_metrics::inGroup()});
             ImGui::Bullet();
             ImGui::TextUnformatted(toolchainSourceName(c.source));
             ImGui::Indent(ImGui::GetTreeNodeToLabelSpacing());
@@ -1503,7 +1502,7 @@ void EditorApp::drawBuildRefusedDialog()
         }
 
         // What to do
-        ImGui::Dummy({0, 0.6f * em});
+        ImGui::Dummy({0, editor_metrics::dialogSectionGap()});
         if (bundledBroken)
             ImGui::TextUnformatted("duality's own toolchain is installed but doesn't work: its install failed, or "
                                    "duality's folder moved. Edit > Reinstall toolchain installs it again.");
@@ -1514,7 +1513,7 @@ void EditorApp::drawBuildRefusedDialog()
     ImGui::PopTextWrapPos();
 
     // The buttons, on the right
-    ImGui::Dummy({0, 0.8f * em});
+    ImGui::Dummy({0, editor_metrics::dialogSectionGap()});
     const ImGuiStyle &style = ImGui::GetStyle();
     const char *SETTINGS = "Open Editor settings";
     const float buttonsWidth = (busy ? 0 : ImGui::CalcTextSize(SETTINGS).x + 2 * style.FramePadding.x +

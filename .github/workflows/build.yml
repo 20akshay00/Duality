@@ -75,6 +75,9 @@ jobs:
             > /opt/wonderful/etc/pacman.d/10-blocksds.conf
           wf-pacman -Syu --noconfirm
           wf-pacman -S --noconfirm blocksds-toolchain
+      # ink's compiler: the showcase's dialogue needs it (the full zips carry it, toolchain/inklecate).
+      - name: inklecate
+        run: bash tools/toolchain/inklecate.sh linux
       - name: Tests
         run: bash tools/test.sh
       - name: Editor and dlsend

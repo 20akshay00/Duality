@@ -87,9 +87,15 @@ settings, Paths), and names the full zip as the other way.
   The PC compiler's headers and libraries (`ucrt64/include` and `ucrt64/lib`, about 420 MB) stay,
   because Play on PC needs them and thinning them is fiddly. On Linux and macOS the first-run install
   makes the same cuts after `wf-pacman -U`.
-- **D7, what still drifts.** On Linux and macOS the PC host uses the system's compiler and SDL3, and a
-  future OS version can change the rules (macOS code signing, for example). The zips depend on GitHub
-  keeping the repository's releases.
+- **D7, what still drifts.** On Linux and macOS the PC host uses the system's compiler (SDL3 is built
+  from `third_party/sdl3` on Linux since 2026-12-21), and a future OS version can change the rules
+  (macOS code signing, for example). The zips depend on GitHub keeping the repository's releases.
+- **D8, inklecate (2026-12-21).** Every full zip carries ink's compiler in `toolchain/inklecate`,
+  inkle's release v1.1.1 for its system with ink's licence, put there by `tools/toolchain/inklecate.sh`
+  (pinned by SHA-256; a line in `toolchain.lock`). It is a .NET program of about 60 MB, x86-64 only,
+  so Apple Silicon Macs run it through Rosetta. duality runs it with
+  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, which needs no ICU library and gives identical output for
+  the showcase's English and French stories. The slim zips leave it out like the rest of `toolchain/`.
 
 ## Pieces
 

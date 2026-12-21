@@ -32,14 +32,16 @@ StoryCompileResult compile(const std::string &engine, const std::string &game, c
         if (!fs::exists(utf8Path(tool), ec))
         {
             r.output = tool + ": not found. " +
-                       (tool == inklecate ? "Put inkle's ink compiler there (github.com/inkle/ink/releases)."
+                       (tool == inklecate ? "Put inkle's ink compiler there (bash tools/toolchain/inklecate.sh)."
                                           : "Build the editor again (tools\\editor.cmd build) to make it.");
             return r;
         }
     const std::string ink = "dialogue/" + story + ".ink"; // as the build names it, so problems read the same
     const std::string out = "build/editor/dialogue/";
     fs::create_directories(utf8Path(game + "/" + out), ec);
-    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", ink}, "", game);
+    // inklecate is a .NET program: invariant mode runs it without the ICU library (tools/toolchain/inklecate.sh).
+    const EnvironmentChanges noIcu{{"DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1"}};
+    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", ink}, "", game, noIcu);
     r.output = run.output;
     if (run.started && run.exitCode == 0)
     {

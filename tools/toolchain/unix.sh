@@ -44,4 +44,6 @@ rm -f toolchain/packages/*.sig
     wf-pacman -Q | lock_packages wonderful toolchain/packages
 } > toolchain/toolchain.lock
 { sources_header; sources_wonderful "$platform" "$w"; } > toolchain/SOURCES.txt
+# ink's compiler, for games with dialogue (it adds its line to the lock)
+bash tools/toolchain/inklecate.sh "$([ "$platform" = darwin ] && echo mac || echo linux)"
 echo "toolchain: $(du -sm toolchain | cut -f1) MB"

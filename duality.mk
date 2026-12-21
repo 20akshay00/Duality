@@ -450,9 +450,11 @@ $(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
 $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
 	@echo "  INK     $<"
 	@test -f "$(INKLECATE)" || { echo "$<: error: inklecate, ink's compiler, not found at $(INKLECATE)." \
-	    "Put it there (github.com/inkle/ink/releases) or pass INKLECATE=its path." >&2; exit 1; }
+	    "Put it there (bash tools/toolchain/inklecate.sh linux, mac or windows) or pass INKLECATE=its path." \
+	    >&2; exit 1; }
 	@mkdir -p $(@D) $(BUILDDIR)/dialogue
-	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
+	@# inklecate is a .NET program: invariant mode runs it without the ICU library (tools/toolchain/inklecate.sh).
+	$(V)DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 "$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
 	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
 
 # Strings (docs/game-features-plan.md, F9): STRINGSFILE (default strings.csv), a key column and one
