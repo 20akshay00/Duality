@@ -11,7 +11,8 @@ Rules (edit the tables below; CLAUDE.md "Keeping it navigable" explains them):
   siblings: they may not include each other.
 - ORDERS: inside a folder, its subfolders' order; a subfolder includes only itself and earlier ones.
 - A folder holding more than FOLDER_LIMIT code files directly fails the check (split it by subsystem).
-Tests, examples and third-party code are not checked (they may include anything).
+  Test folders count too (split them as their sources are split).
+The includes of tests, examples and third-party code are not checked (they may include anything).
 """
 
 import os
@@ -52,6 +53,9 @@ ORDERS = {
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
     "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation", "paths", "particles"],
+    # navigation steers a CharacterBody3D: above physics. paths and sprites include only node3d.h; their
+    # order here is arbitrary.
+    "duality/nodes/3d": ["physics", "navigation", "paths", "sprites"],
     # containers lay out the loose controls (control.h); nothing loose includes them.
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
@@ -77,13 +81,14 @@ ALLOWED = []
 
 FOLDER_LIMIT = 25
 SCANNED = ["duality", "editor", "remote_run"]
+SIZE_ONLY = ["tests"]  # folder sizes checked, includes not: a test may include anything
 SKIPPED = ["duality/third_party", "duality/build"]
 CODE = (".h", ".hpp", ".cpp", ".c")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
 
 
-def code_files():
-    for top in SCANNED:
+def code_files(tops=SCANNED):
+    for top in tops:
         for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, top)):
             rel = os.path.relpath(dirpath, ROOT).replace(os.sep, "/")
             dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "build"
@@ -177,7 +182,7 @@ def main(argv):
     errors = [(src, line, dst, why) for src, line, dst in edges if (why := violation(src, dst))]
     for src, line, dst, why in errors:
         print(f"{src}:{line}: includes {dst}: {why}")
-    sizes = Counter(os.path.dirname(p) for p in code_files())
+    sizes = Counter(os.path.dirname(p) for p in code_files(SCANNED + SIZE_ONLY))
     too_big = [(folder, n) for folder, n in sorted(sizes.items()) if n > FOLDER_LIMIT]
     for folder, n in too_big:
         print(f"{folder}: holds {n} code files (limit {FOLDER_LIMIT}): split it by subsystem (CLAUDE.md)")

@@ -4,7 +4,8 @@ The PC side of making a game: the files a person edits (project.json, scenes, in
 settings, chip sounds) as data, and the converters that turn a game's folders into what the DS loads.
 PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlscene` (the build),
 `tools/dlproject`, `tools/dlscript`, `tools/dldoc`, the editor, the PC host's scene reloading
-(`duality/pc_tools/`) and the tests (`tests/asset_pipeline/`, not split).
+(`duality/pc_tools/`) and the tests (`tests/asset_pipeline/`: `scenes/` and `project/` in their
+own folders, the rest loose).
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 

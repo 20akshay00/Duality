@@ -7,7 +7,8 @@
 //   physics().update()  the overlap pass: areaEntered / areaExited (collision.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
-// The app loop calls them once per frame, in this order (duality/app.cpp).
+// The app loop calls them once per frame, in this order, with the stage's passes between them
+// (tweens, transitions, audio, rendering, scene changes); `loop()` in duality/app.cpp is the full order.
 //
 // The root is either a node built in code (setRoot) or a scene loaded from
 // data (loadScene / changeScene), whose nodes live in the tree's scene memory.

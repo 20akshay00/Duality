@@ -67,7 +67,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
 - **Survey with the script, not by reading files**: `python3 tools/check_layers.py --graph [FOLDER]`
   (includes between a folder's parts, what it uses, who uses it), `--why A B` (the include lines).
 - **A folder past 25 code files is split by subsystem** (2d / 3d / text / physics), not by kind of file
-  (the check fails). The other way: **merge a file or folder that has no users of its own, no separate
+  (the check fails; test folders count too, split as their sources are). The other way: **merge a file or folder that has no users of its own, no separate
   test and no layer boundary to protect**; a small file with a specific name is fine.
 - **A large subsystem has a short `CLAUDE.md`** (20-40 lines): its layers, where to start reading,
   invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change
