@@ -3238,6 +3238,39 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Coroutines (F13, 2026-12-21; plan in docs/game-features-plan.md)
+
+A node's member function returning `Coroutine` (`nodes/object/coroutine.h`) can `co_await` a signal
+(its value comes back), another coroutine, `waitFrames(n)`, `waitSeconds(s)` and `waitUntil(condition)`.
+This is Godot's `await`, done with C++20 coroutines. The owner chose it over a sequencer class or new
+tween steps: one mechanism covers every kind of wait, and later features (the message log, dialogue)
+can be awaited with nothing added.
+
+- **Frames from a pool.** The compiler puts a coroutine's locals and its resume point in a frame and
+  asks the promise's `operator new` for it. The pool hands out `DL_COROUTINES` (8) slots of
+  `DL_COROUTINE_FRAME_BYTES` (256); a frame's address gives its slot. Too big or too many panics, with
+  the size needed. Measured from the DS build's code (the size is the constant passed to
+  `allocateFrame`): the showcase duel's `fight` 88 bytes, a turn 68, `lunge` 56. The PC's frames are
+  larger (8-byte pointers).
+- **Owner.** The promise's constructor receives the function's arguments, `*this` first, so a member
+  coroutine knows its node without being told; a free function must take a node first, and anything
+  else is a compile error. A node flag (`ownsCoroutines_`, in the bit-fields: Node's size is unchanged)
+  makes leaving the tree scan the pool only for nodes that started one. Leaving the tree destroys the
+  node's coroutines where they wait, as its tweens stop.
+- **Never freed while running.** A coroutine stopped by its own code (it removes its node) is marked and
+  destroyed at its next `co_await` or its end, since the frame is in use.
+- **Signal waits** are one-shot waiter connections (`signal.h`): no target node, a link back to the
+  awaiter's `Connection *` instead, cleared when the connection ends for any reason. The handler
+  disconnects itself, stores the values and resumes the coroutine inside the emit. Handlers now receive
+  their `Connection &` (target or link): no size change. A coroutine whose awaited signal is destroyed
+  never resumes and ends with its node.
+- **Frame waits** are checked by `coroutines::update()` after `tweens::update()`; the counter advances
+  after the pass, so `waitFrames(n)` made during a frame resumes `n` frames later whether it was made in
+  `process()` or in the pass. `waitSeconds` rounds like Timer.
+- **Cost (melonDS, the duel replay):** the worst second's tweens row, which now holds coroutines too,
+  7 µs; process 95 µs; 0 dropped. The resource monitor shows the pool and the largest frame since start-up
+  (one compare per coroutine start on the DS).
+
 ## Keyframe animations (F6, 2026-12-18; plan in docs/game-features-plan.md)
 
 A keyframe animation moves node properties and calls methods on a timeline, for cutscenes, title intros

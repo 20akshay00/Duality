@@ -28,7 +28,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion. F10c built 2026-12-21 on branch f10c-inventory (architecture.md, "Items"): `templates/items/` InventoryView, the editor's Templates menu (dialogue views moved there), the `frameSize` import setting; showcase `satchel` (Select) + replay pass on PC and melonDS (worst second: 0 dropped, slowest 7.1 ms, propagate 2.5 ms; not yet traced to opening or the scene start) |
 | F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
 | F12 state machine | F12a (the machine) and F12b (a live Inspector during Play) not started; designed 2026-12-19, see F12 |
-| F13 sequencer | not started |
+| F13 coroutines | built 2026-12-21 on branch f13-coroutines (architecture.md, "Coroutines"); showcase `duel` + replay pass on PC and melonDS (tweens + coroutines 7 µs worst second, 0 dropped); DS frames 56-88 bytes |
 | F14 data tables and weighted random tables | not started |
 | F15 game flags | not started |
 | F16 message log | not started |
@@ -248,13 +248,22 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Done when: a showcase enemy and a menu flow use it; tests cover deferred changes and the stack; the
   Inspector shows the enemy's state change during Play.
 
-## F13 Sequencer
+## F13 Coroutines (was: sequencer)
 
 - Gap: a battle turn or a cutscene ("attack, wait, flash, number pops, next turn") is a chain of signal
-  callbacks.
-- Shape: a fixed list of steps, each waiting on a signal, a time or a condition, then running a call.
-  F6 keyframes stay the tool for fixed timing; the sequencer is for steps that wait on gameplay.
-- Done when: a showcase battle turn is written as one sequence; tests cover each kind of wait.
+  callbacks, split wherever a wait's length depends on gameplay, with connections to undo and flags
+  polled in `process()`.
+- Decided (owner, 2026-12-21): C++20 coroutines, Godot's `await`, not a sequencer class or new tween
+  steps. A node's member function returning `Coroutine` can `co_await` any signal (its value comes
+  back), another coroutine, `waitFrames(n)`, `waitSeconds(s)` and `waitUntil(condition)`. Tweens stay
+  for animating values (`co_await tween.finished`); F6 keyframes for fixed timing.
+- Build: frames from a fixed pool (`DL_COROUTINES` of `DL_COROUTINE_FRAME_BYTES`; too big or too many
+  panics, naming the size needed); a coroutine stops when its node leaves the tree, as tweens do; a
+  signal wait is a one-shot connection that ends itself. Editor: the two engine limits in Project
+  Settings, and the resource monitor's pool use and largest frame.
+- Measure first in melonDS: a realistic turn's frame size, and a suspend + resume's cost.
+- Done when: a showcase battle turn is one coroutine; tests cover each kind of wait, cancellation and
+  a full pool.
 
 ## F14 Data tables and weighted random tables
 

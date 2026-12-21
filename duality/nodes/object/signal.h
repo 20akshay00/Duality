@@ -24,6 +24,10 @@
 //     disconnects during an emit only marks the record; it is removed after.
 //     (No node is destroyed during an emit: queueFree waits for the frame's end.)
 //
+// A coroutine's `co_await signal` (nodes/tree/coroutine.h) is a waiter connection: no target node,
+// a pointer back to the waiting side's Connection* instead, cleared when the connection ends for any
+// reason (fired, the signal destroyed), so the waiting side never holds a released record.
+//
 // Connections in scene files ("connections": [...]) go through the registry
 // (DL_SIGNAL, DL_METHOD in registry.h); there the signal's and the method's
 // argument types must match exactly. In code, the compiler also accepts
@@ -86,10 +90,15 @@ struct Connection
 {
     SignalBase *signal;
     Connection *prevOut, *nextOut; // the signal's list
-    Node *target;                  // nullptr: a free function
-    Connection *prevIn, *nextIn;   // the target node's list
-    void (*call)();                // really void (*)(Node *, Args...): see Signal::emit
-    bool dead;                     // disconnected during an emit; removed afterwards
+    union
+    {
+        Node *target;            // a handler: nullptr for a free function
+        Connection **waiterLink; // a waiter: the waiting side's pointer to this record (nullptr once ended)
+    };
+    Connection *prevIn, *nextIn; // the target node's list (handlers on a node only)
+    void (*call)();              // really void (*)(Connection &, Args...): see Signal::emit
+    bool dead;                   // disconnected during an emit; removed afterwards
+    bool waiter;                 // a co_await's one-shot connection (waiterLink, not target)
 };
 
 namespace signals {
@@ -111,12 +120,16 @@ public:
     /// Disconnects every handler from this signal.
     void disconnectAll();
 
+    // Ends a waiter connection (connectWaiter): clears its link at once; safe during an emit.
+    static void disconnectWaiter(Connection *c);
+
 protected:
     using Erased = void (*)();
     void connectErased(Node *target, Erased call);
     bool disconnectErased(Node *target, Erased call);
     bool isConnectedErased(const Node *target, Erased call) const;
     void endEmit();
+    Connection *connectWaiterErased(Connection **link, Erased call);
 
     Connection *first_ = nullptr, *last_ = nullptr;
     uint8_t emitting_ = 0; // nesting depth of emit()
@@ -166,6 +179,13 @@ public:
     template <auto Function>
     bool isConnected() const { return isConnectedErased(nullptr, erase(&callFree<Function>)); }
 
+    // For co_await (nodes/tree/coroutine.h): a connection that calls `call(connection, args...)`;
+    // `*link` holds it and is set to nullptr when it ends. End it early with disconnectWaiter.
+    Connection *connectWaiter(Connection **link, void (*call)(Connection &, Args...))
+    {
+        return connectWaiterErased(link, erase(call));
+    }
+
     /// Calls every connected handler with `args`, in the order they were connected.
     void emit(Args... args)
     {
@@ -176,7 +196,7 @@ public:
         for (Connection *c = first_;; c = c->nextOut)
         {
             if (!c->dead)
-                reinterpret_cast<Call>(c->call)(c->target, args...); // back to its real type
+                reinterpret_cast<Call>(c->call)(*c, args...); // back to its real type
             if (c == end)
                 break;
         }
@@ -184,14 +204,14 @@ public:
     }
 
 private:
-    using Call = void (*)(Node *, Args...);
+    using Call = void (*)(Connection &, Args...);
 
     // Converting a function pointer to another function pointer type and back
     // gives the original: so records can hold any signal's handlers.
     static Erased erase(Call call) { return reinterpret_cast<Erased>(call); }
 
     template <auto Method, class T>
-    static void callMember(Node *target, Args... args) { (static_cast<T *>(target)->*Method)(args...); }
+    static void callMember(Connection &c, Args... args) { (static_cast<T *>(c.target)->*Method)(args...); }
     template <auto Function>
-    static void callFree(Node *, Args... args) { Function(args...); }
+    static void callFree(Connection &, Args... args) { Function(args...); }
 };

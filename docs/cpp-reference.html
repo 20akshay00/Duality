@@ -127,6 +127,18 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "Coroutines: co_await, the promise and the frame", since: "C++20", cat: "Types and syntax",
+    summary: "A function that uses co_await is a coroutine: it can pause and later resume from the same line. Its locals live in a frame the compiler allocates through its promise type's operator new, because the function returns to its caller while paused. The return type names the promise (Coroutine::promise_type), which says where the frame comes from (a fixed pool here), what the caller gets back, and what happens at the start and the end. co_await x asks x's awaiter three things: await_ready (no need to pause?), await_suspend (paused: arrange to be resumed), await_resume (the value of the co_await). The engine's awaiters arrange it through a signal connection or a frame counter.",
+    code: `Coroutine Duel::heroTurn()
+{
+    co_await lunge(*hero, 24);     // another coroutine, to its end
+    Tween &t = createTween();
+    t.tweenProperty(*slime, "visible", false, 3);
+    co_await t.finished;           // a signal: resumed inside its emit
+    co_await waitUntil([] { return input::pressed("battle_next"); });
+}`,
+    julia: "Like a Task that yields: wait(condition) inside it, but resumed by the engine, not a scheduler.",
+    where: ["duality/nodes/object/coroutine.h", "examples/showcase/source/duel.h"] },
   { name: "std::list: elements that never move", since: "C++98", cat: "Library",
     summary: "A std::list keeps each element in its own node, so adding or removing others never moves it: a pointer to an element stays valid for as long as that element exists (a std::vector moves all of them when it grows). The editor's RuntimeMaterials holds each material in one list and a MaterialEntry pointing at it in another; the entries join the engine's list of named materials, so the materials must stay put. PC only: the DS build keeps materials in globals.",
     code: `std::list<Held> held_;             // the materials

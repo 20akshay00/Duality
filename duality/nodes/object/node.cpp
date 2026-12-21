@@ -87,6 +87,8 @@ Node *Node::getNodeChecked(const char *path, const TypeInfo &type) const
 
 Node::~Node()
 {
+    if (ownsCoroutines_)
+        coroutinesOnExit(); // started outside the tree: its coroutines end with it
     SignalBase::disconnectIncoming(*this); // no signal may call this node any more
     if (tweenRefs_)
         tweensOnDestroy(); // nor any tween step
@@ -210,5 +212,7 @@ void Node::exitTree()
     engineExitTree();
     if (tweenRefs_)
         tweensOnExit(); // the tweens it owns stop
+    if (ownsCoroutines_)
+        coroutinesOnExit(); // and its coroutines
     tree_ = nullptr;
 }

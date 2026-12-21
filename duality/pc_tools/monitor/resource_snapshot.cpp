@@ -8,6 +8,7 @@
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/gui/keyboard.h"
+#include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/object/signal.h"
@@ -114,6 +115,11 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Tweens running", DL_TWEENS, "", false, "Animations made with createTween(). A fixed pool (DL_TWEENS)."},
     {"Tween steps", DL_TWEEN_STEPS, "", false,
      "The steps of the running tweens (each tweenProperty is one). A fixed pool (DL_TWEEN_STEPS)."},
+    {"Coroutines running", DL_COROUTINES, "", false,
+     "Functions waiting at a co_await, and the one running. A fixed pool (DL_COROUTINES)."},
+    {"Largest coroutine", DL_COROUTINE_FRAME_BYTES, "B", false,
+     "The most bytes one coroutine has needed since the game started: its local variables and waits. "
+     "Each takes a frame of DL_COROUTINE_FRAME_BYTES; a bigger one panics."},
     {"Group memberships", GroupMemberships::CAPACITY, "", false,
      "Each node in each of its groups counts one, in the tree or not. A fixed pool (DL_GROUP_MEMBERSHIPS)."},
     {"Sound effects playing", EFFECT_CHANNELS, "", false,
@@ -484,6 +490,8 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Connections, size_t(signals::connectionsUsed()));
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
+    set(out, Counter::Coroutines, size_t(coroutines::running()));
+    set(out, Counter::CoroutineFrameLargest, size_t(coroutines::largestFrameBytes()));
     set(out, Counter::GroupMemberships, size_t(GroupMemberships::count()));
     for (int k = 0; k < INK_COUNTERS; k++)
         set(out, Counter(int(Counter::InkStringBytes) + k), 0);

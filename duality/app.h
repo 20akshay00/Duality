@@ -23,7 +23,7 @@ enum class FrameStage : uint8_t
     Input,      // pollInput, input::update, the lid
     Gui,        // focus, taps, Button::pressed
     Process,    // every node's process(), and a transition's next frame
-    Tweens,     // tweens::update
+    Tweens,     // tweens::update, coroutines::update
     Propagate,  // global transforms, then cameras
     Physics,    // the overlap pass: areaEntered / areaExited
     Frees,      // queueFree'd nodes leave
