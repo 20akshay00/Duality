@@ -305,13 +305,20 @@ bool SceneTreePanel::nodeShows(const SceneDocument &doc, int index)
     if (matches(doc.nodeName(index), doc.nodeType(index)))
         return true;
     const OrderedJson &entry = doc.node(index);
-    if (entry.contains("instance") && entry["instance"].is_string() && entry.value("editable", false))
+    const bool instance = entry.contains("instance") && entry["instance"].is_string();
+    if (instance && entry.value("editable", false))
         for (const InstanceInside &inside : insidesOf(entry["instance"].get<std::string>()))
             if (insideShows(inside))
                 return true;
-    for (int i = 1; i < doc.nodeCount(); i++) // its children, and the nodes added inside it
-        if (doc.parentOf(i) == index && nodeShows(doc, i))
+    // Its children only, not a scan of the scene: every row asks this of its subtree on each
+    // frame while the filter is on, so a scan made that N^2 per level of the tree.
+    for (int child : doc.childrenOf(index))
+        if (nodeShows(doc, child))
             return true;
+    if (instance) // the nodes added inside it (rare): childrenOf leaves them out
+        for (int i = 1; i < doc.nodeCount(); i++)
+            if (doc.parentOf(i) == index && !doc.innerParentOf(i).empty() && nodeShows(doc, i))
+                return true;
     return false;
 }
 

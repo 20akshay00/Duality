@@ -104,8 +104,47 @@ int EditorApp::run(const std::string &projectFolder)
         }
         frame();
     }
+    finishTypeBuild();
     shutdown();
     return 0;
+}
+
+// Quitting while the game's type build runs: the window stays up, saying so, until it ends.
+// Not stopped: a compile cut off partway can leave a truncated object file with a new date,
+// which make then trusts until `build clean`. Closing again quits at once; the build goes on
+// in its own process.
+void EditorApp::finishTypeBuild()
+{
+    const auto started = std::chrono::steady_clock::now();
+    while (registry_.building())
+    {
+        SDL_Event event;
+        while (SDL_PollEvent(&event))
+        {
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            {
+                registry_.abandon();
+                return;
+            }
+        }
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
+        ImGui::Begin("##finishing", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
+        ImGui::Text("Finishing the game's type build (%d s)...", int(seconds.count()));
+        ImGui::TextDisabled("Close again to quit now; the build then finishes on its own.");
+        ImGui::End();
+        ImGui::Render();
+        const ImVec4 bg = ImGui::ColorConvertU32ToFloat4(monitor_style::BG);
+        SDL_SetRenderDrawColorFloat(renderer_, bg.x, bg.y, bg.z, 1.0f);
+        SDL_RenderClear(renderer_);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
+        SDL_RenderPresent(renderer_); // vsync paces the loop
+    }
 }
 
 bool EditorApp::init()
