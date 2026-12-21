@@ -32,6 +32,7 @@ const ScreenLayout LAYOUT{};
 }
 
 void init() {}
+bool replaying() { return false; }
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
 TileHandle uploadTiles(Engine, const uint8_t *, int, int, SpriteFormat, int) { return TileHandle{0}; }

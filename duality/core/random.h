@@ -70,6 +70,12 @@ public:
     // True with probability numerator / denominator.
     constexpr bool chance(int numerator, int denominator) { return range(0, denominator) < numerator; }
 
+    // The game's generator, which weighted tables draw from (tables::areas::meadow.encounters.pick()).
+    // The engine seeds it from the clock as the game starts, so each play differs, except in a replay
+    // (PC --input, DS `build REPLAY=`), where it keeps a fixed seed, so a replay draws the same each run.
+    // A game that wants its own sequence (a seeded dungeon) keeps a Random of its own and passes it.
+    static Random &game();
+
 private:
     // Uniform in [0, n), n > 0 (Lemire's nearly divisionless method).
     constexpr uint32_t below(uint32_t n)

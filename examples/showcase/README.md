@@ -40,6 +40,11 @@ In `talk`, the story counts the potions asked for in a flag (`data/flags.json`, 
 satchel's bag and Y loads it back. `replays/talk_flags.txt` asks, saves, asks again and loads: the talk
 node's `potionsAsked` reads 1.
 
+Encounter (`encounter`, bottom screen) is not in the hub either: `run pc encounter`. A takes a step,
+which meets a monster drawn by weight from the area's row of `data/areas.json`, or nothing; the
+monster leaves loot drawn from its row of `data/monsters.json`. R changes the area. In play each run
+differs; `replays/encounter_steps.txt` meets the same monsters every time.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

@@ -261,6 +261,8 @@ const char *setWirelessOn(bool on)
     return nullptr;
 }
 
+bool replaying() { return hostOptions().replaying(); }
+
 void init()
 {
     HostState &h = host();

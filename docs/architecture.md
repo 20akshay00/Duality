@@ -1578,8 +1578,9 @@ Each table is a file, `data/NAME.json`, with `"columns"` (name -> type) and `"ro
 
 Types: `int` (int32_t), `fx` (fx12, written as a decimal, kept to 1/4096), `bool`, `text` (shown to
 the player, or a strings.csv key read through `tr()`), `tags` (names: `row.tags.has("flying")`), `ref
-TABLE` (a row of another table, written as its id, read as a pointer). A cell a row leaves out is 0,
-"", false, no tags or no row. The build's tables run (`asset_pipeline/tables/tables_converter.h`) writes
+TABLE` (a row of another table, written as its id, read as a pointer), `weighted TABLE` (rows of
+another table with weights, one drawn at random; below). A cell a row leaves out is 0, "", false, no
+tags, no row or no choices. The build's tables run (`asset_pipeline/tables/tables_converter.h`) writes
 `build/tables/tables.h`, which scripts include, and `tables.cpp`, the rows. In the header each table is
 a namespace with a `Row` struct and a constant per row:
 
@@ -1610,7 +1611,37 @@ a namespace with a `Row` struct and a constant per row:
 
 Costs: a row is its fields plus 8 bytes (id pointer, hash); `find` is a linear search over hashes, for
 events, not every frame. Tests: tests/asset_pipeline/test_data_tables.cpp. Seen in the showcase's
-`satchel` (`tables::items::potion.heal`). Weighted random tables (F14b) come next.
+`satchel` (`tables::items::potion.heal`).
+
+### Weighted tables (F14b, 2026-12-21)
+
+Encounters, loot and an enemy's choice of move are a table's rows drawn by weight. A `weighted TABLE`
+cell holds `[row, weight]` pairs; `""` is a choice of nothing:
+
+    "columns": {"encounters": "weighted monsters"},
+    "rows": {"meadow": {"encounters": [["slime", 5], ["bat", 2], ["", 5]]}}
+
+    const tables::monsters::Row *m = tables::areas::meadow.encounters.pick();  // nullptr: nothing
+    m = tables::areas::meadow.encounters.pick(dungeonRandom);                   // a Random of the game's
+
+The cell is a `WeightedRows<Row>` (`duality/core/weighted_rows.h`). A choice's chance is its weight over
+the cell's total; the editor's Data tab shows each choice's percentage when the cell is hovered, and
+there a cell is typed as `slime 5, bat 2, - 5`.
+
+- **Whole-number weights**, from 1, adding up to at most 2^31 - 1; a row named twice is refused (add
+  the weights). `pick()` draws one number below the total and walks the choices: integers only, so
+  the DS and the PC draw the same rows from the same seed. An empty cell gives nothing without drawing.
+- **`Random::game()`** (`core/random.h`) is the generator `pick()` uses: one for the program, seeded
+  from the clock as the game starts (`app::start`), so each play differs. In a replay (PC `--input`,
+  `--frames`, `--capture`; DS `build REPLAY=`) it keeps its fixed seed, so a replay draws the same
+  each run. Named `Random::game()`, not the plan's `random::game()`: newlib's and glibc's
+  `<stdlib.h>` declare a function `random()`, which a namespace of that name would clash with.
+- Draws from `Random::game()` happen in the order the game asks for them. A replay stays the same
+  only while the game asks in the same order: a new `pick()` earlier in a frame shifts the rest.
+
+Costs: a choice is 8 bytes (row pointer, weight), a cell 12; `pick()` is one draw and a walk over
+the choices. Tests: tests/core/test_weighted_rows.cpp and test_data_tables.cpp. Seen in the
+showcase's `encounter` (data/areas.json, data/monsters.json; replays/encounter_steps.txt).
 
 ## Game flags (F15, 2026-12-21; plan in docs/game-features-plan.md)
 

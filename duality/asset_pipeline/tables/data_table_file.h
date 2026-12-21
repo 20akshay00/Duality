@@ -4,16 +4,16 @@
 //     // Comments before the opening brace are kept when the editor writes the file.
 //     {
 //       "columns": {"name": "text", "hp": "int", "speed": "fx", "boss": "bool", "tags": "tags",
-//                   "drop": "ref items"},
+//                   "drop": "ref items", "loot": "weighted items"},
 //       "rows": {
-//         "slime": {"name": "Slime", "hp": 12, "speed": 0.5, "drop": "potion"},
+//         "slime": {"name": "Slime", "hp": 12, "speed": 0.5, "drop": "potion", "loot": [["potion", 1], ["", 3]]},
 //         "bat": {"name": "Bat", "hp": 6, "tags": ["flying"]}
 //       }
 //     }
 //
 // A row's id and a column's name become C++ names in the generated tables.h
 // (`tables::monsters::slime.hp`), so both are identifiers. A cell a row leaves out is 0, "", false,
-// no tags or no row. Rows keep the file's order, which is the order `at(i)` lists them in.
+// no tags, no row or no choices. A weighted cell is [row, weight] pairs, "" for a choice of nothing. Rows keep the file's order, which is the order `at(i)` lists them in.
 
 #pragma once
 
@@ -29,13 +29,22 @@ enum class ColumnType
     Text, // const char *
     Tags, // a list of names
     Ref,  // a row of another table (refTable), written as its id
+    Weighted, // rows of another table (refTable) with whole-number weights, drawn by pick()
 };
 
 struct DataColumn
 {
     std::string name;
     ColumnType type = ColumnType::Int;
-    std::string refTable; // Ref only: the table its cells name rows of
+    std::string refTable; // Ref and Weighted: the table its cells name rows of
+};
+
+struct WeightedChoice
+{
+    std::string row;    // a row id of the column's refTable, "" for nothing
+    int32_t weight = 1; // 1 or more
+
+    bool operator==(const WeightedChoice &) const = default;
 };
 
 struct DataCell
@@ -43,6 +52,7 @@ struct DataCell
     int32_t number = 0;            // Int; Fx (raw); Bool (0 or 1)
     std::string text;              // Text; Ref (a row id, "" for none)
     std::vector<std::string> tags; // Tags
+    std::vector<WeightedChoice> choices; // Weighted
 };
 
 struct DataRow
@@ -75,6 +85,9 @@ bool parseColumnType(const std::string &text, DataColumn &column);
 // A problem with a name that becomes a C++ name (a table, column or row; "" if fine): empty, not
 // starting with a letter, a character other than letters, digits and '_', or a C++ keyword.
 std::string identifierProblem(const std::string &name);
+// A problem with a weighted cell's choices ("" if fine): a weight below 1, weights summing past
+// 2^31 - 1, or a row (or nothing) named twice. Whether the rows exist is the folder's check.
+std::string weightedChoicesProblem(const std::vector<WeightedChoice> &choices);
 // A problem with a tag ("" if fine): empty, or a character other than letters, digits and '_'.
 std::string tagProblem(const std::string &tag);
 // A problem with a row id in `table` ("" if fine): identifierProblem, a name the table's namespace

@@ -130,6 +130,45 @@ TEST(data_tables_generate_typed_rows_and_the_items)
           has(none.header, "namespace tables {"));
 }
 
+// F14b: a weighted column holds [row, weight] pairs, "" for nothing; written back as read, checked
+// (weights from 1, no row twice, rows that exist) and generated as a WeightedRows over the rows.
+const char *AREAS = "{\n  \"columns\": {\"encounters\": \"weighted monsters\"},\n"
+                    "  \"rows\": {\n    \"meadow\": {\"encounters\": [[\"slime\", 3], [\"\", 1], [\"bat\", 2]]},\n"
+                    "    \"town\": {}\n  }\n}\n";
+
+TEST(data_tables_weighted_columns_read_check_and_generate)
+{
+    DataTableFile areas;
+    std::vector<std::string> errors;
+    CHECK(readDataTableFile(AREAS, areas, errors) && errors.empty());
+    CHECK(areas.columns[0].type == ColumnType::Weighted && areas.columns[0].refTable == "monsters");
+    CHECK((areas.rows[0].cells[0].choices == std::vector<WeightedChoice>{{"slime", 3}, {"", 1}, {"bat", 2}}));
+    CHECK(writeDataTableFile(areas) == AREAS);
+
+    const std::string column = "{\"columns\": {\"e\": \"weighted monsters\"}, \"rows\": {\"a\": {\"e\": ";
+    CHECK(problems(column + "[[\"slime\", 0]]}}}").size() == 1);
+    CHECK(problems(column + "[[\"slime\", 1.5]]}}}").size() == 1);
+    CHECK(problems(column + "[\"slime\"]}}}").size() == 1);
+    const auto twice = problems(column + "[[\"slime\", 1], [\"slime\", 2]]}}}");
+    CHECK(twice.size() == 1 && twice[0] == "a: e: 'slime' is named twice: add the weights into one");
+    const auto past = problems(column + "[[\"slime\", 2147483647], [\"\", 1]]}}}");
+    CHECK(past.size() == 1 && has(past[0], "past 2147483647"));
+
+    DataFolder folder = folderOf({{"items", ITEMS}, {"monsters", MONSTERS}, {"areas", AREAS}});
+    CHECK(dataFolderProblems(folder).empty());
+    folder.tables[2].file.rows[0].cells[0].choices[2].row = "bta";
+    auto found = dataFolderProblems(folder);
+    CHECK(found.size() == 1 && found[0].second == "meadow: encounters: monsters has no row 'bta'");
+
+    const GeneratedTables code = tablesCode(folderOf({{"items", ITEMS}, {"monsters", MONSTERS}, {"areas", AREAS}}));
+    CHECK(code.source.ok());
+    CHECK(has(code.header, "#include \"duality/core/weighted_rows.h\""));
+    CHECK(has(code.header, "    ::WeightedRows<monsters::Row> encounters; ///< weighted monsters\n"));
+    CHECK(has(code.source.cpp, "const ::WeightedRows<monsters::Row>::Choice dlChoices2_0_0[] = "
+                               "{{&monsters::rows[0], 3}, {nullptr, 1}, {&monsters::rows[1], 2}};"));
+    CHECK(has(code.source.cpp, "{dlChoices2_0_0, 3, 6}},") && has(code.source.cpp, "{nullptr, 0, 0}},"));
+}
+
 // F15: data/flags.json's rows are the engine's flags; its start column (int or bool) their start.
 TEST(data_tables_register_the_flags_and_check_their_start)
 {

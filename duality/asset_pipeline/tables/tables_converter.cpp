@@ -45,6 +45,7 @@ std::string fieldType(const DataColumn &column)
     case ColumnType::Text: return "const char *";
     case ColumnType::Tags: return "Tags";
     case ColumnType::Ref: return "const " + column.refTable + "::Row *";
+    case ColumnType::Weighted: return "::WeightedRows<" + column.refTable + "::Row>";
     }
     return "";
 }
@@ -53,6 +54,18 @@ std::string fieldType(const DataColumn &column)
 std::string tagsArray(size_t t, size_t r, size_t c)
 {
     return "dlTags" + std::to_string(t) + "_" + std::to_string(r) + "_" + std::to_string(c);
+}
+
+// The name of a weighted cell's array of choices in tables.cpp.
+std::string choicesArray(size_t t, size_t r, size_t c)
+{
+    return "dlChoices" + std::to_string(t) + "_" + std::to_string(r) + "_" + std::to_string(c);
+}
+
+// A row of `table` as tables.cpp points to it ("&monsters::rows[2]"), or nullptr for "".
+std::string rowPointer(const DataFolder &folder, const std::string &table, const std::string &id)
+{
+    return id.empty() ? "nullptr" : "&" + table + "::rows[" + std::to_string(rowIndex(findTable(folder, table)->file, id)) + "]";
 }
 
 std::string cellCode(const DataFolder &folder, size_t t, size_t r, size_t c)
@@ -67,11 +80,16 @@ std::string cellCode(const DataFolder &folder, size_t t, size_t r, size_t c)
     case ColumnType::Text: return literal(cell.text);
     case ColumnType::Tags:
         return cell.tags.empty() ? "{nullptr, 0}" : "{" + tagsArray(t, r, c) + ", " + std::to_string(cell.tags.size()) + "}";
-    case ColumnType::Ref:
-        if (cell.text.empty())
-            return "nullptr";
-        return "&" + column.refTable + "::rows[" +
-               std::to_string(rowIndex(findTable(folder, column.refTable)->file, cell.text)) + "]";
+    case ColumnType::Ref: return rowPointer(folder, column.refTable, cell.text);
+    case ColumnType::Weighted:
+    {
+        int64_t total = 0;
+        for (const WeightedChoice &choice : cell.choices)
+            total += choice.weight;
+        return cell.choices.empty() ? "{nullptr, 0, 0}"
+                                    : "{" + choicesArray(t, r, c) + ", " + std::to_string(cell.choices.size()) + ", " +
+                                          std::to_string(total) + "}";
+    }
     }
     return "";
 }
@@ -185,7 +203,7 @@ GeneratedTables tablesCode(const DataFolder &folder)
                  "// (tables::monsters::slime.hp) and find(id), find(hash), count(), at(index).\n"
                  "// docs/architecture.md, \"Data tables\".\n"
                  "#pragma once\n\n"
-                 "#include \"duality/core/math/scalar/fixed.h\"\n\n"
+                 "#include \"duality/core/math/scalar/fixed.h\"\n#include \"duality/core/weighted_rows.h\"\n\n"
                  "#include <cstdint>\n#include <cstring>\n\n"
                  "namespace tables {\n\n"
                  "/// A `tags` cell: the names in it.\n"
@@ -224,6 +242,23 @@ GeneratedTables tablesCode(const DataFolder &folder)
                 tags += "};\n";
             }
     cpp += tags.empty() ? "" : tags + "\n";
+    // Each weighted cell's choices point into its table's rows, declared in tables.h.
+    std::string choices;
+    for (size_t t = 0; t < folder.tables.size(); ++t)
+        for (size_t r = 0; r < folder.tables[t].file.rows.size(); ++r)
+            for (size_t c = 0; c < folder.tables[t].file.columns.size(); ++c)
+            {
+                const DataColumn &column = folder.tables[t].file.columns[c];
+                const DataCell &cell = folder.tables[t].file.rows[r].cells[c];
+                if (column.type != ColumnType::Weighted || cell.choices.empty())
+                    continue;
+                choices += "const ::WeightedRows<" + column.refTable + "::Row>::Choice " + choicesArray(t, r, c) + "[] = {";
+                for (size_t i = 0; i < cell.choices.size(); ++i)
+                    choices += std::string(i ? ", " : "") + "{" + rowPointer(folder, column.refTable, cell.choices[i].row) +
+                               ", " + std::to_string(cell.choices[i].weight) + "}";
+                choices += "};\n";
+            }
+    cpp += choices.empty() ? "" : choices + "\n";
     for (size_t t = 0; t < folder.tables.size(); ++t)
         cpp += tableSource(folder, t);
     cpp += "} // namespace tables\n";

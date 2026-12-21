@@ -987,6 +987,8 @@ __attribute__((constructor(101))) static void requireDSi()
 }
 #endif
 
+bool replaying() { return false; }
+
 void init()
 {
     // On a DSi in DSi mode, the ARM9 at 134 MHz instead of 67: a game sized for the DS gets

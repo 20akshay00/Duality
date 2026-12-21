@@ -1,0 +1,10 @@
+// The encounter scene's monsters (source/encounter.h; docs/game-features-plan.md, F14b): `loot` is a
+// weighted column, what a monster leaves when met ("" for nothing).
+{
+  "columns": {"name": "text", "hp": "int", "loot": "weighted items"},
+  "rows": {
+    "slime": {"name": "Slime", "hp": 12, "loot": [["potion", 1], ["", 3]]},
+    "bat": {"name": "Bat", "hp": 6, "loot": [["pebble", 2], ["", 2]]},
+    "wolf": {"name": "Wolf", "hp": 30, "loot": [["potion", 3], ["old_key", 1]]}
+  }
+}

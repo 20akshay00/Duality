@@ -1,0 +1,9 @@
+// The encounter scene's areas (source/encounter.h; docs/game-features-plan.md, F14b): `encounters` is
+// what a step meets, by weight ("" for nothing).
+{
+  "columns": {"name": "text", "encounters": "weighted monsters"},
+  "rows": {
+    "meadow": {"name": "Meadow", "encounters": [["slime", 5], ["bat", 2], ["", 5]]},
+    "forest": {"name": "Forest", "encounters": [["bat", 3], ["wolf", 2], ["", 3]]}
+  }
+}

@@ -21,6 +21,10 @@ namespace platform {
 // display_state.h. Called once by app::run before the scene enters the tree.
 void init();
 
+// True while the PC host plays an input script (--input, --frames, --capture). The DS's replays
+// (`build REPLAY=`) are app::playReplay's, so the DS answers false.
+bool replaying();
+
 const ScreenLayout &screenLayout();
 
 void pollInput(input::RawInput &raw);

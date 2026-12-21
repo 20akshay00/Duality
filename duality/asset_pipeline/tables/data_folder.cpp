@@ -87,7 +87,7 @@ std::vector<std::pair<std::string, std::string>> dataFolderProblems(const DataFo
         for (size_t c = 0; c < table.file.columns.size(); ++c)
         {
             const DataColumn &column = table.file.columns[c];
-            if (column.type != ColumnType::Ref)
+            if (column.type != ColumnType::Ref && column.type != ColumnType::Weighted)
                 continue;
             const DataTable *target = findTable(folder, column.refTable);
             if (!target)
@@ -98,9 +98,12 @@ std::vector<std::pair<std::string, std::string>> dataFolderProblems(const DataFo
             }
             for (const DataRow &row : table.file.rows)
             {
-                const std::string &id = row.cells[c].text;
-                if (!id.empty() && rowIndex(target->file, id) < 0)
-                    out.push_back({table.name, row.id + ": " + column.name + ": " + column.refTable + " has no row '" + id + "'"});
+                std::vector<std::string> ids = {row.cells[c].text};
+                for (const WeightedChoice &choice : row.cells[c].choices)
+                    ids.push_back(choice.row);
+                for (const std::string &id : ids)
+                    if (!id.empty() && rowIndex(target->file, id) < 0)
+                        out.push_back({table.name, row.id + ": " + column.name + ": " + column.refTable + " has no row '" + id + "'"});
             }
         }
         if (table.name == ITEMS_TABLE)
