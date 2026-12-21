@@ -13,7 +13,8 @@ check them against the code.
 only). What 2D still lacks: docs/2d-todo.md. Engine gaps found building the 3D game: docs/engine-gaps-plan.md
 (one piece per session, same rule). General features for more genres (timer, gestures, lists, paths,
 2D particles, large maps, localization): docs/game-features-plan.md (same rule). Idle frames, the DSi
-power button, wireless play: docs/console-plan.md (same rule). The online docs site and DS onboarding course:
+power button, wireless play: docs/console-plan.md (same rule). Crash reports from released editors (log
+file, crash handler, symbols): docs/crash-reports-plan.md (same rule). The online docs site and DS onboarding course:
 docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
 
 ## Commands (Windows, from the repo or a project folder)
