@@ -1,0 +1,121 @@
+# The asset pipeline and memory
+
+A game folder holds files a person edits: PNG and Aseprite art, recordings and modules, Tiled maps,
+glTF models, fonts, ink stories, a strings table and scene files. The DS reads none of these formats.
+At build time, converters on the PC turn each kind into what the engine loads directly, either C++
+source compiled into the program or files packed into the ROM. At run time the engine takes all its
+working memory from fixed blocks sized at build time, and never from the heap during gameplay.
+
+## The build
+
+`duality.mk` builds a game. A game's `Makefile` is two lines that include it, and `project.json`
+holds the game's settings, which `dlproject` turns into `build/project.mk`. The game has no `main()`.
+The engine's `main()` loads the start scene.
+
+The engine's objects are compiled once per platform and set of compiler flags into
+`duality/build/engine/`, and every game links against them. The engine is linked as object files
+rather than a static library, because a linker drops unreferenced members of a static library, and
+a node type that only registers itself would vanish from the registry without an error.
+
+Before compiling the game, the build makes `dlscene`, the PC program that holds every converter. It
+is linked from the engine's platform-neutral code and the game's own sources, so it carries the
+game's exact type registry. The build then runs it once per kind of asset. Each run keeps a list of
+the files and arguments it read (`build/art.inputs`) and a stamp, and reruns only when a file in its
+folders is added, removed, renamed or newer than the stamp. A build with nothing changed therefore
+runs no converter.
+
+## From source files to the ROM
+
+Each converter lives in its own folder of `duality/asset_pipeline/`:
+
+| Source | Converter | Output |
+|---|---|---|
+| `art/`: PNG, Aseprite | `art/` | `build/art.cpp`: pixels in tile order, palettes, frames |
+| `sounds/`: WAV, Ogg, MP3, modules | `sound/` | `build/sound.cpp` and the soundbank; long recordings as streams |
+| `maps/`: Tiled | `maps/` | `build/maps.cpp`; a large map's chunks as a file |
+| `models/`: glTF, materials, effects | `models/` | `build/models.cpp`, `materials.cpp`, `effects.cpp` |
+| fonts | `fonts/` | `build/fonts.cpp` |
+| `scenes/*.scene.json` | `scenes/` | `build/scenes.cpp`, `keyframes.cpp`, `registry.json` |
+| `dialogue/*.ink` | inklecate, then `dlstory` | one file per story |
+| `strings.csv` | `strings/` | one file per language |
+| `data/*.json` | `tables/` | `tables.h` and `tables.cpp` |
+
+A converter checks its input and fails the build with the file and the problem named. The art,
+sound, map and model converters also write each asset's cost beside their output (`NAME.costs.json`),
+so the scene run can add up a scene's 3D textures and polygons, instances included, without
+converting art or models again.
+
+Most assets end up as constant arrays in generated `.cpp` files that are compiled into the program.
+On the DS the loader copies the whole program into main RAM at start, so these assets occupy RAM for
+the whole run, and an upload to VRAM is a plain copy from there. The program must fit the DS's 4 MB
+of main RAM, and the linker reports it when it does not. A game built for the DSi may use 15.5 MB.
+Its generated data is compiled into files named `*.twl.*`, which BlocksDS places in the DSi's own
+part of the ROM, loaded above 4 MB.
+
+Assets that are read in pieces while the game runs go into the ROM's file system instead (NitroFS,
+written to `build/nitrofs/`): streamed music, large maps' chunks, compiled stories and the strings of
+each language. `ndstool` packs that folder after the program. On the PC host the same functions read
+`build/nitrofs/` from the game's folder. The engine reads these files itself; a game has no file API.
+
+## Textures and VRAM
+
+A `Texture` is a name, a size and a pixel source: data from the art converter, or a function that
+draws the pixels at upload. A `Sprite2D` acquires its texture on each screen it draws on as it enters
+the tree, and releases it as it leaves. Textures are reference-counted per screen: the first user
+uploads the pixels and takes a palette slot, and the last one frees both. Loading a scene is
+therefore where uploads happen, with no separate preload list, and unloading frees all of the scene's
+video memory.
+
+## Memory at run time
+
+The engine allocates nothing from the heap during gameplay. Every object belongs to a block whose size
+is fixed when the game is built, and running out of one stops the game with the block's name, the
+bytes requested and the bytes in use, never with silent corruption.
+
+- **Scene memory**, 64 KB by default, holds every node of the current scenes. It is a bump
+  allocator: an allocation advances a pointer, individual objects are never freed, and the whole
+  block is reset when its scene unloads. The two screens' trees share one block from its two ends.
+- **Frame memory**, 16 KB by default, is scratch space reset every frame. The tree's
+  per-frame list of nodes lives there.
+- **Pools** hold objects with their own lifetimes. A `ScenePool` takes its slots from scene memory;
+  tweens, signal connections, coroutines, group memberships and cameras each have a fixed pool.
+
+Every size the engine reserves is a macro in `core/memory/engine_limits.h` with a default.
+A game changes them in `project.json`'s `"limits"`, which the editor shows under Project Settings,
+Engine limits, with each one's cost in RAM and the hardware's own limits beside them. The build passes
+them as compiler definitions, so a game with its own limits gets its own copy of the engine's objects.
+Every panic at a limit names the setting to raise.
+
+The ARM9's stack is 16 KB in fast on-chip memory (DTCM). Three limits sit on the stack, and the editor
+counts their cost against it.
+
+## Decisions
+
+**Converters run on the PC, at build time.** The DS spends no time decoding PNG, parsing JSON or
+resampling sound, and the ROM holds no decoder for any of those formats. Loading source formats on the
+DS was rejected because each decoder would cost ROM, RAM and load time, and a bad file would be found
+by a player instead of the build.
+
+**Assets compiled into the program.** A texture is an array in RAM, and uploading it is one copy with
+no file access or allocation. The cost is RAM: every asset of the game is resident for the whole run,
+which caps a DS game's program and assets at 4 MB together. Only assets read in pieces (streams, map
+chunks, stories, strings) use the ROM's files. Loading art per scene from the ROM's files would lift
+the cap, and is not built.
+
+**Fixed blocks instead of the heap.** A bump allocator allocates in a few instructions, cannot leak or
+fragment, and `used()` against `capacity()` is an exact budget the editor and the resource monitor
+can show. The heap was rejected for gameplay because allocating object by object on a 4 MB machine risks
+leaks, use-after-free and fragmentation, and most objects share a lifetime with others anyway. The cost is that a game must size its blocks, and a limit it meets stops the game
+until the setting is raised.
+
+**Limits are compile-time constants.** The pools stay static arrays, so the DS pays no indirection
+and no allocation at start. Sizing them at run time from `project.json` was rejected for that cost.
+The price is a rebuild of the engine's objects for a game that changes a limit.
+
+## Folders
+
+- `duality/asset_pipeline/`: the files a person edits and their converters, one folder per kind
+- `tools/dlscene/`, `tools/dlproject/`, `tools/dlstory/`: the programs the build runs
+- `duality.mk`: the build, the converter runs and their inputs
+- `duality/core/memory/`: the bump allocator, the pools and `engine_limits.h`
+- `duality/render/textures/`: textures, their uploads and palette slots

@@ -14,7 +14,7 @@ Planned pages, in writing order:
 1. [Layers and include rules](layers.md), and how `tools/check_layers.py` enforces them
 2. [Nodes, the type registry, properties and signals](nodes.md)
 3. [Scenes, scene files, instances and the scene stage](scenes.md)
-4. The asset pipeline and memory, from source files to what the ROM holds
+4. [The asset pipeline and memory](assets-and-memory.md), from source files to what the ROM holds
 5. The frame, from input through `process()` and physics to V-blank
 6. 2D rendering: the screen plan, VRAM recipes, sprites, backgrounds and the compositor
 7. 3D rendering
@@ -30,4 +30,5 @@ Planned pages, in writing order:
 layers
 nodes
 scenes
+assets-and-memory
 ```
