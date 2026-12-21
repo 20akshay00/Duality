@@ -21,7 +21,7 @@ logic and docs/writing-guide.md for the pages a person reads.
 | Piece | State |
 |---|---|
 | R1 the editor's log file | done 2026-12-21 (branch r1-editor-log); decisions 1, 2 and 4 made as recommended |
-| R2 the editor's crash handler | planned 2026-12-21; after R1 (the report quotes the log) |
+| R2 the editor's crash handler | done 2026-12-21 (branch r2-crash-handler); decision 3 made as recommended; Windows and Linux (WSL test program) checked, the full editor on Linux by CI |
 | R3 release symbols and a tool that reads a report | planned 2026-12-21; after R2 |
 
 ## Decisions for the owner

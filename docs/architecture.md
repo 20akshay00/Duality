@@ -1766,7 +1766,7 @@ names Log and More). Tests: tests/nodes/2d/test_message_log.cpp. Seen in the sho
 instances the template (`replays/duel_fight.txt`). melonDS, the worst second of the duel replay: 0
 dropped, process 33 µs, tweens 23 µs, slowest frame 3.35 ms.
 
-## Crash reports (R1, 2026-12-21; plan in docs/crash-reports-plan.md)
+## Crash reports (R1, R2, 2026-12-21; plan in docs/crash-reports-plan.md)
 
 The editor writes every line the Output panel shows to `build/logs/editor.log` in the duality folder
 (`editor/output_log/log_file.h`), each with its time and level, flushed as it is written. The decisions
@@ -1784,6 +1784,35 @@ The editor writes every line the Output panel shows to `build/logs/editor.log` i
 The log opens before SDL starts, so SDL_Init's failure is in it too. A folder that can't be written
 leaves the editor running, with a warning in the Output panel. A second editor started while one runs
 can't move the first one's `editor.log` (Windows keeps an open file in place), so both append to it.
+
+**The crash handler (R2).** Right after the log opens, the editor installs a handler for hard crashes
+(`duality/platform/pc/crash_report/crash_handler.h`): `sigaction` for SIGSEGV, SIGILL, SIGFPE, SIGBUS and
+SIGABRT on Linux and macOS, on a stack of its own (`sigaltstack`) so a stack overflow is caught too;
+`SetUnhandledExceptionFilter` and SIGABRT on Windows. The handler writes
+`build/crash-reports/editor-DATE-TIME.txt`: the crash, the instruction's address, the address it touched,
+the load address, the return addresses, the version, then the log's last 4 KB. The decisions:
+
+- Reports stay on the machine (the plan's decision 3). The next start offers the newest report once
+  (`last-shown.txt` remembers it), with the GitHub issues address and a note that it holds paths.
+- The report is named for the session's start and made only when a crash happens, so a session
+  without a crash leaves no file. Its "seconds after start" line gives the crash's time.
+- The handler uses only system calls on buffers prepared at start (`CrashText` formats numbers
+  itself): the crashed thread may hold the heap's or stdio's lock. Then the program ends as it would
+  have: on Linux the signal is raised again with the default action; on Windows the filter returns
+  EXCEPTION_EXECUTE_HANDLER, which ends the program without Windows' crash dialog.
+- On Windows the return addresses come from unwinding the crash's own registers with the tables GCC
+  writes into every x86-64 program (`RtlVirtualUnwind`), not from `CaptureStackBackTrace` inside the
+  handler: the first frame is then the crashed function, not the handler.
+- The PC host has the same handler with no report file: the report goes to the terminal (and to
+  the Output panel when the editor's Play ran it), and its message box stays. `core::panic` now ends
+  with exit code 3 instead of `abort()`, which the handler would report as a crash.
+
+Mapping an address to a line (R3's tool): Linux, `addr2line -f -C -e EDITOR` on `address - load address`
+(the editor is a position-independent executable). Windows: `address - load address + ImageBase`, the
+file's preferred base (`objdump -p`, 0x140000000), because MinGW's `addr2line` takes the file's own
+addresses. Both checked on 2026-12-21: the frames name `crashTestNullWrite`, `EditorApp::init`, `run`
+and `main` with their lines. `tools/crash_test.sh` runs `--crash-test` and checks the report; CI runs it
+on the Linux zip's editor.
 
 ## Rules that keep a 3DS port possible
 

@@ -914,6 +914,24 @@ void operator delete(void *pointer, std::size_t) noexcept { std::free(pointer); 
 std::signal(SIGINT, [](int) { interrupted = 1; });
 while (!interrupted && watcher.running()) sleep_for(100ms);`,
     where: ["tools/dlsend/main.cpp"] },
+  { name: "Crash handlers: sigaction, sigaltstack and async-signal-safe calls", since: "POSIX", cat: "Library",
+    summary: "A crash (SIGSEGV and the like) calls the handler in the middle of whatever the crashed thread was doing, perhaps inside malloc or printf while they hold a lock. So the handler may call only functions POSIX lists as async-signal-safe: system calls such as open, write and clock_gettime, not malloc, printf or anything that might use them. sigaction is std::signal with options: SA_SIGINFO passes the faulting address, SA_RESETHAND puts the default action back, so raising the signal again ends the program normally, and SA_ONSTACK runs the handler on a stack set up with sigaltstack, which still has room after a stack overflow. Windows has SetUnhandledExceptionFilter for the same job.",
+    code: `static char alternateStack[64 * 1024];
+stack_t stack{};  stack.ss_sp = alternateStack;  stack.ss_size = sizeof alternateStack;
+sigaltstack(&stack, nullptr);
+struct sigaction action{};
+action.sa_sigaction = onSignal;                 // void onSignal(int, siginfo_t *, void *)
+action.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
+sigaction(SIGSEGV, &action, nullptr);`,
+    where: ["duality/platform/pc/crash_report/crash_handler.cpp"] },
+  { name: "__attribute__((noinline, no_sanitize(\"undefined\")))", since: "GCC", cat: "Attributes",
+    summary: "noinline keeps a function a function of its own, so its name shows in a backtrace. no_sanitize(\"undefined\") leaves UBSan's checks out of that one function. The editor's --crash-test needs both: a real invalid write (SIGSEGV), not UBSan's null-pointer trap (SIGILL), in a frame that R3's tool can name.",
+    code: `__attribute__((noinline, no_sanitize("undefined"))) void crashTestNullWrite()
+{
+    int *volatile target = nullptr; // volatile: the compiler can't see it is null
+    *target = 1;
+}`,
+    where: ["duality/platform/pc/crash_report/crash_handler.cpp"] },
   { name: "[[unlikely]] / [[likely]]", since: "C++20", cat: "Attributes",
     summary: "A hint about which branch is rare. The compiler moves the rare code out of the fast path. It doesn't change behaviour.",
     code: `if (!(cond)) [[unlikely]]

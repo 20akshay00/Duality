@@ -320,6 +320,7 @@ jobs:
             SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy timeout 5 \
               "$d/build/editor/duality-editor" "$d/examples/node_tree" || status=$?
             [ "$status" = 124 ] || { echo "the editor stopped early (exit $status)"; exit 1; }
+            bash "$d/tools/crash_test.sh" "$d/build/editor/duality-editor"
             make -C "$d/examples/node_tree" pc -j"$(getconf _NPROCESSORS_ONLN)" > /dev/null
             SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy \
               "$d/examples/node_tree/build/pc/node_tree" --mute --frames 60

@@ -13,6 +13,7 @@
 #include "editor/app/command_palette.h"
 #include "editor/app/editor_settings.h"
 #include "editor/app/editor_settings_window.h"
+#include "editor/output_log/crash_report_folder.h"
 #include "editor/output_log/output_log.h"
 #include "editor/canvas/preview/animation_preview.h"
 #include "editor/canvas/preview/particles_preview.h"
@@ -66,8 +67,9 @@
 class EditorApp
 {
 public:
-    // `projectFolder`: a game folder to open at start ("" for none).
-    int run(const std::string &projectFolder);
+    // `projectFolder`: a game folder to open at start ("" for none). `crashTest`: crash on purpose
+    // once the crash handler is in, before any window (--crash-test, tools/crash_test.sh).
+    int run(const std::string &projectFolder, bool crashTest = false);
 
 private:
     // The default panel layout's version: a saved layout of another is rebuilt (2: the
@@ -210,6 +212,11 @@ private:
     ToolchainReport toolchain_; // the toolchain builds use (toolchain_finder.h)
     ToolchainInstall toolchainInstall_; // installs or removes duality's own (toolchain_install.h)
     bool removeToolchainAsked_ = false; // Remove toolchain's question is showing
+    bool crashTest_ = false;
+    CrashReportFolder crashReports_;  // build/crash-reports/ (crash_report_folder.h)
+    std::string lastCrashReport_;     // a report from an earlier session, offered once; "" when none
+    void installCrashHandler(const std::tm &started);
+    void drawLastCrashDialog();
     // Why Play or Export couldn't start, shown in a dialog until it is closed.
     enum class BuildRefusal : unsigned char
     {

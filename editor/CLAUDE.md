@@ -8,7 +8,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 
 - `document/`: the open scene as data and undoable commands, no ImGui (its own CLAUDE.md).
 - `output_log/`: the Output panel's messages, their colouring, and their copy in `build/logs/editor.log`
-  (`log_file.h`). It sits low because `project/`'s builds write to it.
+  (`log_file.h`); `build/crash-reports/` and which report the user was last shown (`crash_report_folder.h`). It sits low because `project/`'s builds write to it.
 - `project/`: the open game, mostly plain C++ and tested; `project_list/`: the games on this machine (the
   project list's rows, the scan for games, rename and duplicate, and a new game's files with the
   per-user engine-folder record its build.cmd reads). `game_folder/`: its files and the FileSystem
