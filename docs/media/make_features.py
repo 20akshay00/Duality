@@ -9,7 +9,7 @@ FEATURES = [
     ("scene",    "Scenes and signals",   "Node tree, scene files, instances, signals, groups, tweens, timers"),
     ("screens",  "Dual-screen layouts",  "One world across both screens, or a separate scene on each"),
     ("2d",       "2D hardware",          "Sprites, tile maps, mode 7, windows, scanline effects, particles, paths, Aseprite import"),
-    ("3d",       "3D <i>(in progress)</i>", "Meshes, lights, skeletal animation, particles, sky, shadow volumes"),
+    ("3d",       "3D", "Meshes, lights, skeletal animation, particles, sky, shadow volumes"),
     ("physics",  "Physics",              "Character, static and area bodies, raycasts, collision layers, navigation"),
     ("gui",      "GUI and text",         "Pixel-font labels, buttons, sliders, containers, on-screen keyboard"),
     ("sound",    "Sound",                "Music, effects, streamed music, microphone input"),

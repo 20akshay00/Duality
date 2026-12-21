@@ -25,7 +25,7 @@ Nintendo DS.** It handles the hardware for you and steps aside when you want to 
 
 <img src="docs/media/section-features.svg" alt="Features" width="100%">
 
-<img src="docs/media/features.png" alt="Features: a full editor; scenes and signals; dual-screen layouts; 2D hardware; 3D (in progress); physics; GUI and text; sound; dialogue written in ink; game data; a PC host for debugging; play on a DSi over Wi-Fi" width="100%">
+<img src="docs/media/features.png" alt="Features: a full editor; scenes and signals; dual-screen layouts; 2D hardware; 3D; physics; GUI and text; sound; dialogue written in ink; game data; a PC host for debugging; play on a DSi over Wi-Fi" width="100%">
 
 Game logic is C++, written as classes that read like Godot scripts:
 
@@ -114,7 +114,7 @@ the editor tells the build where Duality is, and the path in the Makefile only m
 
 The [documentation site](site/index.md) walks through a first project and has the class reference.
 
-**Status:** 2D is mostly complete; 3D is in development and APIs still change. Tested on melonDS,
+**Status:** 2D and 3D are both in place; APIs may still change. Tested on melonDS,
 DeSmuME and a DSi.
 
 <br>
