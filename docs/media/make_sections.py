@@ -30,6 +30,9 @@ G = {
  'y': [".....",".....","#...#","#...#","#...#","#...#",".####","....#","####."],
  'z': R(".....",".....","#####","...#.","..#..",".#...","#####"),
  ' ': R("..","..",".."),
+ '2': R(".###.","#...#","....#","...#.","..#..",".#...","#####"),
+ '3': R("####.","....#","....#",".###.","....#","....#","####."),
+ '-': R("...","...","...","...","###","...","..."),
 }
 PINK, CYAN = "#ff74b0", "#57d4e5"
 PINK_D, CYAN_D = "#7a2f55", "#22606b"
@@ -73,7 +76,9 @@ def banner(text, pink):
 </svg>
 '''
 
-out_dir = sys.argv[1]
-for i, (name, text) in enumerate([("features", "features"), ("start", "getting started"),
-                                  ("examples", "examples"), ("docs", "documentation"), ("ai", "ai disclosure")]):
-    open(os.path.join(out_dir, f"section-{name}.svg"), "w", newline="\n").write(banner(text, i % 2 == 0))
+if __name__ == "__main__":
+    out_dir = sys.argv[1]
+    for i, (name, text) in enumerate([("features", "features"), ("start", "getting started"),
+                                      ("ai", "ai disclosure"), ("before", "before duality"),
+                                      ("license", "license")]):
+        open(os.path.join(out_dir, f"section-{name}.svg"), "w", newline="\n").write(banner(text, i % 2 == 0))
