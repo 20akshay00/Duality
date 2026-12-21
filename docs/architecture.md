@@ -1,6 +1,6 @@
 # Duality architecture
 
-Duality is a small, DS-specific 2D engine with Godot's shape: a node tree, scenes, `ready()` / `process()`.
+Duality is a small, DS-specific 2D and 3D engine with Godot's shape: a node tree, scenes, `ready()` / `process()`.
 (It started inside the `crossfire` game repository and was split out; the history is shared.)
 This document records the decisions so far. Details are expected to change as each piece gets built;
 update this file when they do.
@@ -14,9 +14,8 @@ update this file when they do.
 - No heap allocation during gameplay; every hardware and memory budget is visible.
 - Everything below the renderer is replaceable, so a native 3DS backend stays possible.
 
-**Non-goals:** 3D, shaders, a scripting language, an asset import pipeline (assets are procedural),
-being a generic cross-platform engine. The platform interface is shaped like the DS, not like a
-generic graphics API.
+**Non-goals:** shaders, a scripting language (games are C++, one header per script), being a generic
+cross-platform engine. The platform interface is shaped like the DS, not like a generic graphics API.
 
 ## Layers
 
