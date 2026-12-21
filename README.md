@@ -17,8 +17,7 @@
 Nintendo DS.** It handles the hardware for you and steps aside when you want to handle it yourself.
 
 <p align="center">
-  <img src="docs/media/editor.png" alt="The Duality editor" width="100%"><br>
-  <sub>The editor: scene tree, canvas with the DS screen, inspector, project files.</sub>
+  <img src="docs/media/editor.png" alt="The Duality editor" width="100%">
 </p>
 
 <br>
