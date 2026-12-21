@@ -12,6 +12,7 @@
 #include "duality/render/3d/mesh.h"
 #include "duality/render/textures/texture.h"
 #include "editor/app/editor_executable.h"
+#include "editor/app/editor_version.h"
 #include "editor/app/side_by_side.h"
 #include "editor/app/window_frame.h"
 #include "editor/document/scene_queries/node_values.h"
@@ -149,6 +150,16 @@ void EditorApp::finishTypeBuild()
 
 bool EditorApp::init()
 {
+    // The log file first, so it holds every line, SDL_Init's failure included. The editor lives in
+    // the duality folder's build/editor/ (SDL_GetBasePath needs no SDL_Init); the logs go beside it.
+    {
+        const std::time_t now = std::time(nullptr);
+        char started[32];
+        std::strftime(started, sizeof started, "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+        log_.openFile((utf8Path(SDL_GetBasePath()) / ".." / "logs").lexically_normal(),
+                      std::string("duality editor ") + EDITOR_VERSION + ", " + SDL_GetPlatform() + ", started " +
+                          started);
+    }
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         log_.error(std::string("SDL_Init failed: ") + SDL_GetError());

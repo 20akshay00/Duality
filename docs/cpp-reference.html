@@ -127,6 +127,28 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "std::filesystem with std::error_code: failing without exceptions", since: "C++17", cat: "Library",
+    summary: "Each std::filesystem operation comes in two forms. Without an error_code it throws filesystem_error when it fails; given one, it stores the reason there instead (ec.message() is the system's text) and returns normally. The editor's log file uses the second: a folder that can't be written must leave the editor running, and each step can say which file it couldn't move. PC only.",
+    code: `std::error_code ec;
+fs::create_directories(folder, ec);
+if (ec)
+    return "can't make the folder " + folder.generic_string() + ": " + ec.message();`,
+    julia: "Like try/catch around mkpath turned into a returned value.",
+    where: ["editor/output_log/log_file.cpp"] },
+  { name: "std::ofstream and flush: a file that survives a crash", since: "C++98", cat: "Library",
+    summary: "An ofstream collects what is written in a buffer and hands it to the system when the buffer fills or the stream closes. A program that crashes loses whatever is still in the buffer. flush() hands it over at once, so a line written just before a crash is in the file. std::ios::app appends to an existing file; std::ios::binary keeps '\\n' as one byte on Windows, so the file's lines end the same on every system. PC only.",
+    code: `out_.open(path, std::ios::app | std::ios::binary);
+out_ << time << "warning  " << text << '\\n';
+out_.flush();   // in the file now, not only in the buffer`,
+    julia: "flush(io) after println(io, ...).",
+    where: ["editor/output_log/log_file.cpp"] },
+  { name: "extern on a const definition: const globals are file-local", since: "C++98", cat: "Types and syntax",
+    summary: "A const variable at namespace scope has internal linkage: each .cpp that defines it gets its own copy, and no other file can see it. A header that declares `extern const char NAME[]` then fails to link against a plain `const char NAME[] = ...` in another file. Writing extern on the definition too makes it one object the whole program shares. The editor's build name is defined that way in a .cpp editor.mk writes.",
+    code: `// editor_version.h
+extern const char EDITOR_VERSION[];
+// build/editor/gen/editor_version.cpp, written by editor.mk
+extern const char EDITOR_VERSION[] = "v0.4-12-gbc521dc";`,
+    where: ["editor/app/editor_version.h", "editor.mk"] },
   { name: "Coroutines: co_await, the promise and the frame", since: "C++20", cat: "Types and syntax",
     summary: "A function that uses co_await is a coroutine: it can pause and later resume from the same line. Its locals live in a frame the compiler allocates through its promise type's operator new, because the function returns to its caller while paused. The return type names the promise (Coroutine::promise_type), which says where the frame comes from (a fixed pool here), what the caller gets back, and what happens at the start and the end. co_await x asks x's awaiter three things: await_ready (no need to pause?), await_suspend (paused: arrange to be resumed), await_resume (the value of the co_await). The engine's awaiters arrange it through a signal connection or a frame counter.",
     code: `Coroutine Duel::heroTurn()

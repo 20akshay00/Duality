@@ -1766,6 +1766,25 @@ names Log and More). Tests: tests/nodes/2d/test_message_log.cpp. Seen in the sho
 instances the template (`replays/duel_fight.txt`). melonDS, the worst second of the duel replay: 0
 dropped, process 33 µs, tweens 23 µs, slowest frame 3.35 ms.
 
+## Crash reports (R1, 2026-12-21; plan in docs/crash-reports-plan.md)
+
+The editor writes every line the Output panel shows to `build/logs/editor.log` in the duality folder
+(`editor/output_log/log_file.h`), each with its time and level, flushed as it is written. The decisions
+(the plan's 1, 2 and 4, as recommended):
+
+- The logs stay inside the duality folder, beside the editor's own `build/editor/`. The full zip writes
+  nothing outside its folder, and deleting the folder removes them.
+- At each start the old logs move along: `editor.log` becomes `editor.1.log`, up to `editor.4.log`, and the
+  oldest goes. A crash often shows only at the next start, so the session before it must survive.
+- The log's first line names the build: `git describe --always --dirty`, compiled in by editor.mk
+  (`editor/app/editor_version.h`; `unknown` outside a git checkout). Help shows it too, under
+  Open logs folder. On Windows `tools/editor.cmd` asks git and passes the answer in as `DL_VERSION`,
+  because the MSYS2 login shell that runs make doesn't see the Windows PATH, where git is.
+
+The log opens before SDL starts, so SDL_Init's failure is in it too. A folder that can't be written
+leaves the editor running, with a warning in the Output panel. A second editor started while one runs
+can't move the first one's `editor.log` (Windows keeps an open file in place), so both append to it.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.

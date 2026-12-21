@@ -1,7 +1,23 @@
 #include "editor/output_log/output_log.h"
 
+#include "editor/output_log/log_file.h"
+
 #include <cstdio>
 #include <ctime>
+
+OutputLog::OutputLog() : file_(std::make_unique<LogFile>()) {}
+OutputLog::~OutputLog() = default;
+
+void OutputLog::openFile(const std::filesystem::path &folder, const std::string &firstLine)
+{
+    if (const std::string problem = file_->open(folder, firstLine); !problem.empty())
+        warning("The editor's log file: " + problem);
+}
+
+std::filesystem::path OutputLog::filePath() const
+{
+    return file_->path();
+}
 
 void OutputLog::add(LogLevel level, const std::string &text)
 {
@@ -14,7 +30,9 @@ void OutputLog::add(LogLevel level, const std::string &text)
 #else
     localtime_r(&now, &local);
 #endif
-    lines_.push_back({level, text, local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec});
+    const int secondsOfDay = local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec;
+    lines_.push_back({level, text, secondsOfDay});
+    file_->write(level, secondsOfDay, text);
     // Also on the terminal the editor was started from, for when the window is gone.
     std::fprintf(level == LogLevel::Info ? stdout : stderr, "%s%s\n",
                  level == LogLevel::Error ? "error: " : level == LogLevel::Warning ? "warning: " : "", text.c_str());

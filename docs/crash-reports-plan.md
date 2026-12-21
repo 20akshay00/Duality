@@ -20,7 +20,7 @@ logic and docs/writing-guide.md for the pages a person reads.
 
 | Piece | State |
 |---|---|
-| R1 the editor's log file | planned 2026-12-21; decisions 1 and 2 open |
+| R1 the editor's log file | done 2026-12-21 (branch r1-editor-log); decisions 1, 2 and 4 made as recommended |
 | R2 the editor's crash handler | planned 2026-12-21; after R1 (the report quotes the log) |
 | R3 release symbols and a tool that reads a report | planned 2026-12-21; after R2 |
 

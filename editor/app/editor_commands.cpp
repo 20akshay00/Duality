@@ -366,6 +366,9 @@ void EditorApp::registerCommands()
     commands_.add({"project.export", "Export ROM...", ImGuiKey_None, false, [this] { chooseExportFolder(); },
                    [this] { return project_.isOpen() && runner_.state() == GameRunner::State::Idle; }});
     commands_.add({"help.docs", "Docs", ImGuiKey_F1, true, [this] { showDocs(); }, {}});
+    commands_.add({"help.logs", "Open logs folder", ImGuiKey_None, false,
+                   [this] { openExternally(utf8Text(log_.filePath().parent_path())); },
+                   [this] { return !log_.filePath().empty(); }});
     commands_.add({"project.settings", "Project settings...", ImGuiKey_None, false,
                    [this] { projectSettings_.open(project_.folder()); }, [this] { return project_.isOpen(); }});
     commands_.add({"project.rescan", "Rescan the project's scenes", ImGuiKey_None, false,

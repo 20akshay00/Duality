@@ -7,6 +7,10 @@ setlocal
 set MSYSTEM=UCRT64
 set CHERE_INVOKING=1
 pushd "%~dp0.."
+rem The build's name (editor/app/editor_version.h), asked of Windows' git: the MSYS2 login shell below
+rem sees only MSYS2's own programs, and git is rarely among them.
+set "DL_VERSION="
+for /f "delims=" %%v in ('git describe --always --dirty 2^>nul') do set "DL_VERSION=%%v"
 C:\msys64\usr\bin\bash.exe -lc "make -f editor.mk -j%NUMBER_OF_PROCESSORS% -Otarget"
 if errorlevel 1 (popd & exit /b 1)
 popd
