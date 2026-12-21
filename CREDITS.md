@@ -25,6 +25,7 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 | Project | Author | Used for | Licence |
 |---|---|---|---|
 | [inklecate](https://github.com/inkle/ink) | inkle | Compiling a game's `.ink` stories to JSON (`toolchain/inklecate/`, v1.1.1, not in git) | MIT |
+| [SDL3](https://libsdl.org) | Sam Lantinga and contributors | Windows, input and sound for the editor and the PC host (`third_party/sdl3/`, 3.4.22, linked statically on Linux; the system's elsewhere) | zlib |
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
 | [ImGuiColorTextEdit](https://github.com/BalazsJako/ImGuiColorTextEdit) | BalazsJako | Editing ink stories in the editor's Story panel (`third_party/imgui_color_text_edit/`, commit ca2f9f1) | MIT |
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type and the docs site's text and code (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |

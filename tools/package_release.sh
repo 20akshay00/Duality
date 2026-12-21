@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Packs a release as dist/duality-NAME.zip: the repository's committed files plus the built editor
-# (with its DLLs on Windows) and dlsend. The editor finds the engine two folders above itself
-# (build/editor/), so the zip keeps the repository's layout: unzip it anywhere and start
-# build/editor/duality-editor.
+# (with its DLLs on Windows), dlsend and, on Linux, the built SDL3. The editor finds the engine two
+# folders above itself (build/editor/), so the zip keeps the repository's layout: unzip it anywhere
+# and start build/editor/duality-editor.
 #
 # Usage, from any folder after building the editor and dlsend: bash tools/package_release.sh NAME
 set -e
@@ -21,6 +21,12 @@ exe=""
 cp "build/editor/duality-editor$exe" build/editor/*.dll "dist/$name/build/editor/"
 if [ -f "build/tools/dlsend$exe" ]; then
     cp "build/tools/dlsend$exe" "dist/$name/build/tools/"
+fi
+# Linux: SDL3 as built from third_party/sdl3 (third_party/sdl3/sdl3.mk), so a PC host links it without
+# CMake or the X11 headers. Copied after git archive, so it is newer than its sources and isn't rebuilt.
+if [ -f build/sdl3/libSDL3.a ]; then
+    mkdir -p "dist/$name/build/sdl3"
+    cp build/sdl3/libSDL3.a "dist/$name/build/sdl3/"
 fi
 
 (cd dist && zip -qr "$name.zip" "$name")

@@ -2,19 +2,12 @@
 
 #include <cstdio>
 
-namespace {
+// The fonts, compiled into the program (third_party/ibm-plex). tools/embed_bytes writes their bytes as
+// ibm_plex_fonts.cpp in the build folder (editor.mk, duality.mk); the names here must match theirs.
+extern const unsigned char PLEX_SANS[], PLEX_SANS_BOLD[], PLEX_MONO[];
+extern const unsigned PLEX_SANS_size, PLEX_SANS_BOLD_size, PLEX_MONO_size;
 
-// The fonts, compiled into the program (third_party/ibm-plex). #embed (C23, and a
-// GCC/Clang extension in C++) expands to the file's bytes as a list of integers.
-const unsigned char PLEX_SANS[] = {
-#embed "../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
-};
-const unsigned char PLEX_SANS_BOLD[] = {
-#embed "../../../third_party/ibm-plex/IBMPlexSans-SemiBold.ttf"
-};
-const unsigned char PLEX_MONO[] = {
-#embed "../../../third_party/ibm-plex/IBMPlexMono-Regular.ttf"
-};
+namespace {
 
 constexpr float FONT_SIZE = 15.0f; // logical pixels
 
@@ -135,9 +128,9 @@ Fonts apply(float displayScale)
         fonts.mono = atlas->Fonts[2];
         return fonts;
     }
-    fonts.sans = addFont(PLEX_SANS, int(sizeof PLEX_SANS), "IBM Plex Sans");
-    fonts.sansBold = addFont(PLEX_SANS_BOLD, int(sizeof PLEX_SANS_BOLD), "IBM Plex Sans SemiBold");
-    fonts.mono = addFont(PLEX_MONO, int(sizeof PLEX_MONO), "IBM Plex Mono");
+    fonts.sans = addFont(PLEX_SANS, int(PLEX_SANS_size), "IBM Plex Sans");
+    fonts.sansBold = addFont(PLEX_SANS_BOLD, int(PLEX_SANS_BOLD_size), "IBM Plex Sans SemiBold");
+    fonts.mono = addFont(PLEX_MONO, int(PLEX_MONO_size), "IBM Plex Mono");
     ImGui::GetIO().FontDefault = fonts.sans;
     return fonts;
 }

@@ -645,14 +645,17 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
     julia: "Like filter!(a -> !isempty(a.buttons), actions), with the test inverted (erase_if removes what matches).",
     code: `std::erase_if(file.actions, [](const InputActionBinding &a) { return a.buttons.empty(); });`,
     where: ["editor/panels/project_settings_window.cpp"] },
-  { name: "#embed", since: "C23 / C++26 (GCC 15+ extension)", cat: "Macros",
-    summary: "Puts a file's bytes into the source as a comma-separated list of integers, at compile time. Used to compile the monitor's fonts into the PC host, so the program needs no files next to it. The path is relative to the source file; the build reruns when the file changes (it's in the dependency list, like a header).",
-    julia: "Like read(\"font.ttf\") evaluated at compile time into a constant Vector{UInt8}.",
-    code: `const unsigned char PLEX_SANS[] = {
-#embed "../../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
-};
-// sizeof PLEX_SANS == the file's size in bytes`,
-    where: ["duality/pc_tools/monitor/monitor_style.cpp"] },
+  { name: "extern const: a constant shared between files", since: "C++98", cat: "Types and syntax",
+    summary: "A const variable at namespace scope is private to its file (internal linkage), as if it were static. Writing extern on the definition makes it visible to other files, and extern on a declaration without a value says it is defined elsewhere. Used for the monitor's fonts: tools/embed_bytes writes their bytes as arrays in a generated .cpp, and monitor_style.cpp declares them. The generated file replaces #embed (C23), which GCC supports only from version 15.",
+    julia: "Like a const global defined in one module and imported by name in another.",
+    code: `// ibm_plex_fonts.cpp, generated:
+extern const unsigned char PLEX_SANS[] = {0,1,0,0,0,16, /* ... */ 0};
+extern const unsigned PLEX_SANS_size = 200500;
+
+// monitor_style.cpp:
+extern const unsigned char PLEX_SANS[];
+extern const unsigned PLEX_SANS_size;`,
+    where: ["duality/pc_tools/monitor/monitor_style.cpp", "tools/embed_bytes/byte_array.h"] },
   { name: "#pragma GCC diagnostic push / ignored / pop", since: "GCC", cat: "Macros",
     summary: "Turns one compiler warning (or error) off for a stretch of code only, then restores the previous settings. Used to include a vendored C header unmodified: C allows 0xFF in a char table, C++ calls it 'narrowing'. Clang understands the same pragmas.",
     code: `#pragma GCC diagnostic push

@@ -4,7 +4,7 @@
 #   make -f editor.mk clean
 #
 # Windows: tools\editor.cmd builds and runs it (`editor [GAME_FOLDER]`, `editor build`).
-# Linux / macOS: make -f editor.mk, with g++ or clang (C++20, #embed) and SDL3 from the system.
+# Linux / macOS: make -f editor.mk, with g++ or clang (C++20). SDL3: third_party/sdl3/sdl3.mk.
 #
 # Sources: editor/ (the program), the engine's PC tools it uses (duality/asset_pipeline: scene
 # files, project files), the tools' visual identity (pc_tools/monitor/monitor_style),
@@ -22,10 +22,12 @@ DEBUG      ?= 0
 OPT        := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
 UBSAN      := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 
+# SDL3: built from third_party/sdl3 and linked statically on Linux, the system's elsewhere (sdl3.mk).
+SDL3_ROOT := .
+include third_party/sdl3/sdl3.mk
 ifneq ($(MAKECMDGOALS),clean)
-    SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
-    # -mwindows would hide the console, where the editor also writes its messages.
-    SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
+    SDL_CFLAGS := $(SDL3_CFLAGS)
+    SDL_LIBS   := $(SDL3_LIBS)
     # Windows: shell32 for the recycle bin (editor/project/game_folder/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
     # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (remote_run/dsi_watcher.h).
@@ -33,7 +35,7 @@ ifneq ($(MAKECMDGOALS),clean)
         SDL_LIBS += -lshell32 -ldwmapi -lws2_32 -liphlpapi
     endif
     ifeq ($(strip $(SDL_LIBS)),)
-        $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
+        $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; macOS: brew install sdl3)
     endif
 endif
 
@@ -99,14 +101,38 @@ DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker
 .PHONY: all clean
 all: $(EXE) $(EDITOR_DLLS) $(DLSTORY)
 
+# The IBM Plex fonts as C++ arrays (duality/pc_tools/monitor/monitor_style.cpp), written by
+# embed_bytes: what #embed would do, for compilers without it. The tool is shared with duality.mk.
+EMBED_BYTES := build/tools/embed_bytes$(EXE_SUFFIX)
+FONTS_CPP   := $(OUT)/gen/ibm_plex_fonts.cpp
+FONTS_OBJ   := $(OUT)/obj/gen/ibm_plex_fonts.o
+PLEX        := third_party/ibm-plex
+
+$(EMBED_BYTES): tools/embed_bytes/main.cpp tools/embed_bytes/byte_array.h
+	@echo "  HOSTCXX $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O1 -I. $(STATIC_RUNTIME) -o $@ tools/embed_bytes/main.cpp
+
+$(FONTS_CPP): $(EMBED_BYTES) $(PLEX)/IBMPlexSans-Regular.ttf $(PLEX)/IBMPlexSans-SemiBold.ttf $(PLEX)/IBMPlexMono-Regular.ttf
+	@echo "  EMBED   $@"
+	@mkdir -p $(@D)
+	@$(EMBED_BYTES) $@ PLEX_SANS $(PLEX)/IBMPlexSans-Regular.ttf PLEX_SANS_BOLD $(PLEX)/IBMPlexSans-SemiBold.ttf \
+	    PLEX_MONO $(PLEX)/IBMPlexMono-Regular.ttf
+
+# Data only: no optimisation or checks to spend time on.
+$(FONTS_OBJ): $(FONTS_CPP)
+	@echo "  CXX     $<"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O0 -c -o $@ $<
+
 $(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  LD      $@"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) -I. $(STATIC_RUNTIME) -o $@ $(DLSTORY_SRCS) $(INKCPP_COMPILER_SRCS)
 
-$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(ICON_RES)
+$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(FONTS_OBJ) $(ICON_RES) $(SDL3_LIB)
 	@echo "  LD      $@"
-	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) $(STATIC_RUNTIME)
+	@$(HOST_CXX) -o $@ $(filter-out $(SDL3_LIB),$^) $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(ICON_TOOL): tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp editor/widgets/editor_logo.h
 	@echo "  HOSTCXX $@"

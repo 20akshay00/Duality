@@ -95,8 +95,8 @@ editor's Play button runs the game in an emulator, [melonDS](https://melonds.kur
 The easiest start is a release's full zip (its name ends in `-full.zip`), which carries the toolchain:
 unzip it into a folder whose path has no spaces, open `build/editor/duality-editor`, open
 `examples/showcase` and press Play. On Linux and macOS the editor installs the toolchain from the zip on
-its first start (about a minute, offline), and you still need `g++` (or clang), GNU make, `pkg-config`
-and SDL3 from your package manager, as below. The toolchain lives in duality's `toolchain/` folder and
+its first start (about a minute, offline), and you still need `g++` (or clang) and GNU make from your
+package manager (on macOS also `pkg-config` and SDL3, as below). The toolchain lives in duality's `toolchain/` folder and
 nowhere else; Edit > Remove toolchain deletes it. The smaller zip, without `-full`, is for people who
 have their own toolchain.
 
@@ -114,9 +114,10 @@ tools\test.cmd                       # the tests, from the repository folder
 ```
 
 On Linux and macOS, install Wonderful and BlocksDS the same way, under `/opt/wonderful`, plus
-`g++` (or clang), GNU make, `pkg-config` and SDL3 from your package manager (on macOS:
-`brew install sdl3 pkgconf make coreutils`, then use `gmake` or put Homebrew's `gnubin` first on
-`PATH`). Then call make directly:
+`g++` (or clang) and GNU make from your package manager. On Linux the first build compiles SDL3 from
+`third_party/sdl3`, which needs CMake and the X11, Wayland and sound headers; its README lists
+Ubuntu's packages. On macOS: `brew install sdl3 pkgconf make coreutils`, then use `gmake` or put
+Homebrew's `gnubin` first on `PATH`. Then call make directly:
 
 ```sh
 make -f editor.mk && build/editor/duality-editor examples/showcase
@@ -126,7 +127,8 @@ make pc && ./build/pc/showcase       # the PC host
 bash tools/test.sh                   # the tests, from the repository folder
 ```
 
-Linux and macOS builds are checked by CI but have seen little use so far; please report what breaks.
+The Linux release runs on Ubuntu 22.04 and newer distributions, where CI builds and checks it. Linux
+and macOS builds have seen little use so far; please report what breaks.
 
 A game is a folder with a `project.json`, scripts in `source/`, scenes in `scenes/` and a two-line
 Makefile (`DUALITY ?= ../duality` and `include $(DUALITY)/duality.mk`). The folder can live anywhere:

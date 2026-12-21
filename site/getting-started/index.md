@@ -20,8 +20,9 @@ editor's reference docs). The scripts in duality's `tools/` folder start MSYS2 f
 never open its shell again.
 
 On Linux and macOS, install Wonderful and BlocksDS the same way, under `/opt/wonderful`, plus a
-C++20 compiler, GNU make, `pkg-config` and SDL3 from your package manager. You call `make`
-yourself there, where Windows has `build` and `run`; the repository's README lists the commands.
+C++20 compiler and GNU make from your package manager. Linux builds SDL3 from duality's own copy,
+which needs CMake and the X11, Wayland and sound headers; macOS needs `pkg-config` and SDL3. You call
+`make` yourself there, where Windows has `build` and `run`; the repository's README lists the commands.
 
 You also want an emulator to run the ROMs. The editor knows [melonDS](https://melonds.kuribo64.net)
 and [DeSmuME](https://desmume.org); tell it where they are under Edit > Editor settings. The list

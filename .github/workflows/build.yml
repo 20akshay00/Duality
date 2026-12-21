@@ -3,8 +3,10 @@
 # made only by hand: Run workflow on a v* tag puts them and dlrun.nds in a draft GitHub release.
 # Pushing a tag runs nothing.
 #
-#   Linux    Arch container (current GCC and SDL3), with BlocksDS from the Wonderful toolchain as
-#            on Windows: tests, editor, PC hosts, every DS ROM.
+#   Linux    Ubuntu 22.04 container (GCC 11, glibc 2.35: the oldest Linux the release runs on; SDL3
+#            from third_party/sdl3), with BlocksDS from the Wonderful toolchain as on Windows: tests,
+#            editor, PC hosts, every DS ROM. Its libclang is too old to find, so the docs reader's
+#            tests run on Windows only.
 #   Windows  MSYS2 UCRT64, as tools/*.cmd use it: tests, editor (with its DLLs), dlsend, a PC host.
 #   macOS    Homebrew SDL3 and GNU make, Apple clang: tests, editor, a PC host. Not yet built
 #            anywhere else, so its failures don't fail the run.
@@ -31,14 +33,24 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    # The oldest Linux the release supports (docs/architecture.md, "Portable Linux builds"): a program
+    # runs only where glibc is as new as the one it was built with.
+    container: ubuntu:22.04
     env:
       BLOCKSDS: /opt/wonderful/thirdparty/blocksds/core
       BLOCKSDSEXT: /opt/wonderful/thirdparty/blocksds/external
       WONDERFUL_TOOLCHAIN: /opt/wonderful
+      DEBIAN_FRONTEND: noninteractive
     steps:
+      # SDL3 is built from third_party/sdl3 (sdl3.mk): CMake and the headers of what it can open, as
+      # third_party/sdl3/README.md lists them.
       - name: System packages
-        run: pacman -Syu --noconfirm --needed base-devel git python clang sdl3 pkgconf wget zip
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends build-essential git python3 pkg-config wget \
+            ca-certificates zip unzip cmake libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libegl-dev \
+            libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
       - uses: actions/checkout@v4
       # The key names the BlocksDS release the engine targets: raise it when porting to a new one,
       # or the cache keeps serving the old toolchain.
@@ -297,6 +309,18 @@ jobs:
           WONDERFUL_TOOLCHAIN="$w" BLOCKSDS="$w/thirdparty/blocksds/core" \
             make -C "$d/examples/showcase" -j"$(getconf _NPROCESSORS_ONLN)" > /dev/null
           ls -l "$d/examples/showcase/showcase.nds"
+          # Linux: the editor starts with only the runner's libc (offscreen, killed after 5 s), and a PC
+          # host links the zip's SDL3 with the runner's g++, without CMake or the X11 headers.
+          if [ "${{ matrix.system }}" = linux ]; then
+            ldd "$d/build/editor/duality-editor"
+            status=0
+            SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy timeout 5 \
+              "$d/build/editor/duality-editor" "$d/examples/node_tree" || status=$?
+            [ "$status" = 124 ] || { echo "the editor stopped early (exit $status)"; exit 1; }
+            make -C "$d/examples/node_tree" pc -j"$(getconf _NPROCESSORS_ONLN)" > /dev/null
+            SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy \
+              "$d/examples/node_tree/build/pc/node_tree" --mute --frames 60
+          fi
           echo "Written in the home folder since the install began (should be nothing):"
           find "$HOME" -newer "$RUNNER_TEMP/before" -not -path "$HOME/work/*" -not -path "$HOME/work" \
             -not -path "$HOME/.cache/act*" 2> /dev/null | head -20
