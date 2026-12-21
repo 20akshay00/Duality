@@ -10,7 +10,7 @@
 //
 // Nodes are addressed by index in the file's list. Their tree comes from each
 // node's "parent" path ("." is the root, else a path from the root); the helpers
-// below read it from the data each time (scenes are small).
+// below answer from a table of every node's links, made again after each change.
 
 #pragma once
 
@@ -122,4 +122,17 @@ private:
     int countAtSelection_ = 0; // a change in the node count drops alsoSelected (indices moved)
     UndoHistory history_;
     uint64_t revision_ = 0;
+    // What parentOf, innerParentOf and childrenOf answer, for every node at once. Found from
+    // the paths, each answer costs a scan of the nodes. The scene tree asks for every row on
+    // every frame, which was N^3 a frame (a 130-node scene took seconds). So the answers are
+    // worked out in one pass and kept until the revision changes: every change to file_ bumps it.
+    struct NodeLinks
+    {
+        int parent = -1;
+        std::string innerParent;
+        std::vector<int> children; // its own, in file order
+    };
+    const std::vector<NodeLinks> &links() const;
+    mutable std::vector<NodeLinks> links_;
+    mutable uint64_t linksRevision_ = UINT64_MAX; // none yet
 };

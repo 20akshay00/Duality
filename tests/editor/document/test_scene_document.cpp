@@ -9,6 +9,7 @@
 #include "editor/document/value_edits/set_property_command.h"
 #include "tests/check.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -103,6 +104,41 @@ TEST(scene_document_sets_a_node_type_in_place_and_undoes_it)
     // "type" keeps its place: only that word of the line changes.
     CHECK(doc.text().find(R"({ "name": "hero", "type": "Hero", "parent": ".", "props")") != std::string::npos);
     CHECK(doc.undo() && doc.text() == before);
+}
+
+// The scene tree asks every row's children on every frame. Found from the paths each time,
+// that was N^3 a frame: an 8x4 inventory grid (130 nodes) made the editor crawl.
+TEST(scene_document_answers_a_large_tree_quickly_and_after_each_change)
+{
+    std::string text = R"({ "nodes": [ { "name": "View", "type": "Node2D" },
+        { "name": "Slots", "type": "Node2D", "parent": "." })";
+    for (int s = 0; s < 400; s++)
+    {
+        const std::string slot = "Slot" + std::to_string(s);
+        text += R"(, { "name": ")" + slot + R"(", "type": "Node2D", "parent": "Slots" })";
+        text += R"(, { "name": "Icon", "type": "Node2D", "parent": "Slots/)" + slot + R"(" })";
+    }
+    text += "] }";
+    SceneDocument doc;
+    std::string error;
+    CHECK(doc.loadText("grid.scene.json", text, error));
+    const int count = doc.nodeCount(); // 802
+    const auto start = std::chrono::steady_clock::now();
+    size_t seen = 0;
+    for (int frame = 0; frame < 3; frame++)
+        for (int i = 0; i < count; i++)
+            seen += doc.childrenOf(i).size() + size_t(doc.parentOf(i) + 1);
+    const auto took = std::chrono::steady_clock::now() - start;
+    CHECK(took < std::chrono::seconds(1)); // N^3: minutes
+    CHECK(seen > 0 && doc.childrenOf(1).size() == 400 && doc.childrenOf(2) == std::vector<int>{3});
+    CHECK(doc.parentOf(count - 1) == count - 2);
+
+    // A rename moves the children's paths with it: the tree is the same.
+    doc.execute(std::make_unique<RenameNodeCommand>(2, "First"));
+    CHECK(doc.childrenOf(2) == std::vector<int>{3} && doc.parentOf(3) == 2 && doc.nodePath(3) == "Slots/First/Icon");
+    // Another scene: the old answers go.
+    CHECK(doc.loadText("level.scene.json", SCENE, error));
+    CHECK(doc.childrenOf(0) == std::vector<int>{1} && doc.childrenOf(2) == std::vector<int>{3} && doc.parentOf(3) == 2);
 }
 
 TEST(scene_document_gives_an_instance_a_script_and_detaches_it)

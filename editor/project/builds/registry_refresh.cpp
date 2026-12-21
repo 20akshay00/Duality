@@ -32,6 +32,12 @@ void RegistryRefresh::join()
         worker_.join();
 }
 
+void RegistryRefresh::abandon()
+{
+    if (worker_.joinable())
+        worker_.detach();
+}
+
 std::string RegistryRefresh::command()
 {
 #ifdef _WIN32
@@ -80,20 +86,19 @@ void RegistryRefresh::start()
 {
     join(); // the last one has finished; collect its thread
     running_ = true;
-    finished_ = false;
+    result_ = std::make_shared<BuildResult>();
     const std::string folder = folder_;
     const std::vector<std::string> args = gameBuildCommand(engine_, {"registry"});
     const EnvironmentChanges environment = environment_;
-    worker_ = std::thread([this, folder, args, environment] {
+    worker_ = std::thread([result = result_, folder, args, environment] {
         ProcessResult run = runProcess(args, "", folder, environment);
         std::string output = run.started ? std::move(run.output) : "couldn't run " + command() + ": " + run.output;
-        const int code = run.exitCode;
         {
-            std::lock_guard<std::mutex> lock(resultMutex_);
-            output_ = std::move(output);
-            exitCode_ = code;
+            std::lock_guard<std::mutex> lock(result->mutex);
+            result->output = std::move(output);
+            result->exitCode = run.exitCode;
         }
-        finished_ = true;
+        result->finished = true;
     });
 }
 
@@ -103,13 +108,13 @@ RegistryRefresh::Event RegistryRefresh::poll(std::string &output)
         return Event::None;
     const auto now = std::chrono::steady_clock::now();
 
-    if (running_ && finished_)
+    if (running_ && result_->finished)
     {
         running_ = false;
         join();
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        output = output_;
-        return exitCode_ == 0 ? Event::Succeeded : Event::Failed;
+        std::lock_guard<std::mutex> lock(result_->mutex);
+        output = result_->output;
+        return result_->exitCode == 0 ? Event::Succeeded : Event::Failed;
     }
 
     if (now - lastScan_ >= SCAN_EVERY)

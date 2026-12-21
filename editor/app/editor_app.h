@@ -75,6 +75,7 @@ private:
     static constexpr int LAYOUT_VERSION = 2;
 
     bool init();
+    void finishTypeBuild();
     void shutdown();
     void registerCommands();
     void registerViewTemplateCommands(); // the Templates menu: needs the engine folder

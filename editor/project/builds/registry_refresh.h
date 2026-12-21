@@ -11,7 +11,9 @@
 // show the new field); when it fails its output goes to the Output panel.
 //
 // One build at a time; a file saved during a build starts another when it ends. The
-// process runs on a thread of its own, so the editor never waits for it.
+// process runs on a thread of its own, so the editor never waits for it. On quit the app
+// waits for one that's running (showing so), as a build cut off can leave a truncated
+// object file that later builds trust; or abandons it, to run to its end without the editor.
 
 #pragma once
 
@@ -21,6 +23,7 @@
 #include <chrono>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -28,7 +31,7 @@
 class RegistryRefresh
 {
 public:
-    ~RegistryRefresh(); // waits for a build that's running
+    ~RegistryRefresh(); // waits for a build that's running, unless abandoned
 
     // Watch this project's source/ folder ("" stops watching). The files as they are now
     // count as built, unless build/registry.json is missing or older than `engineBuiltAt`
@@ -52,6 +55,10 @@ public:
     // Called every frame: looks at the files (twice a second), starts a build, reports one.
     Event poll(std::string &output);
     bool running() const { return running_; }
+    // The build's process is still going (running() stays true until poll reports it).
+    bool building() const { return running_ && result_ && !result_->finished; }
+    // Quitting without waiting: the build goes on in its own process, its messages lost.
+    void abandon();
     // The build's command line, for the log.
     static std::string command();
 
@@ -68,9 +75,16 @@ private:
     bool pending_ = false; // a change not built yet
     bool forEngine_ = false; // the pending build is for a newer engine
 
+    // What the worker thread writes. Shared, so an abandoned thread outlives this object
+    // safely.
+    struct BuildResult
+    {
+        std::mutex mutex;
+        std::string output;
+        int exitCode = 0;
+        std::atomic<bool> finished{false};
+    };
+    std::shared_ptr<BuildResult> result_;
     std::thread worker_;
-    std::atomic<bool> running_{false}, finished_{false};
-    std::mutex resultMutex_;
-    std::string output_;
-    int exitCode_ = 0;
+    std::atomic<bool> running_{false};
 };

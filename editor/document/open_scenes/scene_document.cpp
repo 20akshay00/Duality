@@ -1,6 +1,8 @@
 #include "editor/document/open_scenes/scene_document.h"
 
 #include <algorithm>
+#include <array>
+#include <map>
 
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "editor/document/scene_queries/scene_paths.h"
@@ -211,39 +213,68 @@ std::string SceneDocument::nodePath(int index) const
     return parent == "." ? nodeName(index) : parent + "/" + nodeName(index);
 }
 
+const std::vector<SceneDocument::NodeLinks> &SceneDocument::links() const
+{
+    if (linksRevision_ == revision_ && links_.size() == size_t(nodeCount()))
+        return links_;
+    const int count = nodeCount();
+    std::vector<std::string> parents(size_t(count), ".");
+    // Each path's first two nodes (a node isn't its own parent, so the second one stands in).
+    std::map<std::string, std::array<int, 2>> nodesAt;
+    for (int i = 1; i < count; i++)
+    {
+        const OrderedJson &n = node(i);
+        if (n.contains("parent") && n["parent"].is_string())
+            parents[size_t(i)] = n["parent"].get<std::string>();
+        const std::string &parent = parents[size_t(i)];
+        const std::string &name = nodeName(i);
+        auto [at, added] = nodesAt.try_emplace(parent == "." ? name : parent + "/" + name, std::array<int, 2>{i, -1});
+        if (!added && at->second[1] < 0)
+            at->second[1] = i;
+    }
+    links_.assign(size_t(count), NodeLinks{});
+    for (int i = 1; i < count; i++)
+    {
+        NodeLinks &l = links_[size_t(i)];
+        const std::string &parent = parents[size_t(i)];
+        const auto at = parent == "." ? nodesAt.end() : nodesAt.find(parent);
+        if (parent == ".")
+            l.parent = 0;
+        else if (at != nodesAt.end() && (at->second[0] != i || at->second[1] >= 0))
+            l.parent = at->second[0] != i ? at->second[0] : at->second[1];
+        if (parent == "." || (at != nodesAt.end() && l.parent >= 0))
+            continue;
+        // Inside an instance: that instance, and the path there ("" when a node of
+        // this file has the path after all: the root's "", or the node itself).
+        std::string inner;
+        const int owner = scene_paths::owner(file_, parent, inner);
+        if (l.parent < 0)
+            l.parent = owner != i ? owner : -1;
+        if (parent != "" && at == nodesAt.end())
+            l.innerParent = inner;
+    }
+    for (int i = 1; i < count; i++)
+        if (const NodeLinks &l = links_[size_t(i)]; l.parent >= 0 && l.innerParent.empty())
+            links_[size_t(l.parent)].children.push_back(i);
+    linksRevision_ = revision_;
+    return links_;
+}
+
 int SceneDocument::parentOf(int index) const
 {
-    if (index <= 0)
-        return -1;
-    const OrderedJson &n = node(index);
-    const std::string parent = n.contains("parent") && n["parent"].is_string() ? n["parent"].get<std::string>() : ".";
-    if (parent == ".")
-        return 0;
-    for (int i = 1; i < nodeCount(); i++)
-        if (i != index && nodePath(i) == parent)
-            return i;
-    // Inside an instance: that instance.
-    std::string inner;
-    const int owner = scene_paths::owner(file_, parent, inner);
-    return owner != index ? owner : -1;
+    return index <= 0 || index >= nodeCount() ? -1 : links()[size_t(index)].parent;
 }
 
 std::string SceneDocument::innerParentOf(int index) const
 {
-    if (index <= 0)
-        return "";
-    const OrderedJson &n = node(index);
-    const std::string parent = n.contains("parent") && n["parent"].is_string() ? n["parent"].get<std::string>() : ".";
-    if (parent == "." || nodeAtPath(parent) >= 0)
-        return "";
-    std::string inner;
-    scene_paths::owner(file_, parent, inner);
-    return inner;
+    return index <= 0 || index >= nodeCount() ? "" : links()[size_t(index)].innerParent;
 }
 
 std::vector<int> SceneDocument::childrenOf(int index) const
 {
-    std::vector<int> out;
+    if (index >= 0 && index < nodeCount())
+        return links()[size_t(index)].children;
+    std::vector<int> out; // -1: the nodes whose parent is missing
     for (int i = 1; i < nodeCount(); i++)
         if (parentOf(i) == index && innerParentOf(i).empty())
             out.push_back(i);
