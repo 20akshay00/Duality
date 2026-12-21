@@ -14,11 +14,12 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
   `text_file.h` (shared by the folder runs below), `utf8_path.h` (a UTF-8 string as a filesystem path:
   open every file through it, or non-ASCII names break on Windows).
 - `tables/`: a game's data/ folder, its data tables (`data_table_file.h`, `data_folder.h`: references
-  between tables and the items table's columns checked) -> tables.h and tables.cpp
+  between tables, the items table's columns and the flags table's `start` checked) -> tables.h and tables.cpp
   (`tables_converter.h`). The build runs it as dltables, dlscene linked without the game's sources,
   because those include tables.h.
 - `stories/`: a game's dialogue/ folder made ready for inklecate (`story_sources.h`): copied with the
-  engine's item functions declared, ink's item names checked against data/items.json. dlscene and the
+  engine's item and flag functions declared, ink's item and flag names checked against data/items.json
+  and data/flags.json. dlscene and the
   editor's Story panel both run it.
 - `source_code/`: reads a game's C++ headers: `script_scanner.h` (what a class registers, for dlscript
   and the editor), `doc_extractor.h` (`///` comments -> docs.json).

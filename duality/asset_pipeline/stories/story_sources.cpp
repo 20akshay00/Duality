@@ -14,17 +14,21 @@ namespace fs = std::filesystem;
 
 namespace {
 
-struct ItemFunction
+struct EngineFunction
 {
     const char *name, *declaration;
+    const char *table; // the data table whose row ids its first argument names
 };
 
-// LoadedStory::bindItemFunctions binds these names, with these arguments.
-constexpr ItemFunction ITEM_FUNCTIONS[] = {
-    {"has_item", "EXTERNAL has_item(item)"},
-    {"item_count", "EXTERNAL item_count(item)"},
-    {"give_item", "EXTERNAL give_item(item, count)"},
-    {"take_item", "EXTERNAL take_item(item, count)"},
+// nodes/dialogue/story_functions.cpp binds these names, with these arguments.
+constexpr EngineFunction ENGINE_FUNCTIONS[] = {
+    {"has_item", "EXTERNAL has_item(item)", "items"},
+    {"item_count", "EXTERNAL item_count(item)", "items"},
+    {"give_item", "EXTERNAL give_item(item, count)", "items"},
+    {"take_item", "EXTERNAL take_item(item, count)", "items"},
+    {"get_flag", "EXTERNAL get_flag(flag)", "flags"},
+    {"set_flag", "EXTERNAL set_flag(flag, value)", "flags"},
+    {"add_flag", "EXTERNAL add_flag(flag, amount)", "flags"},
 };
 
 // The text's lines with comments blanked out (`//` to the line's end, `/* */` across lines), so a
@@ -107,11 +111,11 @@ std::string StorySourceProblem::text() const
     return "ERROR: '" + file + "' line " + std::to_string(line) + ": " + message;
 }
 
-const std::vector<std::string> &itemFunctionNames()
+const std::vector<std::string> &engineFunctionNames()
 {
     static const std::vector<std::string> names = [] {
         std::vector<std::string> v;
-        for (const ItemFunction &f : ITEM_FUNCTIONS)
+        for (const EngineFunction &f : ENGINE_FUNCTIONS)
             v.push_back(f.name);
         return v;
     }();
@@ -142,14 +146,14 @@ std::set<std::string> inkExternals(const std::string &text)
     return out;
 }
 
-std::vector<InkItemCall> inkItemCalls(const std::string &text)
+std::vector<InkTableCall> inkTableCalls(const std::string &text)
 {
-    std::vector<InkItemCall> out;
+    std::vector<InkTableCall> out;
     const std::vector<std::string> lines = codeLines(text);
     for (size_t l = 0; l < lines.size(); l++)
     {
         const std::string &code = lines[l];
-        for (const ItemFunction &f : ITEM_FUNCTIONS)
+        for (const EngineFunction &f : ENGINE_FUNCTIONS)
         {
             const std::string name = f.name;
             for (size_t at = code.find(name); at != std::string::npos; at = code.find(name, at + 1))
@@ -169,17 +173,17 @@ std::vector<InkItemCall> inkItemCalls(const std::string &text)
                 const size_t close = code.find('"', i + 1);
                 if (close == std::string::npos)
                     continue;
-                out.push_back({int(l) + 1, name, code.substr(i + 1, close - i - 1)});
+                out.push_back({int(l) + 1, name, code.substr(i + 1, close - i - 1), f.table});
             }
         }
     }
     return out;
 }
 
-std::string withItemExternals(const std::string &text, const std::set<std::string> &declared)
+std::string withEngineExternals(const std::string &text, const std::set<std::string> &declared)
 {
     std::string added;
-    for (const ItemFunction &f : ITEM_FUNCTIONS)
+    for (const EngineFunction &f : ENGINE_FUNCTIONS)
         if (!declared.count(f.name))
             added += std::string(f.declaration) + "\n";
     if (added.empty())
@@ -191,11 +195,11 @@ std::string withItemExternals(const std::string &text, const std::set<std::strin
         out += "\n";
     if (openComment) // a /* left open would swallow the declarations
         out += "*/\n";
-    return out + "// Added by the build: the engine's item functions (DialogueRunner::useItemBag).\n" + added;
+    return out + "// Added by the build: the engine's item and flag functions (DialogueRunner::useItemBag, useGameFlags).\n" + added;
 }
 
 std::vector<StorySourceProblem> prepareStorySources(const std::string &dialogueDir, const std::string &outDir,
-                                                    const std::string &itemsPath)
+                                                    const std::string &dataDir)
 {
     std::vector<StorySourceProblem> problems;
     std::error_code ec;
@@ -216,23 +220,34 @@ std::vector<StorySourceProblem> prepareStorySources(const std::string &dialogueD
                 files[std::string(relative.begin(), relative.end())] = text;
         }
 
-    std::set<std::string> itemIds;
-    std::string itemsText;
-    if (!itemsPath.empty() && readText(utf8Path(itemsPath), itemsText))
+    // The row ids of the tables the functions name ("items" -> its ids); a missing file has none.
+    std::map<std::string, std::set<std::string>> rowIds;
+    for (const EngineFunction &f : ENGINE_FUNCTIONS)
     {
-        DataTableFile table;
-        std::vector<std::string> errors; // the tables run reports them
-        readDataTableFile(itemsText, table, errors);
-        for (const DataRow &item : table.rows)
-            itemIds.insert(item.id);
+        if (rowIds.count(f.table))
+            continue;
+        std::set<std::string> &ids = rowIds[f.table];
+        std::string tableText;
+        if (!dataDir.empty() && readText(utf8Path(dataDir + "/" + f.table + ".json"), tableText))
+        {
+            DataTableFile table;
+            std::vector<std::string> errors; // the tables run reports them
+            readDataTableFile(tableText, table, errors);
+            for (const DataRow &row : table.rows)
+                ids.insert(row.id);
+        }
     }
 
     for (const auto &[path, text] : files)
     {
-        for (const InkItemCall &call : inkItemCalls(text))
-            if (!itemIds.count(call.item))
+        for (const InkTableCall &call : inkTableCalls(text))
+            if (!rowIds[call.table].count(call.id))
+            {
+                const std::string row = call.table == "flags" ? "flag" : "item";
                 problems.push_back({path, call.line,
-                                    call.function + "(\"" + call.item + "\"): data/items.json has no item '" + call.item + "'"});
+                                    call.function + "(\"" + call.id + "\"): data/" + call.table + ".json has no " + row +
+                                        " '" + call.id + "'"});
+            }
 
         std::string written = text;
         if (path.find('/') == std::string::npos) // a story, not a part: gather what it and its parts declare
@@ -252,7 +267,7 @@ std::vector<StorySourceProblem> prepareStorySources(const std::string &dialogueD
                 for (const std::string &next : inkIncludes(found->second))
                     pending.push_back(next);
             }
-            written = withItemExternals(text, declared);
+            written = withEngineExternals(text, declared);
         }
         const fs::path target = out / utf8Path(path);
         fs::create_directories(target.parent_path(), ec);

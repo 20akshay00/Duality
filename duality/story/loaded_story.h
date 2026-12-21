@@ -101,8 +101,8 @@ public:
     // The functions the story calls in the game (ink EXTERNAL): `bind` binds them to an inkcpp
     // runner, and is called for each new one the story makes (now, if none is bound yet; at each
     // restore). The functions read `context` (functionsContext()) when called, so changing it
-    // needs no new binding. One `bind` per story; close() forgets both. The item functions are
-    // the engine's one set (nodes/dialogue/story_item_functions.h, docs/game-features-plan.md F10b).
+    // needs no new binding. One `bind` per story; close() forgets both. The item and flag functions are
+    // the engine's one set (nodes/dialogue/story_functions.h, docs/game-features-plan.md F10b).
     using BindFunctions = void (*)(ink::runtime::runner_interface &runner, LoadedStory &story);
     void useFunctions(BindFunctions bind, void *context);
     bool hasFunctions() const { return bind_ != nullptr; }

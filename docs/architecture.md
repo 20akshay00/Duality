@@ -3907,7 +3907,7 @@ game names: `runner->useItemBag(progress.items)`. Decided with the owner:
   before the choice. The editor registers items.json as the engine's table (`RegisteredItemTable`) at
   each compile, and recompiles when items.json changes.
 - How they are bound: story/ and items/ are sibling layers, so the functions live in
-  `nodes/dialogue/story_item_functions.h`. `LoadedStory::useFunctions(bind, context)` calls `bind` on each
+  `nodes/dialogue/story_functions.h`. `LoadedStory::useFunctions(bind, context)` calls `bind` on each
   new inkcpp runner (open, restore); the functions read the context (the bag) when called, since
   inkcpp can't unbind. They take inkcpp's (length, values) form, whose argument order is fixed (its other
   form pops them inside a call's argument list), and aren't safe to run ahead: ink runs a line past its
@@ -3988,6 +3988,49 @@ a namespace with a `Row` struct and a constant per row:
 Costs: a row is its fields plus 8 bytes (id pointer, hash); `find` is a linear search over hashes, for
 events, not every frame. Tests: tests/asset_pipeline/test_data_tables.cpp. Seen in the showcase's
 `satchel` (`tables::items::potion.heal`). Weighted random tables (F14b) come next.
+
+## Game flags (F15, 2026-12-21; plan in docs/game-features-plan.md)
+
+Progress the game reads later ("boss beaten", "times the smith was visited") lives in one place that C++
+and ink both read and write, instead of being split between ink variables and the save struct. Flags are
+stored state; signals are events, gone once delivered.
+
+The flags are a data table, `data/flags.json`: each row is a flag, and an optional `start` column (`int`
+or `bool`) is its value before the game sets it (0 without the column). Other columns are the game's
+(a note for the writer). Every flag is a whole number, so one flag is on or off and another a counter.
+The tables run registers them with the engine (`duality/flags/flag_table.h`), as it registers items.
+
+    struct Progress { GameFlags<32> flags; ItemBag<32> items; };
+    DL_SAVE(Progress, flags, items)
+    inline Progress progress;
+
+    DialogueRunner::useGameFlags(progress.flags);         // once, before a story uses a flag
+    progress.flags.set(tables::flags::boss_beaten);        // a misspelled flag fails to compile
+    if (progress.flags.isSet(tables::flags::boss_beaten)) ...
+    progress.flags.add(tables::flags::smith_visits);       // returns the new value
+
+In ink, with the same names: `get_flag("boss_beaten")`, `set_flag("boss_beaten", true)` and
+`add_flag("smith_visits", 1)`. The build declares them in every story with the item functions and checks
+names written as literals against data/flags.json.
+
+**Decided (2026-12-21):**
+- **ink calls functions; the flags aren't ink variables.** There is one copy of each value, in the
+  game's save data, so nothing has to be kept in step.
+- **One set of flags per game**, named once (`DialogueRunner::useGameFlags`), not per runner as bags
+  are: a game may have several bags but has one progress.
+- **`GameFlags<N>` holds only the flags that differ from their start**, as (hash, value) pairs like an
+  `ItemBag`'s stacks. So it needs no table when it is constructed (a global's constructor may run before
+  the generated registration), a flag set back to its start frees its slot, and a save keeps working
+  when a flag's start changes. N is how many may differ at once; the number of rows in data/flags.json is
+  always enough. A full GameFlags stops the game rather than losing progress.
+- **The flags table is a data table**, so the editor's Data tab edits it (a new table named `flags`
+  starts with a `start` column) and rows are compile-checked names in C++.
+
+Costs: 8 bytes of RAM and save per slot of N; `get` is a linear search over the changed flags and then
+the table, for events, not every frame. The Story panel plays a story on scratch flags (its Flags
+section, kept by Restart, undone by Step back). Tests: tests/flags/test_game_flags.cpp, the flag cases in
+test_data_tables, test_story_sources, test_dialogue_runner and test_story_playthrough. Seen in the
+showcase's `talk` (`replays/talk_flags.txt`: ink counts a potion, a save, a second ask, a load).
 
 ## Rules that keep a 3DS port possible
 

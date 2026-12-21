@@ -441,7 +441,8 @@ ROMFS_DIR := $(BUILDDIR)/nitrofs
 # which inkcpp plays. Files in subfolders are parts that stories INCLUDE, not stories. Any .ink change
 # recompiles every story (a story's includes aren't tracked one by one). No spaces in the names.
 # inklecate reads build/dialogue/source/, dlscene's copy of the folder with the engine's item
-# functions declared in each story and ink's item names checked against DATADIR/items.json
+# and flag functions declared in each story and ink's item and flag names checked against
+# DATADIR/items.json and DATADIR/flags.json
 # (asset_pipeline/stories/story_sources.h).
 DIALOGUEDIR ?= dialogue
 INKLECATE   ?= $(DUALITY)/toolchain/inklecate/inklecate$(if $(filter Windows_NT,$(OS)),.exe,)
@@ -455,9 +456,9 @@ $(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
 
 STORY_SOURCES := $(BUILDDIR)/dialogue/source.stamp
 # dlscene order-only: it relinks whenever the game's code changes, which leaves the stories as they were.
-$(STORY_SOURCES): $(INK_FILES) $(wildcard $(DATADIR)/items.json) | $(DLSCENE)
+$(STORY_SOURCES): $(INK_FILES) $(wildcard $(DATADIR)/items.json $(DATADIR)/flags.json) | $(DLSCENE)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --stories-out $(BUILDDIR)/dialogue/source --dialogue $(DIALOGUEDIR) --items "$(DATADIR)/items.json"
+	$(V)$(DLSCENE) --stories-out $(BUILDDIR)/dialogue/source --dialogue $(DIALOGUEDIR) --data "$(DATADIR)"
 	@touch $@
 
 $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(STORY_SOURCES) $(DLSTORY)

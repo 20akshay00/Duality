@@ -1,0 +1,22 @@
+# The talk scene's flag (F15): ask for a potion (ink's add_flag counts it in potions_asked), save
+# with X, ask again, load with Y. The load puts the flag back as saved.
+# PC: build\pc\showcase.exe --scene talk --input replays/talk_flags.txt --frames 560 --print .:potionsAsked
+# Expected: potionsAsked 1; 2 if the load failed.
+60-61     A       # the Guide's first line: shown whole
+90-91     A       # the Box's line, in the bubble
+120-121   A       # shown whole
+150-151   A       # "What would you like to know?"
+180-181   A
+210-211   A       # the choices
+250-251   Down
+260-261   Down
+270-271   A       # "A potion, please.": potions_asked 1
+300-301   A       # the Guide's answer: shown whole
+330-331   A       # "What would you like to know?"
+360-361   A
+390-391   A       # the choices again
+400-401   X       # save
+420-421   Down
+430-431   Down
+440-441   A       # "A potion, please." again: potions_asked 2
+470-471   Y       # load: potions_asked 1 again

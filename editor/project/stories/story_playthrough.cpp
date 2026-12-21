@@ -1,5 +1,5 @@
 #include "editor/project/stories/story_playthrough.h"
-#include "duality/nodes/dialogue/story_item_functions.h"
+#include "duality/nodes/dialogue/story_functions.h"
 
 #include "duality/asset_pipeline/fonts/latin1_text.h" // stories hold Latin-1; ImGui draws UTF-8
 #include "duality/asset_pipeline/fonts/markup_baker.h"
@@ -19,6 +19,13 @@ constexpr int SAVE_ROOM = 64 * 1024;
 constexpr uint32_t WHOLE_LINE_BUDGET = 1000000;
 
 } // namespace
+
+StoryPlaythrough::~StoryPlaythrough()
+{
+    story_.close();
+    if (gameFlags() == &flags_)
+        useGameFlags(nullptr);
+}
 
 void StoryPlaythrough::load(const std::string &name, std::vector<uint8_t> compiled, const std::string &knot)
 {
@@ -45,6 +52,7 @@ void StoryPlaythrough::restart(const std::string &knot)
         std::copy(compiled_.begin(), compiled_.end(), bytes);
         story_.openBytes(name_.c_str(), bytes, int(compiled_.size()));
         useItemBag(story_, &bag_);
+        useGameFlags(&flags_); // the editor plays one story at a time
         if (!story_.start(knot.c_str()))
             return stop("the story has no knot '" + knot + "'");
     }
@@ -70,6 +78,7 @@ void StoryPlaythrough::choose(int index)
         step.save.resize(size_t(story_.save(step.save.data(), SAVE_ROOM)));
         step.transcriptSize = transcript_.size();
         step.bag = bag_;
+        step.flags = flags_;
         transcript_.push_back({true, choices_[size_t(index)], {}});
         story_.choose(index);
         steps_.push_back(std::move(step));
@@ -94,6 +103,7 @@ void StoryPlaythrough::stepBack()
     steps_.pop_back();
     transcript_.resize(step.transcriptSize);
     bag_ = step.bag;
+    flags_ = step.flags;
     error_.clear();
     ended_ = false;
     try

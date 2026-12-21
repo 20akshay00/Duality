@@ -48,7 +48,17 @@ void itemProblems(const DataTable &table, std::vector<std::pair<std::string, std
     }
 }
 
+void flagProblems(const DataTable &table, std::vector<std::pair<std::string, std::string>> &out)
+{
+    const int c = columnIndex(table.file, "start");
+    if (c >= 0 && table.file.columns[size_t(c)].type != ColumnType::Int &&
+        table.file.columns[size_t(c)].type != ColumnType::Bool)
+        out.push_back({table.name, "column start must be int or bool (a flag's value before the game sets it)"});
+}
+
 } // namespace
+
+int flagStartColumn(const DataTableFile &flags) { return columnIndex(flags, "start"); }
 
 ItemColumns itemColumns(const DataTableFile &items)
 {
@@ -95,6 +105,8 @@ std::vector<std::pair<std::string, std::string>> dataFolderProblems(const DataFo
         }
         if (table.name == ITEMS_TABLE)
             itemProblems(table, out);
+        if (table.name == FLAGS_TABLE)
+            flagProblems(table, out);
     }
     return out;
 }

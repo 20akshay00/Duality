@@ -6,7 +6,9 @@
 // into the satchel scene's bag (source/satchel.h; ink's give_item, F10b). A: next, Up/Down + A or
 // a tap: choose, Start: hub.
 // L switches the language (with the menu below, both handle it): the story starts again in the new one
-// (dialogue/talk.fr.ink in French).
+// (dialogue/talk.fr.ink in French). The story counts the potions asked for in the flag potions_asked
+// (F15, data/flags.json): X saves it with the satchel, Y loads it back, and potionsAsked shows what C++
+// reads (replays/talk_flags.txt).
 
 #pragma once
 
@@ -20,6 +22,8 @@
 #include "duality/nodes/dialogue/dialogue_runner.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"
+#include "duality/save/save.h"
+#include "tables.h"
 
 /// Walks the speaker, puts the dialogue box below, and plays the story again after it ends.
 class Talk : public Node2D
@@ -32,6 +36,9 @@ public:
     /// Plays the story.
     NodeRef<DialogueRunner> story;
 
+    /// How many potions the story was asked for, as the saved flag says (--print .:potionsAsked).
+    int potionsAsked = 0;
+
     void ready() override
     {
         setLook(rgb15(1, 1, 5));
@@ -41,6 +48,7 @@ public:
         walk.tweenProperty(*speaker, "position", Vector3{-2, 0, -4}, 120).setTrans(Trans::Sine).setEase(Ease::InOut);
         story->ended.connect<&Talk::storyEnded>(this);
         story->useItemBag(satchelSave.items); // give_item("potion", 1) in talk.ink
+        DialogueRunner::useGameFlags(satchelSave.flags); // add_flag("potions_asked", 1)
         story->start("start");
     }
 
@@ -60,6 +68,11 @@ public:
             return;
         }
         switchLanguageOnL();
+        if (input::pressed("save_progress"))
+            save::store(satchelSave, "satchel");
+        if (input::pressed("load_progress"))
+            save::load(satchelSave, "satchel");
+        potionsAsked = satchelSave.flags.get(tables::flags::potions_asked);
         speaker->rotation.y = (speaker->rotation.y + 200) & 0x7FFF;
         if (ended_ && input::pressed("ui_accept"))
         {

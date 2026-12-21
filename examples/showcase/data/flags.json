@@ -1,0 +1,8 @@
+// The showcase's flags (docs/game-features-plan.md, F15): dialogue/talk.ink counts the potions asked
+// for; source/talk.h saves, loads and reads the count.
+{
+  "columns": {"start": "int"},
+  "rows": {
+    "potions_asked": {}
+  }
+}

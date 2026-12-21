@@ -3,8 +3,9 @@
 //
 // A table's name is its file's stem (data/monsters.json -> monsters), so it is an identifier too. The
 // folder checks what one file can't: that a `ref TABLE` column names a table here and each of its cells
-// a row of it, and that the items table (data/items.json, the engine's item kinds) gives its item
-// columns (name, description, icon, max, tags) the types and ranges ItemDef holds.
+// a row of it, that the items table (data/items.json, the engine's item kinds) gives its item
+// columns (name, description, icon, max, tags) the types and ranges ItemDef holds, and that the
+// flags table (data/flags.json) gives its `start` column a type FlagDef holds.
 
 #pragma once
 
@@ -34,6 +35,12 @@ struct ItemColumns
     int name = -1, description = -1, icon = -1, max = -1, tags = -1;
 };
 ItemColumns itemColumns(const DataTableFile &items);
+
+// The table the engine's flags come from (data/flags.json, docs/game-features-plan.md F15). Its rows are
+// the flags; its `start` column (int or bool, optional) the value each has before the game sets it.
+inline constexpr const char *FLAGS_TABLE = "flags";
+// The `start` column's index, or -1 if the table has none (every flag starts at 0).
+int flagStartColumn(const DataTableFile &flags);
 
 // Reads every data/*.json in `dir` (no folder: no tables) and checks them together. Every problem goes to
 // `errors` as a whole line ("data/monsters.json: error: slime: drop: items has no row 'potoin'"); false if

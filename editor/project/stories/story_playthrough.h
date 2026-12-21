@@ -8,13 +8,16 @@
 //
 // The story's item functions (give_item, has_item, ...) use a scratch bag (docs/game-features-plan.md,
 // F10b) over the engine's item table (RegisteredItemTable). Restart keeps it, so a writer can give
-// the player a key and play from the top; step back puts it as it was before the choice.
+// the player a key and play from the top; step back puts it as it was before the choice. Its flag
+// functions (get_flag, set_flag, add_flag) use scratch flags over data/flags.json (RegisteredFlagTable,
+// F15) the same way.
 //
 // An engine stop (a full DL_INK_* limit, a failed check) ends the play-through with its message
 // in error(); the editor carries on. Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
 
 #pragma once
 
+#include "duality/flags/game_flags.h"
 #include "duality/items/item_bag.h"
 #include "duality/story/loaded_story.h"
 #include "editor/project/stories/story_outline.h"
@@ -40,7 +43,7 @@ public:
     StoryPlaythrough() = default;
     StoryPlaythrough(const StoryPlaythrough &) = delete;
     StoryPlaythrough &operator=(const StoryPlaythrough &) = delete;
-    ~StoryPlaythrough() { story_.close(); }
+    ~StoryPlaythrough(); // closes the story; the engine forgets the scratch flags
 
     // Takes a compiled story (dlstory's .bin) and plays it from `knot` ("" its beginning).
     void load(const std::string &name, std::vector<uint8_t> compiled, const std::string &knot);
@@ -77,6 +80,10 @@ public:
     int itemCount(const ItemDef &item) const { return bag_.count(item.hash); }
     void setItemCount(const ItemDef &item, int count);
     void emptyBag() { bag_.clear(); }
+    // The scratch flags: a flag's value, and setting it (the panel's Flags table).
+    int32_t flagValue(const FlagDef &flag) const { return flags_.get(flag.hash); }
+    void setFlagValue(const FlagDef &flag, int32_t value) { flags_.set(flag.hash, value); }
+    void resetFlags() { flags_.reset(); }
 
 private:
     // Fetches and records lines until choices, the end, an error or the line limit.
@@ -84,13 +91,15 @@ private:
     void stop(const std::string &why);
     void samplePeaks();
 
-    // data/items.json has tens of kinds; a bag of 1024 (8 KB) holds every one.
+    // data/items.json has tens of kinds and data/flags.json tens of flags; 1024 (8 KB each) holds every one.
     static constexpr int SCRATCH_KINDS = 1024;
+    static constexpr int SCRATCH_FLAGS = 1024;
     struct Step
     {
         std::vector<uint8_t> save; // LoadedStory::save before the choice
         size_t transcriptSize;
         ItemBag<SCRATCH_KINDS> bag; // before the choice
+        GameFlags<SCRATCH_FLAGS> flags;
     };
 
     std::string name_;
@@ -100,6 +109,7 @@ private:
     std::vector<std::string> choices_;
     std::vector<Step> steps_;
     ItemBag<SCRATCH_KINDS> bag_;
+    GameFlags<SCRATCH_FLAGS> flags_;
     bool ended_ = false;
     std::string error_;
     std::vector<int> peaks_; // per limit, in limitUses' order
