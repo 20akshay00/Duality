@@ -12,7 +12,10 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
   Walkthrough: docs/learning/text.html.
 - `textures/`: `Texture` (start here), its 3D form, nine-patch pieces (`nine_patch.h`: which piece is which size), sprite palette slots, the bitmap palette, run-time
   textures (image, canvas), and `screen_plan_change` (docs/learning/screen-plan.html).
-- `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks.
+- `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks. A map
+  layer past 64 cells is streamed: `TileMapData` reads its cells through `2d/map_chunk_cache.h`
+  (32x32-cell chunks of the ROM file maps/chunks.bin, prefetched by the Renderer as the camera
+  moves; a cell read outside the loaded chunks is a stall, counted by the resource monitor).
 - `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads (screen-space overlay and
   sprites standing in the world), particles (simulation and drawing; start at `3d/particle_emitter.h`).
   docs/learning/3d.html.
