@@ -1,7 +1,7 @@
 // Who's in front (onboarding chapter 7): a top-down scene drawn pixel by pixel the way a 2D engine
 // picks what's in front. The grass (and the trunks, unless they're sprites) is the Back layer, the
 // treetops the Front layer, the character a sprite whose priority comes from its zIndex against the
-// layers', as duality's renderer gives it (nodes/tree/renderer.cpp: 1 in front of both layers, 2
+// layers', as duality's renderer gives it (nodes/servers/renderer.cpp: 1 in front of both layers, 2
 // between, 3 behind both; the Front layer has priority 1 and the Back layer 2, display_state.h).
 //
 // Per pixel, as the hardware does it: the frontmost sprite pixel goes by sprite table order alone,

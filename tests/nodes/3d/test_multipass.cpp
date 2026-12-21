@@ -4,10 +4,10 @@
 
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"

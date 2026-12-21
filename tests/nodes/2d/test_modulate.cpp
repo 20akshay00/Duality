@@ -4,7 +4,7 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/tree/tween.h"
 #include "duality/render/textures/sprite_palettes.h"

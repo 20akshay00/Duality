@@ -83,7 +83,7 @@ Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to 
   own fixed recipe, validated against the hardware's rules (what each bank may be, overlapping addresses,
   textures without a palette bank) with a reason when it fails. The dual-screen recipes (R5-R7) remap banks
   every frame: built-in behaviour, not data, so not customisable as a table.
-- **The bank recipes** R0-R8 (table in architecture.md "Phase 19", drawn in docs/learning/3d.html section 5). R1 (3D one
+- **The bank recipes** R0-R8 (table in docs/learning/phase-log.md "Phase 19", drawn in docs/learning/3d.html section 5). R1 (3D one
   screen: A textures, E main sprites 64 KB, G texture palettes; the 3D screen loses Image layers and half its
   sprites) is the default 3D recipe; R5 (other screen from capture) the default dual one. 3D-1 builds R0-R3; R4 with
   3D-18; R5-R8 with 3D-15/16; R6 only if 3D-15 finds a hardware reason for it.

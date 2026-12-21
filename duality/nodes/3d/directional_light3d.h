@@ -1,7 +1,7 @@
 // DirectionalLight3D: light from far away, all rays parallel (the sun), shining along the node's
 // forward axis (-z), docs/learning/3d.html, section 5h.
 //
-// The DS has four light slots per frame. The 3D renderer (nodes/tree/renderer_3d.cpp) gives them
+// The DS has four light slots per frame. The 3D renderer (nodes/servers/renderer_3d.cpp) gives them
 // to the first four visible DirectionalLight3Ds in tree order; a fifth is left out (no warning
 // yet: the configuration warnings see one node at a time). Each mesh is lit by the lights whose lightCullMask shares a bit
 // with its `layers` (POLYGON_ATTR's four light bits).

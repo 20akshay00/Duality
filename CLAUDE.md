@@ -1,20 +1,29 @@
 # duality
 
-A small, Godot-shaped 2D engine for the Nintendo DS (node tree, scenes, `ready()` / `process()`), with a
+A small, Godot-shaped 2D and 3D engine for the Nintendo DS (node tree, scenes, `ready()` / `process()`), with a
 Dear ImGui editor, built step by step as a learning project. The owner wants to understand the hardware and
 take part in architecture decisions: present real decisions with a recommendation, explain new concepts where
 they first appear in code, and build in small, runnable steps.
 
-**docs/architecture.md** holds the layout, the decisions and the roadmap (200 KB: search it, read slices).
-Read the relevant section before changing a design, and update it in the same change. Most subsystems also
-have a study walkthrough in `docs/learning/` (named below); these are learning notes, not kept in sync, so
-check them against the code.
-**docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
-only). What 2D still lacks: docs/2d-todo.md. Engine gaps found building the 3D game: docs/engine-gaps-plan.md
-(one piece per session, same rule). General features for more genres (timer, gestures, lists, paths,
-2D particles, large maps, localization): docs/game-features-plan.md (same rule). Idle frames, the DSi
-power button, wireless play: docs/console-plan.md (same rule). The online docs site and DS onboarding course:
-docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
+**docs/architecture.md** holds the layout, the decisions and the roadmap (about 130 KB, too large
+to read whole: list its sections with `grep -n '^## '`, then read slices). Read the relevant section before
+changing a design, and update it in the same change. The build log of phases 2 to 19, with their
+decisions, is docs/learning/phase-log.md: grep it for a phase or a name you build on. Most
+subsystems also have a study walkthrough in `docs/learning/` (named below); these are learning notes,
+not kept in sync, so check them against the code.
+
+The work is split into plans, one piece per session: read the plan's *Status*, *Decisions* and your piece
+only, and update *Status* at the end.
+- docs/game-features-plan.md: features for more genres (timer, gestures, lists, paths, 2D particles, large
+  maps, localization, items).
+- docs/dialogue-plan.md: conversations (ink stories, DialogueRunner, view templates, the editor's Story tab).
+- docs/console-plan.md: idle frames, the DSi power button, wireless play.
+- docs/engine-gaps-plan.md: engine gaps found building the 3D game.
+- docs/3d-plan.md: the 3D engine, piece by piece.
+- docs/docs-site-plan.md: the online docs site and DS onboarding course (read its *Catching up*).
+
+Not split into pieces: docs/2d-todo.md (what 2D still lacks) and docs/editor-plan.md (the editor's design,
+agreed 2026-11-26).
 
 ## Commands (Windows, from the repo or a project folder)
 
@@ -60,7 +69,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
 - **Survey with the script, not by reading files**: `python3 tools/check_layers.py --graph [FOLDER]`
   (includes between a folder's parts, what it uses, who uses it), `--why A B` (the include lines).
 - **A folder past 25 code files is split by subsystem** (2d / 3d / text / physics), not by kind of file
-  (the check fails). The other way: **merge a file or folder that has no users of its own, no separate
+  (the check fails; test folders count too, split as their sources are). The other way: **merge a file or folder that has no users of its own, no separate
   test and no layer boundary to protect**; a small file with a specific name is fine.
 - **A large subsystem has a short `CLAUDE.md`** (20-40 lines): its layers, where to start reading,
   invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change
@@ -72,15 +81,16 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
 
 - **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/` with
   `scalar/` -> `linalg/` -> `geometry/`, `memory/`,
-  `input/`; `state_machine.h`: a script's states) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
-  place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
-  `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
+  `input/`, `navigation/`: grid path search and its bake; `state_machine.h`: a script's states) -> `platform/` (`nds/` with `arm7/`: the DSi system
+  controls' ARM7 side, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
+  place that names VRAM banks; `three_d/`: 3D commands (`gx_command.h`, `geometry_list.h`), texture
+  formats and memory books; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
   `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp), `translation/` (strings.csv's text in
-  the current language), `items/` (the item kinds from data/items.json, `ItemBag`), `flags/` (data/flags.json, `GameFlags`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, keyframe animations, transitions,
-  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`, `dialogue/` (DialogueRunner)) -> the game. Tests mirror the folders.
+  the current language), `items/` (the item kinds from data/items.json, `ItemBag`), `flags/` (data/flags.json, `GameFlags`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, SceneStage, tweens, Timer, keyframe animations, transitions;
+  `servers/` the passes that walk the node types: renderers, physics servers, GUI input; `io/` scene files; node types in `2d/` (its CLAUDE.md), `3d/` (with `physics/`, `navigation/`, `sprites/`), `audio/`, `gui/` (with `containers/`), `dialogue/` (DialogueRunner)) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
-  `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
+  `sound/`, `fonts/`, `maps/`, `models/`, `navigation/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
   are PC-only, never in a ROM; so is
   `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above asset_pipeline/, hooked into
   `platform/pc`).

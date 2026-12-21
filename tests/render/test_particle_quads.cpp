@@ -3,9 +3,9 @@
 // words each costs. Drawn through the PC's geometry engine with an orthogonal camera 4 x 3 units.
 
 #include "duality/core/math/linalg/projection.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
-#include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/particles/particle_quads.h"
 #include "tests/check.h"
 
 #include <cstdio>

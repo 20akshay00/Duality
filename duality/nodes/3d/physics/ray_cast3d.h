@@ -5,7 +5,7 @@
 #pragma once
 
 #include "duality/nodes/3d/node3d.h"
-#include "duality/nodes/tree/physics_server3d.h"
+#include "duality/nodes/servers/physics_server3d.h"
 
 /// A 3D ray from the node to targetPosition, reporting the first thing it hits.
 ///

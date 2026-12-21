@@ -6,7 +6,7 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/tile_map_data.h"

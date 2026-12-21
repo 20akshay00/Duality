@@ -14,7 +14,7 @@
 
 #include "duality/core/color.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/platform/platform.h"
 #include "duality/render/textures/image_texture.h"
 #include "duality/render/textures/texture.h"

@@ -289,7 +289,7 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
   (architecture.md, *DS renderer*, melonDS).
 - The monitor (F4): tabs Overview, Sprites, Graphics memory, Memory, Sound, Time; exact counts from the
   engine's books except node sizes, which are the PC's (8-byte pointers); Time is PC microseconds, not
-  DS time (architecture.md, *Debug tools*). It doesn't show RAM as a whole (architecture.md, "Not done").
+  DS time (architecture.md, *Debug tools*). It doesn't show RAM as a whole (docs/learning/phase-log.md, "Not done").
 - Measuring: `platform::ticks()` / `ticksToMicros`, `app::frameTimes()` (raw ticks, 11 timer reads a
   frame) (CLAUDE.md, architecture.md *Debug tools*).
 - PC vs DS: the ARM9 silently misreads unaligned 32-bit loads (architecture.md, line ~239); melonDS

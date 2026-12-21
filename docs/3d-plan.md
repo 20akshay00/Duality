@@ -17,7 +17,7 @@ docs/learning/3d.html.
 
 | Piece | State |
 |---|---|
-| 3D-0 design + walkthrough | done 2026-11-29, c6b0b1a; docs/learning/3d.html, architecture.md "Phase 19" |
+| 3D-0 design + walkthrough | done 2026-11-29, c6b0b1a; docs/learning/3d.html, docs/learning/phase-log.md "Phase 19" |
 | 3D-1 VRAM plan | done 2026-11-29, ccce477; platform/vram_recipe.h |
 | 3D-2 fixed-point 3D maths | done 2026-11-29, e1228b4; 3d.html 3b |
 | 3D-3 textures for 3D | done 2026-11-29, 8ec9315; 3d.html 5b |
@@ -160,9 +160,9 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   hand one body more than DL_NEAR_PIECES triangles. A scene past 90 % of 2048 polygons or 6144 vertices
   only warns (an upper bound: culling draws less).
 - **A follow camera's spring arm is one ray and a margin** (G6, 2026-12-11): a swept sphere cost 1.1 ms a
-  frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
+  frame in the look test, the ray 0.23 ms; docs/learning/phase-log.md, "SpringArm3D".
 - **A sky is pushed to the back of the depth range** (G7, 2026-12-11): the DS can't draw opaque polygons
-  without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; architecture.md, "Sky3D".
+  without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; docs/learning/phase-log.md, "Sky3D".
 - **Sprites in the world stand Upright by default, feet on the pivot** (G10, 2026-12-12): one quad each with
   its own translation matrix (pixel-exact edges); `pixelSize` metres per texel, `Camera3D::pixelSizeAt` for
   the exact value; the node's turn is the character's facing, mirrored to the camera; architecture.md,
@@ -201,9 +201,9 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
 Each: goal, depends on, read first, build, done when. Sizes are one session unless noted.
 
 ### 3D-0 Design and walkthrough (no engine code)
-- Read: this file; docs/learning/screen-plan.html; architecture.md "Phase 15" (screen plan, bitmaps).
+- Read: this file; docs/learning/screen-plan.html; docs/learning/phase-log.md "Phase 15" (screen plan, bitmaps).
 - Build: docs/learning/3d.html (interactive: geometry pipeline, VRAM banks per recipe, capture alternation
-  timeline, limits); architecture.md "Phase 19: 3D" with this file's decisions (and a one-line
+  timeline, limits); docs/learning/phase-log.md "Phase 19: 3D" with this file's decisions (and a one-line
   statement of what the PC host is for: faithful enough to decide on, not exact); the bank
   recipes table (2D only = today; 3D one screen; 3D both screens by capture, NE's three variants;
   multipass; rear-plane bitmap) with what each costs 2D.
@@ -271,7 +271,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   reference); editor canvas still works.
 
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
-- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/tree/renderer,
+- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/servers/renderer,
   docs/learning/scenes.html.
 - Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
   rotation / scale, never accumulated.
@@ -282,8 +282,8 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: the cube scene on DS and PC; tests for transforms and tree walk.
 
 ### 3D-8 2D drawn through 3D
-- Depends: 3D-6 (3D-7 not needed). Read: nodes/tree/renderer, render/2d/palette_tints.h,
-  render/2d/bitmap_sprites.h, architecture.md "Phase 15".
+- Depends: 3D-6 (3D-7 not needed). Read: nodes/servers/renderer, render/2d/palette_tints.h,
+  render/2d/bitmap_sprites.h, docs/learning/phase-log.md "Phase 15".
 - Build: on a screen with the 3D role, drawn 2D nodes may become quads (automatic when OAM can't do
   it: tint, own alpha, size >64, own rotation, more than 128; per-node `drawAs`: Auto / Sprite /
   Quad); real `modulate` incl. overbright via vertex colour/highlight; z-order rules (3D is one BG
@@ -302,7 +302,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Why: meshes are copied into the frame's list (3D-7's `appendPacked`); with 3D-9's texture coordinates the sphere is
   2284 words, so the 8192-word list holds about a quarter of the hardware's 6144 vertices, and the copy costs CPU time
   every frame. The usual DS way (libnds's `glCallList`) sends a prepared list by DMA straight from its own memory.
-- Depends: 3D-9. Read: platform/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
+- Depends: 3D-9. Read: platform/three_d/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
   platform/pc/ds_display/geometry_engine.h, platform/pc/ds_display/display_emulator.cpp (runGeometry), the monitor's list counters.
 - Build: the list records a mesh as a reference (address, word count, its polygons / vertices), not a copy; the frame
   goes out as segments in order (own words, a mesh's words, own words, ...): on the DS one FIFO DMA per segment on
@@ -426,7 +426,7 @@ Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi
 - Decisions: 3d-decisions-done.md, "Made in 3D-18".
 
 ### 3D-19 3D collision and bodies (two sessions)
-- Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d/physics, core/math/sweep.*.
+- Depends: 3D-2, 3D-7. Read: docs/learning/phase-log.md "Phase 12", nodes/2d/physics, core/math/sweep.*.
 - Build: fixed-point shapes (sphere, box, capsule, convex, mesh from a model), `Area3D`,
   `StaticBody3D`, `CharacterBody3D` (moveAndSlide, floor), `RayCast3D`, queries in PhysicsServer.
 - Done when: tests; a character walking on an imported level.
@@ -720,7 +720,7 @@ age and lifetime in fx12; its size, colour and alpha come from the layer's curve
 8. **Where the code goes** (check with tools/check_layers.py; propose different places if the layers say so):
    the simulation as plain C++ testable on the PC (pool, step, curves; fx12; `core/random.h`) in render/3d;
    writing the quads into the GeometryList beside `render/3d/sprite_quads.h`; the node in nodes/3d,
-   drawn by nodes/tree/renderer_3d; the effect converter in asset_pipeline. The simulation is shared with
+   drawn by nodes/servers/renderer_3d; the effect converter in asset_pipeline. The simulation is shared with
    a later `Particles2D` (main engine's sprites through 3D, sub engine's OAM), not built in this piece.
 - **Costs to measure on the DS (the DS-optimised rule):** simulation per particle (target: under 2 us; ARM
   code in ITCM if the measurement says so, `DL_HOT`), drawing words per particle (sprite quads: about 13;

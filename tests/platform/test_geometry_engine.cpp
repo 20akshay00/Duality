@@ -4,7 +4,7 @@
 
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/pc/ds_display/polygon_clipper.h"
 #include "tests/check.h"

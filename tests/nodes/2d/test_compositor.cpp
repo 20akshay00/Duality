@@ -12,7 +12,7 @@
 #include "duality/nodes/2d/effects/wave_effect.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/render/textures/screen_plan_change.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/2d/screen_effects.h"

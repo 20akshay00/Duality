@@ -4,7 +4,7 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/render/textures/texture.h"
 
 #include <cstdint>

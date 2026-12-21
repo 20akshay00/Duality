@@ -4,7 +4,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/gui/h_slider.h"
 #include "duality/nodes/gui/v_slider.h"
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "tests/check.h"

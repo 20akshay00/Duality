@@ -18,7 +18,7 @@
 //                  colours must be in the image (compared at the DS's 5 bits a channel).
 // use              which forms the build makes (docs/learning/3d.html, section 5b): "2d" (default),
 //                  "3d" (a 3D texture only), "both".
-// format3d         the 3D texture's format (platform/texel_format.h): A3I5, A5I3, Palette4,
+// format3d         the 3D texture's format (platform/three_d/texel_format.h): A3I5, A5I3, Palette4,
 //                  Palette16, Palette256, Compressed4x4, Direct; without it the converter
 //                  chooses (texture_3d_converter.h). Goes with "use": "3d" or "both".
 // ninePatch        [left, top, right, bottom]: a panel for NinePatchRect, cut by these margins
@@ -38,7 +38,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/art/art_converter.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 
 #include <array>
 #include <optional>

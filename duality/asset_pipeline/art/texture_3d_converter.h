@@ -27,7 +27,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/art/art_image.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 #include "duality/render/textures/texture_3d_data.h"
 
 #include <cstdint>

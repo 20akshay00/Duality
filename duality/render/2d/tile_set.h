@@ -11,7 +11,7 @@
 //                TileData (Godot's TileData.get_custom_data).
 //   collision    shapes per tile (Tiled's tile collision editor): convex polygons
 //                grown by a radius, some one-way; a TileMapLayer's tiles block
-//                bodies with them (13d; nodes/tree/physics_server.h).
+//                bodies with them (13d; nodes/servers/physics_server.h).
 //
 // Found by name, like textures.
 

@@ -44,10 +44,10 @@
 
 #pragma once
 
-#include "duality/nodes/tree/renderer.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/render/3d/particle_pool.h"
+#include "duality/render/3d/particles/particle_pool.h"
 
 #include <optional>
 

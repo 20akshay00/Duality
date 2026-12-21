@@ -1,5 +1,5 @@
 // Particles2D (F5): a Sprite2D whose picture is drawn once per living particle. The texture, its screens
-// and their VRAM references are Sprite2D's; the Renderer (nodes/tree/renderer.cpp, collect) adds one
+// and their VRAM references are Sprite2D's; the Renderer (nodes/servers/renderer.cpp, collect) adds one
 // unrotated sprite per particle instead of one for the node. Particles move in engineProcess, before the
 // game's process(): births are placed by the global transform of the frame before.
 

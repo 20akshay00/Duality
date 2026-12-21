@@ -3,7 +3,7 @@
 
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"
 #include "tests/check.h"

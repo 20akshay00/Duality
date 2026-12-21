@@ -2,7 +2,7 @@
 // covering its box (rounded to multiples of 8), unturned and unscaled.
 
 #include "duality/nodes/gui/nine_patch_rect.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "tests/check.h"

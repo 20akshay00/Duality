@@ -1,6 +1,6 @@
 // CollisionObject3D: the base of everything that collides in 3D (its shape, layer and mask), as
 // CollisionObject2D is in 2D; Area3D detects, PhysicsBody3D blocks. They are registered with the
-// tree's PhysicsServer3D (nodes/tree/physics_server3d.h), which runs the overlap pass once per frame
+// tree's PhysicsServer3D (nodes/servers/physics_server3d.h), which runs the overlap pass once per frame
 // and answers queries.
 //
 //   Node3D

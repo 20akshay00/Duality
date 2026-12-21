@@ -1,14 +1,14 @@
 // Tests for outline colours (3D-18 part 2): a material's outlineColor takes a group of 8 polygon IDs and
-// its EDGE_COLOR entry (nodes/tree/renderer_3d.cpp, OutlineGroups); a shadow volume follows its caster.
+// its EDGE_COLOR entry (nodes/servers/renderer_3d.cpp, OutlineGroups); a shadow volume follows its caster.
 
 #include "duality/core/color.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/render/3d/mesh.h"
 #include "tests/check.h"

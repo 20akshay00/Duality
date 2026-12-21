@@ -4,7 +4,7 @@
 #include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/text/rich_text_label.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/translation/string_table.h"
 #include "tests/check.h"

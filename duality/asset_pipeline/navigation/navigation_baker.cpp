@@ -8,7 +8,7 @@
 #include "duality/nodes/3d/navigation/navigation_region3d.h"
 #include "duality/nodes/3d/physics/static_body3d.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/physics_server3d.h"
+#include "duality/nodes/servers/physics_server3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>

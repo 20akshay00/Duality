@@ -59,7 +59,7 @@
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/timer.h"
 #include "duality/nodes/tree/tween.h"

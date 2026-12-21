@@ -3,7 +3,7 @@
 
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/effects/screen_environment.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/textures/sprite_palettes.h"

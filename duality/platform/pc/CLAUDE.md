@@ -26,9 +26,15 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
   `main.cpp` fills the hooks in (`pc_tools::install`). A new tool key or per-frame tool goes there.
 - The models work in the hardware's fixed point; their tests (`tests/platform/`) include pixel
   comparisons with melonDS captures.
+- `DisplayEmulator` keeps the same frame-safe VRAM books as the DS (`platform/frame_safe_allocator.h`,
+  `platform/vram_write_queue.h`): `commitFrame` before `render`, and a write into blocks the shown frame
+  uses is logged. The log catches, on the PC, a VRAM write path that skips the books, which on the DS
+  shows as a torn or wrong frame.
 
 ## Gotchas
 
 - `quit()` must unload the scene while the platform is still alive (the `quitting` hook does this).
+- The DSi's system controls are stand-ins in `platform.cpp`: the Wi-Fi switch is a flag, and a restart
+  into another program (`os::rebootInto`, System Settings) prints what the DSi would do and quits.
 - A replay has nobody at the window: nothing in it may wait for a key or a message box (panics exit
   with code 2; `--paused` is refused).

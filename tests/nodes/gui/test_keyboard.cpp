@@ -7,7 +7,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/gui/keyboard.h"
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"

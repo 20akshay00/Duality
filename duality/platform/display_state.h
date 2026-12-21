@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 
 #include <cstdint>
 

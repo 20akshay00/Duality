@@ -6,7 +6,7 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/2d/text/rich_text_label.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/text/font.h"
 #include "duality/render/text/label_text.h"

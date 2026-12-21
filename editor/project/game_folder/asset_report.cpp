@@ -1,7 +1,7 @@
 #include "editor/project/game_folder/asset_report.h"
 
-#include "duality/nodes/tree/physics_server3d.h" // DL_NEAR_PIECES
-#include "duality/platform/geometry_list.h"     // GX_MAX_POLYGONS, GX_MAX_VERTICES
+#include "duality/nodes/servers/physics_server3d.h" // DL_NEAR_PIECES
+#include "duality/platform/three_d/geometry_list.h"     // GX_MAX_POLYGONS, GX_MAX_VERTICES
 
 #include <cstdio>
 

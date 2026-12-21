@@ -28,7 +28,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G8 per-texture formats in model import settings | done 2026-12-12, commit "G8: per-texture formats in model import settings" |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
-| G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
+| G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (docs/learning/phase-log.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
 | G12a navigation: grid search and 2D | done 2026-12-13, commit "G12a: navigation, a grid search and 2D agents" (architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
 | G12b navigation: 3D bake, agents and editor | done 2026-12-13, commit "G12b: navigation in 3D, a baked grid, walking and flying agents" (architecture.md, "Navigation"): 4.4 us a unit in melonDS, default 200 kept; bake 4 ms on the PC |
 
@@ -69,7 +69,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   64 x 64 tuft when Compressed4x4 had filled texture slot 0 (its texels must sit in slot 0 or 2, its block
   indices in slot 1, so recipe `3DBigTextures` holds 128 KB of Compressed4x4 texels). Build: dlscene adds
   up each scene's textures (models instanced, materials, effects, sprites drawn through 3D) per slot, with
-  the placement rules of `duality/platform/texture_memory.h`, against the scene's VRAM recipe, and fails
+  the placement rules of `duality/platform/three_d/texture_memory.h`, against the scene's VRAM recipe, and fails
   with the totals and what goes where.
 - **Collision density.** "collision mesh 'ruin/Ruin': more than 48 triangles near one body" stopped the
   slice on the owner's first step. The converter files triangles in columns on the ground plane
@@ -181,7 +181,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 - **Found:** the look of Pokémon Black/White, where 2D pixel-art characters walk around a 3D map,
   has no node. Sprites drawn through 3D (`render/3d/sprite_quads.h`) are in screen space: an orthographic
   overlay in front of every mesh, so a character can't pass behind a wall or shrink with distance.
-  Particles (`render/3d/particle_emitter.h`) are world-space quads but carry no sprite frames.
+  Particles (`render/3d/particles/particle_emitter.h`) are world-space quads but carry no sprite frames.
 - **Build:** a `Sprite3D` node in `nodes/3d/`. It draws one textured quad at its 3D position, through
   the current camera and the depth test, from a sprite texture with frames (the same art as `Sprite2D`,
   uploaded as a 3D texture). Properties: frame, flip, tint, alpha, pixel size, how it turns to the

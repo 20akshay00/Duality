@@ -21,7 +21,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/platform/packed_command_writer.h"
+#include "duality/platform/three_d/packed_command_writer.h"
 
 #include <cstring>
 

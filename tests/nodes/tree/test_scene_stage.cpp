@@ -8,7 +8,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/gui/button.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"

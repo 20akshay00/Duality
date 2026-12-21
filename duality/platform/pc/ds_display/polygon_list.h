@@ -18,8 +18,8 @@
 
 #pragma once
 
-#include "duality/platform/geometry_list.h" // GX_MAX_POLYGONS, GX_MAX_VERTICES
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/geometry_list.h" // GX_MAX_POLYGONS, GX_MAX_VERTICES
+#include "duality/platform/three_d/gx_command.h"
 
 #include <cstdint>
 

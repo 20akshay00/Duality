@@ -1,6 +1,6 @@
 #include "duality/frame_watch.h"
 
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/platform/platform.h"
 
 #include <cstdio>

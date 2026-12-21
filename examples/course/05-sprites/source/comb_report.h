@@ -12,7 +12,7 @@
 #include "duality/app.h"
 #include "duality/core/debug.h"
 #include "duality/nodes/object/node.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 
 /// Prints the comb's counts and the GBA's prediction for it.
 class CombReport : public Node

@@ -3,8 +3,8 @@
 
 #include "duality/core/input/input.h"
 #include "duality/nodes/gui/texture_button.h"
-#include "duality/nodes/tree/gui_input.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/gui_input.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/render/textures/texture.h"

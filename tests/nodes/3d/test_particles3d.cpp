@@ -4,10 +4,10 @@
 
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/particles3d.h"
-#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "tests/check.h"
 
 namespace {

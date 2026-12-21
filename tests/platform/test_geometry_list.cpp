@@ -1,11 +1,11 @@
-// The geometry engine's commands (platform/gx_command.h) and the frame's command list
-// (platform/geometry_list.h): packing four commands to a word, the dummy parameter after a group
+// The geometry engine's commands (platform/three_d/gx_command.h) and the frame's command list
+// (platform/three_d/geometry_list.h): packing four commands to a word, the dummy parameter after a group
 // ending on a command without parameters, the counters, and the checks that keep a list from
 // locking the 3D hardware up.
 
 #include "duality/core/math/linalg/transform3d.h"
-#include "duality/platform/geometry_list.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/geometry_list.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/vram_recipe.h"
 #include "tests/check.h"
 

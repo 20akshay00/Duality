@@ -2,7 +2,7 @@
 // import settings say "use": "3d" or "both" (docs/learning/3d.html, section 5b). A Texture carries it beside
 // (or instead of) its 2D form; the same name serves sprites and models.
 //
-// It is the hardware's own layout (platform/texel_format.h), ready to be copied into texture
+// It is the hardware's own layout (platform/three_d/texel_format.h), ready to be copied into texture
 // memory as it is: `texels` holds frameCount images one after another, each
 // texelBytes(width, height, format) long; a Compressed4x4 texture also has `blockIndices`, one
 // 16-bit entry per 4x4 block, frame after frame. The palette is the hardware's palette, entry 0
@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 
 #include <cstdint>
 

@@ -1,5 +1,5 @@
 // Area3D: a 3D collision object that detects what enters and leaves it, as Area2D does in 2D (it
-// blocks nothing). The overlap pass (nodes/tree/physics_server3d.h) tells it, each frame, about the
+// blocks nothing). The overlap pass (nodes/servers/physics_server3d.h) tells it, each frame, about the
 // areas and bodies on a layer in its mask.
 
 #pragma once

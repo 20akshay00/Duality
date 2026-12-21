@@ -2,7 +2,7 @@
 // and `finished`, and the renderer drawing one unrotated sprite per particle.
 
 #include "duality/nodes/2d/particles/particles2d.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"
 #include "tests/check.h"

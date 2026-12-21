@@ -1,7 +1,7 @@
 # nodes/2d
 
 The 2D node types a scene is made of, Godot-shaped. They describe what to show; the Renderer
-(`nodes/tree/renderer.cpp`) and the PhysicsServer (`nodes/tree/physics_server.h`) walk the tree once per
+(`nodes/servers/renderer.cpp`) and the PhysicsServer (`nodes/servers/physics_server.h`) walk the tree once per
 frame and do the work. Below them, `render/` holds the plain data drawn (textures, tile maps, text).
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
@@ -11,7 +11,10 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `canvas/sprite2d.h`.
   Walkthroughs: docs/learning/art.html, docs/learning/tilemaps.html, docs/learning/text.html.
 - `text/`: `Label` (a line of text on the text layer) and `RichTextLabel` (wrapped lines, baked
-  markup, a reveal; docs/dialogue-plan.md, D2). Both draw through `render/text/label_text.h`.
+  markup, a reveal; docs/dialogue-plan.md, D2). Both draw through `render/text/label_text.h`. A text
+  that is a key of the game's strings.csv shows its translation (`autoTranslate`) and is looked up again
+  on `engineLanguageChanged`. `text()` is the key as written; code that draws or measures the text
+  uses `displayedText()`.
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
   simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
   docs/learning/physics.html.

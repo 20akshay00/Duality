@@ -4,7 +4,7 @@
 // plenty of memory free, because a compressed texture needs slot 1 for its index, or because the
 // free memory is in pieces.
 //
-// The placement copies platform/texture_memory.cpp (TextureMemory::allocateTexels,
+// The placement copies platform/three_d/texture_memory.cpp (TextureMemory::allocateTexels,
 // allocateCompressed4x4, allocatePalette) and the messages render/textures/textures_3d.cpp's upload; keep
 // the two the same. The recipes' slots and palette memory are platform/vram_recipe.cpp's.
 // Numbers: site/onboarding/numbers.md.

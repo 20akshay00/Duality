@@ -1,6 +1,6 @@
 #include "duality/render/3d/world_sprite_quads.h"
 
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 
 #include <algorithm>
 #include <initializer_list>

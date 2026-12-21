@@ -10,7 +10,7 @@
 #pragma once
 
 #include "duality/nodes/2d/canvas/node2d.h"
-#include "duality/nodes/tree/physics_server.h"
+#include "duality/nodes/servers/physics_server.h"
 
 /// A ray from the node to targetPosition, reporting the first thing it hits.
 ///

@@ -16,7 +16,7 @@
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
 #include "duality/core/random.h"
-#include "duality/nodes/3d/animation_player.h"
+#include "duality/nodes/3d/skeleton/animation_player.h"
 #include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/3d/physics/character_body3d.h"
 #include "duality/nodes/tree/scene_tree.h"

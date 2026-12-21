@@ -397,7 +397,7 @@ distance along the direction plus twice the distance across it (Godot's automati
 <li><b>Pressing</b> (in <code>Button</code>): <code>ui_accept</code> presses the focused button; lifting the stylus inside
 the box that was tapped presses it, and sliding out first cancels, as on phones.</li>
 <li>No focus or presses during a transition's "out": a menu can't start two scene changes.</li>
-<li><b>As built (8e):</b> the pass is <code>GuiInput</code> (<code>nodes/tree/gui_input.*</code>), run by the app loop
+<li><b>As built (8e):</b> the pass is <code>GuiInput</code> (<code>nodes/servers/gui_input.*</code>), run by the app loop
 after <code>input::update</code> and before <code>process()</code>, so <code>pressed</code> arrives in the frame of the
 input. It keeps no list of controls: a tap or a d-pad press walks the tree, whose order is also the drawing order.
 Autofocus applies at the first pass after entering the tree; a hidden control loses the focus; one leaving the tree

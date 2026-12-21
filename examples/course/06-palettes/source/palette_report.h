@@ -11,7 +11,7 @@
 #include "duality/app.h"
 #include "duality/core/debug.h"
 #include "duality/nodes/object/node.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/render/textures/sprite_palettes.h"
 
 /// Prints the top screen's palette counts.

@@ -5,7 +5,7 @@ DL_ARM_FILE // the push-out loop: 64-bit dot products
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/tree/physics_server3d.h"
+#include "duality/nodes/servers/physics_server3d.h"
 
 #include <algorithm>
 #include <initializer_list> // for (v : {&a, &b})

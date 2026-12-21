@@ -7,7 +7,8 @@
 //   physics().update()  the overlap pass: areaEntered / areaExited (collision.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
-// The app loop calls them once per frame, in this order (duality/app.cpp).
+// The app loop calls them once per frame, in this order, with the stage's passes between them
+// (tweens, transitions, audio, rendering, scene changes); `loop()` in duality/app.cpp is the full order.
 //
 // The root is either a node built in code (setRoot) or a scene loaded from
 // data (loadScene / changeScene), whose nodes live in the tree's scene memory.
@@ -32,15 +33,15 @@
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/core/memory/engine_limits.h" // DL_SCENE_MEMORY, DL_FRAME_MEMORY, DL_FREE_QUEUE, DL_CAMERAS
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/physics_server.h"
-#include "duality/nodes/tree/physics_server3d.h"
-#include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/servers/physics_server.h"
+#include "duality/nodes/servers/physics_server3d.h"
+#include "duality/nodes/servers/gui_input.h"
 #include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
-#include "duality/platform/geometry_list.h"
-#include "duality/nodes/tree/raw_three_d_registers.h"
+#include "duality/platform/three_d/geometry_list.h"
+#include "duality/nodes/servers/raw_three_d_registers.h"
 
 #include <cstddef>
 #include <memory>

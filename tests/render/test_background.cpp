@@ -5,7 +5,7 @@
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
-#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/textures/sprite_palettes.h"
