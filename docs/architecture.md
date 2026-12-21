@@ -1766,7 +1766,7 @@ names Log and More). Tests: tests/nodes/2d/test_message_log.cpp. Seen in the sho
 instances the template (`replays/duel_fight.txt`). melonDS, the worst second of the duel replay: 0
 dropped, process 33 µs, tweens 23 µs, slowest frame 3.35 ms.
 
-## Crash reports (R1, R2, 2026-12-21; plan in docs/crash-reports-plan.md)
+## Crash reports (R1 to R3, 2026-12-21; plan in docs/crash-reports-plan.md)
 
 The editor writes every line the Output panel shows to `build/logs/editor.log` in the duality folder
 (`editor/output_log/log_file.h`), each with its time and level, flushed as it is written. The decisions
@@ -1807,12 +1807,20 @@ the load address, the return addresses, the version, then the log's last 4 KB. T
   the Output panel when the editor's Play ran it), and its message box stays. `core::panic` now ends
   with exit code 3 instead of `abort()`, which the handler would report as a crash.
 
-Mapping an address to a line (R3's tool): Linux, `addr2line -f -C -e EDITOR` on `address - load address`
-(the editor is a position-independent executable). Windows: `address - load address + ImageBase`, the
-file's preferred base (`objdump -p`, 0x140000000), because MinGW's `addr2line` takes the file's own
-addresses. Both checked on 2026-12-21: the frames name `crashTestNullWrite`, `EditorApp::init`, `run`
-and `main` with their lines. `tools/crash_test.sh` runs `--crash-test` and checks the report; CI runs it
-on the Linux zip's editor.
+**Release symbols (R3).** Each release keeps its unstripped editor in `duality-NAME-symbols.zip`
+(`tools/package_release.sh`), attached to the GitHub release but not in the users' zips. A report from a
+user becomes source lines with `tools/crash_lines.sh REPORT EDITOR`:
+- Linux: `addr2line` on `address - load address` (the editor is a position-independent executable).
+  Windows: `address - load address + ImageBase`, the file's preferred base (`objdump -p`, 0x140000000),
+  because MinGW's `addr2line` takes the file's own addresses. macOS: `atos -l LOAD` on the `.dSYM`,
+  which `dsymutil` builds at packing time (Apple's linker leaves debug info in the object files).
+- 1 is taken off every address but the crash's own: a return address points after its call, sometimes
+  at the next line.
+- The tool warns when the editor doesn't contain the report's version string: another build's editor
+  gives wrong lines that look right.
+- `tools/crash_test.sh EDITOR SYMBOLS` crashes the stripped editor and needs `crashTestNullWrite` in the
+  lines its report gives. CI runs it on each system's zip (macOS without failing the build, until it is
+  checked on a Mac); `unix-full` still runs the R2 check on the installed full zip.
 
 ## Rules that keep a 3DS port possible
 

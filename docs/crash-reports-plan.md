@@ -22,7 +22,7 @@ logic and docs/writing-guide.md for the pages a person reads.
 |---|---|
 | R1 the editor's log file | done 2026-12-21 (branch r1-editor-log); decisions 1, 2 and 4 made as recommended |
 | R2 the editor's crash handler | done 2026-12-21 (branch r2-crash-handler); decision 3 made as recommended; Windows and Linux (WSL test program) checked, the full editor on Linux by CI |
-| R3 release symbols and a tool that reads a report | planned 2026-12-21; after R2 |
+| R3 release symbols and a tool that reads a report | done 2026-12-21 (branch r3-release-symbols); Windows checked locally (stripped editor's report read with the unstripped one, symbols zip 73 MB); Linux by CI; macOS in CI without failing the build, not yet checked on a Mac |
 
 ## Decisions for the owner
 
@@ -89,15 +89,18 @@ panel shows and echoes it to stdout or stderr.
 **Goal.** The owner turns a report from a released editor into source lines.
 
 **Design.**
-- CI uploads each system's unstripped release editor as an artifact named for the version, and the
-  release workflow attaches them to the draft GitHub release (about 75 MB compressed for Linux, so not
-  in the zips users download).
-- `tools/crash_lines.sh REPORT EDITOR` subtracts the load address from each return address and runs
-  `addr2line -f -C -e EDITOR` on the results, printing function, file and line per frame. MinGW's GCC puts
-  DWARF debug info into the `.exe` as on Linux, so the same tool reads Windows reports (with the MSYS2
-  `addr2line`). macOS needs `atos` instead; the script picks by the report's system.
-- Test: R2's `--crash-test` run on a release build, its report read with the unstripped copy, names the
-  test option's function.
+- `tools/package_release.sh` also writes `dist/symbols/duality-NAME-symbols.zip`: the unstripped release
+  editor, and on macOS its `.dSYM` (Apple's linker leaves the debug info in the object files, so
+  `dsymutil` gathers it first). CI uploads it as `symbols-SYSTEM`, and the release job attaches it to the
+  draft GitHub release beside the users' zips, not inside them.
+- `tools/crash_lines.sh REPORT EDITOR` turns each return address into an address in the file (Linux:
+  minus the load address; Windows: minus the load address, plus the file's ImageBase from `objdump -p`)
+  and runs `addr2line -a -p -f -C -i` once over all of them: function, file and line per frame, with the
+  functions inlined there. 1 is taken off each return address so it points into its call. macOS uses
+  `atos -l LOAD`. It warns when the editor doesn't contain the report's version string.
+- Test: `tools/crash_test.sh EDITOR SYMBOLS` reads the report with `crash_lines.sh` and needs
+  `crashTestNullWrite` among the frames. CI runs it on the zip's stripped editor with the unstripped one,
+  on Linux and Windows; on macOS too, but a failure there only shows (not yet checked on a Mac).
 
 The pieces don't cover a crash in a game on the DS. There, a panic already shows its message on the
 DS's crash screen (duality/platform/nds/panic.cpp).
