@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/skeleton/skeleton3d.h"
 
 /// Follows one bone of the skeleton it's under: put a sword in a hand, a hat on a head.
 ///

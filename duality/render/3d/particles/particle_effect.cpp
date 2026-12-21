@@ -1,4 +1,4 @@
-#include "duality/render/3d/particle_effect.h"
+#include "duality/render/3d/particles/particle_effect.h"
 
 #include "duality/render/textures/texture.h"
 

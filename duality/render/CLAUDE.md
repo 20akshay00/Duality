@@ -1,9 +1,9 @@
 # render
 
-What the DS draws, as plain data: it knows no nodes. The Renderer (`nodes/tree/`) reads the tree and
+What the DS draws, as plain data: it knows no nodes. The Renderer (`nodes/servers/`) reads the tree and
 hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture and position). Below it,
 `platform/` owns the hardware: registers, VRAM banks (`vram_recipe.h`), the 3D command list, and the
-3D texture formats and texture-memory books (`texel_format.h`, `texture_memory.h`).
+3D texture formats and texture-memory books (`platform/three_d/`).
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
@@ -17,8 +17,8 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
   (32x32-cell chunks of the ROM file maps/chunks.bin, prefetched by the Renderer as the camera
   moves; a cell read outside the loaded chunks is a stall, counted by the resource monitor).
 - `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads (screen-space overlay and
-  sprites standing in the world), particles (simulation and drawing; start at `3d/particle_emitter.h`).
-  docs/learning/3d.html.
+  sprites standing in the world), particles
+  (simulation and drawing; `3d/particles/`, start at `particle_emitter.h`). docs/learning/3d.html.
 
 `2d/` and `3d/` don't include each other.
 

@@ -1,8 +1,8 @@
 // Particles' simulation (3D-21): curves over age, births (bursts, rates, shapes), motion, deaths, the
 // oldest giving way when a layer is full, and the pool's runs.
 
-#include "duality/render/3d/particle_emitter.h"
-#include "duality/render/3d/particle_pool.h"
+#include "duality/render/3d/particles/particle_emitter.h"
+#include "duality/render/3d/particles/particle_pool.h"
 #include "tests/check.h"
 
 #include <cstdlib>

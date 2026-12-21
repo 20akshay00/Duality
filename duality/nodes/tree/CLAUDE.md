@@ -13,7 +13,7 @@ them and call them in the frame's order. The node types themselves live in `node
 - `scene_stage.h`: the two trees, which physical screen each engine drives, scene changes, moves and
   swaps, the VRAM recipe, input muting, and the order in which 3D and 2D are drawn.
 - Frame-counted helpers: `tween.h` (one pool for the whole game), `timer.h`, `keyframe_animation.h`
-  (played by `nodes/3d/animation_player.h`), `transition.h` (docs/learning/transitions.html).
+  (played by `nodes/3d/skeleton/animation_player.h`), `transition.h` (docs/learning/transitions.html).
 - `scene_pool.h`: scene instances spawned in fixed slots.
 
 ## Invariants

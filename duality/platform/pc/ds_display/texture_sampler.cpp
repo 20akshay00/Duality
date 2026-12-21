@@ -1,6 +1,6 @@
 #include "duality/platform/pc/ds_display/texture_sampler.h"
 
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 
 namespace {
 

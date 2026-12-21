@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "duality/render/3d/particle_layer.h"
+#include "duality/render/3d/particles/particle_layer.h"
 
 #include <cstdint>
 

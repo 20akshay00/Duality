@@ -69,7 +69,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   64 x 64 tuft when Compressed4x4 had filled texture slot 0 (its texels must sit in slot 0 or 2, its block
   indices in slot 1, so recipe `3DBigTextures` holds 128 KB of Compressed4x4 texels). Build: dlscene adds
   up each scene's textures (models instanced, materials, effects, sprites drawn through 3D) per slot, with
-  the placement rules of `duality/platform/texture_memory.h`, against the scene's VRAM recipe, and fails
+  the placement rules of `duality/platform/three_d/texture_memory.h`, against the scene's VRAM recipe, and fails
   with the totals and what goes where.
 - **Collision density.** "collision mesh 'ruin/Ruin': more than 48 triangles near one body" stopped the
   slice on the owner's first step. The converter files triangles in columns on the ground plane
@@ -181,7 +181,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 - **Found:** the look of Pokémon Black/White, where 2D pixel-art characters walk around a 3D map,
   has no node. Sprites drawn through 3D (`render/3d/sprite_quads.h`) are in screen space: an orthographic
   overlay in front of every mesh, so a character can't pass behind a wall or shrink with distance.
-  Particles (`render/3d/particle_emitter.h`) are world-space quads but carry no sprite frames.
+  Particles (`render/3d/particles/particle_emitter.h`) are world-space quads but carry no sprite frames.
 - **Build:** a `Sprite3D` node in `nodes/3d/`. It draws one textured quad at its 3D position, through
   the current camera and the depth test, from a sprite texture with frames (the same art as `Sprite2D`,
   uploaded as a 3D texture). Properties: frame, flip, tint, alpha, pixel size, how it turns to the

@@ -10,7 +10,7 @@
 #include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "tests/check.h"

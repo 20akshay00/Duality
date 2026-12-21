@@ -1,4 +1,4 @@
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 
 #include "duality/core/assert.h"
 

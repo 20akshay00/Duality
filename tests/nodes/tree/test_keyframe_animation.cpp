@@ -3,7 +3,7 @@
 
 #include "duality/core/hash.h"
 #include "duality/nodes/2d/canvas/node2d.h"
-#include "duality/nodes/3d/animation_player.h"
+#include "duality/nodes/3d/skeleton/animation_player.h"
 #include "duality/nodes/tree/keyframe_animation.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/tree/timer.h"

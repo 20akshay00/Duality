@@ -6,7 +6,7 @@
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/pc/ds_display/rendering_engine.h"
 #include "duality/platform/vram_recipe.h"

@@ -48,14 +48,17 @@ ORDERS = {
     # navigation is plain integer code (grid search); it needs nothing above the loose headers.
     "duality/core": ["math", "memory", "input", "navigation"],
     "duality/core/math": ["scalar", "linalg", "geometry"],
+    # three_d is the 3D hardware's interface (commands, texture formats), which both platforms implement.
+    # nds and pc don't include each other; their order here is arbitrary.
+    "duality/platform": ["three_d", "nds", "pc"],
     # 2d and 3d don't include each other; their order here is arbitrary.
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
     "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation", "paths", "particles"],
-    # navigation steers a CharacterBody3D: above physics. paths and sprites include only node3d.h; their
-    # order here is arbitrary.
-    "duality/nodes/3d": ["physics", "navigation", "paths", "sprites"],
+    # navigation steers a CharacterBody3D: above physics. paths, sprites and skeleton include only node3d.h;
+    # their order here is arbitrary.
+    "duality/nodes/3d": ["physics", "navigation", "paths", "sprites", "skeleton"],
     # containers lay out the loose controls (control.h); nothing loose includes them.
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.

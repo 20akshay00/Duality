@@ -8,16 +8,16 @@
 #include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/3d/rear_plane3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
-#include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/skeleton/skeleton3d.h"
 #include "duality/nodes/3d/sky3d.h"
 #include "duality/nodes/3d/sprites/sprite3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/platform.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 #include "duality/render/3d/fog_table.h"
-#include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/particles/particle_quads.h"
 #include "duality/render/3d/world_sprite_quads.h"
 #include "duality/render/textures/texture.h"
 #include "duality/render/textures/textures_3d.h"
@@ -329,7 +329,7 @@ void drawVolume(const ShadowVolume3D &volume, const MeshMatrix &matrix, const Wa
         addSurface(volume, mesh.surfaces[s], volume.material(), 0, matrix, matrixSent, walk);
 }
 
-// A Particles3D's layers (render/3d/particle_quads.h). The particles' space into the camera's view, camera-
+// A Particles3D's layers (render/3d/particles/particle_quads.h). The particles' space into the camera's view, camera-
 // relative: the world's (R^-1, -R^-1 c), or the node's (R^-1 B, R^-1 (o - c)) for local particles.
 void drawParticles(const Particles3D &particles, const Walk &walk)
 {

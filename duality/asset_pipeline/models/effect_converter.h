@@ -1,5 +1,5 @@
 // The particle effect converter (3D-21): effects/NAME.effect.json files into ParticleEffects
-// (render/3d/particle_effect.h). PC only: dlscene writes the generated effects.cpp from them, one global
+// (render/3d/particles/particle_effect.h). PC only: dlscene writes the generated effects.cpp from them, one global
 // ParticleEffect each, its layers as constant data.
 //
 //     // effects/fire.effect.json: "layers" is required, every layer key but "name" optional
@@ -22,7 +22,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/project/generated_cpp.h"
-#include "duality/render/3d/particle_layer.h"
+#include "duality/render/3d/particles/particle_layer.h"
 
 #include <string>
 #include <vector>

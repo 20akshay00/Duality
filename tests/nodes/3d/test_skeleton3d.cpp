@@ -3,8 +3,8 @@
 // BoneAttachment3D following a bone. The data is made by hand: a two-bone skeleton whose second
 // bone ("Hand") stands still in one animation and a metre along x in the other.
 
-#include "duality/nodes/3d/animation_player.h"
-#include "duality/nodes/3d/bone_attachment3d.h"
+#include "duality/nodes/3d/skeleton/animation_player.h"
+#include "duality/nodes/3d/skeleton/bone_attachment3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 

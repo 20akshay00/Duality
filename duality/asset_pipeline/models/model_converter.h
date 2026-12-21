@@ -74,7 +74,7 @@
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/project/asset_costs.h"
 #include "duality/asset_pipeline/project/generated_cpp.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 #include "duality/render/3d/bone_pose.h"
 
 #include <array>

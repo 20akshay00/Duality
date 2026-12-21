@@ -5,7 +5,7 @@
 //
 // The scene is walked as its file says, instances included: every MeshInstance3D, Particles3D and
 // sprite drawn through 3D counts, visible or not. Textures are placed by the engine's own books
-// (platform/texture_memory.h), one placement per distinct texture, in tree order. So the polygon total is
+// (platform/three_d/texture_memory.h), one placement per distinct texture, in tree order. So the polygon total is
 // an upper bound (culling and hidden nodes draw less), and nodes code adds while the game runs are not in
 // it.
 
@@ -16,7 +16,7 @@
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/asset_costs.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 #include "duality/platform/vram_recipe.h"
 
 #include <functional>

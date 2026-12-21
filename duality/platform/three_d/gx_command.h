@@ -1,6 +1,6 @@
 // The geometry engine's commands (docs/learning/3d.html, section 4; GBATEK "DS 3D Geometry Commands"):
 // their codes, how many parameter words each takes, and the parameters' encodings. Plain
-// constexpr data, the "Gx" level beneath GeometryList (platform/geometry_list.h), which packs
+// constexpr data, the "Gx" level beneath GeometryList (platform/three_d/geometry_list.h), which packs
 // them into a list; the DS feeds the list to the hardware, the PC host reads it back (3D-5).
 //
 // Names are GBATEK's (MTX_LOAD_4x3 -> MatrixLoad4x3). Fixed-point formats, from GBATEK:
@@ -243,7 +243,7 @@ constexpr uint32_t gxPolygonAttributes(const GxPolygonAttributes &a)
            uint32_t(a.id & 63) << 24;
 }
 
-// TEXIMAGE_PARAM. `format` is a TexelFormat's value (platform/texel_format.h: 1..7; 0 no texture),
+// TEXIMAGE_PARAM. `format` is a TexelFormat's value (platform/three_d/texel_format.h: 1..7; 0 no texture),
 // sides 8..1024 (powers of two), the offset in bytes into texture memory (a multiple of 8).
 enum class GxTexCoordSource : uint8_t
 {

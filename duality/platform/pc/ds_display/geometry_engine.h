@@ -1,5 +1,5 @@
 // GeometryEngine: the PC host's model of the DS geometry engine (docs/learning/3d.html, section 5d).
-// It reads the same packed command list the DS sends to its FIFO (platform/geometry_list.h)
+// It reads the same packed command list the DS sends to its FIFO (platform/three_d/geometry_list.h)
 // and does what the hardware does with it, in the hardware's fixed point: the matrix modes and
 // stacks, vertices through the clip matrix, lighting at NORMAL, the texture-coordinate modes,
 // primitives assembled into polygons, back faces culled, polygons clipped to the view volume,
@@ -47,8 +47,8 @@
 #pragma once
 
 #include "duality/core/math/linalg/gx_matrix.h"
-#include "duality/platform/geometry_list.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/geometry_list.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/pc/ds_display/polygon_clipper.h"
 #include "duality/platform/pc/ds_display/polygon_list.h"
 

@@ -302,7 +302,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Why: meshes are copied into the frame's list (3D-7's `appendPacked`); with 3D-9's texture coordinates the sphere is
   2284 words, so the 8192-word list holds about a quarter of the hardware's 6144 vertices, and the copy costs CPU time
   every frame. The usual DS way (libnds's `glCallList`) sends a prepared list by DMA straight from its own memory.
-- Depends: 3D-9. Read: platform/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
+- Depends: 3D-9. Read: platform/three_d/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
   platform/pc/ds_display/geometry_engine.h, platform/pc/ds_display/display_emulator.cpp (runGeometry), the monitor's list counters.
 - Build: the list records a mesh as a reference (address, word count, its polygons / vertices), not a copy; the frame
   goes out as segments in order (own words, a mesh's words, own words, ...): on the DS one FIFO DMA per segment on

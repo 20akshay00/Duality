@@ -7,10 +7,10 @@
 #include "duality/core/color.h"
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/ds_display/rendering_engine.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 #include "examples/cube/source/raw_cube_scene.h" // the still scenes' commands, shared with the DS
 #include "tests/check.h"
 #include "third_party/lodepng/lodepng.h"

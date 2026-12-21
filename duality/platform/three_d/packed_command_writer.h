@@ -1,5 +1,5 @@
 // PackedCommandWriter: packs geometry commands into words at compile time, by the same rules as
-// GeometryList (platform/geometry_list.h: up to four command codes per word, then their
+// GeometryList (platform/three_d/geometry_list.h: up to four command codes per word, then their
 // parameters; a group ending on a command without parameters gets one zero word). What it makes
 // is a self-contained block: a mesh's command list (render/3d/mesh.h), built into the ROM and sent
 // from there as one segment of the frame's list (GeometryList::callPacked()).
@@ -12,7 +12,7 @@
 #pragma once
 
 #include "duality/core/math/linalg/vector3.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 
 #include <array>
 #include <cstdint>

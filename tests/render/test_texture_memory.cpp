@@ -1,8 +1,8 @@
-// Tests for platform/texel_format.h and platform/texture_memory.h: the 3D texture memory's books
+// Tests for platform/three_d/texel_format.h and platform/three_d/texture_memory.h: the 3D texture memory's books
 // over the slots each VRAM recipe maps.
 
-#include "duality/platform/texel_format.h"
-#include "duality/platform/texture_memory.h"
+#include "duality/platform/three_d/texel_format.h"
+#include "duality/platform/three_d/texture_memory.h"
 #include "duality/platform/vram_recipe.h"
 #include "tests/check.h"
 

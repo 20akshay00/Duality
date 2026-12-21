@@ -1,7 +1,7 @@
 #include "duality/render/textures/textures_3d.h"
 
 #include "duality/core/assert.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/platform.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/sprite_palettes.h"

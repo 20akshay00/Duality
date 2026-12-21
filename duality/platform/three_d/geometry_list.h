@@ -30,14 +30,14 @@
 // hold. A primitive left unclosed (5 vertices of triangles) panics at the next Begin or at
 // finish(): swapping with one would lock the 3D hardware until power-off.
 //
-// The typed methods are the commands of platform/gx_command.h by GBATEK's names; add() takes
+// The typed methods are the commands of platform/three_d/gx_command.h by GBATEK's names; add() takes
 // any command and its raw parameter words.
 
 #pragma once
 
 #include "duality/core/math/linalg/gx_matrix.h"
 #include "duality/core/math/linalg/vector3.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 
 #include <cstdint>
 

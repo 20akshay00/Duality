@@ -9,7 +9,7 @@
 #include "duality/core/color.h"
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 
 #include <cstdint>
 

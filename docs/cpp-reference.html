@@ -938,7 +938,7 @@ static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std:
 constexpr PackedCommandWriter<Capacity> writeBox() { /* begin, normals, vertices, end */ }
 
 constexpr auto BOX = writeBox<writeBox<4096>().count>();  // exact size`,
-    where: ["duality/render/3d/primitive_meshes.cpp", "duality/platform/packed_command_writer.h"] },
+    where: ["duality/render/3d/primitive_meshes.cpp", "duality/platform/three_d/packed_command_writer.h"] },
   { name: "RAII: a scope that undoes itself", since: "C++98", cat: "Memory",
     summary: "An object whose constructor does something and whose destructor undoes it, made as a local variable: whatever way the block is left (the end, a return, an exception), the undo runs. lock_guard is one for a mutex. The editor uses one for ImGui's style: MenuSpacing pushes a menu's roomier spacing in its constructor and pops it in its destructor, so a menu's spacing can't leak into the rows drawn after it. Copying such an object would undo twice, so its copy constructor is deleted.",
     julia: "Like a do-block that cleans up: open(f) do io ... end closes io however the block ends.",

@@ -1,7 +1,7 @@
 // DS implementation of the platform interface.
 
-#include "duality/platform/geometry_list.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/geometry_list.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/vram_recipe.h"

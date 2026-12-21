@@ -16,7 +16,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h" // ThreeDState
-#include "duality/platform/gx_command.h"    // GxSwap
+#include "duality/platform/three_d/gx_command.h"    // GxSwap
 
 struct RawThreeDRegisters
 {

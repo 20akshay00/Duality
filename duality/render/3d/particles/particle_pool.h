@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "duality/render/3d/particle_emitter.h"
+#include "duality/render/3d/particles/particle_emitter.h"
 
 #include <cstdint>
 

@@ -14,7 +14,7 @@
 
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/core/random.h"
-#include "duality/render/3d/particle_layer.h"
+#include "duality/render/3d/particles/particle_layer.h"
 
 #include <cstdint>
 

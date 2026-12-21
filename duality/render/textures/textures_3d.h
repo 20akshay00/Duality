@@ -1,5 +1,5 @@
 // The 3D textures in video memory (docs/learning/3d.html, section 5b): the one TextureMemory (the books of
-// texture and texture palette memory, platform/texture_memory.h) and the upload of a texture's 3D
+// texture and texture palette memory, platform/three_d/texture_memory.h) and the upload of a texture's 3D
 // form into the banks the VRAM recipe gives to 3D.
 //
 //     UploadedTexture3D t = textures_3d::upload(data);    // while loading: copied at once
@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "duality/platform/texture_memory.h"
+#include "duality/platform/three_d/texture_memory.h"
 #include "duality/render/textures/texture_3d_data.h"
 
 #include <cstdint>

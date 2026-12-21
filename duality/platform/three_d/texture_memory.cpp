@@ -1,4 +1,4 @@
-#include "duality/platform/texture_memory.h"
+#include "duality/platform/three_d/texture_memory.h"
 
 namespace
 {

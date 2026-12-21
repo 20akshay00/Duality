@@ -1,4 +1,4 @@
-#include "duality/nodes/3d/animation_player.h"
+#include "duality/nodes/3d/skeleton/animation_player.h"
 
 #include "duality/core/assert.h"
 

@@ -28,7 +28,7 @@
 
 #pragma once
 
-#include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/skeleton/skeleton3d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/tree/keyframe_animation.h"

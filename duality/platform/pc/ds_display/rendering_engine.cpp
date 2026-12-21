@@ -1,8 +1,8 @@
 #include "duality/platform/pc/ds_display/rendering_engine.h"
 
 #include "duality/platform/pc/ds_display/texture_sampler.h"
-#include "duality/platform/texel_format.h"
-#include "duality/platform/texture_memory.h" // TEXTURE_SLOT_BYTES: the rear plane bitmap's slots
+#include "duality/platform/three_d/texel_format.h"
+#include "duality/platform/three_d/texture_memory.h" // TEXTURE_SLOT_BYTES: the rear plane bitmap's slots
 
 #include <algorithm>
 #include <cmath>

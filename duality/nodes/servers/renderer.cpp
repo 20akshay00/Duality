@@ -25,7 +25,7 @@
 #include "duality/nodes/gui/texture_button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/platform.h"
 #include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/screen_effects.h"

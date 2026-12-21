@@ -20,7 +20,7 @@
 #pragma once
 
 #include "duality/core/memory/span_allocator.h"
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 
 #include <cstdint>
 

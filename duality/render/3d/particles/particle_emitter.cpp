@@ -1,4 +1,4 @@
-#include "duality/render/3d/particle_emitter.h"
+#include "duality/render/3d/particles/particle_emitter.h"
 
 #include "duality/core/math/scalar/intrinsics.h"
 #include "duality/core/math/scalar/trig.h"

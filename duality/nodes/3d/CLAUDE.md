@@ -10,8 +10,9 @@ header names its section); design and decisions: docs/learning/phase-log.md, "Ph
 
 - At the top: `node3d.h` (start here: transform, visibility, the fixed-point rules), `camera3d.h`,
   `mesh_instance3d.h`, `directional_light3d.h`; the looks with one node each (`sky3d.h`,
-  `shadow_volume3d.h`, `rear_plane3d.h`, `particles3d.h`, `sub_viewport.h`); a model's animation
-  (`skeleton3d.h`, `animation_player.h`, which also plays keyframe animations, `bone_attachment3d.h`).
+  `shadow_volume3d.h`, `rear_plane3d.h`, `particles3d.h`, `sub_viewport.h`).
+- `skeleton/`: a model's skeleton, its animations (`animation_player.h`, which also plays keyframe
+  animations) and what rides on a bone (`bone_attachment3d.h`).
 - `physics/`: `CollisionObject3D` (start here: shapes, layer, mask), areas, bodies, `RayCast3D`,
   `SpringArm3D`. No simulation; only spheres and capsules move.
 - `navigation/`: `NavigationRegion3D` (a grid baked on the PC from static bodies) and `NavigationAgent3D`

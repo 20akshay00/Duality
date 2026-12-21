@@ -83,8 +83,8 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `scalar/` -> `linalg/` -> `geometry/`, `memory/`,
   `input/`, `navigation/`: grid path search and its bake) -> `platform/` (`nds/` with `arm7/`: the DSi system
   controls' ARM7 side, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
-  place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
-  `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
+  place that names VRAM banks; `three_d/`: 3D commands (`gx_command.h`, `geometry_list.h`), texture
+  formats and memory books; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
   `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp), `translation/` (strings.csv's text in
   the current language), `items/` (items.json's table, `ItemBag`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, SceneStage, tweens, Timer, keyframe animations, transitions;

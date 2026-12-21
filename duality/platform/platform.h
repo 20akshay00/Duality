@@ -9,7 +9,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/os.h"
 #include "duality/platform/screen_plan.h"
 

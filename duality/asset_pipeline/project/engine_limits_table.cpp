@@ -5,7 +5,7 @@
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 
 // The bytes per unit were measured with the DS compiler (sizeof of the arrays' elements) when the
 // table was written; a change to those structs changes them a little, never the order of size.

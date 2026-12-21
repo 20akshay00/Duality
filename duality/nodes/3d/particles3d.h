@@ -1,6 +1,6 @@
 // Particles3D (3D-21): up to 4 particle layers, each a ParticleEmitter drawing its particles from the
 // stage's ParticlePool. The 3D renderer (nodes/servers/renderer_3d.cpp) draws a visible one's layers among the
-// translucent meshes, farthest first, by the node's origin (render/3d/particle_quads.h).
+// translucent meshes, farthest first, by the node's origin (render/3d/particles/particle_quads.h).
 //
 // A layer takes its room from the pool when it starts (in the tree) and gives it back when it is replaced
 // or the node leaves. It moves in engineProcess, before the game's process(): births are placed by the
@@ -11,9 +11,9 @@
 #include "duality/core/color.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/object/signal.h"
-#include "duality/render/3d/particle_effect.h"
-#include "duality/render/3d/particle_emitter.h"
-#include "duality/render/3d/particle_pool.h"
+#include "duality/render/3d/particles/particle_effect.h"
+#include "duality/render/3d/particles/particle_emitter.h"
+#include "duality/render/3d/particles/particle_pool.h"
 
 class Texture;
 

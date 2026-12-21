@@ -1,7 +1,7 @@
-#include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/particles/particle_quads.h"
 
 #include "duality/core/math/scalar/intrinsics.h"
-#include "duality/platform/geometry_list.h"
+#include "duality/platform/three_d/geometry_list.h"
 #include "duality/render/textures/texture.h"
 
 namespace particle_quads {

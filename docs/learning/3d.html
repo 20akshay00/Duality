@@ -392,7 +392,7 @@ sorted, entry 0 first (with transparent texels entry 0 is the transparent one). 
 (a palette colour, a blend of the first two, or transparent). The hardware finds the index from the texels' own address:
 texels at slot&nbsp;0&nbsp;+&nbsp;n have their indices at slot&nbsp;1&nbsp;+&nbsp;n/2; texels at slot&nbsp;2&nbsp;+&nbsp;n at slot&nbsp;1&nbsp;+&nbsp;64&nbsp;KB&nbsp;+&nbsp;n/2. So the
 format works only with slot 1 and slot 0 or 2 mapped (recipes <code>3DBigTextures</code>, <code>3DAllVram</code>), and the
-allocator (<code>platform/texture_memory.h</code>) places both halves at once. Other textures go to slot 3, then 2, then 0
+allocator (<code>platform/three_d/texture_memory.h</code>) places both halves at once. Other textures go to slot 3, then 2, then 0
 before slot 1, to leave room for indices.</p>
 <div class="calc" id="texCalc">
 <label>Format <select id="tFormat"></select></label>
@@ -416,8 +416,8 @@ format, repeat) and <code>PLTT_BASE</code>. A recipe change empties the books; a
 <h2 id="commands">5c. The command list (3D-4)</h2>
 <p>The geometry engine is driven by <b>commands</b>: set the matrix mode, load a matrix, begin a primitive, give a colour,
 a texture coordinate, a vertex ... Each is an 8-bit code followed by its parameter words. duality writes a frame's commands
-into one <code>GeometryList</code> (<code>platform/geometry_list.h</code>), the typed level over
-<code>platform/gx_command.h</code> (the codes, how many parameters each takes, and their encodings), and the DS sends the
+into one <code>GeometryList</code> (<code>platform/three_d/geometry_list.h</code>), the typed level over
+<code>platform/three_d/gx_command.h</code> (the codes, how many parameters each takes, and their encodings), and the DS sends the
 list to the hardware in one DMA transfer.</p>
 <pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (section 5f; examples/cube, scene raw)</span>
 if (GeometryList *gx = tree()->geometry())   <span class="c">// the main engine's tree only</span>
@@ -1460,7 +1460,7 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 (the DS lights at the NORMAL command, so the normal is sent again after a restore).</p>
 <p class="small">Code: <code>duality/render/3d/bone_pose.h</code> (<code>BonePose</code>, <code>blendPoses</code>),
 <code>skeleton_data.h</code>, <code>animation_data.h</code>, <code>skeletal_animation.cpp</code>;
-<code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
+<code>duality/nodes/3d/skeleton/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
 <code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/servers/renderer_3d.cpp</code>
 (<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
 <code>editor/canvas/preview/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/scene/inspector_panel.cpp</code>
@@ -1559,7 +1559,7 @@ stale pixels where nothing is drawn; a raw probe in <code>hardware_probes/</code
 <tr><td>Nodes</td><td><code>Node3D</code>, <code>Camera3D</code>, <code>MeshInstance3D</code>, lights, materials; 3D look on <code>ScreenEnvironment</code>; 2D drawn through 3D (automatic, <code>drawAs</code> to override)</td><td>3D-7, 8, 9</td></tr>
 <tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe (<code>platform/vram_recipe.h</code>, applied by <code>render/textures/screen_plan_change.h</code>); the bank assignment derived from it; a game may set its own</td><td>3D-1 (done)</td></tr>
 <tr><td>Resources</td><td>Meshes (packed display lists from glTF), 3D textures and palettes in the banks the recipe gave</td><td>3D-3, 11</td></tr>
-<tr><td>Raw</td><td><code>GeometryList</code> (<code>platform/geometry_list.h</code>: packed commands in the stage's own buffer, <code>tree()-&gt;geometry()</code>) over the <code>Gx</code> level (<code>platform/gx_command.h</code>: codes, parameter counts, encodings); <code>DisplayState::threeD</code>: the list and the 3D registers; <code>textures_3d::upload</code></td><td>3D-4 (done)</td></tr>
+<tr><td>Raw</td><td><code>GeometryList</code> (<code>platform/three_d/geometry_list.h</code>: packed commands in the stage's own buffer, <code>tree()-&gt;geometry()</code>) over the <code>Gx</code> level (<code>platform/three_d/gx_command.h</code>: codes, parameter counts, encodings); <code>DisplayState::threeD</code>: the list and the 3D registers; <code>textures_3d::upload</code></td><td>3D-4 (done)</td></tr>
 <tr><td>Platform</td><td>DS: DMA channel 3 into the geometry FIFO, the registers in VBlank, texture memory written with its banks lent. PC: texture memory kept for 3D-6; the same list into our own geometry and rendering engine</td><td>3D-4 (DS done), 5, 6, 10</td></tr>
 </table></div>
 
@@ -1973,7 +1973,7 @@ const R = [
     notes: 'R7\'s line copy without the swap (3D-15; proved by hardware_probes/dual_3d). The bottom shows each picture one frame after the top would.' },
 ];
 let cur = 'R1';
-// Section 5b: where a texture goes in the texture slots, by the rule of platform/texture_memory.cpp.
+// Section 5b: where a texture goes in the texture slots, by the rule of platform/three_d/texture_memory.cpp.
 (function textureDemo() {
   const $ = id => document.getElementById(id);
   const KB = 1024, SLOT = 128 * KB;

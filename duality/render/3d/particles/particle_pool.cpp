@@ -1,4 +1,4 @@
-#include "duality/render/3d/particle_pool.h"
+#include "duality/render/3d/particles/particle_pool.h"
 
 #include "duality/core/assert.h"
 

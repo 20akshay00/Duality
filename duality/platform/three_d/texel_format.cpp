@@ -1,4 +1,4 @@
-#include "duality/platform/texel_format.h"
+#include "duality/platform/three_d/texel_format.h"
 
 #include <cstring>
 

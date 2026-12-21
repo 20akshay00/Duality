@@ -44,9 +44,9 @@
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/memory/engine_limits.h"
-#include "duality/platform/gx_command.h"
+#include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/vram_recipe.h"
-#include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/particles/particle_quads.h"
 #include "duality/render/3d/world_sprite_quads.h"
 
 #include <cstdint>
