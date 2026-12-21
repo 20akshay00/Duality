@@ -3,6 +3,7 @@
 #include "editor/project/builds/build_command.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
+#include "duality/pc_tools/remote_messages.h"
 #include "remote_run/dsi_choice.h"
 
 #include <SDL3/SDL.h>
@@ -128,14 +129,36 @@ void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial, st
         std::string line = partial.substr(start, nl - start);
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
-        if (!line.empty())
+        if (!line.empty() && line.front() == remote_messages::ANSWER_MARK)
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            remoteAnswers_.push_back(line.substr(1));
+        }
+        else if (!line.empty())
             addLine(playLineLevel(line), line);
     }
     partial.erase(0, start);
 }
 
+bool GameRunner::sendRemote(const std::string &request)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!remoteInput_)
+        return false;
+    const std::string line = request + "\n";
+    return SDL_WriteIO(remoteInput_, line.data(), line.size()) == line.size();
+}
+
+std::vector<std::string> GameRunner::takeRemoteAnswers()
+{
+    std::vector<std::string> answers;
+    std::lock_guard<std::mutex> lock(mutex_);
+    answers.swap(remoteAnswers_);
+    return answers;
+}
+
 int GameRunner::run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript,
-                    const EnvironmentChanges &environment)
+                    const EnvironmentChanges &environment, bool remote)
 {
     std::vector<const char *> argv;
     for (const std::string &a : args)
@@ -146,6 +169,8 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
     SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, folder.c_str());
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+    if (remote)
+        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_Environment *childEnvironment = createChildEnvironment(environment);
     if (childEnvironment)
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, childEnvironment);
@@ -161,6 +186,7 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
     {
         std::lock_guard<std::mutex> lock(mutex_);
         process_ = process;
+        remoteInput_ = remote ? SDL_GetProcessInput(process) : nullptr;
     }
     if (stopping_)
         SDL_KillProcess(process, true); // Stop came while it started
@@ -191,6 +217,8 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
     {
         std::lock_guard<std::mutex> lock(mutex_);
         process_ = nullptr;
+        remoteInput_ = nullptr;
+        remoteAnswers_.clear();
     }
     SDL_DestroyProcess(process);
     return stopping_ ? -1 : exitCode;
@@ -286,6 +314,7 @@ void GameRunner::work(PlayRequest r)
         if (!r.scene.empty())
             game.insert(game.end(), {"--scene", r.scene});
         game.insert(game.end(), r.hostArgs.begin(), r.hostArgs.end());
+        game.push_back(remote_messages::HOST_FLAG);
     }
     else
     {
@@ -305,7 +334,7 @@ void GameRunner::work(PlayRequest r)
     state_ = State::Running;
     addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in " + r.emulator.name) +
                                 (r.scene.empty() ? "" : ", scene " + r.scene));
-    const int code = run(game, r.projectFolder);
+    const int code = run(game, r.projectFolder, nullptr, {}, pc);
     if (stopping_)
         addLine(LogLevel::Info, "Play stopped");
     else
