@@ -72,7 +72,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
 
 - **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/` with
   `scalar/` -> `linalg/` -> `geometry/`, `memory/`,
-  `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
+  `input/`; `state_machine.h`: a script's states) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,

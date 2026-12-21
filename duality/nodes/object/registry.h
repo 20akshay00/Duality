@@ -39,6 +39,7 @@
 //     (accessors only: the setter copies the points), Vector3 -> Vector3,
 //     EulerAngles -> EulerAngles, const Mesh* -> Mesh, StandardMaterial3D* -> Material,
 //     Point3List -> Point3List (accessors only, as PointList).  DL_ANGLE(member) marks an int as an angle.
+//     A type naming a PropertyValue (StateMachine, core/state_machine.h) is a property of that type.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -54,6 +55,7 @@
 #include "duality/core/math/linalg/euler_angles.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/linalg/vector3.h"
+#include "duality/core/state_machine.h" // scripts use StateMachine without an include
 #include "duality/nodes/object/signal.h"
 
 #include <array>
@@ -245,6 +247,14 @@ namespace registry::detail {
 template <class>
 inline constexpr bool alwaysFalse = false; // for static_assert inside if constexpr
 
+// A member that stands for a value of another type (a StateMachine is its State enum): it names
+// the type as PropertyValue and reads and writes it through propertyValue() / setPropertyValue().
+template <class V>
+concept ValueStandIn = requires(V &v, const V &c) {
+    typename V::PropertyValue;
+    v.setPropertyValue(c.propertyValue());
+};
+
 // Which PropType a C++ type maps to (propTypeOf), and whether there is one (canBeProperty).
 template <class V>
 constexpr PropType propTypeOf();
@@ -252,7 +262,9 @@ constexpr PropType propTypeOf();
 template <class V>
 constexpr bool canBeProperty()
 {
-    if constexpr (std::is_enum_v<V>)
+    if constexpr (ValueStandIn<V>)
+        return canBeProperty<typename V::PropertyValue>();
+    else if constexpr (std::is_enum_v<V>)
         return requires { dlEnumInfo(V{}); }; // only enums with DL_ENUM names
     else
         return std::is_base_of_v<NodeRefBase, V> || std::is_integral_v<V> || std::is_same_v<V, fx12> ||
@@ -267,7 +279,9 @@ constexpr bool canBeProperty()
 template <class V>
 constexpr PropType propTypeOf()
 {
-    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+    if constexpr (ValueStandIn<V>)
+        return propTypeOf<typename V::PropertyValue>();
+    else if constexpr (std::is_base_of_v<NodeRefBase, V>)
         return PropType::NodePath;
     else if constexpr (std::is_same_v<V, bool>)
         return PropType::Bool;
@@ -315,7 +329,13 @@ constexpr PropType propTypeOf()
 template <class V>
 void store(V &target, const void *value)
 {
-    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+    if constexpr (ValueStandIn<V>)
+    {
+        typename V::PropertyValue v{};
+        store(v, value);
+        target.setPropertyValue(v);
+    }
+    else if constexpr (std::is_base_of_v<NodeRefBase, V>)
         target.setPath(*static_cast<const char *const *>(value));
     else if constexpr (std::is_same_v<V, bool>)
         target = *static_cast<const bool *>(value);
@@ -328,7 +348,9 @@ void store(V &target, const void *value)
 template <class V>
 void load(const V &source, void *out)
 {
-    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+    if constexpr (ValueStandIn<V>)
+        load(source.propertyValue(), out);
+    else if constexpr (std::is_base_of_v<NodeRefBase, V>)
         *static_cast<const char **>(out) = source.path();
     else if constexpr (std::is_same_v<V, bool>)
         *static_cast<bool *>(out) = source;
@@ -370,7 +392,9 @@ constexpr Property makeProperty(const char *name, PropType type)
     p.name = name;
     p.id = core::hashName(name);
     p.type = type;
-    if constexpr (std::is_enum_v<V>)
+    if constexpr (ValueStandIn<V>)
+        p.enumInfo = makeProperty<typename V::PropertyValue>(name, type).enumInfo;
+    else if constexpr (std::is_enum_v<V>)
         p.enumInfo = dlEnumInfo(V{}); // declared by DL_ENUM; found by argument-dependent lookup
     return p;
 }
@@ -572,7 +596,8 @@ public:                                                                \
     const ::TypeInfo &type() const override { return TYPE; }           \
                                                                        \
 private:                                                               \
-    friend struct DlTypeDef_##Class; /* DL_TYPE may name private members */
+    friend struct DlTypeDef_##Class; /* DL_TYPE may name private members */ \
+    friend struct DlStateTables_##Class; /* so may StateMachine tables */
 
 // In the class's .cpp. The list may be empty: DL_TYPE(Node2D).
 // The trailing Member{} keeps the array non-empty.

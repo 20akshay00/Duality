@@ -125,6 +125,44 @@ left out otherwise (a `const` field, or a type with no tag). A class that has a 
 `DL_TYPE` is skipped. The generated file is an ordinary game source, so the DS code is the same as a
 hand-written `DL_TYPE`. Engine classes keep hand-written ones.
 
+dlscript also writes `DL_ENUM` for each enum declared at file scope in the header, so a field of
+that type is a property whose values the editor names.
+
+### State machines
+
+A script's states (an enemy's guard, chase and return, a menu's open windows) are an enum and a
+`StateMachine<Class, Enum>` member. **Each state's code is in methods named after the state:** for
+`Chase`, `chaseEnter()`, `chaseProcess()` and `chaseExit()`, the state's name with a small first
+letter and then the part. dlscript finds them by these names and writes the machine's table, so
+nothing is listed by hand. Each method is optional, may be private, and is `void` with no arguments.
+
+```cpp
+enum class EnemyState { Guard, Chase, Return };
+
+class Enemy : public CharacterBody2D
+{
+    DL_NODE(Enemy, CharacterBody2D)
+
+public:
+    /// What it is doing. The scene file picks the state it starts in.
+    StateMachine<Enemy, EnemyState> brain;
+    void process() override { brain.process(*this); }
+
+private:
+    void guardProcess() { if (seesPlayer()) brain.change(EnemyState::Chase); }
+    void chaseEnter() { agent->targetNode = hero; }
+    void chaseProcess() { if (lostPlayer()) brain.change(EnemyState::Return); }
+};
+```
+
+A name that is nearly right stops the build with the name it expected: `ChaseEnter` or
+`chase_enter` is an error ("the name must be exactly chaseEnter"), and `chaseUpdate` a warning.
+`change()` waits for the next `brain.process(*this)`, so a state's code never stops halfway. A
+third argument, `StateMachine<Camp, CampWindow, 3>`, makes a stack of up to 3 states for menus
+over menus: `push()` and `pop()`. The member is a property: the scene file and the inspector pick
+the starting state, and a replay's `--print Enemy:brain` reads the current one. The full rules are
+on the StateMachine page of the editor's Docs.
+
 ## Signals
 
 A signal is a typed member, `Signal<Args...>`, that calls its handlers when the owner emits it:

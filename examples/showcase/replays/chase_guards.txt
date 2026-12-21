@@ -1,0 +1,12 @@
+# The chase scene's guards (F12a): the player walks past Enemy2 and Enemy3, which leave their posts
+# to give chase, then runs back to the top left. Enemy2 keeps up; Enemy3 gives up, walks back and
+# guards again. Expected: at frame 480 Enemy3:brain Return, at 900 Enemy2:brain Chase and Enemy3:brain
+# Guard.
+# PC: build\pc\showcase.exe --scene chase --input replays/chase_guards.txt --frames 900
+#     --print Enemy2:brain --print Enemy3:brain
+# On the DS: build START_SCENE=chase REPLAY=replays/chase_guards.txt
+60-180    Right   # to the wall in the middle
+181-300   Down    # Enemy2 sees the player and gives chase
+301-400   Right   # along the bottom corridor: Enemy3 gives chase
+401-560   Left    # back the other way: Enemy3 gives up and walks back to its post
+561-700   Up      # up the left side, Enemy2 still behind
