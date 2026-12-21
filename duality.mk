@@ -464,9 +464,11 @@ $(STORY_SOURCES): $(INK_FILES) $(wildcard $(DATADIR)/items.json $(DATADIR)/flags
 $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(STORY_SOURCES) $(DLSTORY)
 	@echo "  INK     $<"
 	@test -f "$(INKLECATE)" || { echo "$<: error: inklecate, ink's compiler, not found at $(INKLECATE)." \
-	    "Put it there (github.com/inkle/ink/releases) or pass INKLECATE=its path." >&2; exit 1; }
+	    "Put it there (bash tools/toolchain/inklecate.sh linux, mac or windows) or pass INKLECATE=its path." \
+	    >&2; exit 1; }
 	@mkdir -p $(@D) $(BUILDDIR)/dialogue
-	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $(BUILDDIR)/dialogue/source/$*.ink
+	@# inklecate is a .NET program: invariant mode runs it without the ICU library (tools/toolchain/inklecate.sh).
+	$(V)DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 "$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $(BUILDDIR)/dialogue/source/$*.ink
 	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
 
 # Strings (docs/game-features-plan.md, F9): STRINGSFILE (default strings.csv), a key column and one
@@ -872,7 +874,7 @@ FORCE:
 #
 # The same game and engine for the PC: everything except platform/nds, plus
 # platform/pc (SDL3) and the converter (the PC reads scene files directly).
-# SDL3 comes from the system's packages via pkg-config (MSYS2 UCRT64 on Windows).
+# SDL3: third_party/sdl3/sdl3.mk (built from third_party/ on Linux; MSYS2 UCRT64's on Windows).
 #
 #   build pc            -O1, debug info, UBSan            -> build/pc/
 #   build pc DEBUG=1    -O0 (stepping follows the source)  -> build/pc-debug/  (VS Code's F5)
@@ -909,12 +911,15 @@ IMGUI_DIR      := $(DUALITY)/third_party/imgui
 IMGUI_SRCS     := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                     backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)
 
+# SDL3: built from third_party/sdl3 and linked statically on Linux, the system's elsewhere
+# (third_party/sdl3/sdl3.mk; editor.mk builds the same library in the same place).
+SDL3_ROOT := $(DUALITY)
+include $(DUALITY)/third_party/sdl3/sdl3.mk
 ifeq ($(MAKECMDGOALS),pc)
-    SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
-    # -mwindows would hide the console, where panics and scene errors are printed.
-    SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
+    SDL_CFLAGS := $(SDL3_CFLAGS)
+    SDL_LIBS   := $(SDL3_LIBS)
     ifeq ($(strip $(SDL_LIBS)),)
-        $(error duality.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
+        $(error duality.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; macOS: brew install sdl3)
     endif
 endif
 
@@ -953,6 +958,12 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
+# The resource monitor's IBM Plex fonts as C++ arrays (pc_tools/monitor/monitor_style.cpp), written
+# by embed_bytes, which editor.mk builds in the same place: what #embed would do, for compilers without it.
+EMBED_BYTES    := $(DUALITY)/build/tools/embed_bytes$(EXE_SUFFIX)
+PC_FONTS_DATA_CPP := $(PC_ENGINE_DIR)/gen/ibm_plex_fonts.cpp
+PLEX           := $(DUALITY)/third_party/ibm-plex
+PC_ENGINE_OBJS += $(PC_FONTS_DATA_CPP).o
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 # Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
 $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
@@ -970,7 +981,23 @@ $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@mkdir -p $(@D)
 	@cp $< $@
 
-$(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
+$(EMBED_BYTES): $(DUALITY)/tools/embed_bytes/main.cpp $(DUALITY)/tools/embed_bytes/byte_array.h
+	@echo "  HOSTCXX $@"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(DUALITY)/tools/embed_bytes/main.cpp
+
+$(PC_FONTS_DATA_CPP): $(EMBED_BYTES) $(PLEX)/IBMPlexSans-Regular.ttf $(PLEX)/IBMPlexSans-SemiBold.ttf $(PLEX)/IBMPlexMono-Regular.ttf
+	@echo "  EMBED   ibm_plex_fonts.cpp"
+	@mkdir -p $(@D)
+	$(V)$(EMBED_BYTES) $@ PLEX_SANS $(PLEX)/IBMPlexSans-Regular.ttf PLEX_SANS_BOLD $(PLEX)/IBMPlexSans-SemiBold.ttf \
+	    PLEX_MONO $(PLEX)/IBMPlexMono-Regular.ttf
+
+# Data only: no optimisation or checks to spend time on. (More specific than the engine's rule.)
+$(PC_FONTS_DATA_CPP).o: $(PC_FONTS_DATA_CPP)
+	@echo "  PCCXX   [duality] ibm_plex_fonts.cpp"
+	$(V)$(HOST_CXX) -std=c++20 -O0 -c -o $@ $<
+
+$(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@echo "  PCLD    $@"
 	@# The objects go in a response file: listed on the command line they pass Windows' 32 KB
 	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2

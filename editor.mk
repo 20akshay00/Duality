@@ -1,10 +1,11 @@
 # editor.mk: the duality editor (docs/editor-plan.md, section 7).
 #
 #   make -f editor.mk          -> build/editor/duality-editor(.exe)
+#   make -f editor.mk PROFILE=release -> build/editor-release/ (the release zips' editor; see PROFILE below)
 #   make -f editor.mk clean
 #
 # Windows: tools\editor.cmd builds and runs it (`editor [GAME_FOLDER]`, `editor build`).
-# Linux / macOS: make -f editor.mk, with g++ or clang (C++20, #embed) and SDL3 from the system.
+# Linux / macOS: make -f editor.mk, with g++ or clang (C++20). SDL3: third_party/sdl3/sdl3.mk.
 #
 # Sources: editor/ (the program), the engine's PC tools it uses (duality/asset_pipeline: scene
 # files, project files), the tools' visual identity (pc_tools/monitor/monitor_style),
@@ -15,17 +16,37 @@ HOST_CXX   ?= g++
 # The C++ runtime linked in, so a program runs without the compiler's DLLs; Apple's clang has no
 # such option (macOS has one C++ runtime).
 STATIC_RUNTIME := $(if $(filter Darwin,$(shell uname -s 2>/dev/null)),,-static-libgcc -static-libstdc++)
-OUT        := build/editor
+# How the editor is compiled:
+#   PROFILE=development  (the default) -O1, debug info and UBSan traps: catches bugs while working on duality
+#   PROFILE=debug        (or DEBUG=1) -O0 -g3: gdb steps through the source line by line
+#   PROFILE=release      -O2 without UBSan, in build/editor-release/: what the release zips carry, stripped
+#                        of its debug info by tools/package_release.sh
+DEBUG      ?= 0
+PROFILE    ?= $(if $(filter 1,$(DEBUG)),debug,development)
+ifeq ($(PROFILE),development)
+    OPT    := -O1 -g
+    UBSAN  := -fsanitize=undefined -fsanitize-undefined-trap-on-error
+    OUT    := build/editor
+else ifeq ($(PROFILE),debug)
+    OPT    := -O0 -g3
+    UBSAN  := -fsanitize=undefined -fsanitize-undefined-trap-on-error
+    OUT    := build/editor
+else ifeq ($(PROFILE),release)
+    OPT    := -O2 -g
+    UBSAN  :=
+    OUT    := build/editor-release
+else
+    $(error editor.mk: PROFILE is development, debug or release, not "$(PROFILE)")
+endif
 EXE_SUFFIX := $(if $(filter Windows_NT,$(OS)),.exe,)
 EXE        := $(OUT)/duality-editor$(EXE_SUFFIX)
-DEBUG      ?= 0
-OPT        := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
-UBSAN      := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 
+# SDL3: built from third_party/sdl3 and linked statically on Linux, the system's elsewhere (sdl3.mk).
+SDL3_ROOT := .
+include third_party/sdl3/sdl3.mk
 ifneq ($(MAKECMDGOALS),clean)
-    SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
-    # -mwindows would hide the console, where the editor also writes its messages.
-    SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
+    SDL_CFLAGS := $(SDL3_CFLAGS)
+    SDL_LIBS   := $(SDL3_LIBS)
     # Windows: shell32 for the recycle bin (editor/project/game_folder/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
     # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (remote_run/dsi_watcher.h).
@@ -33,7 +54,7 @@ ifneq ($(MAKECMDGOALS),clean)
         SDL_LIBS += -lshell32 -ldwmapi -lws2_32 -liphlpapi
     endif
     ifeq ($(strip $(SDL_LIBS)),)
-        $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
+        $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; macOS: brew install sdl3)
     endif
 endif
 
@@ -54,11 +75,11 @@ OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
 # The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d/view_3d_renderer.h) at -O2
 # without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
-# (DEBUG=1 keeps -O0 for everything.)
+# (The debug profile keeps -O0 for everything.)
 HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/ds_display/geometry_engine.cpp \
                  duality/platform/pc/ds_display/rendering_engine.cpp duality/platform/pc/ds_display/texture_sampler.cpp \
                  duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d/view_3d_renderer.cpp)
-ifneq ($(DEBUG),1)
+ifneq ($(PROFILE),debug)
 $(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
@@ -99,14 +120,38 @@ DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker
 .PHONY: all clean
 all: $(EXE) $(EDITOR_DLLS) $(DLSTORY)
 
+# The IBM Plex fonts as C++ arrays (duality/pc_tools/monitor/monitor_style.cpp), written by
+# embed_bytes: what #embed would do, for compilers without it. The tool is shared with duality.mk.
+EMBED_BYTES := build/tools/embed_bytes$(EXE_SUFFIX)
+FONTS_CPP   := $(OUT)/gen/ibm_plex_fonts.cpp
+FONTS_OBJ   := $(OUT)/obj/gen/ibm_plex_fonts.o
+PLEX        := third_party/ibm-plex
+
+$(EMBED_BYTES): tools/embed_bytes/main.cpp tools/embed_bytes/byte_array.h
+	@echo "  HOSTCXX $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O1 -I. $(STATIC_RUNTIME) -o $@ tools/embed_bytes/main.cpp
+
+$(FONTS_CPP): $(EMBED_BYTES) $(PLEX)/IBMPlexSans-Regular.ttf $(PLEX)/IBMPlexSans-SemiBold.ttf $(PLEX)/IBMPlexMono-Regular.ttf
+	@echo "  EMBED   $@"
+	@mkdir -p $(@D)
+	@$(EMBED_BYTES) $@ PLEX_SANS $(PLEX)/IBMPlexSans-Regular.ttf PLEX_SANS_BOLD $(PLEX)/IBMPlexSans-SemiBold.ttf \
+	    PLEX_MONO $(PLEX)/IBMPlexMono-Regular.ttf
+
+# Data only: no optimisation or checks to spend time on.
+$(FONTS_OBJ): $(FONTS_CPP)
+	@echo "  CXX     $<"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O0 -c -o $@ $<
+
 $(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  LD      $@"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) -I. $(STATIC_RUNTIME) -o $@ $(DLSTORY_SRCS) $(INKCPP_COMPILER_SRCS)
 
-$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(ICON_RES)
+$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(FONTS_OBJ) $(ICON_RES) $(SDL3_LIB)
 	@echo "  LD      $@"
-	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) $(STATIC_RUNTIME)
+	@$(HOST_CXX) -o $@ $(filter-out $(SDL3_LIB),$^) $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(ICON_TOOL): tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp editor/widgets/editor_logo.h
 	@echo "  HOSTCXX $@"

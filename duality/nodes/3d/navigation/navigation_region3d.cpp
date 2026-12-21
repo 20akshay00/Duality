@@ -31,8 +31,11 @@ NavigationRegion3D::NavigationRegion3D()
 {
 }
 
+// A region destroyed while in a tree leaves it in ~Node, which can no longer call this class's
+// engineExitTree: it leaves the list here, or the list keeps a dangling pointer.
 NavigationRegion3D::~NavigationRegion3D()
 {
+    leaveRegionList();
     walkQueue_.clear();
     flyQueue_.clear();
     delete[] flags_;
@@ -48,6 +51,11 @@ void NavigationRegion3D::engineExitTree()
 {
     walkQueue_.clear();
     flyQueue_.clear();
+    leaveRegionList();
+}
+
+void NavigationRegion3D::leaveRegionList()
+{
     for (NavigationRegion3D **link = &regionsInTrees; *link; link = &(*link)->nextRegion_)
         if (*link == this)
         {

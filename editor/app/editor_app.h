@@ -209,9 +209,18 @@ private:
     ToolchainReport toolchain_; // the toolchain builds use (toolchain_finder.h)
     ToolchainInstall toolchainInstall_; // installs or removes duality's own (toolchain_install.h)
     bool removeToolchainAsked_ = false; // Remove toolchain's question is showing
+    // Why Play or Export couldn't start, shown in a dialog until it is closed.
+    enum class BuildRefusal : unsigned char
+    {
+        None,
+        ToolchainBusy, // duality's toolchain is being installed or removed
+        NoToolchain,   // no toolchain works (toolchain_ says where it looked)
+    };
+    BuildRefusal buildRefused_ = BuildRefusal::None;
     void pollToolchainInstall();        // every frame: an install or removal that ended
     void pollRemote();                  // every frame: the running game's Remote tree (remote_scene.h)
     void drawRemoveToolchainDialog();
+    void drawBuildRefusedDialog();
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
     // The inspector shows the file selected in the FileSystem panel, until a node is selected

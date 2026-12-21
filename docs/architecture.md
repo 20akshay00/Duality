@@ -544,7 +544,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   (the block allocators, `sprite_palettes::contents`, `SceneTree::firstPool`), so it is exact,
   except node sizes, which are the PC's (8-byte pointers). Names are plain words ("rotation/scale
   slots", not "matrices"); hovering one shows what it is (`CounterInfo::help`; reworded for
-  newcomers 2026-11-28). Fonts: IBM Plex, compiled in with `#embed`.
+  newcomers 2026-11-28). Fonts: IBM Plex, compiled in as arrays (`tools/embed_bytes`, "Portable
+  Linux builds").
   **Tooling costs the DS nothing (decided 2026-11-26):** what only the tools need is recorded on
   the PC side. The renderer writes OAM owners only into an `OamOwners` record the monitor hands it
   (`Renderer::recordOwners`; on the DS a null pointer); effects are logged by the PC host's audio
@@ -1654,6 +1655,53 @@ section, kept by Restart, undone by Step back). Tests: tests/flags/test_game_fla
 test_data_tables, test_story_sources, test_dialogue_runner and test_story_playthrough. Seen in the
 showcase's `talk` (`replays/talk_flags.txt`: ink counts a potion, a save, a second ask, a load).
 
+## Portable Linux builds (2026-12-21)
+
+A Linux release starts on Ubuntu 22.04 and newer distributions with nothing installed but `g++` and
+`make`. A program linked on one system runs only where glibc (the C library) is the same age or newer,
+so the release is built on the oldest system it supports. Every ROM build also compiles the converter
+(dlscene) with the game's scripts, so a PC C++ compiler is needed even for a DS-only game. Ubuntu
+22.04's GCC 11 compiles all the engine's PC code.
+
+The steps:
+
+1. Done: no `#embed`. The monitor's IBM Plex fonts are compiled in as arrays that `tools/embed_bytes`
+   writes into the build folder, in editor.mk and in duality.mk's PC host.
+2. Done: SDL3 from `third_party/sdl3`, linked statically into the editor and the PC host on Linux
+   (`third_party/sdl3/sdl3.mk`, which CMake runs once into build/sdl3/). SDL3 opens X11, Wayland and
+   the sound servers with `dlopen` when it starts, so the static copy still uses the system's own; the
+   editor needs only libc and libm. The release zip carries build/sdl3/libSDL3.a, so a user's PC host
+   build needs neither CMake nor the X11 headers. Windows and macOS keep their package's SDL3
+   (`SDL3_FROM=system`, which Linux can choose too).
+3. Done: CI's Linux job runs in an Ubuntu 22.04 container (GCC 11, glibc 2.35), so the release editor
+   and libSDL3.a run there and on anything newer. The full-zip job unzips the release on a stock Ubuntu
+   runner, starts the editor offscreen and builds and runs a PC host with the runner's g++.
+
+**Decided (2026-12-21):**
+- The fonts are generated arrays, the method used before C23 added `#embed`. Keeping `#embed` would have
+  meant building the release editor with a recent clang (`zig c++`) aimed at an old glibc: one more
+  tool in CI, and an editor that still couldn't be built from source on GCC 11.
+- SDL3's source is committed, trimmed to what the build reads (34 MB, about twice the rest of
+  third_party/), so builds work offline and the code is in review like other vendored code. A script that
+  downloaded a pinned archive would have kept the repository small and made the first build need the
+  network.
+- The floor is Ubuntu 22.04 (Debian 12, Fedora 36 and later have newer glibc). It is the system the
+  owner tests on, and its build was checked on a real 22.04 machine. AlmaLinux 8 (glibc 2.28) would
+  also have covered Ubuntu 20.04 and Debian 11, at the cost of GCC from gcc-toolset, older Wayland and
+  xkbcommon than SDL3 may accept, and no machine to test the build on.
+- The release zips carry the editor built as published software usually is: `PROFILE=release` in
+  editor.mk (`-O2`, no UBSan, in build/editor-release/), stripped of its debug info by
+  `tools/package_release.sh`. Debug info was 93% of the Linux editor's 211 MB, and nothing reads it at
+  run time. Local builds keep the development profile (`-O1`, debug info, UBSan traps), which stops at
+  undefined behaviour while duality is young. A crash in a released editor can't be traced to source
+  lines from the user's copy; docs/crash-reports-plan.md adds a crash report and keeps the unstripped
+  editor of each release to read it.
+- A compiler for the PC side is not bundled yet. Most Linux machines used for development have `g++`
+  and `make`. Bundling one would add about 50 to 80 MB to the full zip.
+
+Code: `tools/embed_bytes/`, `third_party/sdl3/sdl3.mk`, `duality/pc_tools/monitor/monitor_style.cpp`,
+editor.mk, duality.mk, `tools/package_release.sh`.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1759,6 +1807,30 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
   warnings for the rest; F4 a check against Furnace's own WAV export. Open: effects taking a song's
   channel while they play (NES-style, recommended) vs channels reserved for effects. XM through Maxmod
   covers music meanwhile (chip timbres as tiny looped square samples).
+
+- **A release that installs and builds less (open 2026-12-21).** A new user of the full zip waits for
+  the toolchain's install (Linux, macOS) and for a first engine build, and needs a PC compiler even for
+  a DS-only game. Two choices cause most of it, each open for the owner:
+  - A. The converter links the game's scripts to learn its node types, so every ROM build compiles it
+    with a PC compiler. It could read the types from dlscript's scanner instead, which already reads
+    every script header as text. The converter would then be one prebuilt program in the zip, and a
+    ROM build would need only the bundled DS toolchain. Cost: the scanner can't evaluate a default such
+    as `Vector2{3, 4} * 2`, so scripts would need defaults it can read, or the converter would stop
+    relying on them.
+  - B. Engine limits are `-DDL_...` flags that change engine classes' sizes, so a game with its own
+    limits gets its own engine copy. The engine could read them at start-up and carve its pools from
+    one block reserved at boot. Cost: no compile-time array sizes, and running out of DS memory shows
+    at boot, not at link time.
+
+  Three pieces for docs/toolchain-plan.md wait on A: a toolchain that works wherever it is unzipped
+  (rewriting Wonderful's absolute paths to `$ORIGIN` / `@loader_path`, so no first-start install); a
+  prebuilt DS engine in the full zip (with `engineDir` hashing the compiler's version, not its path; the
+  converter's engine too, on every system if A is done, on Windows only if not); and a first-start dialog
+  that uses an existing toolchain or SDL3 when one is found. Measured 2026-12-21 on Linux: the
+  converter's engine objects are 17 MB, the PC engine's 256 MB (62 MB compressed), which stays a
+  first-use build. Also: the editor refuses every Play without a DS toolchain, though Play on PC needs one
+  only for a game with sounds (BlocksDS's mmutil makes the soundbank the PC host plays); since
+  2026-12-21 the refusal opens a dialog as well as the Output panel's error.
 
 Features we know we want but haven't designed or placed on the roadmap yet. Each needs a design
 discussion before it's built.

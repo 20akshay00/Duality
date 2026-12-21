@@ -118,8 +118,9 @@ our own. The basis: worst line 3.6 ms on the DSi, about 40 KB of heap that can b
   is the story's: a tunnel left with `-> loop` keeps its frame, in inkle's runtime too.
 - **The build step.** A story's rebuild costs about 1.7 s (mostly inklecate's start-up); an
   unchanged build doesn't rerun it. inklecate's error lines read `ERROR: 'NAME.ink' line N: ...`,
-  which D5 must parse for the Output panel. inklecate isn't in the full zips yet
-  (docs/toolchain-plan.md, piece 3).
+  which D5 must parse for the Output panel. The full zips carry inklecate since 2026-12-21
+  (`tools/toolchain/inklecate.sh`, which CI also runs); it runs with
+  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, so it needs no ICU library, with identical output.
 - **For D3:** create the story, globals and runner when the scene loads (the 20 KB is heap), not
   when a conversation starts. Show each limit's use in the resource monitor (inkcpp's
   `statistics()`), and name the full limit on the crash screen; inkcpp's own messages for a full

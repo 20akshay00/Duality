@@ -75,6 +75,8 @@ protected:
 
 private:
     void build();
+    // Takes this region out of the list of regions in trees (when absent, does nothing).
+    void leaveRegionList();
     // The grid's top-left corner in the world: the tile map's.
     Vector2 origin() const { return tileMap ? tileMap->globalPosition() : Vector2{}; }
 

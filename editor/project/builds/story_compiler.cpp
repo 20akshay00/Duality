@@ -33,7 +33,7 @@ StoryCompileResult compile(const std::string &engine, const std::string &game, c
         if (!fs::exists(utf8Path(tool), ec))
         {
             r.output = tool + ": not found. " +
-                       (tool == inklecate ? "Put inkle's ink compiler there (github.com/inkle/ink/releases)."
+                       (tool == inklecate ? "Put inkle's ink compiler there (bash tools/toolchain/inklecate.sh)."
                                           : "Build the editor again (tools\\editor.cmd build) to make it.");
             return r;
         }
@@ -44,7 +44,9 @@ StoryCompileResult compile(const std::string &engine, const std::string &game, c
          prepareStorySources(game + "/dialogue", game + "/" + out + "source", game + "/data"))
         r.output += p.text() + "\n";
     const bool sourcesOk = r.output.empty();
-    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", out + "source/" + story + ".ink"}, "", game);
+    // inklecate is a .NET program: invariant mode runs it without the ICU library (tools/toolchain/inklecate.sh).
+    const EnvironmentChanges noIcu{{"DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1"}};
+    ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", out + "source/" + story + ".ink"}, "", game, noIcu);
     r.output += run.output;
     if (sourcesOk && run.started && run.exitCode == 0)
     {

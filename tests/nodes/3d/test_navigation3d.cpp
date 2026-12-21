@@ -10,6 +10,7 @@
 #include "tests/host_platform.h"
 
 #include <list>
+#include <optional>
 
 namespace {
 
@@ -80,6 +81,33 @@ struct Level3D
 };
 
 } // namespace
+
+// A region in a code-built tree that is destroyed without unloading it: the region leaves the tree in
+// ~Node, after its own part is gone. The second one is built where the first was, as the stack does
+// between tests: a region left in the list would then link to itself.
+struct RegionInTree3D
+{
+    Node3D root;
+    NavigationRegion3D region;
+    SceneTree tree;
+
+    RegionInTree3D()
+    {
+        host_platform::reset();
+        root.addChild(region);
+        tree.setRoot(root);
+    }
+};
+
+TEST(navigation_region3d_destroyed_inside_a_tree_leaves_the_region_list)
+{
+    std::optional<RegionInTree3D> level;
+    level.emplace();
+    level.reset();
+    level.emplace();
+
+    CHECK(NavigationRegion3D::only(&level->tree) == &level->region);
+}
 
 TEST(navigation_agent3d_walks_around_the_wall)
 {

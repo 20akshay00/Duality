@@ -8,6 +8,8 @@
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
+#include <optional>
+
 namespace {
 
 // 16 px tiles: 0 a full box, 1 no shape (a floor picture).
@@ -119,6 +121,19 @@ TEST(navigation_region_sees_a_changed_map_on_the_next_search)
     level.region.request(r, {24, 24}, {88, 24});
     level.region.finishAll();
     CHECK(r.state == RequestState::NoPath);
+}
+
+// A code-built tree doesn't exit its nodes when it is destroyed, so the region leaves the tree in
+// ~Node, after its own part is gone. The second level is built where the first was, as the stack
+// does between tests: a region left in the list would then link to itself.
+TEST(navigation_region_destroyed_inside_a_tree_leaves_the_region_list)
+{
+    std::optional<Level> level;
+    level.emplace();
+    level.reset();
+    level.emplace();
+
+    CHECK(NavigationRegion2D::only(&level->tree) == &level->region);
 }
 
 TEST(navigation_agent_walks_around_a_wall_to_its_target)

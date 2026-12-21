@@ -48,6 +48,8 @@ cd "$here"
     sources_wonderful windows /opt/wonderful
 } > "$tc/SOURCES.txt"
 rm "$tc/msys2-base.sfx.exe" "/opt/wonderful/$bootstrap"
+# ink's compiler, for games with dialogue (it adds its line to the lock)
+bash "$here/tools/toolchain/inklecate.sh" windows
 
 # D6's cuts. Licences (share/licenses) stay.
 rm -rf /var/cache/pacman/pkg/* /opt/wonderful/pacman/cache/*

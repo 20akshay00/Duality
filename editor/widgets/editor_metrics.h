@@ -37,6 +37,12 @@ inline ImVec2 menuPadding() { return scaled(12, 8); }
 inline float menuItemGap() { return scaled(8); }
 inline float popupRounding() { return scaled(4); }
 
+// A message dialog (Play without a toolchain): a headline, short paragraphs, a list, buttons.
+inline ImVec2 dialogPadding() { return scaled(24, 20); }
+inline float dialogTextWidth() { return scaled(448); } // where its text wraps
+inline float dialogParagraphGap() { return scaled(8); }
+inline float dialogSectionGap() { return scaled(16); } // above a list and above the buttons
+
 // The Docs panel: a reading page, roomier than the panels.
 inline ImVec2 docsPagePadding() { return scaled(24, 16); }
 inline ImVec2 docsSidebarPadding() { return scaled(8, 8); }
