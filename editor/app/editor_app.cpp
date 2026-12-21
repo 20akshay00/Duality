@@ -8,6 +8,7 @@
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/sound/chip_sound_presets.h"
 #include "duality/core/math/geometry/collision_mesh.h"
+#include "duality/platform/pc/crash_report/crash_handler.h"
 #include "duality/nodes/3d/navigation/navigation_region3d.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/textures/texture.h"
@@ -67,8 +68,9 @@ constexpr int WIDTH = 1440, HEIGHT = 900; // logical pixels, before the display'
 
 // --- Life cycle ----------------------------------------------------------------------------------
 
-int EditorApp::run(const std::string &projectFolder)
+int EditorApp::run(const std::string &projectFolder, bool crashTest)
 {
+    crashTest_ = crashTest;
     if (!init())
         return 1;
     registerCommands();
@@ -159,7 +161,10 @@ bool EditorApp::init()
         log_.openFile((utf8Path(SDL_GetBasePath()) / ".." / "logs").lexically_normal(),
                       std::string("duality editor ") + EDITOR_VERSION + ", " + SDL_GetPlatform() + ", started " +
                           started);
+        installCrashHandler(*std::localtime(&now));
     }
+    if (crashTest_)
+        crash_handler::crashTestNullWrite();
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         log_.error(std::string("SDL_Init failed: ") + SDL_GetError());
@@ -1627,6 +1632,74 @@ void EditorApp::pollToolchainInstall()
     findToolchain();
 }
 
+namespace {
+constexpr const char *ISSUES_ADDRESS = "https://github.com/20akshay00/Duality/issues";
+}
+
+// The crash handler (docs/crash-reports-plan.md, R2), installed right after the log opens. Its report
+// goes beside the logs, named for this session's start; the file is made only if a crash happens.
+// Before that, the newest report of an earlier session is picked up, to be offered once.
+void EditorApp::installCrashHandler(const std::tm &started)
+{
+    const std::string problem =
+        crashReports_.open((utf8Path(SDL_GetBasePath()) / ".." / "crash-reports").lexically_normal());
+    if (!problem.empty())
+        log_.warning("crash reports: " + problem);
+    else
+        lastCrashReport_ = crashReports_.newestUnshown();
+    crash_handler::Setup setup;
+    setup.program = "duality editor";
+    setup.version = EDITOR_VERSION;
+    if (problem.empty())
+        setup.reportPath = utf8Text(crashReports_.folder() / CrashReportFolder::reportName(started));
+    setup.logPath = utf8Text(log_.filePath());
+    crash_handler::install(setup);
+    if (!lastCrashReport_.empty())
+        log_.warning("The editor crashed in an earlier session; its report is " +
+                     utf8Text(crashReports_.folder() / lastCrashReport_));
+}
+
+// Offered once, at the start after a crash. The handler itself shows nothing: at that point the
+// program's state is unknown, and SDL may be what crashed.
+void EditorApp::drawLastCrashDialog()
+{
+    if (lastCrashReport_.empty())
+        return;
+    const char *POPUP = "The editor crashed";
+    if (!ImGui::IsPopupOpen(POPUP))
+    {
+        ImGui::OpenPopup(POPUP);
+        crashReports_.markShown(lastCrashReport_);
+    }
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextUnformatted("The editor crashed in an earlier session and saved a report:");
+    ImGui::Text("%s", utf8Text(crashReports_.folder() / lastCrashReport_).c_str());
+    ImGui::Spacing();
+    ImGui::TextUnformatted("To help fix it, attach the report to a new issue at");
+    ImGui::TextUnformatted(ISSUES_ADDRESS);
+    ImGui::TextUnformatted("It holds file paths from this computer, which can include your user name.");
+    ImGui::Spacing();
+    bool close = false;
+    if (ImGui::Button("Open folder"))
+    {
+        openExternally(utf8Text(crashReports_.folder()));
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Copy issues address"))
+        ImGui::SetClipboardText(ISSUES_ADDRESS);
+    ImGui::SameLine();
+    if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        close = true;
+    if (close)
+    {
+        lastCrashReport_.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 // Remove toolchain asks first: on Windows, and once toolchain/packages is gone, only the full zip
 // brings it back.
 void EditorApp::drawRemoveToolchainDialog()
@@ -2326,6 +2399,7 @@ void EditorApp::frame()
     }
     drawUnsavedDialog();
     drawRemoveToolchainDialog();
+    drawLastCrashDialog();
     drawBuildRefusedDialog();
     updateWindowTitle();
 

@@ -61,7 +61,7 @@ endif
 IMGUI_DIR  := third_party/imgui
 SRCS       := $(shell find editor -name '*.cpp') \
               $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-              $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
+              $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/crash_report/*.cpp) \
               duality/pc_tools/monitor/monitor_style.cpp \
               remote_run/dsi_watcher.cpp remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
               remote_run/sender.cpp remote_run/pc_socket.cpp
