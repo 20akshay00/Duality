@@ -20,7 +20,6 @@
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
 
-#include "imgui_internal.h" // RenderTextEllipsis
 
 #include <algorithm>
 #include <set>
@@ -67,49 +66,8 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
 
     // The name: bold when this file sets it, cyan when the instanced scene does.
     ImGui::TableNextColumn();
-    if (isOwn && bold)
-        ImGui::PushFont(bold, 0.0f);
-    // The label, ending in "..." where the column is too narrow (the tooltip has it whole).
-    const std::string label = propertyLabel(m.name);
-    {
-        const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        const float width = ImGui::GetContentRegionAvail().x, h = ImGui::GetFrameHeight();
-        const ImVec2 at{cursor.x, cursor.y + ImGui::GetStyle().FramePadding.y}; // level with the field's text
-        ImGui::Dummy({width, h});
-        ImGui::PushStyleColor(ImGuiCol_Text, colour(!isOwn && isInherited ? monitor_style::BOTTOM : monitor_style::INK));
-        ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), at, {at.x + width, at.y + h}, at.x + width,
-                                  label.c_str(), nullptr, nullptr);
-        ImGui::PopStyleColor();
-    }
-    if (isOwn && bold)
-        ImGui::PopFont();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-    {
-        // As Godot's: the property as code names it, its type and default; then what it's for.
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
-        ImGui::TextColored(colour(monitor_style::BOTTOM), "Property");
-        ImGui::SameLine();
-        if (bold)
-            ImGui::PushFont(bold, 0.0f);
-        ImGui::TextUnformatted(m.name.c_str());
-        if (bold)
-            ImGui::PopFont();
-        const std::string type = m.type == "enum" ? m.enumName : m.type;
-        if (!type.empty())
-        {
-            ImGui::SameLine(0, 0);
-            ImGui::TextColored(colour(monitor_style::MUTED), ": %s = %s", type.c_str(),
-                               m.defaultValue.is_null() ? "none" : compactJson(m.defaultValue).c_str());
-        }
-        if (!m.summary.empty())
-            ImGui::TextUnformatted(m.summary.c_str());
-        if (isInherited)
-            ImGui::TextColored(colour(monitor_style::BOTTOM), "%s sets it to %s", instanceOf.c_str(),
-                               compactJson(inherited[m.name]).c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-    }
+    propertyNameCell(m, isOwn ? bold : nullptr, !isOwn && isInherited ? monitor_style::BOTTOM : monitor_style::INK, bold,
+                     isInherited ? instanceOf + " sets it to " + compactJson(inherited[m.name]) : "");
 
     // The field.
     ImGui::TableNextColumn();

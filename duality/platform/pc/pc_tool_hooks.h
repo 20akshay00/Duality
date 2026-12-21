@@ -23,6 +23,9 @@ struct PcToolHooks
     bool (*handleEvent)(const SDL_Event &event, bool paused) = nullptr;
     // Once a frame, after the input: scene files saved since are reloaded at the frame's end.
     void (*pollFiles)() = nullptr;
+    // Between frames, and while F6 holds the game: the editor's requests since are answered, its live
+    // edits applied (--remote, the editor's Remote tree).
+    void (*answerEditor)() = nullptr;
     // Drawing over the frame's two pictures (screens[0] the main engine's), before they are shown.
     void (*drawOver)(uint32_t *screens[2], const DisplayState &state) = nullptr;
     // The frame was shown; displayMicros: the display emulator's time for it.

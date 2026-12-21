@@ -26,6 +26,7 @@
 #include "editor/panels/scene/attach_script_dialog.h"
 #include "editor/panels/assets/quick_open_dialog.h"
 #include "editor/panels/scene/inspector_panel.h"
+#include "editor/panels/scene/remote_inspector.h"
 #include "editor/panels/scene/instance_scene_dialog.h"
 #include "editor/panels/output/output_panel.h"
 #include "editor/panels/assets/asset_inspector.h"
@@ -196,6 +197,8 @@ private:
     CodeEditor codeEditor_;
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
+    RemoteInspector remoteInspector_;
+    RemoteScene remote_; // the running game's trees during Play on the PC host (F12b)
     RegistryRefresh registry_;
     FileSystemPanel fileSystem_;
     ProjectSettingsWindow projectSettings_;
@@ -206,6 +209,7 @@ private:
     ToolchainInstall toolchainInstall_; // installs or removes duality's own (toolchain_install.h)
     bool removeToolchainAsked_ = false; // Remove toolchain's question is showing
     void pollToolchainInstall();        // every frame: an install or removal that ended
+    void pollRemote();                  // every frame: the running game's Remote tree (remote_scene.h)
     void drawRemoveToolchainDialog();
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;

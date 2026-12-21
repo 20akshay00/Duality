@@ -1452,6 +1452,23 @@ bool EditorApp::toolchainReady()
     return false;
 }
 
+void EditorApp::pollRemote()
+{
+    if (runner_.state() != GameRunner::State::Running || runner_.target() != PlayTarget::PcHost)
+    {
+        treePanel_.remote = nullptr;
+        if (remote_.hasTree() || remote_.selected())
+            remote_.clear(); // Play ended: so did the game's edits
+        return;
+    }
+    treePanel_.remote = &remote_;
+    for (const std::string &answer : runner_.takeRemoteAnswers())
+        remote_.receive(answer);
+    if (treePanel_.showingRemote()) // the game is asked only while someone looks
+        for (const std::string &request : remote_.requests(SDL_GetTicks()))
+            runner_.sendRemote(request);
+}
+
 void EditorApp::pollToolchainInstall()
 {
     std::string output;
@@ -2026,13 +2043,16 @@ void EditorApp::drawProjectWindows()
     if (active && active->selected >= 0 && active->selected < int(sceneWarnings_.size()))
         inspector_.warnings = sceneWarnings_[size_t(active->selected)];
     std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames(), assets_.catalog());
+    const bool remoteShown = treePanel_.showingRemote();
     // The inspector: the node selection, or the file clicked in the FileSystem panel since.
     if (active && (active != inspectedDoc_ || active->selections != inspectedSelections_))
         inspectFile_ = false;
     inspectedDoc_ = active;
     inspectedSelections_ = active ? active->selections : 0;
     const ProjectFileEntry *inspectedFile = inspectFile_ ? fileSystem_.selectedEntry() : nullptr;
-    if (inspectedFile)
+    if (remoteShown)
+        remoteInspector_.draw(remote_, assets_.catalog(), inspectorChoices_, fonts_.sansBold);
+    else if (inspectedFile)
     {
         ImGui::Begin("Inspector");
         if (std::optional<FileSystemAction> file = assetInspector_.draw(
@@ -2128,6 +2148,7 @@ void EditorApp::frame()
         pendingPlay_.reset();
     }
     runner_.poll(log_);
+    pollRemote();
     if (std::optional<std::string> mac = runner_.takeSentDsi())
     {
         settings_.setDsiMac(project_.folder(), *mac);

@@ -11,7 +11,7 @@
 # platform/pc/input_script/: the replay recorder)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
-# node_values.cpp (--print's text, plain C++). Also the
+# node_values.cpp (--print's text) and remote_answers.cpp (the Remote tree's answers), plain C++. Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
 # (editor/canvas/view_2d/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/view_2d/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
@@ -29,12 +29,12 @@ OUT      := build/tests
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
         $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp) \
-        duality/pc_tools/node_values.cpp \
+        duality/pc_tools/node_values.cpp duality/pc_tools/remote_answers.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
         editor/project/node_types/type_catalog.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
-        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/builds/remote_scene.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
         editor/project/stories/story_outline.cpp editor/project/stories/story_playthrough.cpp editor/project/stories/registered_item_table.cpp editor/project/strings/string_sheet.cpp editor/project/strings/key_rename.cpp editor/panels/story/ink_tokens.cpp \
         remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')

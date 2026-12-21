@@ -1,7 +1,9 @@
 // GameRunner: Play (docs/editor-plan.md, section 5.13). Builds the game in the background,
 // then runs it beside the editor, on one of three targets:
 //
-//   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE]
+//   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE] --remote: the editor's Remote tree
+//             asks it about its nodes on stdin (sendRemote), answers come back among its output
+//             lines (takeRemoteAnswers; duality/pc_tools/remote_messages.h)
 //   emulator  `build [START_SCENE=SCENE]`, then one of the user's emulators on NAME.nds
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
 //             (docs/learning/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
@@ -34,6 +36,7 @@
 #include <vector>
 
 struct SDL_Process;
+struct SDL_IOStream;
 
 struct PlayRequest
 {
@@ -77,6 +80,11 @@ public:
 
     // The lines written since the last call, into `log`.
     void poll(OutputLog &log);
+    // PC host target, while the game runs: a request line to the game (remote_messages.h); false when
+    // no game is listening.
+    bool sendRemote(const std::string &request);
+    // The game's answers since the last call, each without its mark.
+    std::vector<std::string> takeRemoteAnswers();
     // A build's whole output once it has ended (for the Problems panel), else nullopt.
     std::optional<std::string> takeFinishedBuild();
 
@@ -103,8 +111,9 @@ private:
     bool ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode);
     // Runs a program to its end, its output line by line into the pending lines; the exit
     // code, or -1 if it couldn't start (or was stopped).
+    // `remote`: its stdin is a pipe sendRemote writes to.
     int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr,
-            const EnvironmentChanges &environment = {});
+            const EnvironmentChanges &environment = {}, bool remote = false);
     void addLine(LogLevel level, const std::string &text);
     void addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript);
     void join();
@@ -117,6 +126,8 @@ private:
     std::mutex mutex_; // guards the members below it, except the atomics
     std::vector<LogLine> pending_;
     SDL_Process *process_ = nullptr; // the build or game running, for Stop
+    SDL_IOStream *remoteInput_ = nullptr; // the PC host's stdin while it runs with --remote
+    std::vector<std::string> remoteAnswers_;
     std::optional<std::string> finishedBuild_;
     std::optional<DsiQuestion> question_;                         // asked, not yet answered
     std::optional<std::pair<std::string, uint32_t>> answer_;      // MAC, code

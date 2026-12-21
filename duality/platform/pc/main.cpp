@@ -81,6 +81,8 @@ int main(int argc, char **argv)
             hostOptions().startPaused = true;
         else if (std::strcmp(argv[i], "--monitor") == 0)
             hostOptions().openMonitor = true;
+        else if (std::strcmp(argv[i], "--remote") == 0)
+            hostOptions().remote = true;
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
             hostOptions().scale = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)

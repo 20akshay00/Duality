@@ -3483,6 +3483,42 @@ most 401 µs and 238 µs in the worst second, for the scene's three enemies with
 second run counted 1 dropped frame whose slowest frame took 5.6 ms of the 16.7 ms, so the drop
 came from outside the game's work (the PC was busy building).
 
+## The Remote tree (F12b, 2026-12-21; plan in docs/game-features-plan.md)
+
+The Remote tree shows the running game in the editor during Play on the PC host, as Godot's Remote tab
+does. While the game runs, the Scene panel has two tabs. Local is the scene file. Remote holds the
+game's trees as they are now, the main engine's and the sub engine's, nodes made at run time
+included (`chase`'s `Walls`, built from the map). Clicking a remote node gives the Inspector its
+live values: every property the registry has a getter for, grouped by class as for a scene node,
+refreshed up to ten times a second. A state machine shows its current state (`brain: Chase`).
+
+An edit in the Remote Inspector goes straight to the game, through the property's registry setter.
+It has no undo, nothing is saved, and the edit ends with Play. Plain values can be edited: numbers,
+bools, angles, vectors, enums (a state machine included), colours and text. Resources, node paths
+and a RichTextLabel's text show greyed, because the engine resolves or bakes them when a scene loads.
+A refused value ("expected [x, y]") shows at the top of the Inspector until the next edit.
+
+The link is the PC host's stdin and stdout. Play starts the host with `--remote`. A thread in the host
+(`pc_tools/remote_link`) reads one JSON request a line from stdin. The frame loop answers between frames
+(the `answerEditor` hook, also called while F6 holds the game), so nodes are only touched on the game's
+thread. Each answer is one stdout line that starts with ASCII's record separator (0x1E). GameRunner sends
+those lines to `RemoteScene` and keeps them out of Output. The messages are listed in
+`pc_tools/remote_messages.h`. A node's id is its address in the host. The game finds the node by walking
+its trees, so an id whose node was freed answers "gone". The editor's `RemoteScene` asks again only once
+the last answer is in, at most every 500 ms for the tree and every 100 ms for the selected node, and only
+while the Remote tab shows, so a paused or slow game is never flooded. Values use the scene file's form in both
+directions: `asset_pipeline/scenes/property_json` (moved out of the converter) writes them, and
+`remote_answers` parses them as the converter does. The Remote Inspector reuses the Inspector's
+PropertyEditor fields.
+
+**Decided with the owner:** (2026-12-19) a live Inspector rather than logging state changes;
+(2026-12-21) the tree and live edits, as Godot's Remote tab; the PC host only; pipes rather than a
+local socket (no port, no firewall prompt, no new socket code in the host; the message format leaves
+the transport out, so a DSi over the Wi-Fi debug link could answer the same messages later); plain
+values editable, resources read-only. **Left out:** the DSi and melonDS (a later piece, first a test of
+the debug link through melonDS's emulated Wi-Fi); selecting a node in the game's window; a drag
+reaches the game when it ends, not while it moves.
+
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 
 `input::gestures()` gives what the stylus did this frame: `tap`, `doubleTap`, `longPress`,
