@@ -540,7 +540,7 @@ $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
 	@mkdir -p $(@D)
 	@# A response file, as for the PC host's link (PC_EXE): the list nears Windows' 32 KB limit.
-	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(OBJS)),$(OBJS)))
+	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(OBJS)),$(OBJS)))
 	$(V)$(CC) -o $@ @$@.objects $(LDFLAGS)
 
 $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
@@ -601,7 +601,7 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
 	@mkdir -p $(@D)
 	@# A response file, as for the PC host's link (PC_EXE): the list passes Windows' 32 KB limit.
-	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(HOST_OBJS)),$(HOST_OBJS)))
+	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(HOST_OBJS)),$(HOST_OBJS)))
 	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ @$@.objects
 
 # Runs when a scene, an asset it names, the strings or a game source changed (converterInputs,
@@ -841,8 +841,10 @@ $(INPUT_OBJ): $(INPUT_CPP)
 DLTABLES := $(HOSTDIR)/dltables.exe
 $(DLTABLES): $(CONVERTER_OBJS)
 	@echo "  HOSTLD  $@"
-	@mkdir -p $(@D)
-	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(CONVERTER_OBJS)),$(CONVERTER_OBJS)))
+	@# The folder is made by $(shell), not by an mkdir line: make expands every line of a recipe
+	@# before it runs the first, so $(file) writes before an mkdir line would have run (all four
+	@# response files here).
+	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(CONVERTER_OBJS)),$(CONVERTER_OBJS)))
 	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ @$@.objects
 $(call converterInputs,$(TABLES_DIR)/data,$(DATADIR),$(DATADIR),$(TABLES_CPP))
 $(TABLES_H) $(TABLES_CPP): $(TABLES_DIR)/data.stamp
@@ -1002,7 +1004,7 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@# The objects go in a response file: listed on the command line they pass Windows' 32 KB
 	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
 	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
-	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
+	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
 	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
