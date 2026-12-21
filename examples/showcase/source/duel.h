@@ -1,7 +1,9 @@
 // Duel (scenes/duel.scene.json, the top screen; not in the hub: `run pc duel`, `build START_SCENE=duel`):
-// a battle written as coroutines (F13). Each turn reads top to bottom: the attacker lunges (a tween,
-// awaited), the target blinks (another), the damage number rises, then the turn waits for A, or for
-// the Beat timer on the slime's turn. No handler, flag or counter carries a turn from frame to frame.
+// a battle written as coroutines (F13) that reports through a MessageLog (F16). Each turn reads top to
+// bottom: it posts a line, the attacker lunges (a tween, awaited), the target blinks (another), the
+// damage number rises, then the turn waits for the log to be done. The hero's turn runs the log in Wait
+// mode (A moves each line on); the slime's in Auto mode (each line stays its time). No handler, flag or
+// counter carries a turn from frame to frame.
 
 #pragma once
 
@@ -10,9 +12,9 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/text/label.h"
+#include "duality/nodes/2d/text/message_log.h"
 #include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/nodes/tree/timer.h"
 #include "duality/nodes/tree/tween.h"
 
 #include <cstdio>
@@ -27,12 +29,10 @@ public:
     NodeRef<Sprite2D> hero;
     /// The slime's sprite.
     NodeRef<Sprite2D> slime;
-    /// The line telling what happens.
-    NodeRef<Label> message;
+    /// The lines telling what happens (the message log box's Log).
+    NodeRef<MessageLog> log;
     /// The damage number that rises over the one hit.
     NodeRef<Label> damage;
-    /// The pause after the slime's turn.
-    NodeRef<Timer> beat;
 
     /// The slime's hit points (for replays: --print .:slimeHp).
     int slimeHp = 30;
@@ -62,7 +62,8 @@ private:
             if (slimeHp > 0)
                 co_await slimeTurn();
         }
-        message->setText("The slime melts away.");
+        log->advance = MessageAdvance::Auto;
+        log->post("DUEL_SLIME_MELTS");
         Tween &melt = createTween();
         melt.tweenProperty(*slime, "scale", Vector2{1.5_fx, 0.25_fx}, 30);
         co_await melt.finished;
@@ -71,26 +72,29 @@ private:
 
     Coroutine heroTurn()
     {
-        message->setText("The hero attacks!");
+        log->advance = MessageAdvance::Wait; // A (battle_next, the log's nextAction) moves each line on
+        log->post("DUEL_HERO_ATTACKS");      // a key: the log's Label shows it in the current language
+        co_await log->idle;
         co_await lunge(*hero, 24);
         co_await blink(*slime);
         slimeHp -= 12;
         co_await rise(*slime, 12);
-        say("The slime takes 12 damage.");
-        co_await waitUntil([] { return input::pressed("battle_next"); });
+        log->postFormat(tr("DUEL_SLIME_HIT"), 12);
+        co_await log->idle;
         turns++;
     }
 
     Coroutine slimeTurn()
     {
-        message->setText("The slime wobbles closer...");
+        log->advance = MessageAdvance::Auto; // each line stays lineSeconds (the scene file's)
+        log->post("DUEL_SLIME_MOVES");
         co_await waitSeconds(0.5_fx);
         co_await lunge(*slime, -24);
         co_await blink(*hero);
         heroHp -= 3;
         co_await rise(*hero, 3);
-        beat->start();
-        co_await beat->timeout; // a node's signal, set up in the scene file
+        log->postFormat(tr("DUEL_HERO_HIT"), 3);
+        co_await log->idle; // a node's signal
         turns++;
     }
 
@@ -125,12 +129,5 @@ private:
         t.tweenProperty(*damage, "position", damage->position - Vector2{0, 12}, 24).setEase(Ease::Out);
         co_await t.finished;
         damage->visible = false;
-    }
-
-    void say(const char *line)
-    {
-        char text[48];
-        std::snprintf(text, sizeof text, "%s  (A)", line);
-        message->setText(text);
     }
 };

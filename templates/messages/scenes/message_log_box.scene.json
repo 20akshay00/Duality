@@ -1,0 +1,23 @@
+{
+  // The message log box (source/message_log_box.h): posted lines in a frame on the top screen.
+  // Instance it and post through its Log. The frame covers y 124 to 188; the lines sit on 16-pixel
+  // rows (labels share the text layer by 8-pixel cell rows: two labels whose rows meet in one cell
+  // row cut each other). Restyle freely: the script finds Log and More by name.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "MessageLogBox", "type": "MessageLogBox" },
+    { "name": "Frame", "type": "NinePatchRect", "parent": ".",
+      "props": { "position": [128, 156], "size": [248, 64], "texture": "messages/frame" } },
+    { "name": "Log", "type": "MessageLog", "parent": ".",
+      "props": { "position": [16, 132], "advance": "Wait", "nextAction": "ui_accept", "lineSeconds": 1 } },
+    { "name": "Line1", "type": "Label", "parent": "Log",
+      "props": { "text": "", "font": "ark12", "color": "#7c88a0" } },
+    { "name": "Line2", "type": "Label", "parent": "Log",
+      "props": { "text": "", "font": "ark12", "position": [0, 16], "color": "#b0bcd0" } },
+    { "name": "Line3", "type": "Label", "parent": "Log",
+      "props": { "text": "", "font": "ark12", "position": [0, 32], "color": "#f0f4ff" } },
+    { "name": "More", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "messages/more", "position": [236, 178], "visible": false } }
+  ]
+}

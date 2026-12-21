@@ -1,6 +1,6 @@
 // Tests for view templates (editor/project/game_folder/view_templates.h): duality's own templates
-// (dialogue, items) list only files they have, a copy never overwrites the game's files, and a list that
-// names a missing file or a path outside its folder is refused.
+// (dialogue, items, messages) list only files they have, a copy never overwrites the game's files, and
+// a list that names a missing file or a path outside its folder is refused.
 
 #include "editor/project/game_folder/view_templates.h"
 #include "tests/check.h"
@@ -39,9 +39,10 @@ TEST(view_templates_duality_lists_its_folders_and_views)
     std::vector<std::string> errors;
     const std::vector<ViewTemplateFolder> folders = readViewTemplateFolders("templates", errors);
     CHECK(errors.empty());
-    CHECK(folders.size() == 2);
+    CHECK(folders.size() == 3);
     CHECK(folders[0].menu == "Dialogue" && folders[0].views.size() == 2);
     CHECK(folders[1].menu == "Items" && folders[1].views.size() == 1);
+    CHECK(folders[2].menu == "Messages" && folders[2].views.size() == 1);
     for (const ViewTemplateFolder &folder : folders)
         for (const ViewTemplate &view : folder.views)
         {

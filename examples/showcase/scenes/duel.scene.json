@@ -1,18 +1,18 @@
 {
   // Duel (the top screen; not in the hub): a battle written as coroutines (F13, source/duel.h). Each
-  // turn is one function that awaits tweens, a timer's timeout and the A button in order.
+  // turn is one function that awaits tweens and its MessageLog's lines (F16) in order;
+  // the log is the Templates > Messages view (source/message_log_box.h).
   "layout": "Single",
   "screen": "Top",
   "nodes": [
     { "name": "Duel", "type": "Duel",
-      "props": { "hero": "Hero", "slime": "Slime", "message": "Message", "damage": "Damage", "beat": "Beat" } },
+      "props": { "hero": "Hero", "slime": "Slime", "log": "Box/Log", "damage": "Damage" } },
     { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "night" } },
-    { "name": "Hero", "type": "Sprite2D", "parent": ".", "props": { "texture": "duel/hero", "position": [72, 112] } },
-    { "name": "Slime", "type": "Sprite2D", "parent": ".", "props": { "texture": "duel/slime", "position": [184, 116] } },
+    { "name": "Hero", "type": "Sprite2D", "parent": ".", "props": { "texture": "duel/hero", "position": [72, 100] } },
+    { "name": "Slime", "type": "Sprite2D", "parent": ".", "props": { "texture": "duel/slime", "position": [184, 104] } },
     { "name": "Damage", "type": "Label", "parent": ".",
       "props": { "text": "", "position": [0, 0], "align": "Center", "color": "#ffe070", "visible": false } },
-    { "name": "Message", "type": "Label", "parent": ".",
-      "props": { "text": "", "font": "ark10", "position": [128, 160], "align": "Center", "color": "#ffffff" } },
-    { "name": "Beat", "type": "Timer", "parent": ".", "props": { "waitTime": 0.75, "oneShot": true } }
+    { "name": "Box", "instance": "message_log_box", "parent": ".",
+      "overrides": { "Log": { "nextAction": "battle_next", "lineSeconds": 0.75 } } }
   ]
 }

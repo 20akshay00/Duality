@@ -15,6 +15,7 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   that is a key of the game's strings.csv shows its translation (`autoTranslate`) and is looked up again
   on `engineLanguageChanged`. `text()` is the key as written; code that draws or measures the text
   uses `displayedText()`.
+  `MessageLog` posts lines one after another onto its Label children (architecture.md, "Message log").
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
   simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
   docs/learning/physics.html.

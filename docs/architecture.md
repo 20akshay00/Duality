@@ -1702,6 +1702,39 @@ The steps:
 Code: `tools/embed_bytes/`, `third_party/sdl3/sdl3.mk`, `duality/pc_tools/monitor/monitor_style.cpp`,
 editor.mk, duality.mk, `tools/package_release.sh`.
 
+## Message log (F16, 2026-12-21; plan in docs/game-features-plan.md)
+
+RPGs, roguelikes and tactics games report one line after another ("The slime takes 12 damage."), each
+waiting for a button or moving on by itself. `MessageLog` (`nodes/2d/text/message_log.h`) does this for
+them. Its Label children are its lines, top to bottom. A posted line appears on the last one, and the
+older lines move up one Label.
+
+    log->post("DUEL_HERO_ATTACKS");                   // a key: its Label translates it
+    log->postFormat(tr("DUEL_SLIME_HIT"), 12);         // formatted now, as Label::format
+    co_await log->idle;                                // every line shown and done with
+
+**Decided (2026-12-21):**
+- **The lines are Label children**, so the scene file and the editor set each line's position, font and
+  colour (the template dims older lines). Scrolling copies each Label's text to the one above. A
+  Label keeps a key as its text, so moved lines still follow a language change.
+- **`post` takes text as is, `postFormat` formats when called**, as `Label::setText` and
+  `Label::format` do. The caller writes `tr()`, so the compiler checks literal formats. A formatted line
+  keeps its first language: languages change from a menu, not mid-battle.
+- **One line at a time.** Wait mode: each line waits for `nextAction` (default `ui_accept`).
+  Auto mode: each line stays `lineSeconds`, counted in whole frames as Timer counts them. `idle` fires when
+  the last line is done and nothing is queued. A line doesn't count the frame it appeared on, so the
+  press that moved the previous line on, or that the game answered by posting, doesn't skip it. `advance`
+  may change between lines: the showcase's hero turns wait, the slime's run by themselves.
+- **A fixed queue of 16 lines in the node** (16 x 48 bytes): no heap. One more stops the game with a
+  message naming the log. A turn posts a few lines and waits for `idle`.
+
+`co_await log->idle` waits for the next emit, so await it right after posting; `isIdle()` tells whether
+there is anything to wait for. The view template `templates/messages/` (Templates > Messages > Message
+log): a frame with three lines and a bobbing arrow while a line waits (`MessageLogBox`, found by the
+names Log and More). Tests: tests/nodes/2d/test_message_log.cpp. Seen in the showcase's `duel`, which
+instances the template (`replays/duel_fight.txt`). melonDS, the worst second of the duel replay: 0
+dropped, process 33 µs, tweens 23 µs, slowest frame 3.35 ms.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
