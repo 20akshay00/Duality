@@ -1,6 +1,7 @@
 # editor.mk: the duality editor (docs/editor-plan.md, section 7).
 #
 #   make -f editor.mk          -> build/editor/duality-editor(.exe)
+#   make -f editor.mk PROFILE=release -> build/editor-release/ (the release zips' editor; see PROFILE below)
 #   make -f editor.mk clean
 #
 # Windows: tools\editor.cmd builds and runs it (`editor [GAME_FOLDER]`, `editor build`).
@@ -15,12 +16,30 @@ HOST_CXX   ?= g++
 # The C++ runtime linked in, so a program runs without the compiler's DLLs; Apple's clang has no
 # such option (macOS has one C++ runtime).
 STATIC_RUNTIME := $(if $(filter Darwin,$(shell uname -s 2>/dev/null)),,-static-libgcc -static-libstdc++)
-OUT        := build/editor
+# How the editor is compiled:
+#   PROFILE=development  (the default) -O1, debug info and UBSan traps: catches bugs while working on duality
+#   PROFILE=debug        (or DEBUG=1) -O0 -g3: gdb steps through the source line by line
+#   PROFILE=release      -O2 without UBSan, in build/editor-release/: what the release zips carry, stripped
+#                        of its debug info by tools/package_release.sh
+DEBUG      ?= 0
+PROFILE    ?= $(if $(filter 1,$(DEBUG)),debug,development)
+ifeq ($(PROFILE),development)
+    OPT    := -O1 -g
+    UBSAN  := -fsanitize=undefined -fsanitize-undefined-trap-on-error
+    OUT    := build/editor
+else ifeq ($(PROFILE),debug)
+    OPT    := -O0 -g3
+    UBSAN  := -fsanitize=undefined -fsanitize-undefined-trap-on-error
+    OUT    := build/editor
+else ifeq ($(PROFILE),release)
+    OPT    := -O2 -g
+    UBSAN  :=
+    OUT    := build/editor-release
+else
+    $(error editor.mk: PROFILE is development, debug or release, not "$(PROFILE)")
+endif
 EXE_SUFFIX := $(if $(filter Windows_NT,$(OS)),.exe,)
 EXE        := $(OUT)/duality-editor$(EXE_SUFFIX)
-DEBUG      ?= 0
-OPT        := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
-UBSAN      := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 
 # SDL3: built from third_party/sdl3 and linked statically on Linux, the system's elsewhere (sdl3.mk).
 SDL3_ROOT := .
@@ -56,11 +75,11 @@ OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
 # The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d/view_3d_renderer.h) at -O2
 # without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
-# (DEBUG=1 keeps -O0 for everything.)
+# (The debug profile keeps -O0 for everything.)
 HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/ds_display/geometry_engine.cpp \
                  duality/platform/pc/ds_display/rendering_engine.cpp duality/platform/pc/ds_display/texture_sampler.cpp \
                  duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d/view_3d_renderer.cpp)
-ifneq ($(DEBUG),1)
+ifneq ($(PROFILE),debug)
 $(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Packs a release as dist/duality-NAME.zip: the repository's committed files plus the built editor
-# (with its DLLs on Windows), dlsend and, on Linux, the built SDL3. The editor finds the engine two
-# folders above itself (build/editor/), so the zip keeps the repository's layout: unzip it anywhere
-# and start build/editor/duality-editor.
+# Packs a release as dist/duality-NAME.zip: the repository's committed files plus the release editor
+# (with its DLLs on Windows) and dlsend, both stripped, and, on Linux, the built SDL3. The editor
+# finds the engine two folders above itself (build/editor/), so the zip keeps the repository's
+# layout: unzip it anywhere and start build/editor/duality-editor.
 #
-# Usage, from any folder after building the editor and dlsend: bash tools/package_release.sh NAME
+# Usage, from any folder after building the editor (make -f editor.mk PROFILE=release) and dlsend:
+#   bash tools/package_release.sh NAME
 set -e
 cd "$(dirname "$0")/.."
 [ -n "$1" ] || { echo "usage: tools/package_release.sh NAME" >&2; exit 1; }
@@ -15,13 +16,19 @@ git archive HEAD | tar -x -C "dist/$name"
 
 shopt -s nullglob
 # (Checked by the .exe name first: on Windows "duality-editor" also finds duality-editor.exe.)
+# The release profile's editor (editor.mk: -O2, no UBSan), in the zip's build/editor/.
 exe=""
-[ -f build/editor/duality-editor.exe ] && exe=".exe"
-[ -f "build/editor/duality-editor$exe" ] || { echo "build the editor first (make -f editor.mk)" >&2; exit 1; }
-cp "build/editor/duality-editor$exe" build/editor/*.dll "dist/$name/build/editor/"
+[ -f build/editor-release/duality-editor.exe ] && exe=".exe"
+[ -f "build/editor-release/duality-editor$exe" ] \
+    || { echo "build the release editor first (make -f editor.mk PROFILE=release)" >&2; exit 1; }
+cp "build/editor-release/duality-editor$exe" build/editor-release/*.dll "dist/$name/build/editor/"
 if [ -f "build/tools/dlsend$exe" ]; then
     cp "build/tools/dlsend$exe" "dist/$name/build/tools/"
 fi
+# Debug info only serves a debugger (over nine tenths of the editor's file): the copies lose it.
+# -S is understood by GNU's strip and Apple's.
+strip -S "dist/$name/build/editor/duality-editor$exe"
+[ ! -f "dist/$name/build/tools/dlsend$exe" ] || strip -S "dist/$name/build/tools/dlsend$exe"
 # Linux: SDL3 as built from third_party/sdl3 (third_party/sdl3/sdl3.mk), so a PC host links it without
 # CMake or the X11 headers. Copied after git archive, so it is newer than its sources and isn't rebuilt.
 if [ -f build/sdl3/libSDL3.a ]; then

@@ -79,7 +79,7 @@ jobs:
         run: bash tools/test.sh
       - name: Editor and dlsend
         run: |
-          make -f editor.mk -j"$(nproc)"
+          make -f editor.mk PROFILE=release -j"$(nproc)"
           make -f remote_run/dlsend.mk
       - name: DS ROMs (dlrun and the examples)
         run: |
@@ -133,7 +133,7 @@ jobs:
         run: bash tools/test.sh
       - name: Editor and dlsend
         run: |
-          make -f editor.mk -j"$(nproc)"
+          make -f editor.mk PROFILE=release -j"$(nproc)"
           make -f remote_run/dlsend.mk
       - name: PC host (node_tree)
         run: make -C examples/node_tree pc -j"$(nproc)"
@@ -169,7 +169,7 @@ jobs:
           }
       - name: Editor and dlsend
         run: |
-          make -f editor.mk -j"$(sysctl -n hw.ncpu)"
+          make -f editor.mk PROFILE=release -j"$(sysctl -n hw.ncpu)"
           make -f remote_run/dlsend.mk
       - name: PC host (node_tree)
         run: make -C examples/node_tree pc -j"$(sysctl -n hw.ncpu)"

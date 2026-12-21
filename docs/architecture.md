@@ -3731,6 +3731,13 @@ The steps:
   owner tests on, and its build was checked on a real 22.04 machine. AlmaLinux 8 (glibc 2.28) would
   also have covered Ubuntu 20.04 and Debian 11, at the cost of GCC from gcc-toolset, older Wayland and
   xkbcommon than SDL3 may accept, and no machine to test the build on.
+- The release zips carry the editor built as published software usually is: `PROFILE=release` in
+  editor.mk (`-O2`, no UBSan, in build/editor-release/), stripped of its debug info by
+  `tools/package_release.sh`. Debug info was 93% of the Linux editor's 211 MB, and nothing reads it at
+  run time. Local builds keep the development profile (`-O1`, debug info, UBSan traps), which stops at
+  undefined behaviour while duality is young. A crash in a released editor can't be traced to source
+  lines from the user's copy; docs/crash-reports-plan.md adds a crash report and keeps the unstripped
+  editor of each release to read it.
 - A compiler for the PC side is not bundled yet. Most Linux machines used for development have `g++`
   and `make`. Bundling one would add about 50 to 80 MB to the full zip.
 
