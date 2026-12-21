@@ -7,6 +7,7 @@
 #include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/tween.h"
 #include "duality/platform/os.h"
@@ -133,6 +134,7 @@ void start()
         }
         navigationFrameCost = {};
         tweens::update(); // after process(), before propagate(): this frame shows them
+        coroutines::update(); // the frame waits that are due
         clock.lap(FrameStage::Tweens);
         stage_.updateTransitions(); // the scenes' transitions and a move's or swap's (transition.h)
         clock.lap(FrameStage::Process);

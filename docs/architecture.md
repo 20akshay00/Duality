@@ -288,7 +288,11 @@ one header in `source/` with `DL_NODE` in its body; before compiling, `dlscript`
 one; otherwise, or when `const`, the compiler leaves it out: `registry::detail::canBeProperty`),
 public `Signal`s `DL_SIGNAL`, a public `T name() const` with `void setName(T)` `DL_AUTO_ACCESSOR`,
 public void methods (not overloaded, not overrides) `DL_METHOD`. A class with a hand-written
-`DL_TYPE` (its header or any game .cpp) is skipped. The generated file is an ordinary game source,
+`DL_TYPE` (its header or any game .cpp) is skipped. An enum at file scope gets a `DL_ENUM` with its
+value names (F12a; one with a hand-written `DL_ENUM` is skipped), so a field of that type is an enum
+property; the names are in that header's generated file only, so a script in another header can't
+use the enum as a property. A `StateMachine<Class, Enum>` member gets its table, built from the
+methods named after the enum's values ("State machines"). The generated file is an ordinary game source,
 so the DS code is what a hand-written `DL_TYPE` gives: no cost. Engine types keep hand-written
 `DL_TYPE`. Rejected: C++ for scripts in two files (the owner found .h + .cpp + a member list
 "horrid"); a scripting language (Lua: ~100x slower per node; Nim, on its branch, stays the
@@ -3238,6 +3242,39 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Coroutines (F13, 2026-12-21; plan in docs/game-features-plan.md)
+
+A node's member function returning `Coroutine` (`nodes/object/coroutine.h`) can `co_await` a signal
+(its value comes back), another coroutine, `waitFrames(n)`, `waitSeconds(s)` and `waitUntil(condition)`.
+This is Godot's `await`, done with C++20 coroutines. The owner chose it over a sequencer class or new
+tween steps: one mechanism covers every kind of wait, and later features (the message log, dialogue)
+can be awaited with nothing added.
+
+- **Frames from a pool.** The compiler puts a coroutine's locals and its resume point in a frame and
+  asks the promise's `operator new` for it. The pool hands out `DL_COROUTINES` (8) slots of
+  `DL_COROUTINE_FRAME_BYTES` (256); a frame's address gives its slot. Too big or too many panics, with
+  the size needed. Measured from the DS build's code (the size is the constant passed to
+  `allocateFrame`): the showcase duel's `fight` 88 bytes, a turn 68, `lunge` 56. The PC's frames are
+  larger (8-byte pointers).
+- **Owner.** The promise's constructor receives the function's arguments, `*this` first, so a member
+  coroutine knows its node without being told; a free function must take a node first, and anything
+  else is a compile error. A node flag (`ownsCoroutines_`, in the bit-fields: Node's size is unchanged)
+  makes leaving the tree scan the pool only for nodes that started one. Leaving the tree destroys the
+  node's coroutines where they wait, as its tweens stop.
+- **Never freed while running.** A coroutine stopped by its own code (it removes its node) is marked and
+  destroyed at its next `co_await` or its end, since the frame is in use.
+- **Signal waits** are one-shot waiter connections (`signal.h`): no target node, a link back to the
+  awaiter's `Connection *` instead, cleared when the connection ends for any reason. The handler
+  disconnects itself, stores the values and resumes the coroutine inside the emit. Handlers now receive
+  their `Connection &` (target or link): no size change. A coroutine whose awaited signal is destroyed
+  never resumes and ends with its node.
+- **Frame waits** are checked by `coroutines::update()` after `tweens::update()`; the counter advances
+  after the pass, so `waitFrames(n)` made during a frame resumes `n` frames later whether it was made in
+  `process()` or in the pass. `waitSeconds` rounds like Timer.
+- **Cost (melonDS, the duel replay):** the worst second's tweens row, which now holds coroutines too,
+  7 µs; process 95 µs; 0 dropped. The resource monitor shows the pool and the largest frame since start-up
+  (one compare per coroutine start on the DS).
+
 ## Keyframe animations (F6, 2026-12-18; plan in docs/game-features-plan.md)
 
 A keyframe animation moves node properties and calls methods on a timeline, for cutscenes, title intros
@@ -3370,6 +3407,81 @@ opener at the next update (its controls leave first and take the focus with them
 Shown in `examples/showcase` scene `camp` (party, command and skill windows) with
 `replays/camp_windows.txt`. melonDS: the GUI pass at most 23 µs in the worst second, which is the
 scene's start (the same numbers in a second run).
+
+## State machines (F12a, 2026-12-21; plan in docs/game-features-plan.md)
+
+**The naming rule, the one thing a user must know.** A script declares an enum of states at file
+scope in its header and a member `StateMachine<Class, Enum> brain;`. Each state's code is in the
+class's methods named after it: for a state `Chase`, `chaseEnter()`, `chaseProcess()` and
+`chaseExit()` (the value with a small first letter, then the part). Each is optional, private is
+fine, and each is `void`, takes no arguments, and is neither static nor const. Nothing is listed by
+hand: dlscript finds the methods and writes the table. The rule is the first thing on the
+StateMachine page of the editor's Docs (the `@page` block in `core/state_machine.h`).
+
+```cpp
+enum class EnemyState { Guard, Chase, Return };
+class Enemy : public CharacterBody2D
+{
+    DL_NODE(Enemy, CharacterBody2D)
+public:
+    StateMachine<Enemy, EnemyState> brain;
+    void process() override { brain.process(*this); }
+private:
+    void guardProcess() { if (seesPlayer()) brain.change(EnemyState::Chase); }
+    void chaseEnter() { agent->targetNode = hero; }
+};
+```
+
+**Mistakes are reported by the build, naming the method it expected** (`script_scanner.cpp`,
+`findStateMethods`; dlscript prints `header:LINE: error:` and stops the build on an error):
+- error: a name that differs from a state method only in case or underscores (`ChaseEnter`,
+  `chase_enter`); a state method of the wrong shape (arguments, a return value, static, const); a
+  machine whose enum isn't at file scope in the header, whose first argument isn't the class, or
+  with an initializer.
+- warning: the state's name followed by another engine's word or a near-miss (`chaseUpdate`,
+  `chaseTick`, `chaseEntr`); a method named like a state method of a state the enum lacks
+  (`attackEnter`); a machine with no state methods at all (unless one of the above explains it);
+  one method serving states of two different enums.
+- at run time, if dlscript never saw a machine (the class or enum in a namespace, an alias for the
+  type): the first use panics, naming the owner and the enum and what dlscript needs.
+
+**How it runs.** `change()`, `push()` and `pop()` queue (4 at most); `brain.process(*this)` applies
+the queue, runs the current state's process, then applies what that queued. The first `process()`
+enters the starting state. Changes an enter or exit queues apply in the same loop; 16 in one call
+panics as a loop. With a third argument (`StateMachine<Camp, CampWindow, 3>`) it is a pushdown
+machine: a push enters the new state without exiting the one below, a pop exits the top without
+entering the one below again. No heap: the table is static data in the ROM; the machine holds the
+stack (4 bytes a slot on the DS), the queue and a few counters.
+
+**The table.** The generated file defines `struct DlStateTables_Class` (DL_NODE befriends it, so
+private methods can be named) with one `StateEntry` array per enum, in the enum's order, and sets
+`StateTable<Class, Enum>::written` from a static initializer, before any scene loads. Two machines
+over one enum share it. Considered and rejected: the table written by hand (the first version;
+the owner found it tedious, 2026-12-21); a function DL_NODE declares and the generated file
+specializes (GCC can reject a specialization after a header has used it); one method per state
+taking an event (Quake / Source style: no enum, so no names for the scene file, Inspector or save
+data); a node per state (a node per state per enemy).
+
+**As a property it is its enum.** The registry treats any member with a `PropertyValue` type and
+`propertyValue()` / `setPropertyValue()` as a property of that type (`registry::detail::ValueStandIn`),
+so `registry.h` doesn't know StateMachine. Before the first `process()` a set value is the starting
+state (the scene file's and the Inspector's), afterwards it is a `change()`; reading gives the
+current state (`--print Enemy1:brain`). dlscript writes the enum's `DL_ENUM` (see Scripts).
+
+**Decided with the owner:** (2026-12-19) a helper the script owns, not a node per state; changes
+wait for the machine's `process()`; pushing doesn't exit and popping doesn't re-enter; menus join
+F11's focus scopes by convention (a window's state shows it on enter and hides it on exit; with
+`closeOnCancel` off, the window's `cancelled` pops). (2026-12-21) states are found by method name,
+with clear build errors and the convention first in the docs. **Left out:** nothing exits the
+current state when the owner leaves the tree (the owner's `onExitTree` can call what it needs).
+
+Shown in `examples/showcase`: `chase`'s three `ChaseEnemy`s guard a post, chase the player who comes
+within `sightRange`, give up past `giveUpRange` and walk back (tinted by state; Enemy1's scene file
+starts it in Chase), replay `replays/chase_guards.txt`; `camp`'s windows are a pushdown machine of
+depth 3 (`replays/camp_windows.txt` ends as in F11). melonDS, `chase_guards`, two runs: process at
+most 401 µs and 238 µs in the worst second, for the scene's three enemies with their agents; the
+second run counted 1 dropped frame whose slowest frame took 5.6 ms of the 16.7 ms, so the drop
+came from outside the game's work (the PC was busy building).
 
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 

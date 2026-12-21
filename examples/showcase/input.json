@@ -20,5 +20,6 @@
   "save_bag": ["L"],
   "load_bag": ["R"],
   "open_bag": ["Select"],
+  "battle_next": ["A"],
   "back": ["Start", "Select"]
 }

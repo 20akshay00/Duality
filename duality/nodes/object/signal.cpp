@@ -81,10 +81,39 @@ void SignalBase::connectErased(Node *target, Erased call)
     }
 }
 
+Connection *SignalBase::connectWaiterErased(Connection **link, Erased call)
+{
+    Connection *c = allocate();
+    c->signal = this;
+    c->waiter = true;
+    c->waiterLink = link;
+    c->call = call;
+    c->prevOut = last_;
+    (last_ ? last_->nextOut : first_) = c;
+    last_ = c;
+    *link = c;
+    return c;
+}
+
+void SignalBase::disconnectWaiter(Connection *c)
+{
+    if (c->waiterLink)
+        *c->waiterLink = nullptr; // the waiting side may be gone before the record is removed
+    c->waiterLink = nullptr;
+    SignalBase &s = *c->signal;
+    if (s.emitting_)
+    {
+        c->dead = true; // the emit loop may be standing on it
+        s.dirty_ = true;
+    }
+    else
+        remove(c);
+}
+
 bool SignalBase::isConnectedErased(const Node *target, Erased call) const
 {
     for (const Connection *c = first_; c; c = c->nextOut)
-        if (!c->dead && c->target == target && c->call == call)
+        if (!c->dead && !c->waiter && c->target == target && c->call == call)
             return true;
     return false;
 }
@@ -92,7 +121,7 @@ bool SignalBase::isConnectedErased(const Node *target, Erased call) const
 bool SignalBase::disconnectErased(Node *target, Erased call)
 {
     for (Connection *c = first_; c; c = c->nextOut)
-        if (!c->dead && c->target == target && c->call == call)
+        if (!c->dead && !c->waiter && c->target == target && c->call == call)
         {
             if (emitting_)
             {
@@ -133,7 +162,12 @@ void SignalBase::remove(Connection *c)
     SignalBase &s = *c->signal;
     (c->prevOut ? c->prevOut->nextOut : s.first_) = c->nextOut;
     (c->nextOut ? c->nextOut->prevOut : s.last_) = c->prevOut;
-    if (c->target)
+    if (c->waiter)
+    {
+        if (c->waiterLink)
+            *c->waiterLink = nullptr; // tell the waiting side its connection is gone
+    }
+    else if (c->target)
     {
         (c->prevIn ? c->prevIn->nextIn : c->target->incoming_) = c->nextIn;
         if (c->nextIn)

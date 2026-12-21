@@ -40,6 +40,14 @@ const std::vector<EngineLimit> &engineLimits()
          "Tweens running at once, across both screens. Starting one more panics."},
         {"tweenSteps", "DL_TWEEN_STEPS", "Scene tree", "Tween steps", DL_TWEEN_STEPS_DEFAULT, 16, 4096, 1, 44, 0, false,
          "Steps (tweenProperty, tweenInterval, tweenCallback) of all running tweens together. More panics."},
+        {"coroutines", "DL_COROUTINES", "Scene tree", "Coroutines", DL_COROUTINES_DEFAULT, 1, 256, 1,
+         DL_COROUTINE_FRAME_BYTES_DEFAULT + 32, 0, false,
+         "Coroutines running at once (functions waiting at a co_await). Starting one more panics. Each "
+         "takes a frame of the coroutine size below."},
+        {"coroutineFrameBytes", "DL_COROUTINE_FRAME_BYTES", "Scene tree", "Coroutine size",
+         DL_COROUTINE_FRAME_BYTES_DEFAULT, 64, 8192, 8, DL_COROUTINES_DEFAULT, 0, false,
+         "Bytes for one coroutine's local variables and waits; the compiler decides how many it needs. A "
+         "bigger one panics, naming its size. The resource monitor (F4 in the PC host) shows the largest so far."},
         {"connections", "DL_CONNECTIONS", "Scene tree", "Signal connections", DL_CONNECTIONS_DEFAULT, 16, 4096, 1, 32, 0,
          false, "Signal connections in all, from scene files and code. More panics."},
         {"groupMemberships", "DL_GROUP_MEMBERSHIPS", "Scene tree", "Group memberships",

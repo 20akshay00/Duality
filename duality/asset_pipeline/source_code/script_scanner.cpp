@@ -1,5 +1,6 @@
 #include "duality/asset_pipeline/source_code/script_scanner.h"
 
+#include <algorithm>
 #include <cctype>
 #include <map>
 #include <regex>
@@ -276,6 +277,7 @@ struct FunctionShape
     bool hasReturn = false;
     bool isConst = false;
     bool overrides = false; // override or final
+    bool isStatic = false;
     bool special = false;   // constructor, destructor, operator
     int params = 0;
 };
@@ -298,8 +300,12 @@ FunctionShape functionShape(const std::vector<Token> &d, const std::string &clas
         }
     }
     for (const Token &tok : d)
+    {
         if (tok.text == "operator")
             f.special = true;
+        if (tok.text == "static")
+            f.isStatic = true;
+    }
     if (open == 0)
     {
         f.special = true;
@@ -314,7 +320,7 @@ FunctionShape functionShape(const std::vector<Token> &d, const std::string &clas
     {
         const std::string &s = d[i].text;
         if (s != "inline" && s != "virtual" && s != "explicit" && s != "constexpr" && s != "[" && s != "]" &&
-            s != "nodiscard" && s != "maybe_unused")
+            s != "nodiscard" && s != "maybe_unused" && s != "static")
             ret.push_back(s);
     }
     f.hasReturn = !ret.empty();
@@ -359,10 +365,82 @@ std::string upperFirst(std::string s)
     return s;
 }
 
+std::string lowerFirst(std::string s)
+{
+    if (!s.empty())
+        s[0] = char(std::tolower(static_cast<unsigned char>(s[0])));
+    return s;
+}
+
+std::string at(int line) { return std::to_string(line) + ": "; }
+
+// A StateMachine<...> member declaration (tokens of one field declaration), checked and recorded.
+void readStateMachine(const std::vector<Token> &d, ScriptClass &c, std::vector<std::string> &errors)
+{
+    size_t i = d[0].text == "::" ? 1 : 0;
+    const int line = d[i].line;
+    const size_t open = i + 1;
+    // The template arguments, split at the commas outside nested brackets.
+    std::vector<std::string> args(1);
+    int depth = 0;
+    size_t k = open;
+    for (; k < d.size(); k++)
+    {
+        const std::string &s = d[k].text;
+        if (s == "<" || s == "(")
+            depth++;
+        if ((s == ">" || s == ")") && --depth == 0)
+            break;
+        if (k == open)
+            continue;
+        if (s == "," && depth == 1)
+            args.emplace_back();
+        else
+            args.back() += s;
+    }
+    std::string member;
+    bool initializer = false;
+    for (size_t j = k + 1; j < d.size(); j++)
+    {
+        if (d[j].text == "=" || d[j].text == "{}")
+            initializer = true;
+        else if (member.empty() && isIdentifier(d[j].text))
+            member = d[j].text;
+    }
+    const std::string what = c.name + "::" + (member.empty() ? "(a StateMachine)" : member) + ": ";
+    if (args.size() < 2 || args.size() > 3)
+    {
+        errors.push_back(at(line) + "error: " + what + "write StateMachine<" + c.name +
+                         ", YourStateEnum> (or StateMachine<" + c.name + ", YourStateEnum, STACK_DEPTH>)");
+        return;
+    }
+    if (args[0] != c.name)
+    {
+        errors.push_back(at(line) + "error: " + what + "the first argument must be the class itself: StateMachine<" +
+                         c.name + ", " + args[1] + ">, not " + args[0]);
+        return;
+    }
+    if (!isIdentifier(args[1]) || args[1].find("::") != std::string::npos)
+    {
+        errors.push_back(at(line) + "error: " + what + "the state enum must be a plain name, declared at file scope "
+                         "in this header (" + args[1] + " is not): its values name the state methods");
+        return;
+    }
+    if (initializer)
+    {
+        errors.push_back(at(line) + "error: " + what + "a StateMachine takes no initializer: dlscript builds its "
+                         "table from the methods named after the values of " + args[1] +
+                         " (for a state Chase: chaseEnter, chaseProcess and chaseExit)");
+        return;
+    }
+    c.machines.push_back({member, args[1], line, {}});
+}
+
 // The members of a script class: tokens strictly between its braces.
 std::vector<ScriptMember> scanBody(const std::vector<Token> &t, size_t begin, size_t end, bool isStruct,
-                                   const std::string &className)
+                                   ScriptClass &c, std::vector<std::string> &errors)
 {
+    const std::string &className = c.name;
     struct Candidate
     {
         ScriptMember member;
@@ -404,6 +482,15 @@ std::vector<ScriptMember> scanBody(const std::vector<Token> &t, size_t begin, si
             const FunctionShape f = functionShape(d.tokens, className);
             if (!f.name.empty())
                 functionCount[f.name]++;
+            if (!f.name.empty() && !f.special)
+                c.functions.push_back({f.name, d.tokens[0].line, f.params, f.returnsVoid, f.isConst, f.isStatic,
+                                       f.overrides});
+        }
+        else
+        {
+            const size_t n = first == "::" ? 1 : 0;
+            if (d.tokens.size() > n + 1 && d.tokens[n].text == "StateMachine" && d.tokens[n + 1].text == "<")
+                readStateMachine(d.tokens, c, errors);
         }
         static const std::set<std::string> SKIP = {"template", "friend", "using",  "typedef", "static_assert",
                                                    "class",    "struct", "enum",   "union",   "static",
@@ -471,6 +558,202 @@ std::vector<ScriptMember> scanBody(const std::vector<Token> &t, size_t begin, si
     return out;
 }
 
+std::string lowered(const std::string &s)
+{
+    std::string out;
+    for (char ch : s)
+        if (ch != '_')
+            out += char(std::tolower(static_cast<unsigned char>(ch)));
+    return out;
+}
+
+int editDistance(const std::string &a, const std::string &b)
+{
+    std::vector<int> row(b.size() + 1);
+    for (size_t j = 0; j <= b.size(); j++)
+        row[j] = int(j);
+    for (size_t i = 1; i <= a.size(); i++)
+    {
+        int diagonal = row[0];
+        row[0] = int(i);
+        for (size_t j = 1; j <= b.size(); j++)
+        {
+            const int above = row[j];
+            row[j] = std::min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
+            diagonal = above;
+        }
+    }
+    return row[b.size()];
+}
+
+const char *const STATE_PARTS[] = {"Enter", "Process", "Exit"};
+
+// Words people use for a state's enter, frame and exit code in other engines and patterns.
+bool soundsLikeAStatePart(const std::string &word)
+{
+    static const std::set<std::string> OTHER_NAMES = {
+        "update", "tick",  "step",     "physics", "physicsprocess", "frame", "loop",  "run",
+        "begin",  "start", "started",  "entered", "enters",         "init",  "ready", "end",
+        "ended",  "leave", "left",     "exited",  "exits",          "stop",  "finish", "finished",
+        "done"};
+    const std::string w = lowered(word);
+    return OTHER_NAMES.count(w) || editDistance(w, "enter") <= 2 || editDistance(w, "process") <= 2 ||
+           editDistance(w, "exit") <= 1;
+}
+
+const ScriptEnum *findEnum(const ScriptScan &scan, const std::string &name)
+{
+    for (const ScriptEnum &e : scan.enums)
+        if (e.name == name)
+            return &e;
+    return nullptr;
+}
+
+std::string joined(const std::vector<std::string> &names)
+{
+    std::string out;
+    for (size_t i = 0; i < names.size(); i++)
+        out += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+    return out;
+}
+
+// Fills each machine's states with the methods named after them, and reports names that look
+// meant as state methods but don't fit the rule (core/state_machine.h, "The naming rule").
+void findStateMethods(ScriptScan &scan)
+{
+    for (ScriptClass &c : scan.classes)
+    {
+        if (c.machines.empty())
+            continue;
+        std::map<std::string, std::string> stateOf; // a state method -> "brain's EnemyState::Chase"
+        std::set<std::string> wrongShape;
+        std::set<std::string> reportedEnums; // enums a misnamed method was reported for
+        std::vector<std::pair<const ScriptStateMachine *, const ScriptEnum *>> withoutMethods;
+        std::vector<const ScriptEnum *> enums;
+        for (ScriptStateMachine &m : c.machines)
+        {
+            const std::string what = c.name + "::" + m.member;
+            const ScriptEnum *e = findEnum(scan, m.stateEnum);
+            if (!e)
+            {
+                scan.errors.push_back(at(m.line) + "error: " + what + ": dlscript can't find the enum " + m.stateEnum +
+                                      " in this header. Declare it here, at file scope (enum class " + m.stateEnum +
+                                      " { ... };): the state methods are named after its values");
+                continue;
+            }
+            if (e->values.empty())
+            {
+                scan.errors.push_back(at(m.line) + "error: " + what + ": the enum " + m.stateEnum + " has no values");
+                continue;
+            }
+            enums.push_back(e);
+            int found = 0;
+            for (const std::string &v : e->values)
+            {
+                ScriptStateMachine::State st{v, "", "", ""};
+                std::string *slots[] = {&st.enter, &st.process, &st.exit};
+                for (int p = 0; p < 3; p++)
+                {
+                    const std::string want = lowerFirst(v) + STATE_PARTS[p];
+                    const ScriptFunction *good = nullptr, *bad = nullptr;
+                    for (const ScriptFunction &f : c.functions)
+                        if (f.name == want)
+                            (f.params == 0 && f.returnsVoid && !f.isConst && !f.isStatic ? good : bad) = &f;
+                    if (!good && bad)
+                    {
+                        reportedEnums.insert(m.stateEnum);
+                        if (wrongShape.insert(want).second)
+                            scan.errors.push_back(at(bad->line) + "error: " + c.name + "::" + want + " is the " +
+                                                  STATE_PARTS[p] + " method of the state " + m.stateEnum + "::" + v +
+                                                  " (" + what + "), so it must be `void " + want +
+                                                  "()`: no arguments, returning void, neither static nor const");
+                        continue;
+                    }
+                    if (!good)
+                        continue;
+                    *slots[p] = want;
+                    found++;
+                    const std::string owner = m.member + "'s " + m.stateEnum + "::" + v;
+                    auto [it, added] = stateOf.emplace(want, owner);
+                    if (!added && it->second.find("'s " + m.stateEnum + "::") == std::string::npos)
+                        scan.warnings.push_back(at(good->line) + "warning: " + c.name + "::" + want +
+                                                " runs for two machines' states, " + it->second + " and " + owner +
+                                                ": rename one enum's value if that isn't meant");
+                }
+                m.states.push_back(st);
+            }
+            if (found == 0)
+                withoutMethods.emplace_back(&m, e);
+        }
+
+        // Methods that look meant as state methods but aren't.
+        for (const ScriptFunction &f : c.functions)
+        {
+            if (stateOf.count(f.name) || wrongShape.count(f.name))
+                continue;
+            bool reported = false;
+            for (size_t m = 0; m < enums.size() && !reported; m++)
+                for (const std::string &v : enums[m]->values)
+                {
+                    const std::string prefix = lowerFirst(v);
+                    for (const char *part : STATE_PARTS)
+                        if (!reported && lowered(f.name) == lowered(prefix + part))
+                        {
+                            scan.errors.push_back(at(f.line) + "error: " + c.name + "::" + f.name + " looks meant as "
+                                                  "the " + part + " method of the state " + enums[m]->name + "::" + v +
+                                                  ", but it won't run: the name must be exactly " + prefix + part +
+                                                  " (the state's name with a small first letter, then Enter, Process "
+                                                  "or Exit)");
+                            reportedEnums.insert(enums[m]->name);
+                            reported = true;
+                        }
+                    const std::string rest = f.name.size() > prefix.size() ? f.name.substr(prefix.size()) : "";
+                    if (!reported && f.name.rfind(prefix, 0) == 0 && !rest.empty() &&
+                        std::isupper(static_cast<unsigned char>(rest[0])) && soundsLikeAStatePart(rest))
+                    {
+                        scan.warnings.push_back(at(f.line) + "warning: " + c.name + "::" + f.name +
+                                                " looks like a method of the state " + enums[m]->name + "::" + v +
+                                                ", but it won't run: a state's methods are " + prefix + "Enter, " +
+                                                prefix + "Process and " + prefix + "Exit");
+                        reportedEnums.insert(enums[m]->name);
+                        reported = true;
+                    }
+                    if (reported)
+                        break;
+                }
+            if (reported || f.overrides || enums.empty())
+                continue;
+            // Named like a state method of a state no enum has.
+            for (const char *part : STATE_PARTS)
+            {
+                const std::string suffix = part;
+                if (f.name.size() <= suffix.size() || f.name.compare(f.name.size() - suffix.size(), suffix.size(), suffix))
+                    continue;
+                const std::string state = upperFirst(f.name.substr(0, f.name.size() - suffix.size()));
+                bool known = false;
+                for (const ScriptEnum *e : enums)
+                    for (const std::string &v : e->values)
+                        known = known || upperFirst(v) == state;
+                if (!known)
+                    scan.warnings.push_back(at(f.line) + "warning: " + c.name + "::" + f.name + " is named like the " +
+                                            part + " method of a state " + state + ", but " + enums[0]->name +
+                                            " has no such state (its states: " + joined(enums[0]->values) +
+                                            "), so it won't run as one");
+            }
+        }
+
+        // A machine whose states have no code at all, unless a misnamed method explains it.
+        for (const auto &[m, e] : withoutMethods)
+            if (!reportedEnums.count(e->name))
+            {
+                const std::string first = lowerFirst(e->values[0]);
+                scan.warnings.push_back(at(m->line) + "warning: " + c.name + "::" + m->member + " has no state "
+                                        "methods, so its states do nothing. For the state " + e->values[0] +
+                                        ", name them " + first + "Enter, " + first + "Process and " + first + "Exit");
+            }
+    }
+}
+
 } // namespace
 
 ScriptScan scanScripts(const std::string &text)
@@ -497,7 +780,45 @@ ScriptScan scanScripts(const std::string &text)
             if (!scopes.empty())
                 scopes.pop_back();
         }
-        else if ((s == "class" || s == "struct") && !(i > 0 && t[i - 1].text == "enum"))
+        else if (s == "enum")
+        {
+            // enum [class|struct] NAME [: type] { A [= value], B, ... };
+            size_t j = i + 1;
+            if (j < t.size() && (t[j].text == "class" || t[j].text == "struct"))
+                j++;
+            const std::string name = j < t.size() && isIdentifier(t[j].text) ? t[j].text : "";
+            size_t k = j + 1;
+            while (k < t.size() && t[k].text != "{" && t[k].text != ";")
+                k++;
+            if (name.empty() || k >= t.size() || t[k].text != "{")
+            {
+                i = k; // a forward declaration, or an anonymous enum
+                continue;
+            }
+            const size_t close = matching(t, k);
+            if (scopes.empty()) // in a namespace or a class, DL_ENUM can't name it
+            {
+                ScriptEnum e{name, t[i].line, {}};
+                bool expectName = true;
+                for (size_t b = k + 1; b < close; b++)
+                {
+                    const std::string &v = t[b].text;
+                    if (isOpen(v))
+                        b = matching(t, b);
+                    else if (v == ",")
+                        expectName = true;
+                    else if (expectName && isIdentifier(v))
+                    {
+                        e.values.push_back(v);
+                        expectName = false;
+                    }
+                }
+                scan.enums.push_back(e);
+            }
+            i = close + 1;
+            continue;
+        }
+        else if (s == "class" || s == "struct")
         {
             // class [attributes] NAME [final] [: bases] { ... }
             size_t j = i + 1;
@@ -556,16 +877,21 @@ ScriptScan scanScripts(const std::string &text)
                     // Nested in a class or a function: not a script.
                 }
                 else if (inNamespace)
-                    scan.warnings.push_back(std::to_string(line) + ": " + name +
+                    scan.warnings.push_back(std::to_string(line) + ": warning: " + name +
                                             " is inside a namespace: register it with DL_TYPE yourself");
                 else
-                    scan.classes.push_back({name, base, line, scanBody(t, k + 1, close, s == "struct", name)});
+                {
+                    ScriptClass c{name, base, line, {}, {}, {}};
+                    c.members = scanBody(t, k + 1, close, s == "struct", c, scan.errors);
+                    scan.classes.push_back(std::move(c));
+                }
             }
             i = close + 1;
             continue;
         }
         i++;
     }
+    findStateMethods(scan);
     return scan;
 }
 
@@ -573,18 +899,50 @@ std::set<std::string> handRegisteredTypes(const std::string &text)
 {
     std::set<std::string> out;
     const std::string code = codeOnly(text);
-    static const std::regex DL_TYPE_CALL(R"(\bDL_TYPE\s*\(\s*([A-Za-z_]\w*))");
+    static const std::regex DL_TYPE_CALL(R"(\bDL_(?:TYPE|ENUM)\s*\(\s*([A-Za-z_]\w*))");
     for (std::sregex_iterator it(code.begin(), code.end(), DL_TYPE_CALL), end; it != end; ++it)
         out.insert((*it)[1].str());
     return out;
 }
 
-std::string scriptRegistration(const std::vector<ScriptClass> &classes, const std::string &includePath,
+std::string scriptRegistration(const ScriptScan &scan, const std::string &includePath,
                                const std::set<std::string> &skip)
 {
     std::string body;
-    for (const ScriptClass &c : classes)
+    for (const ScriptEnum &e : scan.enums)
     {
+        if (skip.count(e.name) || e.values.empty())
+            continue;
+        body += "DL_ENUM(" + e.name;
+        for (const std::string &v : e.values)
+            body += ",\n        DL_ENUM_VALUE(" + e.name + ", " + v + ")";
+        body += ")\n";
+    }
+    for (const ScriptClass &c : scan.classes)
+    {
+        // The state tables (core/state_machine.h), in the struct DL_NODE befriends: state methods
+        // may be private. Every machine over one enum shares its table.
+        std::string tables, writes;
+        std::set<std::string> written;
+        for (const ScriptStateMachine &m : c.machines)
+        {
+            if (m.states.empty() || !written.insert(m.stateEnum).second)
+                continue;
+            const std::string E = m.stateEnum, entry = "StateEntry<" + c.name + ", " + E + ">",
+                              table = "StateTable<" + c.name + ", " + E + ">";
+            auto method = [&](const std::string &name) { return name.empty() ? "nullptr" : "&" + c.name + "::" + name; };
+            tables += "    static constexpr " + entry + " " + E + "Entries[] = {\n";
+            for (const ScriptStateMachine::State &st : m.states)
+                tables += "        {" + E + "::" + st.value + ", " + method(st.enter) + ", " + method(st.process) +
+                          ", " + method(st.exit) + "},\n";
+            tables += "    };\n    static constexpr " + table + " " + E + "Table{" + E + "Entries, " +
+                      std::to_string(m.states.size()) + "};\n";
+            writes += "[[maybe_unused]] static const bool dl" + c.name + E + "TableWritten = (" + table +
+                      "::written = &DlStateTables_" + c.name + "::" + E + "Table, true);\n";
+        }
+        if (!tables.empty())
+            body += "// " + c.name + "'s state machines: each state's methods, found by their names.\n"
+                    "struct DlStateTables_" + c.name + "\n{\n" + tables + "};\n" + writes;
         if (skip.count(c.name))
             continue;
         body += "DL_TYPE(" + c.name;
@@ -606,7 +964,7 @@ std::string scriptRegistration(const std::vector<ScriptClass> &classes, const st
     if (body.empty())
         return "";
     return "// Written by dlscript from " + includePath +
-           ": the registration of its scripts (their DL_TYPE).\n"
+           ": the registration of its scripts (their DL_TYPE) and enums.\n"
            "// Don't edit: it's written again when the header changes.\n\n"
            "#include \"" + includePath + "\"\n"
            "#include \"duality/nodes/object/node_ref.h\"\n\n" +

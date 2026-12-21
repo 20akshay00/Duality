@@ -1,5 +1,6 @@
 // Tests for the type registry (nodes/object/registry.h), as<T>, names and getNode.
 
+#include "duality/core/state_machine.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -63,6 +64,26 @@ DL_TYPE(Quiver, DL_AUTO_FIELD(arrows), DL_AUTO_FIELD(weight), DL_AUTO_FIELD(capa
         DL_AUTO_FIELD(spare), DL_AUTO_ACCESSOR(tension, tension, setTension),
         DL_AUTO_ACCESSOR(balance, balance, setBalance));
 
+// A script with a state machine, registered as dlscript writes it (the enum's DL_ENUM and the table too).
+enum class Watch : uint8_t { Rest, Look };
+DL_ENUM(Watch, DL_ENUM_VALUE(Watch, Rest), DL_ENUM_VALUE(Watch, Look))
+
+class Sentry : public Node2D
+{
+    DL_NODE(Sentry, Node2D)
+
+public:
+    int looks = 0;
+    void lookEnter() { looks++; }
+    static constexpr StateEntry<Sentry, Watch> STATES[] = {{Watch::Rest}, {Watch::Look, &Sentry::lookEnter}};
+    StateMachine<Sentry, Watch> brain;
+};
+
+constexpr StateTable<Sentry, Watch> SENTRY_TABLE{Sentry::STATES, 2};
+[[maybe_unused]] const bool sentryTableWritten = (StateTable<Sentry, Watch>::written = &SENTRY_TABLE, true);
+
+DL_TYPE(Sentry, DL_AUTO_FIELD(looks), DL_AUTO_FIELD(brain));
+
 namespace {
 
 void noPixels(Canvas &) {}
@@ -111,6 +132,21 @@ TEST(registry_records_base_size_and_construction)
     CHECK(&node->type() == &Bow::TYPE);
     CHECK(node->as<Bow>()->arrows == 10); // default member values applied
     node->~Node();                       // virtual destructor: runs ~Bow
+}
+
+TEST(registry_a_state_machine_member_is_an_enum_property)
+{
+    const Property *p = Sentry::TYPE.findProperty("brain");
+    CHECK(p && p->type == PropType::Enum && p->enumInfo == dlEnumInfo(Watch{}));
+    Sentry s;
+    setValue<int32_t>(s, "brain", int32_t(Watch::Look)); // the scene file's starting state
+    CHECK(getValue<int32_t>(s, "brain") == int32_t(Watch::Look) && s.looks == 0);
+    s.brain.process(s);
+    CHECK(s.looks == 1); // entered on the first process
+    setValue<int32_t>(s, "brain", int32_t(Watch::Rest)); // after the start: a change
+    CHECK(getValue<int32_t>(s, "brain") == int32_t(Watch::Look));
+    s.brain.process(s);
+    CHECK(getValue<int32_t>(s, "brain") == int32_t(Watch::Rest));
 }
 
 TEST(type_of_an_object_is_its_most_derived_registered_type)
