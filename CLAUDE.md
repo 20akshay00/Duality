@@ -44,7 +44,9 @@ with SDL3 (from bash: `PATH=/c/msys64/ucrt64/bin:$PATH`). Never a bare `g++` (an
 LLVM that must not come first on PATH); its tests are a second program, `build/tests/dldoc_tests.exe`.
 Emulators: `..\emulators\melonDS\melonDS.exe`, `..\emulators\desmume\DeSmuME.exe` (portable: each keeps its
 settings and saves beside it). From PowerShell run `.cmd` files as
-`& "$env:SystemRoot\System32\cmd.exe" /c ".\build.cmd"` (a MinGW `cmd` may shadow it).
+`& "$env:SystemRoot\System32\cmd.exe" /c ".\build.cmd"` (a MinGW `cmd` may shadow it). Never build from Claude's
+Bash tool: it has no TMP, so GCC fails. Use the `.cmd` files, or `C:\msys64\usr\bin\bash.exe -lc "make ..."`
+with `MSYSTEM=UCRT64` and `CHERE_INVOKING=1`; that login shell doesn't see Windows' git.
 
 ## Working here
 
