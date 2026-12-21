@@ -5,10 +5,12 @@ Dear ImGui editor, built step by step as a learning project. The owner wants to 
 take part in architecture decisions: present real decisions with a recommendation, explain new concepts where
 they first appear in code, and build in small, runnable steps.
 
-**docs/architecture.md** holds the layout, the decisions and the roadmap (over 300 KB, too large
+**docs/architecture.md** holds the layout, the decisions and the roadmap (about 130 KB, too large
 to read whole: list its sections with `grep -n '^## '`, then read slices). Read the relevant section before
-changing a design, and update it in the same change. Most subsystems also have a study walkthrough in
-`docs/learning/` (named below); these are learning notes, not kept in sync, so check them against the code.
+changing a design, and update it in the same change. The build log of phases 2 to 19, with their
+decisions, is docs/learning/phase-log.md: grep it for a phase or a name you build on. Most
+subsystems also have a study walkthrough in `docs/learning/` (named below); these are learning notes,
+not kept in sync, so check them against the code.
 
 The work is split into plans, one piece per session: read the plan's *Status*, *Decisions* and your piece
 only, and update *Status* at the end.

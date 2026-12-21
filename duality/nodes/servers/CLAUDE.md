@@ -21,7 +21,7 @@ that own these servers and call them are in `nodes/tree/`.
 - The renderers fill plain data, so `tests/nodes/servers/` checks them on the PC. The one hardware call
   is `renderer_3d`'s culling setup (`platform::runGeometryTests`, box tests on the geometry engine).
 - VRAM writes reach the hardware through the platform's queue in VBlank (`platform/vram_write_queue.h`,
-  architecture.md, "G11"); a renderer that needs a new VRAM resident uses that path.
+  docs/learning/phase-log.md, "G11"); a renderer that needs a new VRAM resident uses that path.
 - 3D is built before the 2D Renderer: raw commands (`tree()->geometry()`), then `renderer_3d`, then
   sprites drawn as quads after the meshes.
 - A new drawn node type is added to the renderer's walk; the node holds its state and textures, the

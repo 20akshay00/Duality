@@ -1,4 +1,4 @@
-// The VRAM recipe (docs/learning/3d.html, section 5; architecture.md "Phase 19"): what each of the
+// The VRAM recipe (docs/learning/3d.html, section 5; docs/learning/phase-log.md "Phase 19"): what each of the
 // console's nine VRAM banks (A-I) is for, and what that gives each user of video memory.
 //
 // The DS has 656 KB of VRAM in nine banks; each is mapped to one use at a time (main or sub

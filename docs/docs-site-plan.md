@@ -18,7 +18,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | Piece | State |
 |---|---|
 | S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
-| S-3 internals pages (site/internals/) | 2/12: layers.md done 2026-12-06; nodes.md 2026-12-09, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it |
+| S-3 internals pages (site/internals/) | 2/12: layers.md done 2026-12-06; nodes.md 2026-12-09, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it; its Phase log moved early (2026-12-21) to docs/learning/phase-log.md |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
@@ -293,8 +293,8 @@ short internals pages instead, written to docs/writing-guide.md, one per session
   in its Phase sections and in `*-decisions-done.md`, and the code. Check claims against the code.
 - Decisions go on the subsystem's page (chosen, why, rejected alternative and its cost); a page
   `decisions.md` lists the cross-cutting ones.
-- When every page exists, architecture.md's current-state sections are deleted, its Phase log moves
-  to `docs/learning/`, and CLAUDE.md points at the internals pages.
+- When every page exists, architecture.md's current-state sections are deleted (its Phase log is
+  already in docs/learning/phase-log.md, moved 2026-12-21), and CLAUDE.md points at the internals pages.
 - Done when: every page in the index exists and architecture.md is retired.
 
 ### S-4 Look and theme

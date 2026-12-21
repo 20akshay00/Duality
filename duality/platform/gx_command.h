@@ -291,7 +291,7 @@ struct GxSwap
 };
 constexpr uint32_t gxSwap(const GxSwap &s) { return uint32_t(s.manualSort) | uint32_t(s.wBuffer) << 1; }
 
-// --- Tests (3D-17, architecture.md "3D-17") --------------------------------------------------
+// --- Tests (3D-17, docs/learning/phase-log.md "3D-17") --------------------------------------------------
 // BOX_TEST: a box from corner (x, y, z) with sizes (w, h, d), raw 1.3.12 through the current clip matrix;
 // each corner plus size must stay within 16 bits (GBATEK). The result says whether any of the box's six
 // faces is in the view volume, so a box enclosing the whole view volume tests outside.

@@ -199,7 +199,7 @@ constexpr BankSetting use(BankUse u, int offset = 0) { return BankSetting{u, uin
 
 } // namespace
 
-// --- The built-in recipes (architecture.md "Phase 19": the table R0-R3) ------------------------
+// --- The built-in recipes (docs/learning/phase-log.md "Phase 19": the table R0-R3) ------------------------
 
 VramRecipe VramRecipe::twoD()
 {

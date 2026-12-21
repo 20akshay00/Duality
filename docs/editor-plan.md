@@ -1,7 +1,7 @@
 # The Duality editor: plan
 
 > Drafted and agreed in outline 2026-11-26 (details may change as it is built). Builds on the Phase 3 decisions in
-> [architecture.md](architecture.md) ("Phase 2 and 3"): Dear ImGui (docking) on SDL3, linked with the
+> [phase-log.md](learning/phase-log.md) ("Phase 2 and 3"): Dear ImGui (docking) on SDL3, linked with the
 > engine; a canvas with both screens; an inspector driven by the registry; Play on the PC host and in
 > melonDS.
 

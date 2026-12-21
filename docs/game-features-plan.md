@@ -22,8 +22,8 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
 | F5 2D particles | built 2026-12-19 (architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles", merged 2026-12-19 (b97d0f5) |
 | F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
-| F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
-| F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
+| F7 rotated collision shapes | done 2026-12-18 (docs/learning/phase-log.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
+| F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (docs/learning/phase-log.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (docs/learning/phase-log.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
 | F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
 | F10 items | F10a done 2026-12-19, commit "F10a: item table and ItemBag" (6c4f68a, merged bcbb41a; architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; F10b (ink functions) and F10c (inventory view template) not started |
 
@@ -119,7 +119,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 ## F7 Rotated collision shapes
 
 - Gap (as first written; in fact 13d had built it, see *Status*): 2D collision shapes are axis-aligned
-  (architecture.md, "Phase 12: physics bodies"). Slopes, rotated platforms and spinning hazards cannot collide.
+  (docs/learning/phase-log.md, "Phase 12: physics bodies"). Slopes, rotated platforms and spinning hazards cannot collide.
 - Build: rotated rectangles tested with separating axes (4 axes, a few dozen fixed-point multiplies),
   and `CharacterBody2D` sliding along them, slopes included.
 - Done when: tests cover overlap and sliding; a character walks up a slope in an example; the cost per
@@ -127,7 +127,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 
 ## F8 Maps larger than 512x512
 
-- Gap: a background map is at most 512x512 pixels (architecture.md, "Phase 6", "Later", and the
+- Gap: a background map is at most 512x512 pixels (docs/learning/phase-log.md, "Phase 6", "Later", and the
   roadmap row "Large maps"). Overworlds, metroidvanias and long levels need more.
 - Build: the full map in RAM (or in chunks on the card), and the hardware map as a ring buffer: when the
   camera crosses a tile row or column, the new row or column is copied in during the vertical blank.

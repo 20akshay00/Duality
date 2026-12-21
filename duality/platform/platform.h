@@ -215,7 +215,7 @@ struct ThreeDLoad
 // Reading clears the two flags.
 ThreeDLoad threeDLoad();
 
-// Box, position and vector tests (3D-17, architecture.md "3D-17"), for culling and picking: runs
+// Box, position and vector tests (3D-17, docs/learning/phase-log.md "3D-17"), for culling and picking: runs
 // `words` (packed like a GeometryList: matrix commands and tests, no vertices, no SWAP_BUFFERS) on the
 // geometry engine at once and returns the last tests' results. The DS runs them on the real engine while
 // it is idle, between VBlank and the frame's send; the engine keeps its matrices between calls, and the

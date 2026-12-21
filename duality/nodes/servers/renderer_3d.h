@@ -81,7 +81,7 @@ struct MeshMatrix
 };
 bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift, MeshMatrix &out);
 
-// Culling (3D-17, architecture.md "3D-17"): each mesh's box goes through the geometry engine's
+// Culling (3D-17, docs/learning/phase-log.md "3D-17"): each mesh's box goes through the geometry engine's
 // box test before its commands are added; a mesh wholly outside the view isn't sent. The test sees only
 // the box's faces, so a box enclosing the whole view volume (the camera inside a room) tests outside:
 // then one point of the view volume, on the camera's axis halfway between near and far, decides (inside
@@ -96,7 +96,7 @@ bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Ve
 // The point test alone: whether `viewPoint` (in the camera's view) lies in the box.
 bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Vector3 viewPoint);
 
-// Picking (3D-17 part 2, architecture.md "3D-17"): the same box test through a pick projection, which
+// Picking (3D-17 part 2, docs/learning/phase-log.md "3D-17"): the same box test through a pick projection, which
 // makes a few pixels around the touched point fill the view, so a box "in view" is one under the point.
 // The hits are ordered by a position test of each box's centre (clip z grows with distance); a box
 // enclosing the whole pick line (the camera inside it) counts as behind every other hit. Boxes, not
