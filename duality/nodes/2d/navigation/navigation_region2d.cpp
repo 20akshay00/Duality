@@ -15,8 +15,11 @@ namespace {
 NavigationRegion2D *regionsInTrees = nullptr;
 }
 
+// A region destroyed while in a tree leaves it in ~Node, which can no longer call this class's
+// engineExitTree: it leaves the list here, or the list keeps a dangling pointer.
 NavigationRegion2D::~NavigationRegion2D()
 {
+    leaveRegionList();
     queue_.clear();
     delete[] bits_;
 }
@@ -30,6 +33,11 @@ void NavigationRegion2D::engineEnterTree()
 void NavigationRegion2D::engineExitTree()
 {
     queue_.clear();
+    leaveRegionList();
+}
+
+void NavigationRegion2D::leaveRegionList()
+{
     for (NavigationRegion2D **link = &regionsInTrees; *link; link = &(*link)->nextRegion_)
         if (*link == this)
         {

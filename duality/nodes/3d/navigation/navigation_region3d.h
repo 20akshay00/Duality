@@ -151,6 +151,8 @@ protected:
 
 private:
     void build(const NavigationBake *bake);
+    // Takes this region out of the list of regions in trees (when absent, does nothing).
+    void leaveRegionList();
     void viewGrids(); // walk_ and fly_ over bake_ and flags_, with maxStep as it is now
 
     const NavigationBake *bake_ = nullptr;
