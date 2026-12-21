@@ -9,7 +9,8 @@
 //
 // A node inside an instance (selected on the canvas) is edited the same way; its values
 // are written as overrides on the instance node. Fields: property_editor.h. Every change
-// is a SetPropertiesCommand, so it is undoable.
+// is a SetPropertiesCommand, so it is undoable. A node's groups are in their own tab
+// (groups_panel.h).
 
 #pragma once
 
@@ -53,16 +54,12 @@ private:
     void animationSection(const std::string &playerPath, const std::string &library);
     // A Particles2D's Play / Stop (particles_preview.h).
     void particlesSection(const std::string &path);
-    // The node's groups (node_groups.h): its scene's (an instance's, read-only) and its own, each
-    // removable; a field adds one to every selected node.
-    void groupsSection(SceneDocument &doc, const SceneTextSource &sources);
     void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
              const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);
 
     PropertyEditor editor_;
     std::string nodePath_, nodeType_; // this frame's node, for the key buttons
-    std::string newGroup_; // the Groups section's field
     const TypeCatalog *catalog_ = nullptr; // this frame's, for commit()
     SceneTextSource sources_;
 };

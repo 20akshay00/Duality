@@ -179,6 +179,14 @@ StoryPanel::Request StoryPanel::draw(ImFont *mono)
             // (Ctrl+Z is its undo).
             const ImGuiWindow *focused = ImGui::GetCurrentContext()->NavWindow;
             textFocused_ = focused && std::strstr(focused->Name, "/ink text") != nullptr;
+
+            // Typed characters: SDL3 sends them only while text input is started, and ImGui's SDL3
+            // backend starts it only for this flag (reset every frame; ImGui's own text fields set
+            // it). The widget sets the older io.WantTextInput, which the backend never reads, so
+            // without this Backspace works but no letter arrives.
+            if (textFocused_)
+                ImGui::GetCurrentContext()->PlatformImeData.WantTextInput = true;
+
             if (textFocused_ && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S))
             {
                 if (!save(request.saveError) && request.saveError.empty())

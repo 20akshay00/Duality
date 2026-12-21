@@ -9,16 +9,12 @@
 #include "editor/document/value_edits/set_scene_settings_command.h"
 
 #include "editor/document/scene_queries/instance_insides.h"
-#include "editor/document/scene_queries/node_groups.h"
 #include "editor/document/scene_queries/node_values.h"
 #include "editor/document/scene_queries/scene_paths.h"
-#include "editor/document/value_edits/set_group_membership_command.h"
 #include "editor/document/value_edits/set_properties_command.h"
 #include "editor/project/node_types/animatable_members.h"
 #include "editor/project/node_types/property_label.h"
-#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
-#include "editor/widgets/text_input.h"
 
 
 #include <algorithm>
@@ -368,10 +364,6 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     }
     if (chain.empty() && others.empty())
         ImGui::TextDisabled("%s", values.type.empty() ? "Its scene can't be read." : "The type isn't known (build the game once).");
-    if (doc->selectedInner.empty())
-        groupsSection(*doc, sources);
-    else
-        ImGui::TextDisabled("Groups of a node inside an instance are set in its scene.");
     if (isPlayer)
         animationSection(path, textOf(values, "library"));
     if (catalog.isA(values.type, "Particles2D"))
@@ -379,65 +371,6 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
 
     outlineFocusedPanel();
     ImGui::End();
-}
-
-void InspectorPanel::groupsSection(SceneDocument &doc, const SceneTextSource &sources)
-{
-    const std::vector<std::string> own = node_groups::own(doc.file(), doc.selected);
-    std::vector<std::string> inherited;
-    for (const std::string &g : node_groups::fromInstance(doc.file(), doc.selected, sources))
-        if (std::find(own.begin(), own.end(), g) == own.end())
-            inherited.push_back(g);
-    const size_t total = own.size() + inherited.size();
-    const std::string heading = (total ? "Groups  (" + std::to_string(total) + ")" : std::string("Groups")) + "###groups";
-    if (!ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
-        return;
-    ImGui::PushID("groups");
-    std::vector<int> nodes{doc.selected};
-    nodes.insert(nodes.end(), doc.alsoSelected.begin(), doc.alsoSelected.end());
-
-    for (const std::string &g : inherited)
-    {
-        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", g.c_str());
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Set by its scene; remove it there.");
-    }
-    std::string removed;
-    for (const std::string &g : own)
-    {
-        ImGui::PushID(g.c_str());
-        if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0}))
-            removed = g;
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip(nodes.size() > 1 ? "Remove every selected node from '%s'" : "Remove it from '%s'",
-                              g.c_str());
-        ImGui::SameLine(0, editor_metrics::inGroup());
-        ImGui::TextUnformatted(g.c_str());
-        ImGui::PopID();
-    }
-    if (!removed.empty())
-        doc.execute(std::make_unique<SetGroupMembershipCommand>(nodes, removed, false));
-
-    // A new group for every selected node: Enter or Add.
-    const std::string problem = node_groups::problem(newGroup_);
-    ImGui::SetNextItemWidth(-ImGui::CalcTextSize("Add").x - ImGui::GetStyle().FramePadding.x * 2 -
-                            editor_metrics::inGroup());
-    bool add = textInput("##new", newGroup_, ImGuiInputTextFlags_EnterReturnsTrue, "group name, like burnable");
-    ImGui::SameLine(0, editor_metrics::inGroup());
-    ImGui::BeginDisabled(!problem.empty());
-    add = ImGui::Button("Add") || add;
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", !problem.empty() ? problem.c_str()
-                                                  : nodes.size() > 1 ? "Put every selected node in this group"
-                                                                     : "Put this node in the group; the game finds it with "
-                                                                       "tree()->forEachInGroup(\"name\", ...)");
-    if (add && problem.empty())
-    {
-        doc.execute(std::make_unique<SetGroupMembershipCommand>(nodes, newGroup_, true));
-        newGroup_.clear();
-    }
-    ImGui::PopID();
 }
 
 void InspectorPanel::particlesSection(const std::string &path)
