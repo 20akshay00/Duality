@@ -45,6 +45,15 @@
 #ifndef DL_TWEEN_STEPS
 #define DL_TWEEN_STEPS DL_TWEEN_STEPS_DEFAULT
 #endif
+// Coroutines running at once, and the bytes each frame may take (coroutine.h).
+#define DL_COROUTINES_DEFAULT 8
+#ifndef DL_COROUTINES
+#define DL_COROUTINES DL_COROUTINES_DEFAULT
+#endif
+#define DL_COROUTINE_FRAME_BYTES_DEFAULT 256
+#ifndef DL_COROUTINE_FRAME_BYTES
+#define DL_COROUTINE_FRAME_BYTES DL_COROUTINE_FRAME_BYTES_DEFAULT
+#endif
 // Group memberships ({group, node} pairs) in all.
 #define DL_GROUP_MEMBERSHIPS_DEFAULT 128
 #ifndef DL_GROUP_MEMBERSHIPS

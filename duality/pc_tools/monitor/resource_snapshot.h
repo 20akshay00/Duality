@@ -60,6 +60,8 @@ enum class Counter : uint8_t
     Connections,                         // signal connections, of DL_CONNECTIONS
     Tweens,                              // running tweens, of DL_TWEENS
     TweenSteps,                          // their steps, of DL_TWEEN_STEPS
+    Coroutines,                          // coroutines running, of DL_COROUTINES
+    CoroutineFrameLargest,               // the largest coroutine frame since start-up, of DL_COROUTINE_FRAME_BYTES
     GroupMemberships,                    // {group, node} pairs, of DL_GROUP_MEMBERSHIPS
     Effects,                             // sound effects playing, of 16 channels
     StreamGaps,                          // times streamed music ran dry since it started
