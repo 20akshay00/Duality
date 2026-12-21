@@ -4,6 +4,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
+#include "duality/core/random.h"
 #include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
@@ -90,6 +91,15 @@ void start()
 {
     platform::init();   // hardware first: textures upload as sprites enter the tree
     os::init();         // the console's settings (the owner's name, language)
+    // The game's generator (weighted tables' pick()) from the clock, so each play differs; a replay
+    // keeps the fixed seed, so it draws the same each run.
+    if (!replay_.apply && !platform::replaying())
+    {
+        const os::DateTime t = os::now();
+        const uint64_t seconds = ((((uint64_t(t.year) * 12 + uint64_t(t.month)) * 31 + uint64_t(t.day)) * 24 +
+                                   uint64_t(t.hour)) * 60 + uint64_t(t.minute)) * 60 + uint64_t(t.second);
+        Random::game().reseed(seconds ^ platform::ticks());
+    }
     audio::init();      // the soundbank to Maxmod (if the game has sounds)
     debug_text::init(); // the debug font's tiles
     translation::init(); // the strings in the console's language (if the game has strings.csv)

@@ -69,6 +69,7 @@ DisplayEmulator &emu() { return preview_platform::display(); }
 const char *const gameName = "duality-editor";
 
 void init() {}
+bool replaying() { return false; }
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
 

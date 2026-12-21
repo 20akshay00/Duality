@@ -1,0 +1,28 @@
+# The encounter scene (F14b): ten steps in the meadow, R to the forest, ten steps there. The monsters
+# come from Random::game(), which a replay leaves at its fixed seed: the same each run.
+# PC: build\pc\showcase.exe --scene encounter --input replays/encounter_steps.txt --frames 260
+#     --print .:met --print .:loot --print Report:text
+# Expected: met 13, loot 5, Report "Step 20: nothing here." (other numbers if the seed or the order
+# of draws changed).
+# On the DS: build START_SCENE=encounter START_SCENE_OTHER= REPLAY=replays/encounter_steps.txt
+10-11     A
+20-21     A
+30-31     A
+40-41     A
+50-51     A
+60-61     A
+70-71     A
+80-81     A
+90-91     A
+100-101   A
+120-121   R
+140-141   A
+150-151   A
+160-161   A
+170-171   A
+180-181   A
+190-191   A
+200-201   A
+210-211   A
+220-221   A
+230-231   A

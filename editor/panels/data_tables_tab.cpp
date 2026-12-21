@@ -8,6 +8,7 @@
 #include "imgui_internal.h" // GetActiveID: a field being typed in keeps its text
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -69,12 +70,68 @@ bool typedText(const char *label, const std::string &shown, std::string &draft, 
     return ImGui::IsItemDeactivatedAfterEdit();
 }
 
-// The column types offered when adding one: the plain ones, then a ref to each table.
+// A weighted cell as the grid shows it: "slime 3, bat 2, - 1" ("-": nothing).
+std::string weightedText(const std::vector<WeightedChoice> &choices)
+{
+    std::string out;
+    for (const WeightedChoice &c : choices)
+        out += (out.empty() ? "" : ", ") + (c.row.empty() ? std::string("-") : c.row) + " " + std::to_string(c.weight);
+    return out;
+}
+
+// "slime 3, - 1" -> the choices; a problem ("" if the text reads). A row without a weight weighs 1.
+// Whether the rows exist is the folder's check, shown under the grid like the build's.
+std::string readWeighted(const std::string &text, std::vector<WeightedChoice> &out)
+{
+    out.clear();
+    std::stringstream in(text);
+    std::string part;
+    while (std::getline(in, part, ','))
+    {
+        std::stringstream words(trimmed(part));
+        std::string row, weight, extra;
+        if (!(words >> row))
+            continue;
+        words >> weight >> extra;
+        WeightedChoice choice{row == "-" ? "" : row, 1};
+        if (!extra.empty() || (!weight.empty() && (weight.find_first_not_of("0123456789") != std::string::npos ||
+                                                   weight.size() > 10 || std::stoll(weight) > INT32_MAX)))
+            return "\"" + trimmed(part) + "\": write a row and a whole-number weight (slime 3; - 1 for nothing)";
+        if (!weight.empty())
+            choice.weight = int32_t(std::stoll(weight));
+        out.push_back(choice);
+    }
+    return weightedChoicesProblem(out);
+}
+
+// The cell's consequence: each choice's chance of being picked.
+std::string chancesText(const std::vector<WeightedChoice> &choices)
+{
+    int64_t total = 0;
+    for (const WeightedChoice &c : choices)
+        total += c.weight;
+    if (total == 0)
+        return "No choices: pick() always gives nothing.";
+    std::string out = "pick() gives:";
+    for (const WeightedChoice &c : choices)
+    {
+        char line[96];
+        std::snprintf(line, sizeof line, "\n%5.1f%%  %s", 100.0 * double(c.weight) / double(total),
+                      c.row.empty() ? "nothing" : c.row.c_str());
+        out += line;
+    }
+    return out;
+}
+
+// The column types offered when adding one: the plain ones, then a ref to each table and a weighted
+// choice among each table's rows.
 std::vector<std::string> typeChoices(const DataFolder &data)
 {
     std::vector<std::string> out = {"int", "fx", "bool", "text", "tags"};
     for (const DataTable &t : data.tables)
         out.push_back("ref " + t.name);
+    for (const DataTable &t : data.tables)
+        out.push_back("weighted " + t.name);
     return out;
 }
 
@@ -266,8 +323,9 @@ void DataTablesTab::drawColumns(DataTable &table, bool &changed)
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("int: a whole number. fx: a number with a fraction (fx12, steps of 1/4096). text: "
                               "shown to the player, or a strings.csv key. tags: names code checks (row.tags.has(\"x\")). "
-                              "ref TABLE: a row of another table. Changing the type empties the column, except "
-                              "between int and fx.");
+                              "ref TABLE: a row of another table. weighted TABLE: rows of another table with "
+                              "weights, one drawn at random by pick() (encounters, loot). Changing the type empties "
+                              "the column, except between int and fx.");
         ImGui::SameLine();
         if (ImGui::SmallButton("Remove"))
             remove = int(c);
@@ -384,6 +442,24 @@ bool DataTablesTab::drawCell(const DataColumn &column, DataCell &cell)
         }
         return edited;
     }
+    case ColumnType::Weighted:
+    {
+        bool edited = false;
+        if (typedText("##cell", weightedText(cell.choices), draft_, "slime 3, - 1"))
+        {
+            std::vector<WeightedChoice> choices;
+            problem_ = readWeighted(draft_, choices);
+            if (problem_.empty())
+            {
+                cell.choices = choices;
+                edited = true;
+            }
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("%s\n\nRows of %s with whole-number weights; - is nothing.", chancesText(cell.choices).c_str(),
+                              column.refTable.c_str());
+        return edited;
+    }
     }
     return false;
 }
@@ -402,7 +478,7 @@ void DataTablesTab::drawRows(DataTable &table, bool &changed)
         ImGui::TableSetupColumn("id", ImGuiTableColumnFlags_WidthFixed, font * 7);
         for (const DataColumn &column : table.file.columns)
             ImGui::TableSetupColumn(column.name.c_str(), ImGuiTableColumnFlags_WidthFixed,
-                                    font * (column.type == ColumnType::Bool ? 3 : column.type == ColumnType::Text ? 10 : 6));
+                                    font * (column.type == ColumnType::Bool ? 3 : column.type == ColumnType::Text || column.type == ColumnType::Weighted ? 10 : 6));
         ImGui::TableSetupColumn("##remove", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
         for (size_t r = 0; r < table.file.rows.size(); ++r)
@@ -466,13 +542,22 @@ void DataTablesTab::renameRow(DataTable &table, int row, const std::string &id)
     {
         DataTableFile &file = data_.tables[t].file;
         for (size_t c = 0; c < file.columns.size(); ++c)
-            if (file.columns[c].type == ColumnType::Ref && file.columns[c].refTable == table.name)
+            if ((file.columns[c].type == ColumnType::Ref || file.columns[c].type == ColumnType::Weighted) &&
+                file.columns[c].refTable == table.name)
                 for (DataRow &r : file.rows)
+                {
                     if (r.cells[c].text == old)
                     {
                         r.cells[c].text = id;
                         dirty_[t] = true;
                     }
+                    for (WeightedChoice &choice : r.cells[c].choices)
+                        if (choice.row == old)
+                        {
+                            choice.row = id;
+                            dirty_[t] = true;
+                        }
+                }
     }
 }
 

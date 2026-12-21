@@ -23,5 +23,6 @@
   "load_progress": ["Y"],
   "open_bag": ["Select"],
   "battle_next": ["A"],
+  "change_area": ["R"],
   "back": ["Start", "Select"]
 }

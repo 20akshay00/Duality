@@ -81,6 +81,29 @@ void readCell(const std::string &where, const DataColumn &column, const json &v,
                     cell.tags.push_back(t.get<std::string>());
             }
         break;
+    case ColumnType::Weighted:
+    {
+        const std::string shape = " must be a list of [row, weight] pairs ([[\"slime\", 3], [\"\", 1]]: \"\" for nothing)";
+        if (!v.is_array())
+        {
+            errors.push_back(where + shape);
+            break;
+        }
+        for (const json &pair : v)
+        {
+            if (!pair.is_array() || pair.size() != 2 || !pair[0].is_string() || !pair[1].is_number_integer() ||
+                pair[1].get<long long>() < 1 || pair[1].get<long long>() > INT32_MAX)
+            {
+                errors.push_back(where + ": " + pair.dump() + ": each choice is [row, weight], the weight a whole number from 1");
+                continue;
+            }
+            cell.choices.push_back({pair[0].get<std::string>(), int32_t(pair[1].get<long long>())});
+        }
+        const std::string problem = weightedChoicesProblem(cell.choices);
+        if (!problem.empty())
+            errors.push_back(where + ": " + problem);
+        break;
+    }
     }
 }
 
@@ -94,6 +117,13 @@ json cellJson(const DataColumn &column, const DataCell &cell)
     case ColumnType::Text:
     case ColumnType::Ref: return cell.text;
     case ColumnType::Tags: return cell.tags;
+    case ColumnType::Weighted:
+    {
+        json out = json::array();
+        for (const WeightedChoice &choice : cell.choices)
+            out.push_back(json::array({choice.row, choice.weight}));
+        return out;
+    }
     }
     return nullptr;
 }
@@ -117,7 +147,10 @@ std::string oneLine(const json &v)
     return v.dump();
 }
 
-bool isDefault(const DataCell &cell) { return cell.number == 0 && cell.text.empty() && cell.tags.empty(); }
+bool isDefault(const DataCell &cell)
+{
+    return cell.number == 0 && cell.text.empty() && cell.tags.empty() && cell.choices.empty();
+}
 
 } // namespace
 
@@ -131,6 +164,7 @@ std::string columnTypeText(const DataColumn &column)
     case ColumnType::Text: return "text";
     case ColumnType::Tags: return "tags";
     case ColumnType::Ref: return "ref " + column.refTable;
+    case ColumnType::Weighted: return "weighted " + column.refTable;
     }
     return "";
 }
@@ -147,13 +181,31 @@ bool parseColumnType(const std::string &text, DataColumn &column)
             column.refTable.clear();
             return true;
         }
-    if (text.rfind("ref ", 0) == 0 && identifierProblem(text.substr(4)).empty())
-    {
-        column.type = ColumnType::Ref;
-        column.refTable = text.substr(4);
-        return true;
-    }
+    for (const auto &[prefix, type] : {std::pair<std::string, ColumnType>{"ref ", ColumnType::Ref},
+                                       std::pair<std::string, ColumnType>{"weighted ", ColumnType::Weighted}})
+        if (text.rfind(prefix, 0) == 0 && identifierProblem(text.substr(prefix.size())).empty())
+        {
+            column.type = type;
+            column.refTable = text.substr(prefix.size());
+            return true;
+        }
     return false;
+}
+
+std::string weightedChoicesProblem(const std::vector<WeightedChoice> &choices)
+{
+    int64_t total = 0;
+    for (size_t i = 0; i < choices.size(); ++i)
+    {
+        const std::string name = choices[i].row.empty() ? "nothing" : "'" + choices[i].row + "'";
+        if (choices[i].weight < 1)
+            return name + "'s weight must be 1 or more";
+        total += choices[i].weight;
+        for (size_t j = 0; j < i; ++j)
+            if (choices[j].row == choices[i].row)
+                return name + " is named twice: add the weights into one";
+    }
+    return total > INT32_MAX ? "the weights add up past 2147483647" : "";
 }
 
 std::string identifierProblem(const std::string &name)
