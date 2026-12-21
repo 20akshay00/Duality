@@ -59,6 +59,13 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     catalog_ = &catalog;
     ImGui::Begin("Scene");
     toolbar(commands);
+    if (remote && remoteTabs())
+    {
+        drawRemote(*remote);
+        outlineFocusedPanel();
+        ImGui::End();
+        return "";
+    }
     if (!doc || doc->nodeCount() == 0)
     {
         if (doc)
@@ -193,6 +200,87 @@ void SceneTreePanel::toolbar(AppCommandList &commands)
 }
 
 // --- Filtering -----------------------------------------------------------------------------------
+
+bool SceneTreePanel::remoteTabs()
+{
+    remoteTab_ = false;
+    if (ImGui::BeginTabBar("##localRemote"))
+    {
+        if (ImGui::BeginTabItem("Local"))
+            ImGui::EndTabItem();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("This scene, as its file has it");
+        if (ImGui::BeginTabItem("Remote"))
+        {
+            remoteTab_ = true;
+            ImGui::EndTabItem();
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("The running game's nodes, live; the Inspector shows and changes their values");
+        ImGui::EndTabBar();
+    }
+    return remoteTab_;
+}
+
+bool SceneTreePanel::remoteShows(const RemoteNode &node) const
+{
+    if (matches(node.name, node.type))
+        return true;
+    for (const RemoteNode &c : node.children)
+        if (remoteShows(c))
+            return true;
+    return false;
+}
+
+void SceneTreePanel::drawRemote(RemoteScene &remote)
+{
+    if (!remote.hasTree())
+    {
+        ImGui::TextDisabled("Asking the game...");
+        return;
+    }
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+    ImGui::BeginChild("remoteRows", {0, 0}, ImGuiChildFlags_None);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0});
+    bool any = false;
+    for (const RemoteNode &root : remote.roots())
+        if (!filtered() || remoteShows(root))
+        {
+            ImGui::PushID(root.engine.c_str());
+            drawRemoteNode(remote, root, 0);
+            ImGui::PopID();
+            any = true;
+        }
+    if (!any)
+        ImGui::TextDisabled(filtered() ? "No node matches \"%s\"." : "The game has no scene.", filter_.c_str());
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+}
+
+void SceneTreePanel::drawRemoteNode(RemoteScene &remote, const RemoteNode &node, int depth)
+{
+    // Rows are told apart by name, not by id: a fold stays as it was across F5's restart.
+    ImGui::PushID(node.name.c_str());
+    TreeRowLook look;
+    look.name = node.name;
+    look.tooltip = node.type + (node.engine.empty() ? "" : "\n" + node.engine + " engine's tree");
+    look.icon = &editorIcons().node(node.type, *catalog_);
+    look.depth = depth;
+    look.hasChildren = !node.children.empty();
+    look.defaultOpen = depth < 2;
+    look.showOpen = filtered();
+    look.selected = node.id == remote.selected();
+    row_.begin(look);
+    const TreeRowEvents events = row_.end(look);
+    if (events.select)
+        remote.select(node.id);
+    if (events.open || filtered())
+        for (const RemoteNode &c : node.children)
+            if (!filtered() || remoteShows(c))
+                drawRemoteNode(remote, c, depth + 1);
+    ImGui::PopID();
+}
 
 bool SceneTreePanel::matches(const std::string &name, const std::string &type) const
 {

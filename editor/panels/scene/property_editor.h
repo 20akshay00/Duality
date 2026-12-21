@@ -43,6 +43,12 @@ struct InspectorChoices
     std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
 };
 
+// A property's name in an inspector table's current column, ending in "..." where the column is
+// too narrow; hovering shows it as code names it, its type and default, its doc, then `note` (a
+// line in `colour`'s family, "" for none). `font`: the name's font (null: the panel's); `bold` the
+// tooltip's.
+void propertyNameCell(const CatalogMember &m, ImFont *font, ImU32 colour, ImFont *bold, const std::string &note);
+
 class PropertyEditor
 {
 public:

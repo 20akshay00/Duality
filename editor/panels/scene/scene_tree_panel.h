@@ -24,11 +24,16 @@
 // edit as overrides. They can't be renamed, moved or deleted here: that is their own
 // scene's to change, which the button at the end of an instance's row (or its menu)
 // opens. A selection made on the canvas unfolds the rows above it.
+//
+// During Play on the PC host (`remote` set), tabs switch between this scene (Local) and the running
+// game's trees (Remote, remote_scene.h; F12b): the main and sub engines' nodes as the game has them,
+// nodes made at run time included, read-only. Clicking one shows its live values in the Inspector.
 
 #pragma once
 
 #include "editor/document/open_scenes/scene_document.h"
 #include "editor/document/scene_queries/instance_insides.h"
+#include "editor/project/builds/remote_scene.h"
 #include "editor/output_log/output_log.h"
 #include "editor/widgets/app_command_list.h"
 #include "editor/widgets/tree_row.h"
@@ -51,6 +56,10 @@ public:
                      const std::vector<std::string> &openable, const TypeCatalog &catalog);
     // The active scene's configuration warnings, by node (scene_warnings.h); nullptr: none.
     const std::vector<std::vector<std::string>> *warnings = nullptr;
+    // The running game, while Play runs on the PC host; nullptr otherwise (the app sets it each frame).
+    RemoteScene *remote = nullptr;
+    // The Remote tab is showing: the Inspector shows the running game's node.
+    bool showingRemote() const { return remote && remoteTab_; }
 
 private:
     // One row, as drawn: what it shows and which buttons it has.
@@ -84,6 +93,12 @@ private:
     RowEvents rowEnd(const RowLook &look, const std::function<void()> &nameField);
 
     void toolbar(AppCommandList &commands);
+    // Local / Remote, while the game runs; true when Remote is chosen.
+    bool remoteTabs();
+    void drawRemote(RemoteScene &remote);
+    void drawRemoteNode(RemoteScene &remote, const RemoteNode &node, int depth);
+    bool remoteShows(const RemoteNode &node) const; // it or a node below it matches the filter
+    bool remoteTab_ = false;
     bool iconButton(const char *id, const EditorIcon &icon, float width, bool enabled, const char *tooltip);
     bool filtered() const { return !filter_.empty(); }
     bool matches(const std::string &name, const std::string &type) const;

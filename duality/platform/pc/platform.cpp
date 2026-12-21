@@ -309,6 +309,8 @@ static void waitWhilePaused()
     bool step = false;
     while (h.paused && !step)
     {
+        if (pcToolHooks().answerEditor)
+            pcToolHooks().answerEditor(); // the editor's Remote tree still reads a paused game
         SDL_Event event;
         if (!SDL_WaitEventTimeout(&event, 100))
         {
@@ -369,6 +371,8 @@ void pollInput(input::RawInput &raw)
         waitWhilePaused(); // returns on F6 (resumed) or F7 (one frame, then paused again)
     if (pcToolHooks().pollFiles)
         pcToolHooks().pollFiles(); // saved scene files reload (at the end of this frame)
+    if (pcToolHooks().answerEditor)
+        pcToolHooks().answerEditor();
 
     if (!hostOptions().inputPath.empty())
     {

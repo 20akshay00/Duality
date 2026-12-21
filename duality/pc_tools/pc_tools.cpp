@@ -9,6 +9,7 @@
 #include "duality/pc_tools/monitor/effect_log.h"
 #include "duality/pc_tools/monitor/monitor_window.h"
 #include "duality/pc_tools/node_values.h"
+#include "duality/pc_tools/remote_link.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/host_options.h"
@@ -196,6 +197,11 @@ void install()
     h.effectStarted = effectStarted;
     h.effectStopped = effectStopped;
     h.quitting = quitting;
+    if (hostOptions().remote)
+    {
+        remote_link::start();
+        h.answerEditor = remote_link::answerRequests;
+    }
     // Scenes are converted here as the game runs, so no navigation bake is compiled in: bake on the spot.
     NavigationRegion3D::bakeMissing = bakeLive;
 }

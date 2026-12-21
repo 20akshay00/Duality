@@ -2,7 +2,7 @@
 
 The PC host's tooling that reads the game: the resource monitor (F4), scene files watched and reloaded
 (F5), collision shapes (F2), the monitor's selection outlined in the game. PC only: the DS build, the
-converter and the tests leave this folder out (except `node_values`). Layer: above `duality/asset_pipeline/` (scene files go through the
+converter and the tests leave this folder out (except `node_values` and `remote_answers`). Layer: above `duality/asset_pipeline/` (scene files go through the
 converters), below `editor/`.
 
 ## How it is wired
@@ -19,6 +19,9 @@ converters), below `editor/`.
 - `collision_shape_overlay`: F2.
 - `node_values`: `--print NODE:PROPERTY` as text, written by the `quitting` hook before the scene unloads.
   Plain C++ (the tests compile it).
+- The editor's Remote tree (F12b, `--remote`; architecture.md, "The Remote tree"): `remote_messages.h` the
+  messages (the editor includes it), `remote_link` reads stdin on a thread and answers between frames
+  (the `answerEditor` hook), `remote_answers` the answers and live edits (plain C++, tested).
 
 ## Invariants
 
@@ -26,3 +29,5 @@ converters), below `editor/`.
   never kept by the engine for it.
 - The monitor reads the engine after the frame is built and never changes the game, apart from the
   console stand-ins it is meant to set (`platform/pc/pc_console.h`: battery, mic blow).
+- The Remote tree's live edits are the one change to the game's nodes from here: made between frames,
+  on the game's thread, through registry setters, never kept past the run.
