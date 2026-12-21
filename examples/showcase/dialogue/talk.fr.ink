@@ -20,6 +20,7 @@ Que voulez-vous savoir ? #speaker: Boîte
     -> menu
 + [Une potion, s'il vous plaît.]
     ~ temp given = give_item("potion", 1)
+    ~ add_flag("potions_asked", 1)
     {given > 0: Voilà : votre sacoche en contient {item_count("potion")}.|Votre sacoche ne peut pas en contenir plus.} #speaker: Boîte
     -> menu
 + [Au revoir.]

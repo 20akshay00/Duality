@@ -19,6 +19,8 @@
   "drink": ["B"],
   "save_bag": ["L"],
   "load_bag": ["R"],
+  "save_progress": ["X"],
+  "load_progress": ["Y"],
   "open_bag": ["Select"],
   "battle_next": ["A"],
   "back": ["Start", "Select"]

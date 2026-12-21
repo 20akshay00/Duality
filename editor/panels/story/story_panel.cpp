@@ -149,6 +149,7 @@ void StoryPanel::compiled(const StoryCompileResult &result)
     if (!knotKnown)
         knot_.clear(); // renamed or removed
     items_.load(folder_ + "/data/items.json"); // its problems are the build's (Project Settings > Data)
+    flags_.load(folder_ + "/data/flags.json");
     play_.load(story_, std::vector<uint8_t>(bin.begin(), bin.end()), knot_);
     edits_.clear();
     shownEntries_ = 0;
@@ -245,7 +246,7 @@ void StoryPanel::drawToolbar(Request &request)
     if (ImGui::Button("Step back"))
         play_.stepBack();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("Puts the story back to before the last choice, variables and bag included");
+        ImGui::SetTooltip("Puts the story back to before the last choice, variables, bag and flags included");
     ImGui::EndDisabled();
 
     ImGui::SameLine(0, editor_metrics::betweenGroups());
@@ -331,6 +332,7 @@ void StoryPanel::drawPlay()
     ImGui::BeginChild("state");
     drawVariables();
     drawBag();
+    drawFlags();
     drawLimits();
     ImGui::EndChild();
 }
@@ -423,6 +425,47 @@ void StoryPanel::drawBag()
         ImGui::SetNextItemWidth(-1);
         if (ImGui::InputInt("##count", &edited) && edited != count)
             play_.setItemCount(item, edited < 0 ? 0 : edited);
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
+void StoryPanel::drawFlags()
+{
+    // The scratch flags the story's flag functions use (get_flag, set_flag, add_flag): kept by
+    // Restart, so a writer can beat the boss and play from the top.
+    if (flags::count() == 0)
+        return;
+    int changed = 0;
+    for (int i = 0; i < flags::count(); i++)
+        changed += play_.flagValue(flags::at(i)) != flags::at(i).start;
+    char header[96];
+    std::snprintf(header, sizeof header, "Flags  \xC2\xB7  %d changed###flags", changed);
+    if (!ImGui::CollapsingHeader(header))
+        return;
+    if (ImGui::Button("Reset"))
+        play_.resetFlags();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Puts every flag back to its start (data/flags.json). Restart keeps the flags; Step back "
+                          "undoes the story's sets.");
+    if (!ImGui::BeginTable("flags", 2, ImGuiTableFlags_SizingStretchProp))
+        return;
+    ImGui::TableSetupColumn("flag", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    for (int i = 0; i < flags::count(); i++)
+    {
+        const FlagDef &flag = flags::at(i);
+        ImGui::PushID(flag.id);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        const int value = int(play_.flagValue(flag));
+        ImGui::TextColored(colour(value != flag.start ? monitor_style::INK : monitor_style::MUTED), "%s", flag.id);
+        ImGui::TableSetColumnIndex(1);
+        int edited = value;
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::InputInt("##value", &edited) && edited != value)
+            play_.setFlagValue(flag, edited);
         ImGui::PopID();
     }
     ImGui::EndTable();

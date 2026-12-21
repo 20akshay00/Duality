@@ -36,6 +36,10 @@ An `ItemBag` filled from the kinds in `data/items.json`: A picks up a potion (at
 most 1), Y a pebble, B drinks a potion. L saves the bag in its own slot, R loads it back.
 `replays/satchel_save_load.txt` saves, changes the bag and loads it again.
 
+In `talk`, the story counts the potions asked for in a flag (`data/flags.json`, F15). X saves it with the
+satchel's bag and Y loads it back. `replays/talk_flags.txt` asks, saves, asks again and loads: the talk
+node's `potionsAsked` reads 1.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

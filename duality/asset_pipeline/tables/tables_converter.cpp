@@ -159,6 +159,22 @@ std::string itemRegistration(const DataFolder &folder, size_t t)
     return out;
 }
 
+// The engine's flags from the flags table: each row's id and its start (0 without a start column; a
+// start column of the wrong type is a problem readDataFolder reports first).
+std::string flagRegistration(const DataTableFile &file)
+{
+    if (file.rows.empty())
+        return "";
+    const int start = flagStartColumn(file);
+    std::string out = "// The engine's flags (duality/flags/flag_table.h), from the flags table.\n"
+                      "static const FlagDef dlFlags[] = {\n";
+    for (const DataRow &row : file.rows)
+        out += "    {" + literal(row.id) + ", " + hashLiteral(row.id) + ", " +
+               std::to_string(start < 0 ? 0 : row.cells[size_t(start)].number) + "},\n";
+    out += "};\nstatic flags::TableRegistration dlFlagTable{dlFlags, " + std::to_string(file.rows.size()) + "};\n";
+    return out;
+}
+
 } // namespace
 
 GeneratedTables tablesCode(const DataFolder &folder)
@@ -191,6 +207,8 @@ GeneratedTables tablesCode(const DataFolder &folder)
           "#include \"duality/core/assert.h\"\n#include \"duality/core/hash.h\"\n";
     const DataTable *items = findTable(folder, ITEMS_TABLE);
     cpp += items ? "#include \"duality/items/item_table.h\"\n" : "";
+    const DataTable *flagTable = findTable(folder, FLAGS_TABLE);
+    cpp += flagTable ? "#include \"duality/flags/flag_table.h\"\n" : "";
     cpp += "\nnamespace tables {\n\n";
     std::string tags;
     for (size_t t = 0; t < folder.tables.size(); ++t)
@@ -211,6 +229,8 @@ GeneratedTables tablesCode(const DataFolder &folder)
     cpp += "} // namespace tables\n";
     if (items)
         cpp += "\n" + itemRegistration(folder, size_t(items - folder.tables.data()));
+    if (flagTable)
+        cpp += "\n" + flagRegistration(flagTable->file);
     return out;
 }
 

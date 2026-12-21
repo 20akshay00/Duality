@@ -1,5 +1,5 @@
 #include "duality/nodes/dialogue/dialogue_runner.h"
-#include "duality/nodes/dialogue/story_item_functions.h"
+#include "duality/nodes/dialogue/story_functions.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
@@ -47,6 +47,8 @@ void DialogueRunner::useItemBag(AnyItemBag &bag)
     if (loaded_)
         ::useItemBag(*loaded_, &bag);
 }
+
+void DialogueRunner::useGameFlags(AnyGameFlags &flags) { ::useGameFlags(&flags); }
 
 void DialogueRunner::engineEnterTree()
 {

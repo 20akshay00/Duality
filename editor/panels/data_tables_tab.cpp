@@ -95,8 +95,9 @@ const char *TABLE_HELP =
     "The game's data: one table per file in data/ (monsters, skills, levels). Scripts read them through "
     "tables.h, which the build writes: tables::monsters::slime.hp, tables::monsters::find(\"bat\"). "
     "The items table (data/items.json) is also the engine's item kinds: its name, description, icon, max "
-    "and tags columns are what bags and ink use. Saves keep rows by id: changing an id drops that row from "
-    "older saves.";
+    "and tags columns are what bags and ink use. The flags table (data/flags.json) is the game's flags: "
+    "each row is one, its start column (int or bool) its value until the game sets it; C++ and ink read "
+    "and set them. Saves keep rows by id: changing an id drops that row from older saves.";
 
 } // namespace
 
@@ -186,7 +187,7 @@ void DataTablesTab::drawTablePicker(bool &changed)
     const bool enter = textInput("##newtable", newTable_, ImGuiInputTextFlags_EnterReturnsTrue, "new table");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         ImGui::SetTooltip("Its name is its file's (data/NAME.json) and its C++ name (tables::NAME). "
-                          "A table named items starts with the item columns.");
+                          "A table named items starts with the item columns; one named flags, with a start column.");
     ImGui::SameLine();
     if ((ImGui::Button("Add table") || enter) && !newTable_.empty())
     {
@@ -207,6 +208,8 @@ void DataTablesTab::drawTablePicker(bool &changed)
                     column.name = spec.substr(0, spec.find(' '));
                     parseColumnType(spec.substr(spec.find(' ') + 1), column);
                 }
+            else if (newTable_ == FLAGS_TABLE)
+                table.file.columns.push_back({"start", ColumnType::Bool, ""});
             else
                 table.file.columns.push_back({"name", ColumnType::Text, ""});
             // Kept in name order, as the build reads them.

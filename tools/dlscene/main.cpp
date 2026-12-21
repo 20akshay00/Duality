@@ -16,9 +16,9 @@
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
 //   dlscene --strings-out build/nitrofs/strings --strings strings.csv
-//   dlscene --stories-out build/dialogue/source --dialogue dialogue [--items data/items.json]
-//   (the story sources inklecate compiles: the folder copied with the item functions declared, and
-//   ink's literal item names checked; duality/asset_pipeline/stories/story_sources.h)
+//   dlscene --stories-out build/dialogue/source --dialogue dialogue [--data data]
+//   (the story sources inklecate compiles: the folder copied with the item and flag functions declared,
+//   and ink's literal item and flag names checked against data/items.json and data/flags.json; duality/asset_pipeline/stories/story_sources.h)
 //   (the ROM's string tables, duality/asset_pipeline/strings/string_table_builder.h; the scene run
 //   takes --strings too, to check Label text shaped like a key)
 //   (scene runs take --material-root, --model-root, --effect-root and --keyframe-root too: scenes name materials,
@@ -184,7 +184,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, tablesOut, dataDir, itemsFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
+    std::string inputOut, inputFile, tablesOut, dataDir, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
     std::string stringsOut, storiesOut, dialogueDir;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
@@ -217,7 +217,6 @@ int main(int argc, char **argv)
                              : arg == "--input"         ? &inputFile
                              : arg == "--tables-out"    ? &tablesOut
                              : arg == "--data"          ? &dataDir
-                             : arg == "--items"         ? &itemsFile
                              : arg == "--maps-out"      ? &mapsOut
                              : arg == "--map-root"      ? &scenes.mapRoot
                              : arg == "--materials-out" ? &materialsOut
@@ -259,7 +258,7 @@ int main(int argc, char **argv)
     }
     if (!storiesOut.empty())
     {
-        const std::vector<StorySourceProblem> problems = prepareStorySources(dialogueDir, storiesOut, itemsFile);
+        const std::vector<StorySourceProblem> problems = prepareStorySources(dialogueDir, storiesOut, dataDir);
         for (const StorySourceProblem &p : problems)
             std::fprintf(stderr, "%s\n", p.text().c_str());
         return problems.empty() ? 0 : 1;

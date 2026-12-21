@@ -39,9 +39,9 @@ StoryCompileResult compile(const std::string &engine, const std::string &game, c
         }
     const std::string out = "build/editor/dialogue/";
     fs::create_directories(utf8Path(game + "/" + out), ec);
-    // As the build does: the folder copied with the item functions declared, item names checked.
+    // As the build does: the folder copied with the engine's functions declared, item and flag names checked.
     for (const StorySourceProblem &p :
-         prepareStorySources(game + "/dialogue", game + "/" + out + "source", game + "/data/items.json"))
+         prepareStorySources(game + "/dialogue", game + "/" + out + "source", game + "/data"))
         r.output += p.text() + "\n";
     const bool sourcesOk = r.output.empty();
     ProcessResult run = runProcess({inklecate, "-o", out + story + ".ink.json", out + "source/" + story + ".ink"}, "", game);
@@ -90,9 +90,12 @@ bool StoryCompiler::scan()
         for (fs::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
             if (it->is_regular_file(ec) && it->path().extension() == ".ink")
                 now[it->path().generic_string()] = it->last_write_time(ec);
-    const fs::path items = utf8Path(game_ + "/data/items.json"); // item names in ink are checked against it
-    if (!game_.empty() && fs::is_regular_file(items, ec))
-        now[items.generic_string()] = fs::last_write_time(items, ec);
+    for (const char *table : {"/data/items.json", "/data/flags.json"}) // names in ink are checked against them
+    {
+        const fs::path file = utf8Path(game_ + table);
+        if (!game_.empty() && fs::is_regular_file(file, ec))
+            now[file.generic_string()] = fs::last_write_time(file, ec);
+    }
     const bool changed = now != stamps_;
     stamps_ = std::move(now);
     return changed;

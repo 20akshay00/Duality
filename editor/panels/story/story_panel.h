@@ -17,6 +17,7 @@
 
 #include "editor/project/builds/story_compiler.h"
 #include "editor/project/stories/story_outline.h"
+#include "editor/project/stories/registered_flag_table.h"
 #include "editor/project/stories/registered_item_table.h"
 #include "editor/project/stories/story_playthrough.h"
 #include "third_party/imgui_color_text_edit/TextEditor.h"
@@ -66,6 +67,7 @@ private:
     void drawPlay();
     void drawVariables();
     void drawBag();
+    void drawFlags();
     void drawLimits();
 
     std::string folder_, story_;
@@ -76,6 +78,7 @@ private:
     bool textFocused_ = false;
     StoryOutline outline_;
     RegisteredItemTable items_; // the game's data/items.json, read again at each compile
+    RegisteredFlagTable flags_; // the game's data/flags.json, likewise (before play_, which outlives neither)
     StoryPlaythrough play_;
     std::string knot_; // where Restart starts ("" the beginning)
     enum class Compile

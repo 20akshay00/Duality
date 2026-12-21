@@ -126,7 +126,30 @@ TEST(data_tables_generate_typed_rows_and_the_items)
     CHECK(has(cpp, "static items::TableRegistration dlItemTable{dlItems, 1};"));
 
     const GeneratedTables none = tablesCode(DataFolder{});
-    CHECK(none.source.ok() && !has(none.source.cpp, "ItemDef") && has(none.header, "namespace tables {"));
+    CHECK(none.source.ok() && !has(none.source.cpp, "ItemDef") && !has(none.source.cpp, "FlagDef") &&
+          has(none.header, "namespace tables {"));
+}
+
+// F15: data/flags.json's rows are the engine's flags; its start column (int or bool) their start.
+TEST(data_tables_register_the_flags_and_check_their_start)
+{
+    const char *flagsJson = "{\"columns\": {\"start\": \"bool\", \"note\": \"text\"},\n"
+                            " \"rows\": {\"boss_beaten\": {}, \"door_open\": {\"start\": true}}}";
+    DataFolder folder = folderOf({{"flags", flagsJson}});
+    CHECK(dataFolderProblems(folder).empty());
+    const GeneratedTables code = tablesCode(folder);
+    CHECK(code.source.ok());
+    CHECK(has(code.source.cpp, "#include \"duality/flags/flag_table.h\""));
+    CHECK(has(code.source.cpp, "{\"boss_beaten\", 0x") && has(code.source.cpp, "u, 0},\n    {\"door_open\", 0x"));
+    CHECK(has(code.source.cpp, "u, 1},\n};\nstatic flags::TableRegistration dlFlagTable{dlFlags, 2};"));
+    CHECK(has(code.header, "inline const Row &boss_beaten = rows[0];"));
+
+    // No start column: every flag starts at 0.
+    const GeneratedTables plain = tablesCode(folderOf({{"flags", "{\"rows\": {\"met_smith\": {}}}"}}));
+    CHECK(has(plain.source.cpp, "u, 0},\n};\nstatic flags::TableRegistration dlFlagTable{dlFlags, 1};"));
+
+    const auto found = dataFolderProblems(folderOf({{"flags", "{\"columns\": {\"start\": \"text\"}}"}}));
+    CHECK(found.size() == 1 && found[0].first == "flags" && has(found[0].second, "column start must be int or bool"));
 }
 
 TEST(data_tables_run_reports_each_file)

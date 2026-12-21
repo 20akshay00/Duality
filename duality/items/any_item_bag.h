@@ -1,6 +1,6 @@
 // AnyItemBag: an ItemBag (item_bag.h) of any capacity. ItemBag<N> holds the stacks; everything else
 // is here, once for every N, so code that can't be a template on N takes an `AnyItemBag &`: a
-// story's item functions (nodes/dialogue/story_item_functions.h), the editor's scratch bag.
+// story's item functions (nodes/dialogue/story_functions.h), the editor's scratch bag.
 
 #pragma once
 

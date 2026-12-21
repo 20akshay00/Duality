@@ -12,6 +12,7 @@
 #include "duality/nodes/object/signal.h"
 #include <cstdint>
 
+class AnyGameFlags;
 class AnyItemBag;
 class LoadedStory;
 
@@ -117,6 +118,11 @@ public:
     /// keeps it across scenes until it is unloaded; the bag must live as long. Call it before the
     /// runner enters the tree if the story starts on its own (`autostart`) and uses an item at once.
     void useItemBag(AnyItemBag &bag);
+    /// The flags every story reads and writes: in ink, `get_flag("boss_beaten")`,
+    /// `set_flag("boss_beaten", true)` and `add_flag("smith_visits", 1)`, with data/flags.json's
+    /// names. Call it once at start-up with the GameFlags in the game's save data:
+    /// `DialogueRunner::useGameFlags(progress.flags)`. They must live as long as the game (a global does).
+    static void useGameFlags(AnyGameFlags &flags);
     /// Frees a story that no runner in the tree uses, and forgets its state. The next runner that
     /// names it starts it afresh.
     static void unloadStory(const char *story);

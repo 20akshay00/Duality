@@ -4,8 +4,10 @@
 
 #include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/core/hash.h"
+#include "duality/flags/game_flags.h"
 #include "duality/items/item_bag.h"
 #include "duality/nodes/dialogue/dialogue_runner.h"
+#include "duality/nodes/dialogue/story_functions.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/story/loaded_story.h"
 #include "duality/translation/string_table.h"
@@ -375,4 +377,53 @@ TEST(dialogue_story_item_functions_need_a_bag_and_known_items)
     }
     story::unload("satchel");
     items::setTable(nullptr, 0);
+}
+
+namespace {
+
+const FlagDef STORY_FLAGS[] = {
+    {"boss_beaten", core::hashName("boss_beaten"), 0},
+    {"smith_visits", core::hashName("smith_visits"), 1},
+};
+
+} // namespace
+
+// ink's flag functions (F15) on the game's one set of flags: a story reads what C++ set, C++ reads
+// what the story set; without useGameFlags, or with a flag the table lacks, the game stops.
+TEST(dialogue_runner_flag_functions_use_the_game_flags)
+{
+    flags::setTable(STORY_FLAGS, 2);
+    provideStory("flags");
+    {
+        Scene s("flags");
+        CHECK_PANICS(s.runner.start("")); // no flags named: the message names useGameFlags
+    }
+    story::unload("flags");
+    {
+        GameFlags<4> progress;
+        DialogueRunner::useGameFlags(progress);
+        Scene s("flags");
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:The boss waits.");
+        s.runner.advance();
+        CHECK(s.transcript.events.back() == "line:Visits: 3.");
+        CHECK(progress.isSet("boss_beaten") && progress.get("smith_visits") == 3);
+        s.runner.advance();
+        CHECK(s.transcript.events.back() == "line:Now it is gone.");
+    }
+    story::unload("flags");
+    {
+        GameFlags<4> progress;
+        progress.set("boss_beaten");
+        DialogueRunner::useGameFlags(progress);
+        Scene s("flags");
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:The boss is gone.");
+        flags::setTable(STORY_FLAGS + 1, 1); // boss_beaten gone from the table
+        CHECK_PANICS(s.runner.advance());
+        flags::setTable(STORY_FLAGS, 2);
+    }
+    story::unload("flags");
+    useGameFlags(nullptr);
+    flags::setTable(nullptr, 0);
 }

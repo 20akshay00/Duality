@@ -1,6 +1,8 @@
 // The Story panel's play-through: lines and tags up to the choices, a choice, a step back that
 // puts the story and its variables back, starting at a knot, and errors that don't stop the editor.
 
+#include "duality/nodes/dialogue/story_functions.h"
+#include "editor/project/stories/registered_flag_table.h"
 #include "editor/project/stories/registered_item_table.h"
 #include "editor/project/stories/story_playthrough.h"
 #include "tests/check.h"
@@ -90,6 +92,14 @@ std::vector<uint8_t> satchel()
     return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {});
 }
 
+// tests/data/dialogue/flags.ink, which reads and sets flags (F15).
+std::vector<uint8_t> flagStory()
+{
+    std::ifstream file("build/tests/dialogue/flags.bin", std::ios::binary);
+    CHECK(file.good());
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {});
+}
+
 } // namespace
 
 // The scratch bag: the story's gives land in it, Restart keeps it, Step back undoes a take, and
@@ -123,4 +133,35 @@ TEST(story_playthrough_scratch_bag)
     play.emptyBag();
     CHECK(play.itemCount(potion) == 0 && play.itemCount(key) == 0);
     std::filesystem::remove(itemsPath);
+}
+
+// The scratch flags (F15): the story's sets land in them, Restart keeps them, and the table and its
+// starts come from the game's data/flags.json.
+TEST(story_playthrough_scratch_flags)
+{
+    const std::filesystem::path flagsPath = std::filesystem::temp_directory_path() / "dl_playthrough_flags.json";
+    std::ofstream(flagsPath, std::ios::binary) << "{ \"columns\": { \"start\": \"int\" },\n"
+                                                  "  \"rows\": { \"boss_beaten\": {}, \"smith_visits\": { \"start\": 1 } } }\n";
+    RegisteredFlagTable table;
+    CHECK(table.load(flagsPath.generic_string()).empty());
+    CHECK(flags::count() == 2);
+    const FlagDef &beaten = *flags::find("boss_beaten");
+    const FlagDef &visits = *flags::find("smith_visits");
+    {
+        StoryPlaythrough play;
+        play.load("flags", flagStory(), "");
+        CHECK(play.error().empty() && play.ended());
+        CHECK(play.transcript().front().text == "The boss waits.");
+        CHECK(play.transcript()[1].text == "Visits: 3.");
+        CHECK(play.flagValue(beaten) == 1 && play.flagValue(visits) == 3);
+
+        play.restart(""); // the flags stay
+        CHECK(play.transcript().front().text == "The boss is gone." && play.flagValue(visits) == 5);
+        play.resetFlags();
+        play.setFlagValue(visits, 10);
+        play.restart("");
+        CHECK(play.transcript().front().text == "The boss waits." && play.flagValue(visits) == 12);
+    }
+    CHECK(gameFlags() == nullptr); // the play-through's flags left with it
+    std::filesystem::remove(flagsPath);
 }

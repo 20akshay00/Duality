@@ -12,6 +12,7 @@
 #include "tables.h"
 
 #include "duality/core/input/input.h"
+#include "duality/flags/game_flags.h"
 #include "duality/items/item_bag.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/object/node_ref.h"
@@ -20,8 +21,9 @@
 struct SatchelSave
 {
     ItemBag<3> items;
+    GameFlags<4> flags; // data/flags.json's (F15): the talk scene's story counts in it
 };
-DL_SAVE(SatchelSave, items)
+DL_SAVE(SatchelSave, items, flags)
 
 inline SatchelSave satchelSave; // a global: it outlives the scene
 

@@ -295,6 +295,13 @@ inline const Row &bat = rows[1];`,
 concept SavesItself = requires(V &v, const V &c, uint8_t *out) { c.dlSaveWrite(out); };
 if constexpr (SavesItself<V>) v.dlSaveWrite(out);`,
     where: ["duality/save/save.h", "duality/nodes/object/registry.h"] },
+  { name: "constrained auto parameter", since: "C++20", cat: "Compile time",
+    summary: "`void f(const Concept auto &x)` is a function template on x's type that only types meeting the concept may call. GameFlags takes any generated table row with an id and a hash (`FlagRow`), so `flags.set(tables::flags::boss_beaten)` compiles and a misspelled row doesn't, without the engine knowing the generated types.",
+    julia: "Like `f(x::T) where {T<:Abstract}`, except the 'abstract type' is a list of required members.",
+    code: `template <class Row>
+concept FlagRow = requires(const Row &row) { { row.hash } -> std::convertible_to<uint32_t>; };
+void set(const FlagRow auto &row, int32_t value = 1) { set(row.hash, value); }`,
+    where: ["duality/flags/any_game_flags.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,
