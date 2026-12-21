@@ -3850,6 +3850,30 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
   channel while they play (NES-style, recommended) vs channels reserved for effects. XM through Maxmod
   covers music meanwhile (chip timbres as tiny looped square samples).
 
+- **A release that installs and builds less (open 2026-12-21).** A new user of the full zip waits for
+  the toolchain's install (Linux, macOS) and for a first engine build, and needs a PC compiler even for
+  a DS-only game. Two choices cause most of it, each open for the owner:
+  - A. The converter links the game's scripts to learn its node types, so every ROM build compiles it
+    with a PC compiler. It could read the types from dlscript's scanner instead, which already reads
+    every script header as text. The converter would then be one prebuilt program in the zip, and a
+    ROM build would need only the bundled DS toolchain. Cost: the scanner can't evaluate a default such
+    as `Vector2{3, 4} * 2`, so scripts would need defaults it can read, or the converter would stop
+    relying on them.
+  - B. Engine limits are `-DDL_...` flags that change engine classes' sizes, so a game with its own
+    limits gets its own engine copy. The engine could read them at start-up and carve its pools from
+    one block reserved at boot. Cost: no compile-time array sizes, and running out of DS memory shows
+    at boot, not at link time.
+
+  Three pieces for docs/toolchain-plan.md wait on A: a toolchain that works wherever it is unzipped
+  (rewriting Wonderful's absolute paths to `$ORIGIN` / `@loader_path`, so no first-start install); a
+  prebuilt DS engine in the full zip (with `engineDir` hashing the compiler's version, not its path; the
+  converter's engine too, on every system if A is done, on Windows only if not); and a first-start dialog
+  that uses an existing toolchain or SDL3 when one is found. Measured 2026-12-21 on Linux: the
+  converter's engine objects are 17 MB, the PC engine's 256 MB (62 MB compressed), which stays a
+  first-use build. Also: the editor refuses every Play without a DS toolchain, though Play on PC needs one
+  only for a game with sounds (BlocksDS's mmutil makes the soundbank the PC host plays); since
+  2026-12-21 the refusal opens a dialog as well as the Output panel's error.
+
 Features we know we want but haven't designed or placed on the roadmap yet. Each needs a design
 discussion before it's built.
 

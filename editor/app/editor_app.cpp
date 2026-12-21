@@ -1441,15 +1441,104 @@ bool EditorApp::toolchainReady()
                                        folderSpaceProblem("The game", project_.folder())})
         if (!problem.empty())
             log_.warning(problem);
+    // A refusal goes to the Output panel and into a dialog: the Output panel alone may be out of
+    // sight, and Play then seems to do nothing.
     if (toolchainInstall_.running())
     {
+        buildRefused_ = BuildRefusal::ToolchainBusy;
         log_.warning("duality's toolchain is being installed or removed; try again when it's done.");
         return false;
     }
     if (toolchain_.chosen())
         return true;
+    buildRefused_ = BuildRefusal::NoToolchain;
     log_.error(noToolchainMessage(toolchain_));
     return false;
+}
+
+void EditorApp::drawBuildRefusedDialog()
+{
+    if (buildRefused_ == BuildRefusal::None)
+        return;
+    const char *POPUP = "##buildRefused";
+    const float em = ImGui::GetFontSize();
+    if (!ImGui::IsPopupOpen(POPUP))
+        ImGui::OpenPopup(POPUP);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {1.6f * em, 1.4f * em});
+    const bool shown = ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoTitleBar |
+                                                                   ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::PopStyleVar();
+    if (!shown)
+        return;
+    ImGui::PushTextWrapPos(30 * em);
+    const bool busy = buildRefused_ == BuildRefusal::ToolchainBusy;
+    const bool bundledBroken = toolchain_.bundledInstallable && toolchain_.bundledInstalled;
+
+    // The headline and what it means
+    ImGui::PushFont(fonts_.sansBold);
+    ImGui::TextUnformatted(busy ? "The toolchain is being installed" : "No DS toolchain found");
+    ImGui::PopFont();
+    ImGui::Dummy({0, 0.4f * em});
+    if (busy)
+        ImGui::TextUnformatted("duality's toolchain is being installed or removed. Try again when it's done; "
+                               "the Output panel says when.");
+    else
+        ImGui::TextUnformatted("Games are built with BlocksDS and an ARM compiler for the DS. "
+                               "None that works was found on this computer.");
+
+    // Where the editor looked, and why each place didn't work
+    if (!busy)
+    {
+        ImGui::Dummy({0, 0.6f * em});
+        ImGui::TextUnformatted("Places looked in:");
+        for (const ToolchainCandidate &c : toolchain_.tried)
+        {
+            ImGui::Dummy({0, 0.15f * em});
+            ImGui::Bullet();
+            ImGui::TextUnformatted(toolchainSourceName(c.source));
+            ImGui::Indent(ImGui::GetTreeNodeToLabelSpacing());
+            ImGui::TextDisabled("%s", c.problem.c_str());
+            ImGui::Unindent(ImGui::GetTreeNodeToLabelSpacing());
+        }
+
+        // What to do
+        ImGui::Dummy({0, 0.6f * em});
+        if (bundledBroken)
+            ImGui::TextUnformatted("duality's own toolchain is installed but doesn't work: its install failed, or "
+                                   "duality's folder moved. Edit > Reinstall toolchain installs it again.");
+        else
+            ImGui::TextUnformatted("Set the toolchain's folders in Editor settings, or use the release's full zip "
+                                   "(its name ends in -full.zip), which comes with a toolchain.");
+    }
+    ImGui::PopTextWrapPos();
+
+    // The buttons, on the right
+    ImGui::Dummy({0, 0.8f * em});
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const char *SETTINGS = "Open Editor settings";
+    const float buttonsWidth = (busy ? 0 : ImGui::CalcTextSize(SETTINGS).x + 2 * style.FramePadding.x +
+                                               style.ItemSpacing.x) +
+                               ImGui::CalcTextSize("Close").x + 2 * style.FramePadding.x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - buttonsWidth));
+    bool close = false;
+    if (!busy)
+    {
+        if (ImGui::Button(SETTINGS))
+        {
+            editorSettings_.open(settings_, EditorSettingsWindow::Tab::Paths);
+            close = true;
+        }
+        ImGui::SameLine();
+    }
+    if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        close = true;
+    if (close)
+    {
+        buildRefused_ = BuildRefusal::None;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void EditorApp::pollToolchainInstall()
@@ -2163,6 +2252,7 @@ void EditorApp::frame()
     }
     drawUnsavedDialog();
     drawRemoveToolchainDialog();
+    drawBuildRefusedDialog();
     updateWindowTitle();
 
     ImGui::Render();
