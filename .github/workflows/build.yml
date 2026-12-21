@@ -99,10 +99,17 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-linux"
+      # The zip's stripped editor crashes on purpose; the unstripped one must read its report (R3).
+      - name: Crash report to source lines
+        run: bash tools/crash_test.sh dist/duality-*-linux/build/editor/duality-editor build/editor-release/duality-editor
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
           path: dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-linux
+          path: dist/symbols/*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: dlrun
@@ -142,10 +149,16 @@ jobs:
         run: make -C examples/node_tree pc -j"$(nproc)"
       - name: Package
         run: bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-windows"
+      - name: Crash report to source lines
+        run: bash tools/crash_test.sh dist/duality-*-windows/build/editor/duality-editor build/editor-release/duality-editor
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
           path: dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-windows
+          path: dist/symbols/*.zip
 
   macos:
     runs-on: macos-latest
@@ -178,10 +191,18 @@ jobs:
         run: make -C examples/node_tree pc -j"$(sysctl -n hw.ncpu)"
       - name: Package
         run: bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-macos"
+      # Not yet checked on a Mac (atos and the .dSYM): reported, not required.
+      - name: Crash report to source lines
+        continue-on-error: true
+        run: bash tools/crash_test.sh dist/duality-*-macos/build/editor/duality-editor dist/duality-*-macos-symbols/duality-editor.dSYM
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
           path: dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-macos
+          path: dist/symbols/*.zip
 
   windows-full:
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'full-zip/')
@@ -378,6 +399,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: full-*
+          path: dist
+          merge-multiple: true
+      # The unstripped editors (docs/crash-reports-plan.md, R3). The macOS job may have failed.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: symbols-*
           path: dist
           merge-multiple: true
       - uses: actions/download-artifact@v4

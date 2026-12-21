@@ -25,6 +25,17 @@ cp "build/editor-release/duality-editor$exe" build/editor-release/*.dll "dist/$n
 if [ -f "build/tools/dlsend$exe" ]; then
     cp "build/tools/dlsend$exe" "dist/$name/build/tools/"
 fi
+# The unstripped editor turns a user's crash report into source lines (tools/crash_lines.sh,
+# docs/crash-reports-plan.md R3), so each release keeps it: dist/symbols/duality-NAME-symbols.zip,
+# attached to the release beside the users' zips, not inside them. On macOS the debug info stays in
+# the object files, which the zip can't carry: dsymutil gathers it into a .dSYM first.
+rm -rf "dist/$name-symbols" "dist/symbols/$name-symbols.zip"
+mkdir -p "dist/$name-symbols" dist/symbols
+cp "build/editor-release/duality-editor$exe" "dist/$name-symbols/"
+if [ "$(uname)" = Darwin ]; then
+    dsymutil build/editor-release/duality-editor -o "dist/$name-symbols/duality-editor.dSYM"
+fi
+(cd dist && zip -qr "symbols/$name-symbols.zip" "$name-symbols")
 # Debug info only serves a debugger (over nine tenths of the editor's file): the copies lose it.
 # -S is understood by GNU's strip and Apple's.
 strip -S "dist/$name/build/editor/duality-editor$exe"
@@ -38,3 +49,4 @@ fi
 
 (cd dist && zip -qr "$name.zip" "$name")
 echo "dist/$name.zip"
+echo "dist/symbols/$name-symbols.zip"
