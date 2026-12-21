@@ -282,12 +282,12 @@ inline int coinsCollected = 0; // over the whole run`,
     return requires { dlEnumInfo(V{}); };   // only enums with DL_ENUM names`,
     where: ["duality/nodes/object/registry.h"] },
   { name: "concept", since: "C++20", cat: "Compile time",
-    summary: "A named compile-time test on a type, usually a requires-expression: `template <class V> concept SavesItself = requires (...) { ... };`. `SavesItself<V>` is then a bool usable in `if constexpr`. DL_SAVE uses one to recognise a type that writes its own bytes (ItemBag) without save.h knowing that type.",
+    summary: "A named compile-time test on a type, usually a requires-expression: `template <class V> concept SavesItself = requires (...) { ... };`. `SavesItself<V>` is then a bool usable in `if constexpr`. DL_SAVE uses one to recognise a type that writes its own bytes (ItemBag) without save.h knowing that type; the registry uses one (ValueStandIn) to treat a StateMachine member as its State enum without knowing StateMachine.",
     julia: "Like a trait function returning true when the methods exist, checked by the compiler.",
     code: `template <class V>
 concept SavesItself = requires(V &v, const V &c, uint8_t *out) { c.dlSaveWrite(out); };
 if constexpr (SavesItself<V>) v.dlSaveWrite(out);`,
-    where: ["duality/save/save.h"] },
+    where: ["duality/save/save.h", "duality/nodes/object/registry.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,
@@ -586,7 +586,7 @@ delete[] nodes;`,
 bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
-    where: ["duality/nodes/object/registry.h", "duality/asset_pipeline/scenes/game_type_table.cpp (a pointer to a data member picks which list to search)"] },
+    where: ["duality/nodes/object/registry.h", "duality/asset_pipeline/scenes/game_type_table.cpp (a pointer to a data member picks which list to search)", "duality/core/state_machine.h (a state's enter / process / exit are pointers to the owner's methods, in the table dlscript writes from their names)"] },
   { name: "Digit separators 1'000'000", since: "C++14", cat: "Types and syntax",
     summary: "An apostrophe inside a number literal is ignored by the compiler; it only groups digits for the reader.",
     julia: "Like 1_000_000.",

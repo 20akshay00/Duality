@@ -99,5 +99,5 @@ TEST(script_template_registers_as_a_script)
     const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/canvas/sprite2d.h", "source/");
     const ScriptScan scan = scanScripts(f.header);
     CHECK(scan.classes.size() == 1 && scan.classes[0].name == "PlayerShip" && scan.classes[0].members.empty());
-    CHECK(scriptRegistration(scan.classes, "player_ship.h", {}).find("DL_TYPE(PlayerShip);") != std::string::npos);
+    CHECK(scriptRegistration(scan, "player_ship.h", {}).find("DL_TYPE(PlayerShip);") != std::string::npos);
 }

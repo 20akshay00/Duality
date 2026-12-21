@@ -1,4 +1,7 @@
-// dlscript: a script header -> the file that registers its scripts (their DL_TYPE).
+// dlscript: a script header -> the file that registers its scripts (their DL_TYPE) and the
+// value names of its file-scope enums (DL_ENUM), and the table of each StateMachine member, built
+// from the methods named after the states. Errors (a state method misnamed or of the wrong shape)
+// stop the build with the method it expected.
 //
 //   dlscript source/player.h build/gen/source/player.h.cpp [OTHER_SOURCES...]
 //
@@ -6,7 +9,8 @@
 // fields, signals, getter / setter pairs and void methods are what the editor sets and
 // connects (duality/asset_pipeline/source_code/script_scanner.h). The output includes the header and lists
 // them; duality.mk compiles it as one of the game's sources. A class that already has a
-// DL_TYPE (in the header or one of OTHER_SOURCES, the game's .cpp files) is left to it.
+// DL_TYPE (in the header or one of OTHER_SOURCES, the game's .cpp files) is left to it, and so
+// is an enum with a DL_ENUM.
 //
 // A PC program built once for all games (duality/build/tools/), from the engine's tools
 // only: it runs before any game code is compiled. The output is written only when it
@@ -49,7 +53,11 @@ int main(int argc, char **argv)
     }
     const ScriptScan scan = scanScripts(text);
     for (const std::string &w : scan.warnings)
-        std::fprintf(stderr, "%s:%s\n", header.c_str(), w.c_str()); // "LINE: text"
+        std::fprintf(stderr, "%s:%s\n", header.c_str(), w.c_str()); // "LINE: warning: text"
+    for (const std::string &e : scan.errors)
+        std::fprintf(stderr, "%s:%s\n", header.c_str(), e.c_str()); // "LINE: error: text"
+    if (!scan.errors.empty())
+        return 1; // the old output stays, but make stops here
 
     std::set<std::string> registered = handRegisteredTypes(text);
     for (int i = 3; i < argc; i++)
@@ -63,7 +71,7 @@ int main(int argc, char **argv)
     std::error_code ec;
     const fs::path outFolder = fs::absolute(output, ec).parent_path();
     const std::string include = fs::absolute(header, ec).lexically_relative(outFolder).generic_string();
-    std::string generated = scriptRegistration(scan.classes, include, registered);
+    std::string generated = scriptRegistration(scan, include, registered);
     if (generated.empty())
         generated = "// Written by dlscript: " + header + " has no scripts to register.\n";
 
