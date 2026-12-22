@@ -114,6 +114,12 @@ because the captures alternate between pictures (`platform::needsEveryFrame`). `
 an idle frame's VBlank as shown, not dropped, and the PC monitor's Time tab shows the idle frames of
 the last second.
 
+The frame-time overlay (`app::showFrameTimes`) shows `busy`, the loop's CPU time per second with
+idle frames included, and `idle`, the idle frames of that second. On the launcher's home screen in
+melonDS (2026-12-22), busy time fell from 257 ms a second to 76 ms with idle frames on: 45 of 60
+frames were idle, with the fox's animation and the follow-up frames running the rest. This counts the
+loop's stages, not `present()`'s copies in VBlank, which idle frames also skip.
+
 ## Decisions
 
 **A fixed step locked to VBlank.** Every duration in the engine is a count of frames: tweens,

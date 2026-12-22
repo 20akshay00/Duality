@@ -13,7 +13,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 
 | Piece | State |
 |---|---|
-| C1 idle frames | committed 2026-12-22 on branch c1-idle-frames (2e3b571d, worktree ../duality-prs), not merged; design in site/internals/frame.md; 3D picture stays without a swap (melonDS, 2026-12-22: 58 of 60 frames idle, picture whole; DSi not checked); open: ARM9 busy time on the launcher |
+| C1 idle frames | committed 2026-12-22 on branch c1-idle-frames (2e3b571d, worktree ../duality-prs), not merged; design in site/internals/frame.md; 3D picture stays without a swap (melonDS, 2026-12-22: 58 of 60 frames idle, picture whole; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle); not merged |
 | C2 save on the DSi's power button | planned 2026-12-19; step 1 (read the source) first |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |

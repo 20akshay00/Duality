@@ -35,6 +35,10 @@ public:
         uint32_t slowestMicros = 0;                     // its stages added up
         int frames = 0;                                 // frames presented
         int dropped = 0;                                // VBlanks that showed an old picture
+        int idle = 0;                                   // idle frames (nodes/tree/idle_frames.h)
+        // The CPU's time in the loop per 60 VBlanks, run and idle frames together: the stages, not
+        // present()'s copies. With idle frames on, the second runs until the next frame that runs.
+        uint32_t busyMicros = 0;
         uint32_t geometrySendMicros = 0;                // the 3D list's send, on average (DS)
         uint32_t slowestGeometrySendMicros = 0;         // and its longest
     };
@@ -44,7 +48,13 @@ public:
     // second has ended: lastSecond() is new.
     bool frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks = 0);
     // After an idle frame's VBlank (nodes/tree/idle_frames.h): the picture stayed on purpose, not dropped.
-    void idleFrame(uint32_t vblanks) { lastVBlanks_ = vblanks; }
+    // `ticks`: the idle frame's own work (input, audio), for busyMicros.
+    void idleFrame(uint32_t vblanks, uint32_t ticks)
+    {
+        lastVBlanks_ = vblanks;
+        idleTicks_ += ticks;
+        idleNow_++;
+    }
 
     uint32_t dropped() const { return dropped_; } // since the first frame
     const Second &lastSecond() const { return last_; }
@@ -70,7 +80,8 @@ private:
     uint32_t slowestLineMicros_ = 0;
     uint64_t geometrySendTicks_ = 0;
     uint32_t slowestGeometrySendTicks_ = 0;
-    int frames_ = 0, droppedNow_ = 0;
+    int frames_ = 0, droppedNow_ = 0, idleNow_ = 0;
+    uint64_t idleTicks_ = 0;
     int seconds_ = 0;
     Second last_, worst_;
 };

@@ -86,3 +86,26 @@ TEST(frame_watch_keeps_the_worst_second_and_summarizes_any)
     CHECK(std::string(line) ==
           "dropped 0, frame mean 9.1 ms, 3d send max 0.0 ms, slowest 9.1 ms: render 9.0, process 0.1");
 }
+
+TEST(frame_watch_counts_idle_frames_as_shown_and_adds_their_time)
+{
+    FrameWatch w;
+    RenderStats render;
+    uint32_t vblanks = 1000;
+    w.frame(vblanks, timesOf(850), render); // starts the count
+    for (int i = 0; i < 50; i++)           // idle frames (idle_frames.h): 20 ticks each
+        w.idleFrame(++vblanks, 20);
+    bool ended = false;
+    for (int i = 0; i < 10; i++) // frames that run: 1000 ticks each
+        ended = w.frame(++vblanks, timesOf(850), render);
+    CHECK(ended);
+    CHECK(w.dropped() == 0); // the idle VBlanks are no drops
+    CHECK(w.lastSecond().frames == 10 && w.lastSecond().idle == 50);
+    CHECK(w.lastSecond().busyMicros == 50 * 20 + 10 * 1000);
+
+    // A second stretched by idle frames (120 VBlanks) is scaled to 60.
+    for (int i = 0; i < 119; i++)
+        w.idleFrame(++vblanks, 10);
+    CHECK(w.frame(++vblanks, timesOf(850), render));
+    CHECK(w.lastSecond().busyMicros == (119 * 10 + 1000) / 2);
+}

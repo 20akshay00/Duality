@@ -42,7 +42,7 @@ uint32_t navigationBestNsPerUnit_ = 0;
 constexpr uint32_t NAV_RATE_MIN_UNITS = 32;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
-constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 6;
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 7;
 
 void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 {
@@ -53,6 +53,8 @@ void drawFrameTimes(const FrameWatch::Second &s, const char *title)
     debug::printAt(row++, 0, " render: img %u spr %u      ", unsigned(s.imageMicros), unsigned(s.spriteMicros));
     debug::printAt(row++, 0, "         txt %u lin %u      ", unsigned(s.textMicros), unsigned(s.lineMicros));
     debug::printAt(row++, 0, "slowest %6u               ", unsigned(s.slowestMicros));
+    // The CPU's time a second, idle frames included (idle_frames.h): what idle frames save.
+    debug::printAt(row++, 0, "busy %uus/s idle %d     ", unsigned(s.busyMicros), s.idle);
     // The 3D list's send: the hardware's time while the CPU waits for VBlank (platform.h).
     debug::printAt(row++, 0, "3d send %u max %u          ", unsigned(s.geometrySendMicros),
                    unsigned(s.slowestGeometrySendMicros));
@@ -122,6 +124,7 @@ void start()
     input::RawInput lastRaw;
     while (true)
     {
+        const uint32_t loopStart = platform::ticks();
         StageClock clock(times);
         input::RawInput raw;
         platform::setMicActive(input::micWanted() || audio::recording()); // only while it's used
@@ -148,8 +151,9 @@ void start()
             if (audio::endWaiting()) // a player's `finished`
                 idle_frames::requestFrame();
             frameTimes_ = {}; // no stage ran (the PC monitor's Time tab)
+            const uint32_t idleTicks = platform::ticks() - loopStart;
             platform::presentIdle();
-            watch_.idleFrame(platform::vblankCount());
+            watch_.idleFrame(platform::vblankCount(), idleTicks);
             continue;
         }
         translation::applyLanguageChange(); // one asked for last frame: from here on, all text is the new language's
