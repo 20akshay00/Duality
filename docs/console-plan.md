@@ -14,7 +14,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 | Piece | State |
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
-| C2 save on the DSi's power button | steps 1-3 built 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; not committed): 1306 tests pass, DS/PC/editor build; not yet run on a DSi or in melonDS; step 4 (the probe ROM, the time the MCU allows) next |
+| C2 save on the DSi's power button | steps 1-3 built 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; not committed): 1306 tests pass, DS/PC/editor build; committed 4524b0b1; not yet run on a DSi (melonDS here has no DSi mode: no DSi BIOS/NAND). Step 4's probe built (hardware_probes/power_button/), waiting for the owner's DSi run |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
