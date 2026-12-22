@@ -27,7 +27,7 @@ Planned pages, in writing order:
 14. [Physics, collision and navigation](physics.md)
 15. [GUI and input](gui-and-input.md): controls, focus, lists, gestures and input actions
 16. [Text, dialogue and localization](text-and-dialogue.md)
-17. Game data and saves: items, data tables, flags and save data
+17. [Game data and saves](game-data.md): items, data tables, flags and save data
 18. Releases: Linux builds, toolchain packages and crash reports
 
 ```{toctree}
@@ -49,4 +49,5 @@ gameplay-helpers
 physics
 gui-and-input
 text-and-dialogue
+game-data
 ```
