@@ -300,10 +300,6 @@ short internals pages instead, written to docs/writing-guide.md, one per session
 - When every page exists, architecture.md's current-state sections are deleted (its Phase log is
   already in docs/learning/phase-log.md, moved 2026-12-21), and CLAUDE.md points at the internals pages.
 - Done when: every page in the index exists and architecture.md is retired.
-- Gap found 2026-12-22 (G-2 planning): none of the 12 planned pages covers the game features (dialogue,
-  coroutines, timers, items, tables, flags, localization, message log, gestures, paths, particles,
-  keyframes, lists and focus). They live only in architecture.md's sections, so retiring it needs a page
-  for them (or one per group). To agree with the owner before S-3 reaches its last pages.
 
 ### S-4 Look and theme
 
@@ -432,14 +428,14 @@ Chosen with the owner (2026-12-22) from architecture.md's feature sections: feat
 equivalent, or one a Godot user would look for in the wrong place. Left out: Timer, keyframes, paths,
 2D particles, lists and focus, localization (Godot's own way works, the reference suffices); state
 machines (internals/nodes.md has them; S-6's tutorial can use them); testing on the console (overlaps
-internals/frame.md, onboarding/budget.md and the planned internals page 11; revisit as a narrow "why
+internals/frame.md, internals/testing.md and onboarding/budget.md; revisit as a narrow "why
 does my game drop frames" task only if those leave a gap). Each guide follows G-1's form: one page in
 `site/guides/`, the writing rules above, a toctree entry and a line on the front page, widgets only for
 consequences and agreed with the owner before building, and links to internals or onboarding pages for
 the "why" instead of explaining it again. Each session first writes its page's flow here and gets the
 owner's agreement, as G-1 did.
 
-G-2 Conversations. Read: architecture.md, "Dialogue" (D1 to D5) and "Items" (the bag, functions ink
+G-2 Conversations. Links to internals/text-and-dialogue.md for the design. Read: architecture.md, "Dialogue" (D1 to D5) and "Items" (the bag, functions ink
 calls); docs/dialogue-plan.md's Status and Decisions; `templates/dialogue/`; the editor's Story panel.
 Covers, in outline: writing an ink story and where it goes; DialogueRunner and the stories the engine
 holds; copying a view template (Templates menu) and changing its look (RichTextLabel, NinePatchRect,
@@ -447,13 +443,13 @@ ScreenAnchor2D); choices; ink calling game functions and the flags (not ink vari
 through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
 way, so the guide shows what a real game did.
 
-G-3 Game data. Read: architecture.md, "Data tables", "Items", "Game flags"; `templates/items/`; an
+G-3 Game data. Links to internals/game-data.md for the design. Read: architecture.md, "Data tables", "Items", "Game flags"; `templates/items/`; an
 example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
 generated `tables.h` (Godot readers expect Resources); weighted tables and `Random::game()`; items and
 `ItemBag` as one of the tables; `GameFlags` and how flags save; what each costs in ROM and RAM.
 
 G-4 3D art. Read: docs/baked-3d-art.md (the source; written for us, so rewritten for a reader),
-examples/wizard/CLAUDE.md, the look test. Starts where onboarding/3d.md stops (it covers polygon
+examples/wizard/CLAUDE.md, the look test; links to internals/rendering-3d.md. Starts where onboarding/3d.md stops (it covers polygon
 budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
 meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
 mock-ups. Its "still to check on the DS" items stay marked as unmeasured.
