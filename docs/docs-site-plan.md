@@ -27,7 +27,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
 | G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22, agreed with the owner in outline; not started |
 | G-3 guide: game data (tables, items, flags) | written 2026-12-22 (site/guides/game-data.md, branch g3-game-data); owner to read it and try the encounter and satchel scenes |
-| G-4 guide: 3D art that looks good on a DS (baked light) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-4 guide: 3D art that looks good on a DS (baked light) | written 2026-12-22 (site/guides/baked-3d-art.md, branch g4-baked-art in ../duality-f10); owner to read it; Compressed4x4 on hardware and the DSi still unmeasured |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
@@ -487,6 +487,42 @@ examples/wizard/CLAUDE.md, the look test; links to internals/rendering-3d.md. St
 budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
 meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
 mock-ups. Its "still to check on the DS" items stay marked as unmeasured.
+
+G-4's flow, drafted 2026-12-22. Decided with the owner (2026-12-22): the wizard as the example, scripts
+with one line on hand-made files, no widget. The flow: `site/guides/baked-3d-art.md`, worked example
+`examples/wizard` (measured on the DS in melonDS; the look test is not), the look test named where it
+differs (the realistic look).
+1. **Where it differs from Godot.** Godot lights at run time (lamps, shadows, global illumination); the
+   DS lights vertices from four directional lights, no shadows. So Cycles bakes the light into the
+   texture and the DS draws it unlit; the limit becomes texture memory. Baked light doesn't move:
+   characters keep run-time light. Picture: the clearing's Cycles render beside the game's capture.
+2. **The budget for one area.** The wizard's table (level ~1000 polygons, cards 70, sky 128, wizard 160;
+   96 + 96 + 16 + 4 KB in `3DBigTextures`); glTF quads become two polygons; Compressed4x4's slots and
+   "3D texture memory full" at load (no build check yet). Links onboarding/3d.md for the 2048.
+3. **A level from a script.** Blender run headless, the script and `.glb` committed; copy
+   `clearing_blender.py` and the kit; bevels and noise, hidden faces deleted, one object and one
+   texture; the UV margin against Compressed4x4 blocks; sharing the texture by what the camera sees;
+   `NAME.import.json` (`maxTextureSize`, `format3d`). Hand-made Blender files work the same; one line.
+4. **Baking the light.** The bake settings; Standard view and colours at most 0.5, or the sun clips to
+   white; one shared `lighting.py`, and the scene's DirectionalLight3D matched to its sun; detail from
+   materials (big stepped patches, grass on faces that look up, emission for glows); a second mood from
+   the same script.
+5. **Collision.** A separate `-colonly` mesh; 48 triangles near one body and the script's check; steps
+   as one ramp; no wall at the rim (the SpringArm3D pulls the camera in).
+6. **A character.** One bone per part with weight 1; bake only its colour and shade; a lit material
+   and a DirectionalLight3D; Palette256 outside slot 0; ShadowVolume3D and the polygon ID; the pose
+   contact sheet; the walk played at the speed it moves (`speedScale`).
+7. **Grass cards.** Two crossed cards, Palette16 cut-out; light baked into vertex colours; the
+   corners that bake black.
+8. **The sky.** A dome under Sky3D, not a background layer (why: tiles); the panorama render; the
+   half-texel edge and the cone underneath; `"fog": false`.
+9. **Checking it.** The script's `_cycles.png`, a PC capture, `build REPLAY=` and the worst second;
+   two fires cost 2 ms. What isn't measured yet (Compressed4x4 on hardware, the DSi), marked so. Try
+   it: the wizard's replay; one line onward.
+
+No widget proposed: the consequences here (a clipped sun, a black bake, a seam) show best as real
+pictures. Pictures: PC captures and Blender's own renders from `examples/wizard`, one melonDS capture
+if the owner wants it.
 
 ### O-0 Onboarding plan in detail
 
