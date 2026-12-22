@@ -19,7 +19,7 @@ Planned pages, in writing order:
 6. [2D rendering](rendering-2d.md): the screen plan, VRAM recipes, sprites, backgrounds and the compositor
 7. [3D rendering](rendering-3d.md)
 8. [Sound and streamed music](sound.md)
-9. The PC host and its models of the DS hardware
+9. [The PC host and its models of the DS hardware](pc-host.md)
 10. The editor: the document, commands and the live preview
 11. Testing, measuring and the hardware rules
 12. Decisions that span several subsystems
@@ -35,4 +35,5 @@ frame
 rendering-2d
 rendering-3d
 sound
+pc-host
 ```
