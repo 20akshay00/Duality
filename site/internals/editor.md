@@ -1,0 +1,122 @@
+# The editor: the document, commands and the live preview
+
+The editor is one PC program for every game, an SDL3 window drawn with Dear ImGui's docking branch
+and laid out like Godot's. It links the engine, the PC host's display emulator and the asset
+pipeline's converters, so its preview of a scene is the real engine's picture of it. It never runs
+a game's own code. Builds, the PC host and the emulators run as child processes, and their output
+comes back to the Output panel through pipes.
+
+```
+ panels / canvas  --(commands)-->  document  --(rebuild)-->  preview SceneTree  -->  canvas
+       ^                              |
+       '-------- read each frame -----'      project: settings, builds, processes, file watching
+```
+
+## The document
+
+`editor/document/` is the editor's model of an open scene: the scene file's data as a `SceneFile`
+(with its comments kept), the edits to it, and what is selected. It is plain C++ with no SDL or
+ImGui, so the tests build and check all of it (`tests/editor/document/`). Values stay engine values
+(`fx12`, whole pixels). A drag converts the mouse's floating-point position into a snapped engine
+value once, so what the editor saves is what the DS loads.
+
+The canonical JSON writer reads and writes the file, as `dlscene --format` does. A scene saved by the
+editor and the same scene formatted by the converter are the same text.
+
+## Commands and undo
+
+Every change to a scene is a **command**, a `SceneCommand` with `apply()` and `revert()`. The
+panels and the canvas never change a `SceneFile` directly. They make a command and hand it to the
+scene's `SceneDocument`, which applies it and keeps it in that scene's `UndoHistory`. Each open
+scene has its own history, and saving does not clear it.
+
+- `revert()` restores exactly what `apply()` changed, order and comments included, so the saved
+  file reads the same after an undo.
+- Commands that add, delete or move nodes (`tree_edits/`) snapshot the node and connection lists,
+  which is cheap because scenes are small. Commands that change values (`value_edits/`) store the
+  old value.
+- A command that moves or renames nodes rewrites every "parent" path and connection that names
+  them (`scene_queries/scene_paths.h`).
+- A `CommandGroup` makes several commands one undo step.
+
+Edits to files that are not scenes have their own history: keyframe animations keep snapshots of
+their JSON, and the Story and Strings panels keep their own undo while they have the keyboard.
+
+The editor's own actions are `AppCommand`s with names and shortcuts, registered in
+`editor/app/editor_commands.cpp`. Menus, the command palette and shortcuts all run the same
+`AppCommand`, and a panel shows one with `AppCommandList::menuItem` instead of its own copy.
+
+## The live preview
+
+`PreviewScene` (`editor/canvas/preview/preview_scene.h`) holds the visible tab's scene in a real
+`SceneTree`. The scene's text is converted in the editor's mode, where game types load as their
+engine base types, and loaded with the engine's own loader. No game code runs: no `ready()`, no
+`process()`, and no sound. Textures, fonts and maps come from the game's files, converted in memory
+by the same converters the build uses.
+
+The tree is rebuilt whenever the document changes. During a drag, the canvas moves the live node
+and rebuilds once the drag ends. The screens view draws the tree with the engine's `Renderer` into a
+`DisplayEmulator`, so it shows the DS's two screens with the hardware's limits. 3D nodes go into
+the preview's own `GeometryList`, as in the game. The list records which node each call draws, so a
+click on a 3D pixel selects its mesh. The free 3D view builds its own list from the same tree and
+draws it with the PC's model of the 3D hardware.
+
+The editor's platform layer (`preview_platform.h`) has no window, input, sound or save data. There
+`core::panic` throws an `EnginePanic` instead of ending the program, so a scene the engine cannot
+load shows as a problem in the editor.
+
+## The project
+
+`editor/project/` is the open game, mostly plain C++ and tested:
+
+- `game_folder/`: the game's files, the FileSystem panel's operations, and the view templates a game
+  copies in.
+- `node_types/`: the type catalog read from the game's `registry.json`, and what depends on it
+  (script templates, signal connections, configuration warnings).
+- `builds/`: Play and export (`game_runner.h`), the registry build, the build's problems, the
+  running game's Remote tree, and the search for the toolchain.
+- `stories/` and `strings/`: an ink story's outline and play-through, and strings.csv.
+
+The editor watches the game's `source/` folder. When a script is saved, it runs the registry build
+in the background, which compiles only the changed game files and runs `dlscene --registry`, then
+reloads `registry.json` and refreshes the Inspector. A new property in a script therefore shows
+without a restart of the editor. When the game runs in the PC host, the editor talks to it over the
+host's standard input and output, one message per line.
+
+## Decisions
+
+**The editor links the engine.** The preview is the engine's own loader, renderer and display
+emulator, so the canvas shows the DS's two screens, and a scene's cost against the hardware's
+limits stays on screen beside it. A web interface
+(Electron or Tauri) was rejected because it cannot link the engine and would need messages for
+everything. The cost is that the engine's globals (scene memory, VRAM, texture lists) assume one
+tree, so the editor keeps one preview tree, the visible tab's, and switching tabs rebuilds it.
+
+**No game code in the editor.** Game types show as their nearest engine type, and the Inspector
+reads their properties from `registry.json`. One editor program serves every game, and a crash in
+game code cannot take the editor down. Running game code inside the editor, as Godot's `@tool`
+scripts do, is left for later, when game code can be built as a DLL. The cost is that a script's
+own behaviour shows only in the running game.
+
+**Files are the truth.** Every edit is an edit to a scene file, a map, `input.json` or a source
+file, in the formats the build already reads. The editor keeps no project database of its own, so a
+scene edited by hand reloads in the editor, and every change diffs cleanly in git.
+
+**Immediate mode.** Dear ImGui redraws every panel from the document each frame, so panels keep no
+copy of the scene to keep in sync. They hold only view state, such as scroll positions and folded
+rows.
+
+**Pipes, not sockets.** The editor always launches the game, so the child process's standard input
+and output are already there. Pipes need no ports and raise no firewall prompts, and the PC host
+works on its own when no editor reads them.
+
+## Folders
+
+- `editor/document/`: the scene as data, commands, undo, open scenes (plain C++, tested)
+- `editor/project/`: the open game, builds and Play, the type catalog
+- `editor/canvas/preview/`: the scene in the real engine, and the editor's platform layer
+- `editor/canvas/view_2d/`, `view_3d/`: the world views and their tools
+- `editor/panels/`: the scene tree, Inspector, FileSystem, Output, Story and Strings panels
+- `editor/widgets/`: ImGui pieces drawn the editor's way, and the command list
+- `editor/app/`: `EditorApp`, the frame, every command, the menus
+- `tests/editor/`: the tests of the plain-C++ parts
