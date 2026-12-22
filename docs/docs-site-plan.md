@@ -435,15 +435,15 @@ consequences and agreed with the owner before building, and links to internals o
 the "why" instead of explaining it again. Each session first writes its page's flow here and gets the
 owner's agreement, as G-1 did.
 
-G-2 Conversations. Links to internals/text-and-dialogue.md for the design. Read: architecture.md, "Dialogue" (D1 to D5) and "Items" (the bag, functions ink
-calls); docs/dialogue-plan.md's Status and Decisions; `templates/dialogue/`; the editor's Story panel.
+G-2 Conversations. Read: internals/text-and-dialogue.md (the design; the guide links to it) and internals/game-data.md
+(the bag, functions ink calls); docs/dialogue-plan.md's Status and Decisions; `templates/dialogue/`; the editor's Story panel.
 Covers, in outline: writing an ink story and where it goes; DialogueRunner and the stories the engine
 holds; copying a view template (Templates menu) and changing its look (RichTextLabel, NinePatchRect,
 ScreenAnchor2D); choices; ink calling game functions and the flags (not ink variables); playing a story
 through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
 way, so the guide shows what a real game did.
 
-G-3 Game data. Links to internals/game-data.md for the design. Read: architecture.md, "Data tables", "Items", "Game flags"; `templates/items/`; an
+G-3 Game data. Read: internals/game-data.md (the design; the guide links to it); `templates/items/`; an
 example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
 generated `tables.h` (Godot readers expect Resources); weighted tables and `Random::game()`; items and
 `ItemBag` as one of the tables; `GameFlags` and how flags save; what each costs in ROM and RAM.

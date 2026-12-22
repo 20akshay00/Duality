@@ -8,7 +8,7 @@
 //     <div data-widget="ten-enemies"></div>
 //
 // A unit costs 4.7 us, the average measured in melonDS on the showcase's chase replay
-// (docs/architecture.md, "Navigation"); "the rest of the game" is an example figure.
+// (site/internals/physics.md; docs/archive/architecture.md, "Navigation"); "the rest of the game" is an example figure.
 
 (function () {
   "use strict";

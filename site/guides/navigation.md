@@ -192,6 +192,9 @@ and 4 KB. All regions share one search memory of 16 bytes per cell of the larges
 width rounded up to a power of two, so 64 by 64 cells take 64 KB. All of it is allocated when the region first
 builds its grid, never during play.
 
+How the search, the queue and the bake work inside, and why they were built that way, is on the
+internals page {doc}`Physics, collision and navigation <../internals/physics>`.
+
 ### What it doesn't do
 
 - One region has one agent radius. A larger enemy needs a second region with its own radius.
