@@ -19,7 +19,7 @@
 // (a ScrollContainer, along its axis) unless the control uses drags itself (a slider): the
 // control is released outside its box, and the container gets the gestures from then on.
 //
-// Focus scopes (F11, architecture.md "Focus scopes"): the open ones (Control::focusScope, shown) are
+// Focus scopes (F11, site/internals/gui-and-input.md, "Focus scopes"): the open ones (Control::focusScope, shown) are
 // a stack, the last opened on top. The top one bounds the d-pad search, hand-set neighbours and taps
 // to the controls inside it; ui_cancel goes to it. Each entry remembers its opener, the control
 // focused when it opened, and gives the focus back to it on closing. Propagate reports shows and

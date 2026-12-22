@@ -185,7 +185,7 @@ Made in 3D-7 (2026-12-01; the first three by the owner, the rest in the piece, f
   (shear not represented).
 - **The camera-relative rule's reason was wrong** (3D-2): with one 4.12 matrix in both terms, R^-1 p - R^-1 c differs
   from R^-1 (p - c) only by a truncated step per product; the rule is kept (free, small values), docs corrected (3d.html
-  3b and 5f, architecture.md).
+  3b and 5f, archive/architecture.md).
 - Editor icons for the 3D nodes: generated like the others (a 3D family colour).
 
 Made in 3D-8 (2026-12-02; the first three by the owner, the rest proposed in the piece, for the owner to confirm):

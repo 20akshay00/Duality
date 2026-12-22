@@ -1,5 +1,5 @@
 // FrameWatch: dropped frames and where frame time goes, measured on the console itself
-// (docs/architecture.md, phase 16). The engine feeds it every frame (app.cpp); it never
+// (docs/learning/phase-log.md, phase 16; site/internals/frame.md). The engine feeds it every frame (app.cpp); it never
 // changes how the game runs.
 //
 // A frame is dropped when the work between two presents took longer than one display frame

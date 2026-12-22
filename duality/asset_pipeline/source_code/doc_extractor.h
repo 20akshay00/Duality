@@ -1,7 +1,7 @@
 // The doc extractor: reference documentation read from `///` comments and written as
 // docs.json beside registry.json (for the editor's tooltips, the add-node dialog, the
 // built-in docs). PC only. docs/editor-plan.md, section 4.4; the scripting reference:
-// docs/architecture.md, step 3j.
+// docs/learning/phase-log.md, step 3j.
 //
 // The convention: a `///` block directly above a declaration documents it.
 //

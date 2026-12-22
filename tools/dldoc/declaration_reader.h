@@ -1,7 +1,7 @@
 // The declaration reader: C++ declarations and their `///` docs, read by libclang (Clang's
 // C interface: the compiler's own parser, so access, namespaces, templates and signatures
 // are what the compiler sees). PC only; dldoc links it, nothing in a ROM does.
-// docs/architecture.md, step 3j.
+// docs/learning/phase-log.md, step 3j.
 //
 // Headers are parsed together as one translation unit (one file that includes them all:
 // each engine header is parsed once, ~1 s for the engine and a game). A .cpp is parsed on

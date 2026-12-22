@@ -1,7 +1,7 @@
 # 2D: what's left (2026-11-29)
 
 2D is complete enough for games. This list gathers what was deferred or left open, so nothing is
-lost while 3D is built. Each line points at where the detail lives (architecture.md section names).
+lost while 3D is built. Each line points at where the detail lives (section names of docs/archive/architecture.md, archived 2026-12-22).
 None of it blocks 3D. Remove an entry when it's done. Large maps and the scrolling list are now
 pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d (F7 checked them).
 
@@ -50,7 +50,7 @@ pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d
 
 ## Editor
 
-- Its known limitations are kept in architecture.md, "The editor's known limitations". Left from the
+- Its known limitations are kept in docs/editor-plan.md, section 12. Left from the
   smaller-v1 list: change node type, script on an instance, multi/box select.
 
 ## Apps (engine stays a game engine; these help games too)

@@ -1,6 +1,6 @@
 // StateMachine: a script's states as an enum, each state's code as methods named after it. The build
 // (dlscript, duality/asset_pipeline/source_code/script_scanner.h) finds the methods by name and writes
-// the table this class reads; nothing is listed by hand. docs/architecture.md, "State machines".
+// the table this class reads; nothing is listed by hand. site/internals/gameplay-helpers.md, "State machines".
 
 #pragma once
 

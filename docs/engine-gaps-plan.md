@@ -5,7 +5,7 @@ where the engine made a game work around it. This file lists each gap as a piece
 
 **One piece per session.** To catch up, a session reads this file's *Status*, its own piece, and the files
 the piece names; docs/baked-3d-art.md explains the art pipeline the gaps were met in. At the end the session
-updates *Status* (one line: date, commit), records decisions in architecture.md (and docs/3d-plan.md's
+updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/) (and docs/3d-plan.md's
 "Decisions" if they touch 3D), and waits for the owner's approval to commit. Every piece follows the
 engine's rules in CLAUDE.md: a test for new engine logic, `///` docs on everything registered, the layer
 check, DS costs measured in melonDS before the piece is called done.
@@ -20,7 +20,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G1 quads from glTF | done 2026-12-10, commit "G1: quads from glTF" |
 | G2 build-time budgets | done 2026-12-17, branch g2-budgets (f06e689 + merge of main: Sprite3D, group memberships, limits named by setting); look test: look 1095 polygons, play 1465, slot 0 full; wizard: mystic 1583, play 1369 |
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
-| G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (architecture.md, "Debug tools") |
+| G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (archive/architecture.md, "Debug tools") |
 | G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |
 | G5 groups | done 2026-12-11, commit "G5: groups" |
 | G6 follow camera that stays out of walls | done 2026-12-11, commit "G6: SpringArm3D, a follow camera that stays out of walls" |
@@ -29,8 +29,8 @@ later step cheaper and safer), then the rest as the game needs them.
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
 | G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (docs/learning/phase-log.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
-| G12a navigation: grid search and 2D | done 2026-12-13, commit "G12a: navigation, a grid search and 2D agents" (architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
-| G12b navigation: 3D bake, agents and editor | done 2026-12-13, commit "G12b: navigation in 3D, a baked grid, walking and flying agents" (architecture.md, "Navigation"): 4.4 us a unit in melonDS, default 200 kept; bake 4 ms on the PC |
+| G12a navigation: grid search and 2D | done 2026-12-13, commit "G12a: navigation, a grid search and 2D agents" (archive/architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
+| G12b navigation: 3D bake, agents and editor | done 2026-12-13, commit "G12b: navigation in 3D, a baked grid, walking and flying agents" (archive/architecture.md, "Navigation"): 4.4 us a unit in melonDS, default 200 kept; bake 4 ms on the PC |
 
 ## G1 Quads from glTF
 
@@ -51,7 +51,7 @@ later step cheaper and safer), then the rest as the game needs them.
   The PC renderer draws quads as the DS does (check `pc/ds_display/`). Tests: a cube becomes 6 quads; a
   bent pair, a concave pair and a pair across a texture seam stay triangles.
 - **Decided:** 2 degrees (first 1; raised after the measurement below); greedy (file order, then flattest); UVs must keep one mapping, normals and vertex
-  colours may differ; `"quads": false` turns it off. Record: architecture.md, "Built (G1)". The PC renderer
+  colours may differ; `"quads": false` turns it off. Record: archive/architecture.md, "Built (G1)". The PC renderer
   already drew quads and quad strips as the DS does (`geometry_engine.cpp`), so nothing changed there.
 - **Measured** (look test, polygons / vertices a draw, before -> after): ruin 1324 / 2848 -> 895 / 2858 (1067
   at 1 degree), wizard 248 / 462 -> 169 / 460, tufts 144 / 288 -> 72 / 288, sky 128 / 288 unchanged, brambles 6 / 12
@@ -186,7 +186,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   the current camera and the depth test, from a sprite texture with frames (the same art as `Sprite2D`,
   uploaded as a 3D texture). Properties: frame, flip, tint, alpha, pixel size, how it turns to the
   camera. It reuses the quad writing in `sprite_quads` and the camera maths the particles use.
-- **Decided (2026-12-12, architecture.md "Sprite3D"):** three billboard modes, Upright the default, the
+- **Decided (2026-12-12, archive/architecture.md "Sprite3D"):** three billboard modes, Upright the default, the
   node's turn as the character's facing (mirrored to the camera); the pivot at the bottom middle plus an
   `offset`; `pixelSize` with `Camera3D::pixelSizeAt`; AnimatedSprite3D built in the same piece. The
   questions as they were put:

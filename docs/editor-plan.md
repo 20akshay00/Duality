@@ -122,7 +122,7 @@ own.
 5. **The loader's editor mode.** Construct a type the editor doesn't have as its nearest engine
    base, keep the unknown properties as data, run no `ready()` or `process()`. Report problems
    instead of panicking.
-6. **Configuration warnings** (already noted in architecture.md): each type lists what's wrong
+6. **Configuration warnings** (already noted in archive/architecture.md): each type lists what's wrong
    with its setup ("Area2D with no shape", "Keyboard with no label"). They show in the tree, the
    inspector and the Problems panel, and dlscene prints them.
 7. **A project file** (`project.json`): game name, title, start scene, icon, named collision
@@ -564,13 +564,13 @@ pink = top screen / focus / selection, cyan = bottom screen / hover / links.
 
 | Step | Contents | Done when |
 |---|---|---|
-| 3a | Engine items 4.1, 4.2, 4.5, 4.7, 4.8; converters producing Textures at run time | Marker2D; polygons and project file round-trip; canonical writer; tests. **Done 2026-11-26** (architecture.md, phase 3: comments kept, file order kept; DSi flag deferred) |
+| 3a | Engine items 4.1, 4.2, 4.5, 4.7, 4.8; converters producing Textures at run time | Marker2D; polygons and project file round-trip; canonical writer; tests. **Done 2026-11-26** (archive/architecture.md, phase 3: comments kept, file order kept; DSi flag deferred) |
 | 3a' | The PC host's resource monitor (5.14), Dear ImGui vendored and first used here | F4 in the platformer shows every counter, with high-water marks. **Done 2026-11-26** |
 | 3a'' | Reference docs: the `///` convention, written for every engine type | dlscene reports no undocumented registered member in the engine. **Done 2026-11-26** (the engine's completeness is a test; dlscene warns about the game's) |
-| 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff. **Done 2026-11-26** (architecture.md, phase 3) |
-| 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game. **Done 2026-11-26** (architecture.md, phase 3: edits inside instances are overrides; textures drawn by game code show as placeholders; box select and rulers moved to 3d) |
-| 3d | Scene tree, add node dialog, inspector (engine 4.3), instances and overrides | Build a scene from scratch without touching JSON. **Done 2026-11-26** (architecture.md, phase 3: checked with real input on the platformer, a new scene with a sprite, a label and an instanced coin, saved and run in the PC host; known limitations listed there) |
-| 3e | Collision shape editing, gizmos | Draw a polygon platform; the walker stands on it. **Done 2026-11-26** (architecture.md, phase 3; Label/Control resize, camera limit handles, Parallax2D and AudioStreamPlayer gizmos left, listed in the editor's known limitations) |
+| 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff. **Done 2026-11-26** (archive/architecture.md, phase 3) |
+| 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game. **Done 2026-11-26** (archive/architecture.md, phase 3: edits inside instances are overrides; textures drawn by game code show as placeholders; box select and rulers moved to 3d) |
+| 3d | Scene tree, add node dialog, inspector (engine 4.3), instances and overrides | Build a scene from scratch without touching JSON. **Done 2026-11-26** (archive/architecture.md, phase 3: checked with real input on the platformer, a new scene with a sprite, a label and an instanced coin, saved and run in the PC host; known limitations listed there) |
+| 3e | Collision shape editing, gizmos | Draw a polygon platform; the walker stands on it. **Done 2026-11-26** (archive/architecture.md, phase 3; Label/Control resize, camera limit handles, Parallax2D and AudioStreamPlayer gizmos left, listed in the editor's known limitations) |
 | 3f | Signals panel, attach script, external code editor, registry rebuild on save | Add a field to Walker in code; edit it in the inspector without a restart |
 | 3g | Assets panel, input map editor, project settings | Import a new sprite and place it |
 | 3h | Play on PC and DS, export, Output and Problems panels, debug options, pause and step | F5 and the DS button both work from the editor |
@@ -632,3 +632,158 @@ Decisions:
 | P2 | Create: name and parent folder; writes `project.json` (name, title, no start scene yet), `input.json` (the default actions), duality's default `icon.bmp` copied in (the user edits it), `source/`, `scenes/`, `Makefile`, `build.cmd`, `run.cmd`; then opens it. The per-user engine folder record above | A new game outside the engine's folder builds and runs from the editor and from a terminal |
 | P3 | An unsaved scene, Godot's way. A new tab "[empty]" with no file; the scene panel offers its root: 2D scene (Node2D), 3D scene (Node3D), User interface (Control), Other node (the add-node dialog). Ctrl+S on it asks the file name (Save as). Play with an unsaved scene asks the name first; Play in a game with no start scene asks to use the current one. A new game opens with one such tab. New scene (Ctrl+N) opens one instead of asking a name first | A new game gets its first scene and runs without touching a file by hand |
 | P4 | Rename and move reach every reference the editor can read (5.1's "later" item). Besides the scene files it updates today: open scenes (in memory, undoable); project.json's `startScene` / `startSceneOther`; material files' `albedoTexture`; materials as a file kind (`materialOverride` follows a material's rename); a model's instances, and its `NAME/...` meshes, materials and images wherever scenes and materials name them, its `materials/NAME/` folder moved with it. An `.import.json` moves with its file. A move that leaves an asset nameless is refused | Renaming the wizard's `sky` model, its texture and the start scene, with the scenes open, leaves the game building and running unchanged |
+
+## 12. Known limitations (kept current)
+
+Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it is fixed.
+
+- *Behaviour:*
+  - A ScrollContainer clips in the canvas as in the game: items outside its box are not drawn, and
+    are edited by setting its `scroll` in the inspector or picking them in the scene tree.
+  - The preview uses the game's scene and frame memory but the default for every other engine
+    limit: a scene past a raised count (more Labels than the default) stops in the preview with
+    the limit's message, and Labels are cut at the default length.
+  - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
+    as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
+    unlike collision layers).
+  - The 3D view's handles (3D-13, docs/learning/3d.html 5l) move only the main selected node (2D moves the
+    others along; 3D doesn't yet), and arrow keys don't nudge 3D nodes. A scene (not a model)
+    dropped into the 3D view gets a 3D position even if its root is 2D (the converter then
+    reports it: undo). A camera's or light's own settings (fov, size) have no handles: use the
+    inspector. The 3D view draws on the CPU at the canvas's size,
+    redrawn only when something changes; a very large canvas over a heavy scene may still lag
+    while orbiting. 2D nodes don't show in it (use World or Screens), and a raw-commands scene
+    (`tree()->geometry()` in `ready()`) shows nothing there, as no game code runs in the editor.
+  - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
+    active or the layout or choice changes: edits to it in another tab show after switching
+    back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
+  - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
+    of the node they name. The converter reports a broken one when the game builds.
+  - Nodes added inside an instance (3D-14 part 2): Paste and the canvas's drops put a node under
+    the instance itself, not under the selected node inside it (Add Node, Instance Scene and the
+    tree's drops do place it there). Only a node of the instance's own scene can take added
+    nodes, not one inside an instance nested in it. If the instanced scene later gets a node of
+    the same name at that place, the converter reports the clash.
+  - Animations play in the canvas only from the Inspector's Play button (one player at a time);
+    `autoplay` doesn't animate the editor's view.
+  - The colour picker's popup writes on every change, so dragging through colours makes one undo
+    step per distinct DS colour. The inline fields make one step per drag.
+  - A scene changed outside the editor reloads in its tab only if the tab has no unsaved changes
+    (otherwise Output says so, and saving writes over the outside change). Files are compared
+    once a second.
+  - The inspector re-reads an instance's scene (its file) every frame while a node from it is
+    selected. This is cheap at our scene sizes; cache it if profiles say otherwise.
+  - A map's scene can't be opened in the editor, because it is made from its file in `maps/`
+    (edit that in Tiled).
+  - Textures that game code draws itself show as placeholders on the canvas.
+  - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
+    game is rebuilt.
+  - NodePath lists sort by name as text, so `Coin_10` comes before `Coin_2`.
+  - A scene file not yet in the canonical layout (the examples' hand-wrapped ones) is
+    rewrapped on its first save, so that diff shows layout lines too. `dlscene --format`
+    over the examples would make later diffs minimal.
+  - The registry refresh watches `source/` only (not other SOURCEDIRS a Makefile may set),
+    and a build error is shown as text in Output: there is no Problems panel or jump to the
+    line yet.
+  - The canvas draws every sprite in its texture's own colours, or as a placeholder. A game that
+    sets sprite palettes in code (the platformer's `World::ready`) can look right in the editor
+    but black in a scene without that code.
+  - A scene opens at 100% zoom, framed on the screens rather than on what's in it. A 16-pixel
+    sprite is small there, and while selected, its outline covers it.
+  - A body with only a shape has no selection rectangle; its bright shape and handles show
+    that it is selected. Shape handles snap in the world (grid, then whole pixels in the
+    node's space), which for a turned node isn't its own grid.
+  - The selection outline is pink, as are the placeholder sprites, so it is hard to see on them.
+  - Attach script works on a node with a type of its own: not on an instance, nor on a node
+    inside one (that needs a type override on an instance, which scene files don't have yet).
+    The base is typed, not picked from a list.
+  - Scripts are read by a text scanner, not a compiler: members made by a macro aren't seen; a
+    script inside a namespace needs a hand-written `DL_TYPE` (the build warns); overloaded
+    methods aren't connectable. Two scripts that use each other need a `.cpp` for the methods
+    that do.
+  - A class name is checked against C++ keywords and registered types only. A clash with
+    another engine name (`Texture`, `Canvas`) passes, and the compile error shows in Output.
+  - A class whose files were deleted while the editor was closed stays in the registry, and its
+    name counts as taken, until the next build.
+  - VS Code's `-r` opens the file in the most recently used VS Code window, which may be
+    another project's.
+  - Open script is offered for game types only, not the engine's.
+  - The tree's eye (show / hide) is on a scene's own nodes only, not on instances or their
+    insides: those need the instanced scene's values (the inspector has them).
+  - The inspector can't play music (tracker modules need Maxmod, which the editor doesn't
+    link); a map's preview doesn't animate its tiles; a tile set (.tsj) has no preview.
+  - Renaming or moving an asset doesn't change game code (Output lists the source files that
+    quote the old name), nor the scenes that name a particle effect (Particles3D's `effect` is a
+    String property). An open scene's own file can't be deleted. The start
+    scene is marked only in its tooltip. An inspector asset field cuts a long name at its right end
+    ("characters/robot_anim" can read "characters/robot").
+  - Files dropped from the file manager always import, wherever they land: a texture dropped
+    on the canvas doesn't also make a Sprite2D (drag it again from the FileSystem panel). An
+    imported file that clashes with a different one gets "_2" rather than replacing it (no
+    re-import of a changed file yet). A map's references that leave its folder aren't copied
+    (Output says which), and its other references keep their names, unsanitised.
+  - Project Settings reads project.json and input.json when it opens, so a change made in a text
+    editor while it is open is overwritten by its next save. Comments inside a file's braces are
+    lost when it saves (those before the opening brace are kept). Renaming an action doesn't
+    rename it in game code, and the editor doesn't check that the actions code asks for exist
+    (the game panics at run time with the list). Not yet as the plan has them: the icon has no
+    preview at DS size; buttons are
+    toggled, not captured by pressing one; and these edits have no undo history.
+  - Problems reads the build's text: a message GCC spreads over several lines (a template's
+    "required from here" chain) shows its first line only, and a linker error ("undefined
+    reference") has no file to open. Play's debug options apply to the PC host only (melonDS
+    has its own settings). Export copies the same ROM Play builds (the DS build has no separate
+    release flags). Pause stops the resource monitor's window too, until the game runs again.
+    Stop during a build ends the whole build (taskkill /T on
+    Windows), which can leave a half-written object file that make rebuilds next time. A save
+    of a source file during Play's build waits to update the game's types until it ends.
+    Quitting the editor ends a game it started.
+  - The Signals panel connects a scene's own nodes only (not nodes inside an instance; connect
+    those in the instance's scene). Connect by choosing the target in a list, not by dragging
+    onto the tree. A new method is a stub to paste: the editor doesn't edit source files, as
+    the plan recommends. "code" opens the target class at its declaration, not at the method
+    (the registry has no method lines).
+  - Configuration warnings judge the scene's values: one that game code sets in `ready()` (a
+    sprite's texture) still counts as missing, as the editor doesn't run game code. Game types
+    can't add rules of their own yet, and dlscene doesn't print them (the editor shows them).
+  - The Docs panel shows a type's own members on its page (its bases' are on theirs, one click
+    away), and has no search across members yet; Ctrl+P doesn't jump to a type.
+  - The Source tab is read-only (Copy takes the text); there is no find in it yet.
+  - The rulers have no guides to drag out of them (Godot's). Camera2D limit handles move only
+    limits that are set (an unset one is typed first). Parallax2D's children show unscrolled in
+    the world view (scrolled in the Screens view). Side by side moves VS Code only on Windows.
+  - With several nodes selected, the inspector shows the main one's values (Godot shows the
+    shared properties, blank where they differ); rotate and scale handles, gizmos, Save branch,
+    Change type and Attach script act on the main one only. A box selects images and labels,
+    not shapes without a sprite (bodies), nor nodes inside a closed instance.
+  - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
+    at the nearest whole pixel multiple, so they are a little small or large next to the text.
+- *Not built yet (editor-plan.md lists them as v1):*
+  - Play on hardware (DSi over Wi-Fi), the rest of step 3h. Design 2026-12-05 in
+    docs/learning/remote-run.html: our own link (dslink is one way), DSi mode WPA2-Personal via dswifi 2.x
+    (eduroam is WPA2-Enterprise: use the PC's Mobile Hotspot with the PC on eduroam's 2.4 GHz
+    network, which the hotspot then shares), debug
+    builds only, `.part` + rename on the SD card, no NAND writes; steps R0 (Wi-Fi probe) to R5;
+    R0 done; R1 done (`remote_run/receiver` = dlrun.nds, `remote_run/sender.cpp` + `tools/dlsend`, messages
+    in `remote_run/protocol.h`); R2 done (2026-12-05, works on the DSi): a received build starts through the loader TWiLight
+    leaves in RAM (`duality/platform/nds/remote/resident_loader.h`: its header is pointed at
+    run.nds, then exit). The usual loader, devkitPro's nds-bootloader, is GPL-2.0+ and duality is
+    MIT, so none is copied in; only its header layout is followed. R3 works on the DSi
+    (2026-12-05): `build DEBUG=1` makes a DS debug build (`DL_LINK`, `build/ds-debug/`, ARM7
+    `arm7_dswifi_maxmod`) carrying the link; the DSi's end lives in the engine,
+    `duality/platform/nds/remote/` (dlrun compiles the same files), hooked in at
+    `platform::init`, the frame wait (yields to the Wi-Fi thread), `core::panic` and
+    `debug::setLineSink`; Watch streams Log/Panic/Frames to `remote_run/dsi_watcher` (dlsend
+    `--watch`, the editor's Project > Watch the DSi into Output and Problems); quitting a debug
+    build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
+    program watches; libnds 2.0 answers the ARM7's reset request on its FIFO thread; the
+    power button doesn't reach a debug build yet, docs/learning/remote-run.html "Known limitations");
+    R3b works on the DSi (2026-12-05): dlrun is a duality project (`remote_run/receiver`,
+    a scene and a script, art from `make_art.py`); its project.json's `"link": "receiver"` gives
+    every build the link plus `DL_RECEIVER` (own path from argv[0], loader pointed at the menu);
+    the script reads `platform/dsi_link.h` (written by the link once a frame; made-up values on
+    the PC host) and asks it to run or quit; a build arrives over many frames (12 ms each in
+    dlrun, `RomReceiver::step`), debug games still take it in one go;
+  - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
+- *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
+  builds print one summary warning.

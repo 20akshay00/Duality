@@ -1,5 +1,5 @@
-// AnimationPanel: the keyframe animations of an AnimationPlayer, on a timeline (docs/architecture.md,
-// "Keyframe animations"; the file format: keyframe_converter.h). A tab in the bottom dock.
+// AnimationPanel: the keyframe animations of an AnimationPlayer, on a timeline (site/internals/
+// gameplay-helpers.md, "Keyframe animations"; the file format: keyframe_converter.h). A tab in the bottom dock.
 //
 // It shows the AnimationPlayer selected last, and keeps it while other nodes are selected (so the
 // Inspector's key buttons can key them); pinned, it also ignores other players. Its file is an

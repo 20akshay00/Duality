@@ -1,6 +1,6 @@
 # Crash reports: a log file, a crash handler and symbols for the editor (plan, 2026-12-21)
 
-A released editor is stripped of its debug info (docs/architecture.md, "Portable Linux builds"). When it
+A released editor is stripped of its debug info (docs/archive/architecture.md, "Portable Linux builds"). When it
 crashes on someone else's machine, they need something to send, and the owner needs a way to turn it into
 source lines. Today the editor writes no file: its messages go to the Output panel and the terminal, and
 a hard crash (an invalid memory access, or undefined behaviour without UBSan) closes the window with no
@@ -12,7 +12,7 @@ program records raw addresses when it crashes, the project keeps the unstripped 
 and the owner maps the addresses to lines afterwards.
 
 **One piece per session.** A session reads this file's *Status*, its own piece, and the files the piece
-names. At the end it updates *Status* (one line: date, commit), records decisions in architecture.md, and
+names. At the end it updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and
 waits for the owner's approval to commit. Every piece follows CLAUDE.md's rules, including a test for new
 logic and docs/writing-guide.md for the pages a person reads.
 

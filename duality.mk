@@ -636,7 +636,7 @@ registry: $(DLSCENE) $(GEN_SRCS) $(DOCS_JSON)
 	@echo "  DLREG   $(BUILDDIR)/registry.json"
 	$(V)$(DLSCENE) --registry $(BUILDDIR)/registry.json
 
-# Reference docs for the editor (tools/dldoc; docs/architecture.md, step 3j): the `///`
+# Reference docs for the editor (tools/dldoc; docs/learning/phase-log.md, step 3j): the `///`
 # docs of the engine and the game, rewritten when a header or source changes. dldoc
 # uses libclang; without it (MSYS2: pacman -S mingw-w64-ucrt-x86_64-clang) the docs are
 # skipped and the editor shows what it had. A dldoc already built counts only if it runs (with no

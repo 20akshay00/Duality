@@ -1,5 +1,5 @@
 // dldoc: the reference docs of the engine and a game -> build/docs.json, for the editor
-// (tooltips, the add-node dialog, the Docs panel). docs/architecture.md, step 3j.
+// (tooltips, the add-node dialog, the Docs panel). docs/learning/phase-log.md, step 3j.
 //
 //   dldoc --out build/docs.json --engine-root DUALITY/duality [--doc-root source ...]
 //

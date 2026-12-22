@@ -18,7 +18,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | Piece | State |
 |---|---|
 | S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
-| S-3 internals pages (site/internals/) | 18/18 written (13-18 added 2026-12-22 for features since the index; then architecture.md is retired): layers.md done 2026-12-06; nodes.md 2026-12-09, scenes.md and assets-and-memory.md 2026-12-21, frame.md, rendering-2d.md, rendering-3d.md, sound.md, pc-host.md, editor.md, testing.md, decisions.md, gameplay-helpers.md, physics.md, gui-and-input.md, text-and-dialogue.md, game-data.md and releases.md 2026-12-22, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it; its Phase log moved early (2026-12-21) to docs/learning/phase-log.md |
+| S-3 internals pages (site/internals/) | done 2026-12-22: 18 pages (13-18 added for features built since the index was planned), awaiting owner's review; layers.md reviewed 2026-12-06. architecture.md archived to docs/archive/ (its roadmap moved to docs/roadmap.md, the editor's known limitations to docs/editor-plan.md section 12; references repointed to the internals pages) |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
@@ -289,7 +289,7 @@ line), one `build/docs.json` (e.g. `examples/showcase/build/docs.json`) for the 
 The walkthroughs moved to `docs/learning/` as study notes that are not kept in sync. The site gets
 short internals pages instead, written to docs/writing-guide.md, one per session, in the order of
 `site/internals/index.md`. Each page describes the design as it is now and ends with its folders.
-- Sources: the current-state sections of docs/architecture.md (Layers .. Debug tools), the decisions
+- Sources: the current-state sections of docs/archive/architecture.md (Layers .. Debug tools), the decisions
   in its Phase sections and in `*-decisions-done.md`, and the code. Check claims against the code.
 - Decisions go on the subsystem's page (chosen, why, rejected alternative and its cost); a page
   `decisions.md` lists the cross-cutting ones.
@@ -353,7 +353,7 @@ toctree entry in `site/index.md` after getting-started). The reader has done get
 Godot's NavigationRegion3D and NavigationAgent3D; they want enemies that chase the player around walls,
 in 2D or 3D. Writing rules as above (blog tone, no page summary, widgets only for consequences).
 
-Read: architecture.md, "Navigation" (G12a and G12b bullets); the `///` docs of NavigationRegion2D/3D and
+Read: archive/architecture.md, "Navigation" (G12a and G12b bullets); the `///` docs of NavigationRegion2D/3D and
 NavigationAgent2D/3D (their reference pages are the guide's links); `examples/showcase` scene `chase`
 with `source/chase.h`; `examples/looktest` scene `play` with `source/bramble.h`;
 `editor/canvas/view_3d/navigation_region_tool.h`; the widget kit (`site/widget-kit.md`).

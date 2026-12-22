@@ -274,8 +274,8 @@ Duality by default: pools per node type; the scene's load check on the DS.
 Setting: pool sizes (where set); `DL_HOT` for per-line code.
 Example: `10-budget`: a scene that fills a pool until it panics, and one that runs long.
 
-Facts (collected 2026-12-06 from architecture.md and the code; a chapter session checks only "Open"):
-- Frame: one fixed step per V-blank, no `dt`; an overrun repeats the frame (architecture.md, *Frame
+Facts (collected 2026-12-06 from archive/architecture.md and the code; a chapter session checks only "Open"):
+- Frame: one fixed step per V-blank, no `dt`; an overrun repeats the frame (archive/architecture.md, *Frame
   pipeline*). When frames repeat on the DS, a log line once a second names the slow parts (O-1 says so).
 - Scene memory: one `BumpAllocator`, `DL_SCENE_MEMORY` bytes, default 64 KB, "about 650 Sprite2Ds on the
   DS" (`core/memory/engine_limits.h`); the two screens' trees share the block from its two ends
@@ -283,18 +283,18 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
   `"limits"`, `core/memory/engine_limits.h`).
 - Frame memory: `DL_FRAME_MEMORY`, default 16 KB, reset every frame (same files).
 - Spawning: `ScenePool<T>`, slots taken from scene memory in the owner's `ready()`, slot size computed by
-  the loader; a full pool panics (architecture.md, *Spawning*). `queueFree()` is applied at the frame's end.
-- Exhaustion stops with budget, usage and scene name (architecture.md, *Memory*).
+  the loader; a full pool panics (archive/architecture.md, *Spawning*). `queueFree()` is applied at the frame's end.
+- Exhaustion stops with budget, usage and scene name (archive/architecture.md, *Memory*).
 - Cost seen: the whole engine ~5% of a frame for 13 nodes; debug text ~2% of a frame per printed line
-  (architecture.md, *DS renderer*, melonDS).
+  (archive/architecture.md, *DS renderer*, melonDS).
 - The monitor (F4): tabs Overview, Sprites, Graphics memory, Memory, Sound, Time; exact counts from the
   engine's books except node sizes, which are the PC's (8-byte pointers); Time is PC microseconds, not
-  DS time (architecture.md, *Debug tools*). It doesn't show RAM as a whole (docs/learning/phase-log.md, "Not done").
+  DS time (archive/architecture.md, *Debug tools*). It doesn't show RAM as a whole (docs/learning/phase-log.md, "Not done").
 - Measuring: `platform::ticks()` / `ticksToMicros`, `app::frameTimes()` (raw ticks, 11 timer reads a
-  frame) (CLAUDE.md, architecture.md *Debug tools*).
-- PC vs DS: the ARM9 silently misreads unaligned 32-bit loads (architecture.md, line ~239); melonDS
+  frame) (CLAUDE.md, archive/architecture.md *Debug tools*).
+- PC vs DS: the ARM9 silently misreads unaligned 32-bit loads (archive/architecture.md, line ~239); melonDS
   emulates neither the cache nor DMA's view of it, and DMA can't read DTCM (the stack) (CLAUDE.md
-  *Rules*; the Keyboard's blank tiles, architecture.md *Phase 10*).
+  *Rules*; the Keyboard's blank tiles, archive/architecture.md *Phase 10*).
 - Found in O-10: the load check is `loadScene`'s pass 1 ("scene '%s': needs %lu bytes of %s memory,
   only %lu of %lu free", `nodes/io/scene_loader.cpp`); it ignored the other screen's share of
   the block until O-10 fixed it (`available()`). `Pool<T, N>` no
@@ -323,27 +323,27 @@ Setting: `input.json` (Project settings, Input map); `save::` calls; melonDS's D
 testing.
 Example: `11-input-save`: actions, a name typed on the Keyboard, saved and loaded.
 
-Facts (collected 2026-12-06 from architecture.md and the code; a chapter session checks only "Open"):
+Facts (collected 2026-12-06 from archive/architecture.md and the code; a chapter session checks only "Open"):
 - Actions: `input::pressed` / `held` / `released`, names hashed while compiling (`Action::named` at run
   time); held while any of its buttons is down; built in `ui_accept` (A, Start), `ui_cancel` (B),
   `ui_up/down/left/right`; at most 32 (`DL_INPUT_ACTIONS`); an unknown name panics; `input.json` is
-  compiled by dlscene, every mistake reported with file and action (architecture.md, *Built in 8e*).
+  compiled by dlscene, every mistake reported with file and action (archive/architecture.md, *Built in 8e*).
 - Touch isn't an action: `input::touch()`, in bottom-screen pixels, with pressed, start and drag
   (`core/input/input.h`). The microphone is the `Mic` button (O-9 covers it).
 - The lid: the engine owns sleep (`disableSleep()`); on the closing frame every node gets `onPaused()`,
   the frame finishes, then sleep between frames, so a save is never cut; `onResumed()` after;
   `os::setSleepOnLid(false)`; `input::lidClosed()` / `lidJustClosed()` / `lidJustOpened()`. PC host: F3
-  (architecture.md, *Phase 11*). Sleep on a real DSi: not yet checked.
+  (archive/architecture.md, *Phase 11*). Sleep on a real DSi: not yet checked.
 - Keyboard: one image on the bottom screen's image layer, 43 keys, 3 pages, 240 tiles for the default;
   d-pad, A types, B deletes / cancels, Start submits, L is Shift; signals `textChanged`, `submitted`,
-  `cancelled` (architecture.md, *Phase 10*).
+  `cancelled` (archive/architecture.md, *Phase 10*).
 - Saves: files on the SD card through FAT, `sd:/` on a DSi, `fat:/` through DLDI on a DS; at
   `<drive>/data/<NAME>/<slot>.sav` (**the outline above says `save.sav`: the slot names the file**);
   a `DL_SAVE` struct, at most 4 KB (`DL_SAVE_BYTES`); fields matched by id, so a newer version reads an
   old save; written as `.tmp`, then renamed, never half-written; no storage (melonDS without DLDI) means
   `save::available()` false and the game runs, never a panic; a store took 2.5 ms in melonDS; mounting
   (~20 KB cache) on the first save call. PC host: SDL's preference folder or `DUALITY_SAVE_DIR`
-  (architecture.md, *Phase 9*).
+  (archive/architecture.md, *Phase 9*).
 - Open: a store's time on a real DSi (the example measures it).
 - Found in O-11: touch calibration is libnds's `touchRead` (`platform/nds/platform.cpp`), from the two
   calibration points in the firmware's user settings (`calX1`.. in libnds's `system.h`). The DS has 12

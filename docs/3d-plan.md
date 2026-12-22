@@ -7,7 +7,7 @@ Full 3D games on the DS, with every trick of the hardware reachable: the same pr
 own piece, and only the files the piece names. Earlier pieces' decisions are in 3d-decisions-done.md:
 grep it for what the piece builds on, don't read it whole. At the end the session updates *Status*
 (one line: date, commit, 3d.html section), records new decisions under a "Made in 3D-N" heading here
-and in architecture.md, moves them to 3d-decisions-done.md once the piece is done, gives memory one
+and in archive/architecture.md, moves them to 3d-decisions-done.md once the piece is done, gives memory one
 line at most, and waits for the owner's approval to commit.
 
 ## Status
@@ -165,7 +165,7 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; docs/learning/phase-log.md, "Sky3D".
 - **Sprites in the world stand Upright by default, feet on the pivot** (G10, 2026-12-12): one quad each with
   its own translation matrix (pixel-exact edges); `pixelSize` metres per texel, `Camera3D::pixelSizeAt` for
-  the exact value; the node's turn is the character's facing, mirrored to the camera; architecture.md,
+  the exact value; the node's turn is the character's facing, mirrored to the camera; archive/architecture.md,
   "Sprite3D".
 
 ## Research (2026-11-29)
@@ -350,7 +350,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   script, examples/cube `walker` scene. Done when: it walks on the PC host (owner: DS).
 - Part 2: crossfade (play with a blend time, two animations blended), `animationFinished` /
   `animationStarted` signals, `BoneAttachment3D`; editor: animations listed in the inspector,
-  preview in the 3D view; docs/learning/3d.html section, cpp-reference, architecture.md.
+  preview in the 3D view; docs/learning/3d.html section, cpp-reference, archive/architecture.md.
 - Done when: an animated character walks on DS and PC.
 
 ### 3D-15 Dual-screen 3D by capture
@@ -729,7 +729,7 @@ age and lifetime in fx12; its size, colour and alpha come from the layer's curve
 - **Tests:** curves and spawn shapes (exact fx12 values), pool reuse when full, polygon IDs cycling, alpha
   grouping, camera-space corners, the converter's checks; one PC render compared with melonDS in the
   existing tolerance test, if the particles' pixels allow it.
-- **Walkthrough:** a 3d.html section (5n) when the owner wants one; architecture.md gets the decisions.
+- **Walkthrough:** a 3d.html section (5n) when the owner wants one; archive/architecture.md gets the decisions.
 
 ## Order
 

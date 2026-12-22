@@ -316,7 +316,7 @@ host prints the save folder, or why there is none, to its console.</li>
 <code>_exit</code>), since clean-up in an interrupt crashed on a DSi. A save is safe as long as no store is running;
 saving on the power button itself would need code on the ARM7 (catalogue, "later").</li>
 <li><b>Closing the lid</b> puts the console to sleep (libnds's default). Sleeping in the middle of a store is harmless
-with the scheme of section 6, but the lid design (TODO in <code>architecture.md</code>) should hold off sleep while a store
+with the scheme of section 6, but the lid design (TODO in <code>docs/roadmap.md</code>) should hold off sleep while a store
 runs.</li>
 <li><b>Other files on the card</b> (2026-12-05). A launcher, or a game that reads pictures or levels the player put on
 the card, uses <code>card::read(path, offset, out, capacity)</code> and <code>card::listFolder(path, each)</code>

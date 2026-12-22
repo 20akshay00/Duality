@@ -1,5 +1,5 @@
 // Keyframe animations: animations/NAME.anim.json -> KeyframeAnimation entries in a generated .cpp
-// (nodes/tree/keyframe_animation.h; docs/architecture.md, "Keyframe animations"). The editor's
+// (nodes/tree/keyframe_animation.h; site/internals/gameplay-helpers.md, "Keyframe animations"). The editor's
 // Animation panel writes these files; they can be written by hand too:
 //
 //     { "animations": [

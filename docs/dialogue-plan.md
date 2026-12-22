@@ -4,7 +4,7 @@ Conversations for duality games: lines, speakers, choices, and story state that 
 The engine supplies the logic and the drawing parts. A game supplies the look.
 
 **One piece per session.** A session reads *Status*, *Decisions* and its own piece. At the end it updates
-*Status* (one line: date, commit), records decisions in architecture.md, and waits for the owner's
+*Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and waits for the owner's
 approval to commit. Every piece follows CLAUDE.md's engine rules.
 
 ## Status
@@ -138,7 +138,7 @@ has a scene-file form and inspector fields. The widget for the walkthrough, if o
 that jumps lines without pre-layout.
 
 **D2 decisions (owner, 2026-12-17).** RichTextLabel is its own node (derived from Label);
-markup is baked on the PC; markup colours are an engine limit, default 3 (architecture.md,
+markup is baked on the PC; markup colours are an engine limit, default 3 (archive/architecture.md,
 "Dialogue"). The 9-slice frame (D2b) draws with hardware sprites, edges and centre repeated, not
 stretched; the owner asked whether to support an image-layer form too. Answer given: not now
 (sprites are cheap at dialogue scale: 24 of 128 for a 240x64 box, as built); add it only if a game runs
@@ -181,11 +181,11 @@ enough to drop a frame in a busy 3D scene.
 - The resource monitor shows each `DL_INK_*` limit's use (inkcpp's `statistics()`). The crash
   screen names the limit that filled up.
 - Not in D3: ink `EXTERNAL` functions bound to game code, and variable observers. (F10b added the
-  item functions: architecture.md, "Items".)
+  item functions: archive/architecture.md, "Items".)
 - Steps: (1) the two inkcpp changes with tests (a budgeted fetch gives the same lines as a whole
   one, and a save fits or names its size); (2) story storage and the node, registered and with
   `///` docs; (3) tests on the PC host; (4) inspector story picker; (5) showcase: drive the `talk`
-  scene from a story, measure in melonDS; (6) architecture.md "Dialogue", Status line.
+  scene from a story, measure in melonDS; (6) archive/architecture.md "Dialogue", Status line.
 
 **D4 View templates.** Bottom box and speech bubble as template scenes, used in the showcase and
 then in familiar.

@@ -1,6 +1,6 @@
 // byteArrayCpp: a file's bytes as a C++ definition, for embed_bytes (main.cpp beside it). It does
 // what #embed does, for compilers that lack it: the release editor is built with an older compiler,
-// so that it runs on older Linux systems (docs/architecture.md, "Portable Linux builds").
+// so that it runs on older Linux systems (site/internals/releases.md, "Linux builds").
 
 #pragma once
 

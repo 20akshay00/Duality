@@ -2,7 +2,7 @@
 
 The DS and DSi half of the platform interface (`platform/platform.h`, `os.h`), over BlocksDS's libnds.
 This folder is the only place libnds, Maxmod, dswifi and FatFs are included. The PC twin is
-`platform/pc/` (its CLAUDE.md); the rules both obey are in docs/architecture.md, "Hardware rules".
+`platform/pc/` (its CLAUDE.md); the rules both obey are in site/internals/testing.md, "The hardware rules".
 Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 and 6).
 
 ## Parts

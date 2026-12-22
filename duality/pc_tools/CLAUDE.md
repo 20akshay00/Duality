@@ -19,7 +19,7 @@ converters), below `editor/`.
 - `collision_shape_overlay`: F2.
 - `node_values`: `--print NODE:PROPERTY` as text, written by the `quitting` hook before the scene unloads.
   Plain C++ (the tests compile it).
-- The editor's Remote tree (F12b, `--remote`; architecture.md, "The Remote tree"): `remote_messages.h` the
+- The editor's Remote tree (F12b, `--remote`; docs/archive/architecture.md, "The Remote tree"): `remote_messages.h` the
   messages (the editor includes it), `remote_link` reads stdin on a thread and answers between frames
   (the `answerEditor` hook), `remote_answers` the answers and live edits (plain C++, tested).
 

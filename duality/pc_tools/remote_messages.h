@@ -1,5 +1,5 @@
 // The messages between the editor and the PC host during Play, for the editor's Remote tree and
-// its live Inspector (F12b; architecture.md, "The Remote tree"). The editor starts the host with
+// its live Inspector (F12b; docs/archive/architecture.md, "The Remote tree"). The editor starts the host with
 // --remote and writes requests to its stdin; the host answers on stdout, between its log lines,
 // each answer one line starting with ANSWER_MARK (the editor's Output hides those). Requests and
 // answers are one JSON object a line. The transport stays out of this file, so a DSi over Wi-Fi

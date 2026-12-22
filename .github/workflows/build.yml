@@ -33,7 +33,7 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    # The oldest Linux the release supports (docs/architecture.md, "Portable Linux builds"): a program
+    # The oldest Linux the release supports (site/internals/releases.md, "Linux builds"): a program
     # runs only where glibc is as new as the one it was built with.
     container: ubuntu:22.04
     env:

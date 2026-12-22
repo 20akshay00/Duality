@@ -4,7 +4,7 @@ Three features that belong to the console rather than to a genre. Each is a piec
 parts. docs/game-features-plan.md left wireless play out; this plan takes it up.
 
 **One piece per session.** A session reads this file's *Status*, its own piece, and the files the piece
-names. At the end it updates *Status* (one line: date, commit), records decisions in architecture.md, and
+names. At the end it updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and
 waits for the owner's approval to commit. Every piece follows the engine's rules in CLAUDE.md: engine,
 scene file and editor in one piece, a test for new engine logic, `///` docs on everything registered, DS
 costs measured in melonDS. The DSi is touched only in RAM and on its SD card, never its NAND.
@@ -57,7 +57,7 @@ spends is the frame itself: `process()`, physics, the renderer's lists, the VBla
   the DSi whether the last rendered frame stays without a new buffer swap. If it does not, an idle frame
   sends the last geometry list again (a DMA copy of a list the engine already holds).
 - Streamed music keeps playing: its buffer fill runs from timer 0's interrupt, outside the frame. Confirm
-  in architecture.md, "streaming", before relying on it.
+  in archive/architecture.md, "streaming", before relying on it.
 - Timers and tweens count real time: after idle frames, the first frame's delta covers the gap.
 
 **Editor.** The root node's inspector gets the setting (scene file: a tree property). The PC host's

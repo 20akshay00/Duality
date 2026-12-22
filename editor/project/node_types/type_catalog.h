@@ -37,7 +37,7 @@ struct CatalogMember
 
 // A documented declaration game code uses directly, beyond what scene files name: a
 // type's code member (`Node::getNode`) or a reference page's entry (`input::pressed`).
-// docs.json's "code" and "pages" (docs/architecture.md, step 3j).
+// docs.json's "code" and "pages" (docs/learning/phase-log.md, step 3j).
 struct CatalogCode
 {
     std::string name;      // "getNode"

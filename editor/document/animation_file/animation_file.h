@@ -1,5 +1,5 @@
 // AnimationFile: one animations/NAME.anim.json open in the Animation panel (keyframe_converter.h has
-// the format; docs/architecture.md, "Keyframe animations"), its edits and their undo.
+// the format; site/internals/gameplay-helpers.md, "Keyframe animations"), its edits and their undo.
 //
 // The file's JSON is the data: values stay in scene files' notation, as the Inspector writes them, and
 // the converter (through RuntimeKeyframes) checks them. Times are read and written here as whole frames

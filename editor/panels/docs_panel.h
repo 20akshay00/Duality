@@ -7,7 +7,7 @@
 // that aren't node types (Input, SceneTree, fx12), each a list of declarations with docs.
 // The filter matches type and page names and the names of their code members.
 // The text is the `///` docs the build extracts (docs.json), the same as the tooltips
-// (docs/architecture.md, step 3j).
+// (docs/learning/phase-log.md, step 3j).
 //
 // Under them, "Editor": the Toolbars page, every toolbar control's full help (widgets/toolbar_help.h).
 //

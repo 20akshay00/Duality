@@ -1,6 +1,6 @@
 // MessageLog: lines posted one after another ("The slime takes 12 damage."), shown on its Label
 // children top to bottom, each waiting for a button or held for a time (docs/game-features-plan.md,
-// F16; architecture.md, "Message log").
+// F16; site/internals/text-and-dialogue.md, "The message log").
 //
 //     { "name": "Log", "type": "MessageLog", "props": { "advance": "Wait", "nextAction": "battle_next" },
 //       "children": [ { "name": "Line1", "type": "Label", "props": { "position": [0, 0] } },

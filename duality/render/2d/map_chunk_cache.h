@@ -1,5 +1,5 @@
 // MapChunkCache: the RAM that holds pieces of large maps read from the ROM's files
-// (docs/game-features-plan.md, F8b; docs/architecture.md, "F8b").
+// (docs/game-features-plan.md, F8b).
 //
 // A map layer wider or taller than 64 cells isn't compiled into the program: the build writes it
 // to the ROM file `maps/chunks.bin` in chunks of 32x32 cells (2 KB, edge chunks padded), and a

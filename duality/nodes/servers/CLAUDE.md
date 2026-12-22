@@ -3,13 +3,13 @@
 The passes that do a domain's work over the node types, once a frame: drawing, overlaps and queries,
 and the GUI's focus and taps. A server walks the tree and reads the nodes' own fields, so this folder
 sits above `nodes/2d/`, `nodes/3d/` and `nodes/gui/` and includes them. Godot's servers sit below its
-nodes instead; docs/architecture.md, "Servers read the nodes", says why Duality's don't. The trees
+nodes instead; site/internals/decisions.md, "Servers read the nodes", says why Duality's don't. The trees
 that own these servers and call them are in `nodes/tree/`.
 
 ## Parts
 
 - `renderer.h` (start here): the 2D Renderer, sprites, labels, image layers, line effects and windows
-  into a `DisplayState` (its header lists the steps; docs/architecture.md, "DS renderer").
+  into a `DisplayState` (its header lists the steps; site/internals/rendering-2d.md, "Sprites").
 - `renderer_3d.h`: adds the 3D nodes to the geometry list (docs/learning/3d.html, sections 5f to 5h);
   `raw_three_d_registers.h` is the raw level beneath it.
 - `physics_server.h`, `physics_server3d.h`: the overlap pass and the ray and shape queries. Each

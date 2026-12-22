@@ -15,7 +15,7 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   that is a key of the game's strings.csv shows its translation (`autoTranslate`) and is looked up again
   on `engineLanguageChanged`. `text()` is the key as written; code that draws or measures the text
   uses `displayedText()`.
-  `MessageLog` posts lines one after another onto its Label children (architecture.md, "Message log").
+  `MessageLog` posts lines one after another onto its Label children (site/internals/text-and-dialogue.md).
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
   simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
   docs/learning/physics.html.
@@ -25,11 +25,11 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
 
 - `navigation/`: `NavigationRegion2D` (a tile map's walls as a grid, and the queue of path searches) and
   `NavigationAgent2D` (steers its parent `CharacterBody2D`). The search itself is in `core/navigation/`.
-  docs/architecture.md, "Navigation".
+  site/internals/physics.md, "Navigation".
 - `paths/`: `Path2D` (a Bezier curve, sampled at equal distances) and `PathFollow2D` (placed on it by
-  `progress`, in `propagate()`). Their 3D twins are in `nodes/3d/paths/`. docs/architecture.md, "Paths".
+  `progress`, in `propagate()`). Their 3D twins are in `nodes/3d/paths/`. site/internals/gameplay-helpers.md, "Paths".
 - `particles/`: `Particles2D` (a Sprite2D drawn once per particle; the Renderer's `collect` expands it)
-  and `ParticleEmitter2D` (the simulation, testable alone). docs/architecture.md, "2D particles".
+  and `ParticleEmitter2D` (the simulation, testable alone). site/internals/gameplay-helpers.md, "2D particles".
 
 `physics/` and `effects/` don't include each other.
 

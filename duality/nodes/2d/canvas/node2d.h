@@ -19,7 +19,7 @@
 // the "feet"; the children's subtrees move with them).
 //
 // Inside process(), globalTransform() and isVisibleInTree() are the values from
-// the end of the previous frame (decision D3 in docs/architecture.md). A node
+// the end of the previous frame (site/internals/frame.md, "Decisions"). A node
 // added to the tree gets them at once, before onEnterTree() and ready().
 
 #pragma once

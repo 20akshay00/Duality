@@ -1,7 +1,7 @@
 // KeyframeAnimation: node properties and method calls over time, written as animations/NAME.anim.json
 // (or in the editor's timeline), converted into the ROM by dlscene (asset_pipeline/scenes/
 // keyframe_converter.h) and played by an AnimationPlayer whose `library` names the file
-// (docs/architecture.md, "Keyframe animations").
+// (site/internals/gameplay-helpers.md, "Keyframe animations").
 //
 // A track names one node by path from the player's parent ("Door/Left"; "." is the parent itself),
 // the type that node must be (or derive from), and one member:

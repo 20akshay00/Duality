@@ -1,5 +1,5 @@
 // Keyframe previews: a keyframe animation's values at one moment, written onto the preview tree's
-// nodes, for the Animation panel's scrubbing and playing (docs/architecture.md, "Keyframe animations").
+// nodes, for the Animation panel's scrubbing and playing (site/internals/gameplay-helpers.md, "Keyframe animations").
 //
 // It does what AnimationPlayer does each frame, minus the method keys (the preview runs no game code),
 // but forgives what the player panics on: a track whose node, type or property doesn't fit the scene is

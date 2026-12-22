@@ -3,9 +3,9 @@
 The 2D and 3D cores cover most genres. This file lists the general features still missing, each as one
 piece of work. Dialogue has its own plan (docs/dialogue-plan.md). Local wireless play is left out for now.
 
-One piece per session. A session reads *Status*, its own piece, and the architecture.md sections the
-piece names. At the end it updates *Status* (one line: date, commit), records decisions in
-architecture.md, and waits for the owner's approval to commit. Each piece is a whole feature (engine,
+One piece per session. A session reads *Status*, its own piece, and the internals pages the
+piece names. At the end it updates *Status* (one line: date, commit), records decisions on
+its subsystem's internals page (site/internals/), and waits for the owner's approval to commit. Each piece is a whole feature (engine,
 scene file and editor) and follows CLAUDE.md's engine rules: a test for new logic, `///` docs on everything
 registered, the layer check, and DS costs measured in melonDS before the piece is called done.
 
@@ -16,22 +16,22 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 
 | Piece | State |
 |---|---|
-| F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
-| F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
-| F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
-| F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
-| F5 2D particles | built 2026-12-19 (architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles", merged 2026-12-19 (b97d0f5) |
-| F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
-| F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
-| F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
-| F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
-| F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion. F10c built 2026-12-21 on branch f10c-inventory (architecture.md, "Items"): `templates/items/` InventoryView, the editor's Templates menu (dialogue views moved there), the `frameSize` import setting; showcase `satchel` (Select) + replay pass on PC and melonDS (worst second: 0 dropped, slowest 7.1 ms, propagate 2.5 ms; not yet traced to opening or the scene start) |
-| F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
-| F12 state machine | F12a done 2026-12-21, commit "F12a: state machines" (architecture.md, "State machines"): `core/state_machine.h`; states' methods found by name (`chaseEnter`), the table written by dlscript, misnamed methods reported by the build; the machine as an enum property, dlscript's `DL_ENUM` for script enums; showcase `chase` guards (replay `chase_guards`) and `camp` on a pushdown machine; melonDS process at most 401 µs in the worst second. F12b done 2026-12-21, commit "F12b: the Remote tree and live Inspector" (architecture.md, "The Remote tree"): the Scene panel's Remote tab and a live Inspector during Play on the PC host, over the host's stdin and stdout (`--remote`); checked with a scripted run of `chase` (tree, `brain: Chase`, an edit set, a bad one refused); the owner tried it in the editor |
-| F13 coroutines | done 2026-12-21, commit "F13: coroutines" (architecture.md, "Coroutines"); showcase `duel` + replay pass on PC and melonDS (tweens + coroutines 7 µs worst second, 0 dropped); DS frames 56-88 bytes |
-| F14 data tables and weighted random tables | designed 2026-12-21 (see F14). F14a built 2026-12-21 on branch f14-data-tables (worktree ../duality-f14), commit "F14a: data tables" (architecture.md, "Data tables"): data/NAME.json -> tables.h by dltables, items moved to data/items.json, Project Settings > Data; showcase `satchel` reads `tables::items::potion.heal`, its replays pass on PC; ROM builds; the Data tab not yet tried by the owner. F14b built 2026-12-21 on branch f14b-weighted-tables (worktree ../duality-f14): `weighted TABLE` columns (`WeightedRows<Row>::pick()`), `Random::game()` (not `random::game()`: POSIX's `random()` clashes), seeded from the clock except in replays; the editor's Data tab types and shows them; showcase `encounter` with replays/encounter_steps.txt |
-| F15 game flags | done 2026-12-21, commit "F15: game flags", merged (62e6df2) (architecture.md, "Game flags"): `duality/flags/`, data/flags.json as a data table with a `start` column, `GameFlags<N>` in DL_SAVE, ink's `get_flag` / `set_flag` / `add_flag` on the flags named by `DialogueRunner::useGameFlags`, the Story panel's scratch flags; showcase `talk` + `replays/talk_flags.txt` pass on PC; not run on the DS; the editor part not yet tried by the owner |
-| F16 message log | built 2026-12-21 on branch f16-message-log, commit "F16: message log" (architecture.md, "Message log"): `MessageLog` over its Label children, Wait and Auto modes, `idle` for coroutines; `templates/messages/` (Templates > Messages); showcase `duel` instances it, hero turns Wait and slime turns Auto; replay passes on PC and melonDS (worst second 0 dropped, process 33 µs); the template not yet tried by the owner in the editor |
+| F1 Timer node | done 2026-12-17, commit "F1: Timer node" (archive/architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
+| F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (archive/architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
+| F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (archive/architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
+| F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (archive/architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
+| F5 2D particles | built 2026-12-19 (archive/architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles", merged 2026-12-19 (b97d0f5) |
+| F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (archive/architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
+| F7 rotated collision shapes | done 2026-12-18 (archive/architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
+| F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (archive/architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (archive/architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
+| F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (archive/architecture.md, "Localization"); the editor part not yet tried by the owner |
+| F10 items | F10a built 2026-12-19 on branch f10-items, not committed (archive/architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (archive/architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion. F10c built 2026-12-21 on branch f10c-inventory (archive/architecture.md, "Items"): `templates/items/` InventoryView, the editor's Templates menu (dialogue views moved there), the `frameSize` import setting; showcase `satchel` (Select) + replay pass on PC and melonDS (worst second: 0 dropped, slowest 7.1 ms, propagate 2.5 ms; not yet traced to opening or the scene start) |
+| F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (archive/architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
+| F12 state machine | F12a done 2026-12-21, commit "F12a: state machines" (archive/architecture.md, "State machines"): `core/state_machine.h`; states' methods found by name (`chaseEnter`), the table written by dlscript, misnamed methods reported by the build; the machine as an enum property, dlscript's `DL_ENUM` for script enums; showcase `chase` guards (replay `chase_guards`) and `camp` on a pushdown machine; melonDS process at most 401 µs in the worst second. F12b done 2026-12-21, commit "F12b: the Remote tree and live Inspector" (archive/architecture.md, "The Remote tree"): the Scene panel's Remote tab and a live Inspector during Play on the PC host, over the host's stdin and stdout (`--remote`); checked with a scripted run of `chase` (tree, `brain: Chase`, an edit set, a bad one refused); the owner tried it in the editor |
+| F13 coroutines | done 2026-12-21, commit "F13: coroutines" (archive/architecture.md, "Coroutines"); showcase `duel` + replay pass on PC and melonDS (tweens + coroutines 7 µs worst second, 0 dropped); DS frames 56-88 bytes |
+| F14 data tables and weighted random tables | designed 2026-12-21 (see F14). F14a built 2026-12-21 on branch f14-data-tables (worktree ../duality-f14), commit "F14a: data tables" (archive/architecture.md, "Data tables"): data/NAME.json -> tables.h by dltables, items moved to data/items.json, Project Settings > Data; showcase `satchel` reads `tables::items::potion.heal`, its replays pass on PC; ROM builds; the Data tab not yet tried by the owner. F14b built 2026-12-21 on branch f14b-weighted-tables (worktree ../duality-f14): `weighted TABLE` columns (`WeightedRows<Row>::pick()`), `Random::game()` (not `random::game()`: POSIX's `random()` clashes), seeded from the clock except in replays; the editor's Data tab types and shows them; showcase `encounter` with replays/encounter_steps.txt |
+| F15 game flags | done 2026-12-21, commit "F15: game flags", merged (62e6df2) (archive/architecture.md, "Game flags"): `duality/flags/`, data/flags.json as a data table with a `start` column, `GameFlags<N>` in DL_SAVE, ink's `get_flag` / `set_flag` / `add_flag` on the flags named by `DialogueRunner::useGameFlags`, the Story panel's scratch flags; showcase `talk` + `replays/talk_flags.txt` pass on PC; not run on the DS; the editor part not yet tried by the owner |
+| F16 message log | built 2026-12-21 on branch f16-message-log, commit "F16: message log" (archive/architecture.md, "Message log"): `MessageLog` over its Label children, Wait and Auto modes, `idle` for coroutines; `templates/messages/` (Templates > Messages); showcase `duel` instances it, hero turns Wait and slime turns Auto; replay passes on PC and melonDS (worst second 0 dropped, process 33 µs); the template not yet tried by the owner in the editor |
 
 ## F1 Timer node
 
@@ -103,7 +103,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Build: `Particles2D` drawing hardware sprites: amount, lifetime, speed and spread, gravity, frames of an
   `AnimatedSprite2D`-style strip, one-shot or continuous.
 - Cost: each particle is one of the 128 sprites a screen can show, shared with the game's own sprites
-  (architecture.md, the sprite limits). The node needs a cap and a clear warning.
+  (archive/architecture.md, the sprite limits). The node needs a cap and a clear warning.
 - Done when: an example shows an explosion and a dust trail; the cost of 64 particles is measured in
   melonDS.
 
@@ -125,7 +125,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 ## F7 Rotated collision shapes
 
 - Gap (as first written; in fact 13d had built it, see *Status*): 2D collision shapes are axis-aligned
-  (architecture.md, "Phase 12: physics bodies"). Slopes, rotated platforms and spinning hazards cannot collide.
+  (archive/architecture.md, "Phase 12: physics bodies"). Slopes, rotated platforms and spinning hazards cannot collide.
 - Build: rotated rectangles tested with separating axes (4 axes, a few dozen fixed-point multiplies),
   and `CharacterBody2D` sliding along them, slopes included.
 - Done when: tests cover overlap and sliding; a character walks up a slope in an example; the cost per
@@ -133,7 +133,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 
 ## F8 Maps larger than 512x512
 
-- Gap: a background map is at most 512x512 pixels (architecture.md, "Phase 6", "Later", and the
+- Gap: a background map is at most 512x512 pixels (archive/architecture.md, "Phase 6", "Later", and the
   roadmap row "Large maps"). Overworlds, metroidvanias and long levels need more.
 - Build: the full map in RAM (or in chunks on the card), and the hardware map as a ring buffer: when the
   camera crosses a tile row or column, the new row or column is copied in during the vertical blank.
@@ -236,7 +236,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   part a state lacks), a static constexpr table the machine points to. Changes (`change`, `push`,
   `pop`) wait for the machine's `process()`, which applies them before and after the state's process.
   Pushing doesn't exit the state below; popping doesn't re-enter it. Menus join F11's scopes by
-  convention (architecture.md, "Focus scopes").
+  convention (archive/architecture.md, "Focus scopes").
 - F12a: the machine (fixed size, no heap); a machine member is an enum property (the scene file and
   Inspector pick the starting state; `--print Node:brain` reads the current one); dlscript registers an
   enum declared in a script (`DL_ENUM` written for it), so state names need no hand-written list.

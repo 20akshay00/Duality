@@ -1,4 +1,4 @@
-// WeightedRows: a data table's `weighted TABLE` cell (docs/architecture.md, "Data tables"): rows of
+// WeightedRows: a data table's `weighted TABLE` cell (site/internals/game-data.md, "Data tables"): rows of
 // another table, each with a whole-number weight, and `nothing` (nullptr) as one of the outcomes.
 //
 //     const tables::monsters::Row *m = tables::areas::meadow.encounters.pick();  // nullptr: nothing

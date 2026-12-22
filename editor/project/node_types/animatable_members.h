@@ -1,5 +1,5 @@
-// What a keyframe track can name on a node of a given type (docs/architecture.md, "Keyframe
-// animations"): its properties that blend or step (numbers, vectors, angles, colours, true/false,
+// What a keyframe track can name on a node of a given type (site/internals/gameplay-helpers.md,
+// "Keyframe animations"): its properties that blend or step (numbers, vectors, angles, colours, true/false,
 // choices) and its methods without arguments. For the Animation panel's "+ Track" and the Inspector's
 // key buttons.
 //

@@ -1,10 +1,10 @@
 # Phase log
 
-The build log of phases 2 to 19, moved out of architecture.md on 2026-12-21 so a session doesn't
+The build log of phases 2 to 19, moved out of docs/archive/architecture.md on 2026-12-21 so a session doesn't
 read it by default (docs/docs-site-plan.md, S-3). Each phase records what was built, when, and the
 decisions made; much of the design it describes is still current. The current design is in
-docs/architecture.md and, as they are written, the internals pages in site/internals/. New work
-doesn't add to this file: its decisions go in architecture.md or the plan of its piece.
+the internals pages, site/internals/. New work doesn't add to this file: its decisions go on the
+subsystem's internals page or in the plan of its piece.
 
 ## Phase 2 and 3: PC host and editor
 
@@ -26,7 +26,7 @@ doesn't add to this file: its decisions go in architecture.md or the plan of its
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](../editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
-- **The editor's known limitations:** kept current in architecture.md, "The editor's known limitations".
+- **The editor's known limitations:** kept current in docs/editor-plan.md, section 12.
 - **Step 3j: the scripting reference (plan 2026-11-29).** The Docs panel showed only registered
   members (the `DL_TYPE` lists): `Node` had no methods, and `input::`, `os::`, `Tween`,
   `SceneTree`, save data and `fx12` were absent, so a newcomer couldn't find the code API.

@@ -17,7 +17,7 @@ bool EditorProject::open(const std::string &folder, std::string &error)
     text << in.rdbuf();
     if (!in)
     {
-        error = folder + ": no project.json (a game folder has one: docs/architecture.md, \"Using duality from a game\")";
+        error = folder + ": no project.json (a game folder has one: site/getting-started/index.md)";
         return false;
     }
     ProjectFile settings;

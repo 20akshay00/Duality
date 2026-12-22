@@ -5,9 +5,11 @@ Dear ImGui editor, built step by step as a learning project. The owner wants to 
 take part in architecture decisions: present real decisions with a recommendation, explain new concepts where
 they first appear in code, and build in small, runnable steps.
 
-**docs/architecture.md** holds the layout, the decisions and the roadmap (about 130 KB, too large
-to read whole: list its sections with `grep -n '^## '`, then read slices). Read the relevant section before
-changing a design, and update it in the same change. The build log of phases 2 to 19, with their
+**site/internals/** holds the design as it stands, one page per subsystem with its decisions
+(`site/internals/index.md` lists them; `decisions.md` has the cross-cutting ones). Read the subsystem's page
+before changing a design, and update it in the same change, following docs/writing-guide.md. The roadmap is
+docs/roadmap.md. docs/archive/architecture.md is the old design record, archived 2026-12-22 and not kept
+current: grep it only for how a decision was reached. The build log of phases 2 to 19, with their
 decisions, is docs/learning/phase-log.md: grep it for a phase or a name you build on. Most
 subsystems also have a study walkthrough in `docs/learning/` (named below); these are learning notes,
 not kept in sync, so check them against the code.
@@ -31,7 +33,7 @@ agreed 2026-11-26).
 | What | Command |
 |---|---|
 | Build a game | `build` in its folder (`build clean`, `build pc` for the PC host, `build registry`). Engine objects are shared in `duality/build/engine/`; after an engine change one DS + one PC build and the tests are enough |
-| Run | `run` (melonDS), `run desmume`, `run pc`; `run level3` starts in another scene. PC host keys: F2 shapes, F3 lid, F4 resource monitor, F5 restart, F6 pause, F7 step; `--mute --paused --monitor --scale N`. Replays (no window, no focus): `--input SCRIPT --frames N --capture F1,F2 PATH --print NODE:PROPERTY`, `--record SCRIPT` (architecture.md, "Debug tools"). On the DS: `build REPLAY=SCRIPT` -> `build/ds-replay/NAME.nds` plays it and shows the worst second's frame times at the end |
+| Run | `run` (melonDS), `run desmume`, `run pc`; `run level3` starts in another scene. PC host keys: F2 shapes, F3 lid, F4 resource monitor, F5 restart, F6 pause, F7 step; `--mute --paused --monitor --scale N`. Replays (no window, no focus): `--input SCRIPT --frames N --capture F1,F2 PATH --print NODE:PROPERTY`, `--record SCRIPT` (site/internals/pc-host.md, "Replays"). On the DS: `build REPLAY=SCRIPT` -> `build/ds-replay/NAME.nds` plays it and shows the worst second's frame times at the end |
 | Tests | `tools\test.cmd` (`tools/test.mk`: the engine, `editor/document` and the editor's other plain-C++ parts) |
 | Editor | `tools\editor.cmd [GAME_FOLDER]`; `tools\editor.cmd build` builds only (fails to link while the editor runs) |
 | Debug the PC host | VS Code in `duality`, F5 (`build pc DEBUG=1`, gdb; stops at panics and UBSan traps) |
@@ -112,7 +114,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   engine; then `source_tab/`, `view_2d/` (with `gizmos/`), `view_3d/`) -> `panels/` (`scene/`, `assets/`, `output/`; Docs,
   project settings) -> `app/` (EditorApp: `editor_app.cpp` frame and life cycle, `editor_commands.cpp` every
   command, `editor_menu_bar.cpp` menus and Play). `icons/`: 16x16 pixel PNGs, README. Panels and the canvas
-  change scenes only through commands. Its known limitations: architecture.md, "The editor's known limitations".
+  change scenes only through commands. Its known limitations: docs/editor-plan.md, section 12.
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds; `data/flags.json`: the game's flags). Showcase:
