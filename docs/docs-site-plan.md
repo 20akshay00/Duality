@@ -22,7 +22,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
-| G-1 guide: enemies that find their way (navigation) | planned 2026-12-13, agreed with the owner; not started |
+| G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
@@ -67,6 +67,7 @@ From the repo root, with any Python 3 (`site/make.py` reruns itself in `site/.ve
 | The whole site into `build/site/html/` | `py site/make.py build` |
 | Only the reference pages (`site/reference/`, generated, not committed) | `py site/make.py reference` |
 | The generator's tests | `python tools/make_reference.py --test` |
+| The navigation guide's JavaScript search against the engine's numbers | `node tools/test_navigation_widgets.js` |
 
 The reference needs `build/tools/dldoc.exe` (any game's build makes it; libclang's DLLs come from
 `C:\msys64\ucrt64\bin`, which make.py puts on PATH) and a game's `registry.json`: the newest
@@ -402,6 +403,17 @@ the session with the editor's own capture, not hand-drawn.
 
 Decided with the owner (2026-12-13): one page for 2D and 3D (2D is short and introduces the ideas 3D
 builds on); the two widgets above; a `guides/` folder (S-6's tutorial is a separate, longer kind of page).
+
+Made in G-1 (2026-12-22):
+- The search is copied once, into `site/_static/widgets/navigation-search.js` (not a widget; both widgets load
+  it). The engine's test `navigation_matches_the_site_widgets` and the Node test check the same exact
+  numbers (expansions, frames, units, corners), so an engine change fails the C++ test first. Node is not
+  part of `tools/test.cmd`.
+- "A door too narrow" puts the enemy and player below the doorway: lined up with it, the path never comes
+  near a wall and a small radius shows nothing wrong.
+- "Ten enemies at once" offers budgets 16, 50, 200, 600, 2000 as buttons (a linear slider hides 16-200),
+  costs a unit at 4.7 us (melonDS, chase replay) and adds 13 ms for the rest of the game, labelled as an
+  example.
 
 Done when: `py site/make.py build` has no warnings; every node, property and signal named links to its
 reference page; the owner has followed sections 2-6 in the editor on the showcase and the look test,
