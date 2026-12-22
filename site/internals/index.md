@@ -23,6 +23,12 @@ Planned pages, in writing order:
 10. [The editor](editor.md): the document, commands and the live preview
 11. [Testing, measuring and the hardware rules](testing.md)
 12. [Decisions that span several subsystems](decisions.md)
+13. [Gameplay helpers](gameplay-helpers.md): timers, coroutines, keyframe animations, state machines, paths and 2D particles
+14. Physics, collision and navigation
+15. GUI and input: controls, focus, lists, gestures and input actions
+16. Text, dialogue and localization
+17. Game data and saves: items, data tables, flags and save data
+18. Releases: Linux builds, toolchain packages and crash reports
 
 ```{toctree}
 :hidden:
@@ -39,4 +45,5 @@ pc-host
 editor
 testing
 decisions
+gameplay-helpers
 ```
