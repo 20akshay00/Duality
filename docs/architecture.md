@@ -1822,6 +1822,31 @@ user becomes source lines with `tools/crash_lines.sh REPORT EDITOR`:
   lines its report gives. CI runs it on each system's zip (macOS without failing the build, until it is
   checked on a Mac); `unix-full` still runs the R2 check on the installed full zip.
 
+## The DSi's power button (C2, 2026-12-22; plan in docs/console-plan.md)
+
+A press of the DSi's power button gives the game a last chance to save. The DS has a power switch
+that cuts power at once, so this is DSi only.
+
+- **Where the press comes from.** The power chip (its MCU) raises an I2C interrupt on the ARM7, and
+  MCU register 0x10 says which press: bit 0 a short one (reset), bit 1 a held one (power off).
+  libnds' handler acts on it at once. Duality's ARM7 (`duality/platform/nds/arm7/`) installs its own
+  handler in its place, sends the ARM9 one message (`DL_FIFO_POWER_BUTTON`) and waits.
+- **The game's side**, decided 2026-12-22: a node callback, `onPowerButton()`, like the lid's
+  `onPaused()`, not a flag that saves a `DL_SAVE` struct by itself (the engine can't tell whether the
+  game's data is worth keeping at that moment) and not a signal on `os::` (signals live in the node
+  layer, above `os::`). The press takes the lid's path: `RawInput::powerPressed`, `app.cpp`,
+  `SceneStage::notifyPowerButton`. A transition's input muting doesn't hide it.
+- **The reset.** At the end of that frame the app calls `platform::powerButtonHandled()`, which
+  answers the ARM7 (`DL_DSI_POWER_SAVED`). The ARM7 then does what libnds would have done: a short
+  press ends its main loop, and `_exit` returns to the loader (TWiLight Menu++, hbmenu, dlrun in a
+  debug build) or restarts the console; a held press powers off. If no answer comes within 3 s (the
+  ARM9 crashed or loops), the ARM7 acts anyway.
+- **Which builds.** Every build with duality's ARM7 program: `DSI_SYSTEM := 1`, which `CONSOLE := DSi`
+  now sets. A `CONSOLE := DS` ROM without it runs BlocksDS' prebuilt ARM7 on a DSi, which resets at
+  once.
+- **PC host:** F8 presses it; after the frame the host quits.
+- **Open:** whether the MCU cuts power by itself before the 3 s are up (C2 step 4, on a DSi).
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1889,7 +1914,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Input | Buttons, touch (`scanKeys`, `touchRead`) | Done: `input::`, actions, `Control` | — |
 | Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | 11: `onPaused` / `onResumed`, `input::lidClosed` | Built: the engine sleeps between frames (`os::setSleepOnLid`) |
 | Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | Built 2026-11-29 (phase 18): `input::micLevel`, the `Mic` button in actions, `audio::` recordings | Pitch detection; 12-bit samples |
-| Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
+| Input | DSi power button (libnds' ARM7 `i2cIRQHandler`; default: reset at once, off when held) | C2: every node's `onPowerButton()`, in DSi builds | Built 2026-12-22 ("The DSi's power button"); the time the console allows still to measure on a DSi |
 | Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/learning/keyboard.html](learning/keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
 | System | Clock (`time()`, `localtime`; RTC on the ARM7) | 11: `os::now()` | Built |
 | System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | 11: `os::userName()` etc. | Built (Catcher's default name) |

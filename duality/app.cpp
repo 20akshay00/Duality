@@ -123,6 +123,8 @@ void start()
         const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())
             stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
+        if (input::powerButtonJustPressed())
+            stage_.notifyPowerButton(); // onPowerButton: the game saves
         clock.lap(FrameStage::Input);
 
         stage_.updateGui(base); // focus, taps, ui_accept: Button::pressed
@@ -202,6 +204,10 @@ void start()
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (input::lidJustClosed() && os::sleepOnLid())
             platform::sleepUntilLidOpens();
+        // The power button was pressed this frame: every node has had onPowerButton() and its
+        // saves are written. Now the console may reset or turn off.
+        if (input::powerButtonJustPressed())
+            platform::powerButtonHandled();
     }
 }
 

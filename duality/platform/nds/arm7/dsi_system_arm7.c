@@ -1,5 +1,5 @@
-// The ARM7's half of the DSi's system controls (os::setWirelessOn, os::startSystemSettings).
-// Built only with DSI_SYSTEM := 1 (duality.mk), into duality's own ARM7 program
+// The ARM7's half of the DSi's system controls (os::setWirelessOn, os::startSystemSettings, the
+// power button). Built only with DSI_SYSTEM := 1 (duality.mk), into duality's own ARM7 program
 // (third_party/blocksds_arm7/main.c), because BlocksDS' prebuilt one can't reach the DSi's
 // power-management chip (I2C_PM, its MCU): its I2C commands address the cameras.
 //
@@ -12,6 +12,49 @@
 #include <nds.h>
 
 #include "duality/platform/nds/arm7/dsi_system_fifo.h"
+
+// --- The power button (docs/console-plan.md, C2) ---------------------------------------------
+//
+// libnds' own I2C handler (i2cIRQHandler, installed by irqInit in DSi mode) acts on a press at
+// once: MCU register 0x10 bit 0 (a short press) calls the setPowerButtonCB callback or reboots,
+// bit 1 (held) powers off. Ours replaces it: it tells the ARM9, which runs every node's
+// onPowerButton() (a game saves there) and answers DL_DSI_POWER_SAVED; only then does the ARM7
+// act. If the ARM9 never answers (a crash, a loop), the time limit acts anyway.
+
+// 3 s. Not yet measured: whether the MCU cuts power by itself sooner (console-plan.md, C2 step 4).
+#define POWER_WAIT_FRAMES 180
+
+static volatile u8 powerPress;     // DlPowerPress, 0 for none; a held press outranks a short one
+static volatile bool powerSaved;   // the ARM9 answered
+static int powerWaitFrames;
+
+static void powerButtonInterrupt(void)
+{
+    // Reading register 0x10 clears it (as libnds' handler relies on).
+    const u8 flags = i2cReadRegister(I2C_PM, I2CREGPM_PWRIF);
+    const u8 press = (flags & 2) ? DL_POWER_OFF : (flags & 1) ? DL_POWER_RESET : 0;
+    if (press <= powerPress)
+        return;
+    const bool first = powerPress == 0;
+    powerPress = press;
+    if (first)
+        fifoSendValue32(DL_FIFO_POWER_BUTTON, press);
+}
+
+bool dlPowerButtonFrame(void)
+{
+    if (powerPress == 0)
+        return false;
+    if (!powerSaved && ++powerWaitFrames < POWER_WAIT_FRAMES)
+        return false;
+    if (powerPress == DL_POWER_OFF)
+    {
+        systemShutDown();
+        while (1)
+            ; // the power goes
+    }
+    return true; // a short press: main() returns, and _exit goes back to the loader or restarts
+}
 
 // Runs in the FIFO interrupt, so the ARM9's busy wait for the reply is short. libnds' own
 // handlers read the battery over the same I2C bus, so each transfer runs with interrupts off.
@@ -53,6 +96,10 @@ static void dsiSystemRequest(u32 request, void *userdata)
         i2cWriteRegister(I2C_PM, I2CREGPM_PWRCNT, 0x01);
         while (1)
             ; // the reset comes
+    case DL_DSI_POWER_SAVED:
+        powerSaved = true;
+        leaveCriticalSection(ime);
+        return;
     default:
         leaveCriticalSection(ime);
         return;
@@ -62,4 +109,7 @@ static void dsiSystemRequest(u32 request, void *userdata)
 void dlInstallDsiSystemFifo(void)
 {
     fifoSetValue32Handler(DL_FIFO_DSI_SYSTEM, dsiSystemRequest, 0);
+    // After irqInit(), which installed libnds' handler: this one takes its place.
+    if (isDSiMode())
+        irqSetAUX(IRQ_I2C, powerButtonInterrupt);
 }

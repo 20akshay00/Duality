@@ -14,7 +14,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 | Piece | State |
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
-| C2 save on the DSi's power button | planned 2026-12-19; step 1 (read the source) first |
+| C2 save on the DSi's power button | steps 1-3 built 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; not committed): 1306 tests pass, DS/PC/editor build; not yet run on a DSi or in melonDS; step 4 (the probe ROM, the time the MCU allows) next |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
@@ -29,6 +29,7 @@ Each has a recommendation; a piece starts only when its decisions are made.
    engine seeing it would stop drawing, and finding that bug costs more than one call.
 2. C2: whether every DSi build links duality's own ARM7 program. Today only `DSI_SYSTEM := 1` games do.
    Recommended: yes for DSi builds, once C2 works; DS builds keep BlocksDS' prebuilt one.
+   **Decided 2026-12-22: yes, as recommended.**
 3. C3: which wireless first. Recommended: local play (C3a). It needs no server and no account, runs in
    two melonDS windows, and needs no IP stack. Internet play (C3b) needs a server someone runs.
 4. C3a: how consoles stay in step. Recommended: they share inputs, and every console runs the same
@@ -39,6 +40,14 @@ Each has a recommendation; a piece starts only when its decisions are made.
    mode, and the owner's runs homebrew (custom firmware with TWiLight Menu++, confirmed 2026-12-19).
    Open: whether local wireless works for homebrew started that way. A test ROM that hosts on one console and joins from the other answers it before
    C3a's code is written.
+6. C2: how the game's data is written. Recommended: a signal, `os::powerButtonPressed`, that a script
+   connects to and saves from; the engine waits until the handlers return, then lets the ARM7 reset.
+   This is Godot's quit request. Rejected: a flag on `DL_SAVE` that writes the store automatically,
+   because the engine can't tell whether the game's copy is in a state worth keeping (mid-move, mid-menu).
+   **Decided 2026-12-22: the game saves itself, through a node callback, `onPowerButton()`, on every
+   node, as the lid's `onPaused()`** (a signal on `os::` can't be: signals live in the node layer, above
+   `os::`). It takes the lid's path: a raw input bit, app.cpp, SceneStage. Both presses are caught: the
+   long one too, so our ARM7 replaces libnds' I2C handler.
 
 ## C1 Idle frames
 
@@ -81,6 +90,16 @@ ARM7 (`I2CREGPM_PWRIF`, `IRQ_I2C` in libnds' headers). duality links its own ARM
 **Steps.**
 1. Read BlocksDS' libnds ARM7 source for its I2C handler: what a short and a long press do, and whether
    the ARM7 can hold off the reset. Record the answer here before writing code.
+   **Answer (2026-12-22, libnds v2.0.1, read from `libnds7.a`'s disassembly; its source isn't installed).**
+   In DSi mode `irqInit()` installs `i2cIRQHandler` on `IRQ_I2C`. It reads MCU register 0x10
+   (`I2CREGPM_PWRIF`): bit 1 (power off, the long press) calls `systemShutDown()` at once, with no hook;
+   bit 0 (reset, the short press) calls the callback from `setPowerButtonCB`, or `systemReboot()` (MCU
+   0x70 = 1, then 0x11 = 1) when there is none. Our ARM7 (third_party/blocksds_arm7/main.c) sets a callback
+   that ends its main loop; `_exit(0)` then asks the ARM9 to return to the loader when a bootstub is
+   present (TWiLight Menu++, hbmenu), else reboots. So software holds off a short press as long as it
+   likes: the reset happens only when our ARM7 acts. A long press is handled the same way only if our
+   ARM7 replaces the handler (`irqSetAUX(IRQ_I2C, ...)` after `irqInit()`). The source can't say
+   whether the MCU cuts power by itself after a time limit; step 4 measures that.
 2. In duality's ARM7 program, catch the press, send a FIFO message to the ARM9, and continue with the
    reset when the ARM9 answers or a time limit passes.
 3. The engine writes the stores a game marked (`DL_SAVE` gets a flag, or the game connects to an
@@ -89,6 +108,8 @@ ARM7 (`I2CREGPM_PWRIF`, `IRQ_I2C` in libnds' headers). duality links its own ARM
    raw register values and the times (see the hardware rules in CLAUDE.md).
 
 **Editor.** Project settings show whether the game saves on the power button (DSi builds only).
+With decision 6 (a callback) there is nothing to set: the editor's reference documents
+`onPowerButton()` from its `///` block, and Play on the PC host presses the button with F8.
 
 **Risks.** If the chip cuts power after a fixed time whatever the ARM7 does, a long write may not
 finish; the save then stays at its last good copy. Under Unlaunch and TWiLight Menu++, check where a

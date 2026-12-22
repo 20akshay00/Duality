@@ -141,4 +141,29 @@ const char *setWirelessOn(bool on)
 #endif
 }
 
+// The DSi's power button. Our ARM7 sends one message on a press and holds the reset until
+// powerButtonHandled answers (or its time limit, arm7/dsi_system_arm7.c). Builds without
+// DSI_SYSTEM run BlocksDS' ARM7, which resets at once: nothing ever arrives.
+bool powerPressedNow() // pollInput, platform.cpp
+{
+#if defined(DL_DSI_SYSTEM)
+    static bool pressed = false; // stays true: RawInput holds the state, not the edge
+    if (fifoCheckValue32(DL_FIFO_POWER_BUTTON))
+    {
+        fifoGetValue32(DL_FIFO_POWER_BUTTON); // which press: the ARM7 acts on it, the game needn't know
+        pressed = true;
+    }
+    return pressed;
+#else
+    return false;
+#endif
+}
+
+void powerButtonHandled()
+{
+#if defined(DL_DSI_SYSTEM)
+    fifoSendValue32(DL_FIFO_DSI_SYSTEM, DL_DSI_POWER_SAVED);
+#endif
+}
+
 } // namespace platform
