@@ -1,0 +1,148 @@
+# 2D rendering
+
+The DS has two 2D engines, the main engine and the sub engine, one per screen. Each draws up to 128
+hardware sprites and four background layers, BG0 to BG3, and composes them line by line as the
+screen is drawn. Duality draws 2D in two steps. The `Renderer` (`nodes/servers/renderer.h`) walks
+the tree once a frame and writes a `DisplayState`, plain data that describes both screens. Then
+`platform::present()` copies that data to the hardware in the vertical blank (VBlank). The renderer
+makes no hardware calls, so the tests check its output on the PC, and the PC host draws the same
+`DisplayState` through a software model of the DS's display.
+
+## The VRAM recipe
+
+The DS has 656 KB of video memory (VRAM) in nine banks, A to I. Each bank is mapped to one use at a
+time, such as main engine backgrounds, sub engine sprites, 3D textures, or extended palettes. A
+**VRAM recipe** is the nine bank settings, as data. The built-in recipes are "2D", which gives each
+engine 128 KB of background memory, and the 3D recipes, which take banks A to D for textures and
+give 2D less. A game may write its own recipe in project.json or a scene file, and
+`recipeProblem` checks it against the hardware's rules and gives a reason when it refuses.
+
+`platform/vram_recipe.h` is the only file that names bank letters. Everything else asks
+`assignVram()` in its own terms, for example how many bytes of sprite memory the main engine has,
+or whether BG2 has an extended palette slot. Only `platform/nds/` turns a recipe into register
+values. A recipe change maps the banks again, empties both engines' sprite memory and lays both
+screens out again, and each owner of something in VRAM uploads it again through
+`render/textures/screen_plan_change.h`. The change runs at the end of a frame, under a transition
+that covers the screen.
+
+## The screen plan
+
+The **screen plan** (`platform/screen_plan.h`) says what each of a screen's four background layers
+is for. Each layer has one role:
+
+| Role | Layers | What it shows |
+|---|---|---|
+| Off | any | nothing; its memory goes to the others |
+| Debug | BG0 or BG1 | `debug::printAt`'s text |
+| Labels | BG0 or BG1 | every `Label` on the screen, at most one such layer |
+| Image | BG2 or BG3 | 8x8 tiles of 256 colours, turned and scaled: `Background2D`, `TileMapLayer`, `Keyboard` |
+| Bitmap | BG2 or BG3 | a 256x256 picture with a colour index per pixel: large art, `CanvasTexture` |
+| 3D | BG0, main engine | the 3D picture, which costs no background memory |
+
+Image and Bitmap layers have names, and nodes pick their layer by name (`layer`). The project's
+`"screenPlan"` is the default, a scene file may carry its own, and `SceneStage::setScreenPlan`
+changes it in the middle of a scene under a transition. `layoutVram()` places everything in the
+engine's background memory in 16 KB blocks. Block 0 holds the debug text's tiles and the small maps,
+labels take 32 KB, each bitmap 64 KB, and the image tile pool gets the blocks left at the end, up to
+1024 tiles. A plan that does not fit, such as two bitmaps with text on, is an error with the reason.
+
+The engines run in display mode 5, where BG2 and BG3 are rotation layers with 8-bit tiles and
+extended palettes. The plan picks the mode, and mode 5 stays the only one until a role needs another.
+
+## Sprites
+
+Each frame the renderer goes through these steps for sprites:
+
+1. Each screen's scroll comes from its camera. A sprite moves by the scroll times its factor, which
+   is 0 under a `CanvasLayer` and a `Parallax2D`'s `scrollScale` under one.
+2. It collects every visible `Sprite2D` (and `TextureButton`, `TextureProgressBar`) that has a
+   texture, with its `zIndex` added up through its ancestors. A node with `ySortEnabled` has its
+   children walked in order of their y position.
+3. It sorts by z. The hardware draws the sprite with the lowest index in the object attribute memory
+   (OAM, the sprite list) on top, so higher z goes first, and for equal z the later node in the walk
+   goes on top, as in Godot. Each sprite's hardware priority comes from its z compared with the z of
+   what the image layers show.
+4. For each screen, it skips sprites outside the screen. A turned or scaled sprite gets an affine
+   matrix and double size, so its corners are not clipped, and identical matrices are shared.
+5. Past the hardware limits, sprites beyond 128 per screen are dropped, and sprites beyond 32
+   distinct matrices are drawn unturned. `RenderStats` counts both instead of failing.
+
+All frames of a texture stay in VRAM while the texture is in use, so changing a frame only changes
+a tile number in OAM. Each texture has one palette. A texture with up to 15 colours is 4 bits per
+pixel (4bpp) and uses one of the 16 normal sprite palettes. A texture with more is 8bpp and uses an
+extended palette of 256 entries. Palette slots are counted per screen and shared by identical
+palettes. A `modulate` tint never edits a shared palette. It uses a tinted copy
+(`render/2d/palette_tints.h`, 16 slots per kind and screen). A sprite with its own translucency
+becomes a bitmap sprite (`render/2d/bitmap_sprites.h`), 2 bytes a pixel with the tint baked into the
+pixels, because the hardware gives normal sprites one alpha per screen.
+
+## Backgrounds and text
+
+Per screen and image layer, the renderer shows the last `Background2D` or `TileMapLayer` in the tree
+that overlaps the screen. It keeps a window of the 33x25 cells the screen sees, plus a fine scroll of
+0 to 7 pixels and a matrix for turning and scaling. The window is rebuilt only when the image crosses
+into another cell or changes, and it carries a version number, so the platform copies it into VRAM
+only then. A rebuild measured about 200 µs in melonDS, and an unchanged frame 14 µs.
+
+Art with more than 1023 distinct tiles becomes a bitmap of at most 256x256 and 224 colours. All
+bitmaps share those 224 colours, the entries of the background palette that text leaves free
+(`render/textures/bitmap_palette.h`), and only changed rows are copied. A map layer wider or taller
+than 64 cells is streamed from the ROM in chunks of 32x32 cells (`render/2d/map_chunk_cache.h`),
+which the renderer prefetches as the camera moves.
+
+Each `Label` is drawn into its own tiles on the Labels layer, and only when its text changes. The
+debug text has its own layer and font. The text pipeline is described in the text walkthrough,
+docs/learning/text.html.
+
+## The compositor
+
+The engines can change their registers between screen lines. The renderer builds a **line table**
+for each screen, one entry per line holding the registers from 0x04000010 to 0x04000057 (scroll,
+the placement of BG2 and BG3, window edges, blending and mosaic). An HBlank direct memory access
+(DMA) channel per screen copies the next entry into the registers after each line. When nothing
+varies from line to line, the registers are written once instead. `Renderer::composeLines` builds
+the table last, in this order: the renderer's placement of each layer, the game's windows, the line
+effects in tree order, and a transition's mask, which takes over the windows.
+
+- **Windows** (`ScreenWindow`): a rectangle or ellipse (windows 0 and 1), or the shape of sprites
+  marked `asWindow` (the object window). Each says which layers show inside it and whether effects
+  apply. A screen has three, and extras are counted and left out.
+- **Line effects**: a `LayerEffect` is a child of the layer or label it changes, a `ScreenEffect` a
+  child of a `ScreenEnvironment`, and a `RawLineEffect` may set every register. `WaveEffect`,
+  `PerspectiveEffect` and `GradientEffect` are built in, and a game derives its own.
+- **Screen effects** (`ScreenEnvironment`, `render/2d/screen_effects.h`): brightness, fade, a tint
+  over every palette, mosaic, the backdrop colour, and the echo, which blends each frame with a
+  capture of the last and works on the main engine only.
+
+## Decisions
+
+**A look is set where it applies.** A look belongs to a node (properties, inherited by children),
+to a screen (one `ScreenEnvironment` per screen), or to a line (effects attached to what they
+change). When the hardware has a value once per screen but a node holds it, the frontmost node's
+value wins, and the resource monitor counts the others. Every assignment comes from a plan the game
+can override, and every level can be reached directly, down to `LineState` and `DisplayState`.
+
+**A palette per texture.** Each texture keeps the colours it was drawn with, and 8bpp art gets 256
+of its own. One shared palette for all sprites was the first version and was rejected because every
+texture's colours had to fit 256 entries together, which limits the art of a whole game.
+
+**The recipe and the plan are data.** Games choose how VRAM is split, and the engine checks the
+choice. A fixed layout was rejected because every 3D recipe takes memory from 2D, and the right
+trade depends on the game. The cost is that nothing may assume a bank or an address, and a change
+uploads everything again, so it happens only under a transition.
+
+**The renderer writes data, not registers.** `DisplayState` is the boundary between the engine and
+the hardware. The tests check the renderer on the PC, and the PC host draws the same frame by
+reading the registers back per line. The cost is one copy of each frame's state in RAM.
+
+## Folders
+
+- `duality/nodes/servers/renderer.*`: the 2D renderer and the line table
+- `duality/platform/display_state.h`: what both screens show, and the register encodings
+- `duality/platform/screen_plan.*`, `vram_recipe.*`: the layer roles and the bank assignments
+- `duality/render/2d/`: bitmap sprites, tints, tile sets and maps, map streaming, screen effects, window masks
+- `duality/render/textures/`: textures, palette slots, the bitmap palette, `screen_plan_change`
+- `duality/render/text/`: fonts, labels, debug text
+- `duality/nodes/2d/`: the node types that are drawn
+- `duality/platform/nds/platform.cpp`: the registers, the VRAM copies and the line DMAs
+- `duality/platform/pc/ds_display/`: the PC's model of the DS's display

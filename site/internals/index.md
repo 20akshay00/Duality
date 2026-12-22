@@ -16,7 +16,7 @@ Planned pages, in writing order:
 3. [Scenes, scene files, instances and the scene stage](scenes.md)
 4. [The asset pipeline and memory](assets-and-memory.md), from source files to what the ROM holds
 5. [The frame](frame.md), from input through `process()` and physics to VBlank
-6. 2D rendering: the screen plan, VRAM recipes, sprites, backgrounds and the compositor
+6. [2D rendering](rendering-2d.md): the screen plan, VRAM recipes, sprites, backgrounds and the compositor
 7. 3D rendering
 8. Sound and streamed music
 9. The PC host and its models of the DS hardware
@@ -32,4 +32,5 @@ nodes
 scenes
 assets-and-memory
 frame
+rendering-2d
 ```
