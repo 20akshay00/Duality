@@ -1831,6 +1831,11 @@ that cuts power at once, so this is DSi only.
   MCU register 0x10 says which press: bit 0 a short one (reset), bit 1 a held one (power off).
   libnds' handler acts on it at once. Duality's ARM7 (`duality/platform/nds/arm7/`) installs its own
   handler in its place, sends the ARM9 one message (`DL_FIFO_POWER_BUTTON`) and waits.
+- **When the handler goes in.** Only when the ARM9 asks (`DL_DSI_TAKE_POWER_BUTTON`): a release
+  build on its first frame, a debug build once its link has joined Wi-Fi. Installed at start-up, it
+  kept Wi-Fi from ever joining on the DSi (three runs, 2026-12-22; the same build without it joined in
+  9 s). Why is not known; the handler only reads the register libnds' own one reads. In a debug build
+  a press before Wi-Fi has joined resets at once, as without C2.
 - **The game's side**, decided 2026-12-22: a node callback, `onPowerButton()`, like the lid's
   `onPaused()`, not a flag that saves a `DL_SAVE` struct by itself (the engine can't tell whether the
   game's data is worth keeping at that moment) and not a signal on `os::` (signals live in the node
@@ -1845,6 +1850,9 @@ that cuts power at once, so this is DSi only.
   now sets. A `CONSOLE := DS` ROM without it runs BlocksDS' prebuilt ARM7 on a DSi, which resets at
   once.
 - **PC host:** F8 presses it; after the frame the host quits.
+- **Seen on the DSi** (2026-12-22, a showcase debug build, `CONSOLE := DSi` + `DEBUG=1`): Wi-Fi
+  joins, a tap logs "power button: every node has had onPowerButton()" to the watching PC, and the
+  console returns to dlrun.
 - **Measured on a DSi** (C2 step 4): after a tap the chip waits for the ARM7 (28 s and more); a
   held press reads 0x02 and the chip cuts power 3.3 s later whatever the ARM7 does. A 4 KB save takes
   15-23 ms, so both leave the game ample time. Bit 3 (0x08) arrives first, when the button goes down;

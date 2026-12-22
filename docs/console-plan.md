@@ -14,7 +14,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 | Piece | State |
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
-| C2 save on the DSi's power button | steps 1-4 done 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; 4524b0b1, fecce033 + step 4's results); 1306 tests pass, DS/PC/editor build. Not yet seen on a DSi: a game saving through `onPowerButton()` (melonDS here has no DSi mode) |
+| C2 save on the DSi's power button | steps 1-4 done 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; 4524b0b1, fecce033 + step 4's results); 1306 tests pass, DS/PC/editor build. Seen on the DSi 2026-12-22: a debug build's tap reaches every node and returns to dlrun (the handler now goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 

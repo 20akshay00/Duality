@@ -360,6 +360,8 @@ void start()
     started = true;
 }
 
+bool wifiJoined() { return started && server.address() != 0; }
+
 void beforeVBlank()
 {
     if (started)

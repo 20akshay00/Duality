@@ -14,6 +14,7 @@ enum DlDsiSystemRequest
     DL_DSI_WIRELESS_OFF = 3,  // reply: 0
     DL_DSI_RESET_WARM = 4,    // no reply: the console restarts (the ARM9 left a CNLT block)
     DL_DSI_POWER_SAVED = 5,   // no reply: the game has had its onPowerButton(); go on with the press
+    DL_DSI_TAKE_POWER_BUTTON = 6, // no reply: install the power button's handler (in place of libnds')
 };
 
 #define DL_DSI_NOT_A_DSI 0x100

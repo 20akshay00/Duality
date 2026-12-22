@@ -14,7 +14,8 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
   `programs.cpp` (`os::startProgram`), `panic.cpp` (the crash screen), `main.cpp` (the entry point).
 - `arm7/`: the ARM7's half of the DSi's system controls (Wi-Fi switch, warm reset, the power
   button), linked into duality's own ARM7 program only with `DSI_SYSTEM := 1` (`CONSOLE := DSi` sets
-  it). Plain C; the FIFO channels are in its header. Its I2C handler replaces libnds' one.
+  it). Plain C; the FIFO channels are in its header. Its I2C handler replaces libnds' one only when the
+  ARM9 asks (`programs.cpp`): installed at start-up it kept Wi-Fi from joining.
 - `remote/`: the DSi's end of the Wi-Fi link (docs/learning/remote-run.html), built only with `DL_LINK`
   (`build DEBUG=1`, and dlrun, which adds `DL_RECEIVER`). `debug_link.h` is what the platform calls;
   `resident_loader.h` also serves `DL_START_PROGRAMS`. The PC's end and the messages are in `remote_run/`.

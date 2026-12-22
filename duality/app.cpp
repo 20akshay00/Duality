@@ -124,7 +124,10 @@ void start()
         if (input::lidJustClosed() || input::lidJustOpened())
             stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
         if (input::powerButtonJustPressed())
+        {
             stage_.notifyPowerButton(); // onPowerButton: the game saves
+            debug::log("power button: every node has had onPowerButton()");
+        }
         clock.lap(FrameStage::Input);
 
         stage_.updateGui(base); // focus, taps, ui_accept: Button::pressed

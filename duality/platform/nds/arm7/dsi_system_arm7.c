@@ -20,6 +20,12 @@
 // bit 1 (held) powers off. Ours replaces it: it tells the ARM9, which runs every node's
 // onPowerButton() (a game saves there) and answers DL_DSI_POWER_SAVED; only then does the ARM7
 // act. If the ARM9 never answers (a crash, a loop), the time limit acts anyway.
+//
+// The ARM9 asks for the handler (DL_DSI_TAKE_POWER_BUTTON) rather than it going in at start-up:
+// installed at start-up, Wi-Fi never joined on the DSi (2026-12-22, three runs; the same build
+// without it joined in 9 s; installed after Wi-Fi had joined, both worked). Why is not known: the
+// handler only reads the register libnds' own one reads. So a debug build asks once its link has
+// joined Wi-Fi, and a release build (no Wi-Fi) at once.
 
 // 3 s: only for an ARM9 that never answers. Measured on a DSi (console-plan.md, C2 step 4): after a
 // tap the MCU waits for us; after a held press it cuts power 3.3 s after bit 1 whatever we do. A save
@@ -102,6 +108,10 @@ static void dsiSystemRequest(u32 request, void *userdata)
         powerSaved = true;
         leaveCriticalSection(ime);
         return;
+    case DL_DSI_TAKE_POWER_BUTTON:
+        irqSetAUX(IRQ_I2C, powerButtonInterrupt); // after irqInit(): takes libnds' handler's place
+        leaveCriticalSection(ime);
+        return;
     default:
         leaveCriticalSection(ime);
         return;
@@ -111,7 +121,4 @@ static void dsiSystemRequest(u32 request, void *userdata)
 void dlInstallDsiSystemFifo(void)
 {
     fifoSetValue32Handler(DL_FIFO_DSI_SYSTEM, dsiSystemRequest, 0);
-    // After irqInit(), which installed libnds' handler: this one takes its place.
-    if (isDSiMode())
-        irqSetAUX(IRQ_I2C, powerButtonInterrupt);
 }
