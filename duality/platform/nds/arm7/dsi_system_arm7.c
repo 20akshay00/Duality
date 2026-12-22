@@ -21,7 +21,9 @@
 // onPowerButton() (a game saves there) and answers DL_DSI_POWER_SAVED; only then does the ARM7
 // act. If the ARM9 never answers (a crash, a loop), the time limit acts anyway.
 
-// 3 s. Not yet measured: whether the MCU cuts power by itself sooner (console-plan.md, C2 step 4).
+// 3 s: only for an ARM9 that never answers. Measured on a DSi (console-plan.md, C2 step 4): after a
+// tap the MCU waits for us; after a held press it cuts power 3.3 s after bit 1 whatever we do. A save
+// takes about 20 ms.
 #define POWER_WAIT_FRAMES 180
 
 static volatile u8 powerPress;     // DlPowerPress, 0 for none; a held press outranks a short one

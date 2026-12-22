@@ -1845,7 +1845,10 @@ that cuts power at once, so this is DSi only.
   now sets. A `CONSOLE := DS` ROM without it runs BlocksDS' prebuilt ARM7 on a DSi, which resets at
   once.
 - **PC host:** F8 presses it; after the frame the host quits.
-- **Open:** whether the MCU cuts power by itself before the 3 s are up (C2 step 4, on a DSi).
+- **Measured on a DSi** (C2 step 4): after a tap the chip waits for the ARM7 (28 s and more); a
+  held press reads 0x02 and the chip cuts power 3.3 s later whatever the ARM7 does. A 4 KB save takes
+  15-23 ms, so both leave the game ample time. Bit 3 (0x08) arrives first, when the button goes down;
+  nothing uses it yet.
 
 ## Rules that keep a 3DS port possible
 

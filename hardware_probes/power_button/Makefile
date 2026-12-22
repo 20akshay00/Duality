@@ -10,6 +10,9 @@ GAME_ICON     := ../../tools/icon.bmp
 
 SOURCEDIRS    := source
 ARM7ELF       := build/power_probe_arm7.elf
+# dswifi: the PC reads the log over Wi-Fi (listen.py).
+LIBS          := -ldswifi9 -lnds9
+LIBDIRS       := $(BLOCKSDS)/libs/dswifi $(BLOCKSDS)/libs/libnds
 
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
 
@@ -21,6 +24,7 @@ $(ARM7ELF): $(ARM7_SRCS)
 	@echo "  CC7     $@"
 	@mkdir -p $(@D)
 	$(V)$(CC) -mthumb -mcpu=arm7tdmi -specs=$(BLOCKSDS)/sys/crts/ds_arm7.specs -std=gnu23 -O2 -Wall \
-		-ffunction-sections -fdata-sections -I$(BLOCKSDS)/libs/libnds/include \
-		-I$(BLOCKSDS)/libs/maxmod/include -o $@ $(ARM7_SRCS) -Wl,--start-group \
-		-L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib -lmm7 -lnds7 -lc -Wl,--end-group
+		-ffunction-sections -fdata-sections -DUSE_DSWIFI=1 -I$(BLOCKSDS)/libs/libnds/include \
+		-I$(BLOCKSDS)/libs/maxmod/include -I$(BLOCKSDS)/libs/dswifi/include -o $@ $(ARM7_SRCS) \
+		-Wl,--start-group -L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib \
+		-L$(BLOCKSDS)/libs/dswifi/lib -ldswifi7 -lmm7 -lnds7 -lc -Wl,--end-group

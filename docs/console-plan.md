@@ -14,7 +14,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 | Piece | State |
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
-| C2 save on the DSi's power button | steps 1-3 built 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; not committed): 1306 tests pass, DS/PC/editor build; committed 4524b0b1; not yet run on a DSi (melonDS here has no DSi mode: no DSi BIOS/NAND). Step 4's probe built (hardware_probes/power_button/), waiting for the owner's DSi run |
+| C2 save on the DSi's power button | steps 1-4 done 2026-12-22 (branch c2-power-button, worktree ../duality-buildspeed; 4524b0b1, fecce033 + step 4's results); 1306 tests pass, DS/PC/editor build. Not yet seen on a DSi: a game saving through `onPowerButton()` (melonDS here has no DSi mode) |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
@@ -106,6 +106,14 @@ ARM7 (`I2CREGPM_PWRIF`, `IRQ_I2C` in libnds' headers). duality links its own ARM
    `os` signal; decide in step 1) and answers the ARM7.
 4. Measure on the DSi how long the write takes and how long the button allows. A test ROM prints the
    raw register values and the times (see the hardware rules in CLAUDE.md).
+   **Answer (2026-12-22, the owner's DSi, hardware_probes/power_button/: its ARM7 never acts on a
+   press; the PC read the log over Wi-Fi, listen.py).** Register 0x10 first reads 0x08 (bit 3) when the
+   button goes down, then 0x01 on release after a tap (150 ms later), or 0x02 once it is held (420 ms
+   after it went down). After a tap the chip waits for the ARM7: still on 28 s later (the probe's
+   ms counter wraps at 128 s and cut the watch short; the PC's clock gave the 28 s). After 0x02 the
+   chip cuts the power by itself 3.3 s later (the PC last heard the DSi then; ±0.1 s). A 4 KB save
+   (write a temporary file, rename) took 15-23 ms, 23 ms right after a press. So the 3 s limit holds
+   for both: it only guards against a stuck ARM9, and a save needs a frame or two.
 
 **Editor.** Project settings show whether the game saves on the power button (DSi builds only).
 With decision 6 (a callback) there is nothing to set: the editor's reference documents

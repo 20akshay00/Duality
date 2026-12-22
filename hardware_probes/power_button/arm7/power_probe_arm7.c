@@ -13,10 +13,20 @@ static void probeI2cInterrupt(void)
     fifoSendValue32(PROBE_FIFO, flags);
 }
 
-void dlInstallDsiSystemFifo(void)
+// The ARM9 asks for the handler once Wi-Fi has joined (any value on PROBE_FIFO). With the handler
+// installed at start-up, Wi-Fi stayed "joining" on the DSi (2026-12-22); installing it later tests
+// whether the handler was why.
+static void installRequest(u32 value, void *userdata)
 {
+    (void)value;
+    (void)userdata;
     if (isDSiMode())
         irqSetAUX(IRQ_I2C, probeI2cInterrupt); // after irqInit(): takes libnds' handler's place
+}
+
+void dlInstallDsiSystemFifo(void)
+{
+    fifoSetValue32Handler(PROBE_FIFO, installRequest, 0);
 }
 
 bool dlPowerButtonFrame(void)
