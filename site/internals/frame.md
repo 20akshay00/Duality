@@ -89,6 +89,29 @@ The PC host presents once per frame by construction and never drops one, so fram
 something on the DS or in melonDS. A replay build (`build REPLAY=SCRIPT`) plays a script on the DS
 and shows the worst second's times at the end.
 
+## Idle frames
+
+A game can turn on idle frames with project.json's `lowProcessorMode`, or at run time with
+`SceneTree::setLowProcessorMode` (`duality/nodes/tree/idle_frames.h`). The loop then still wakes at
+every VBlank and reads the input, but it skips the frame unless something asked for it. An idle
+frame runs only `audio::update()`, because the streamed song's reads from the cartridge happen
+there, and then `platform::presentIdle()`, which waits for VBlank and copies nothing. The 2D engines
+redraw from VRAM at every refresh, so the picture stays.
+
+A frame runs when there is input: a button or the stylus held or just let go, the lid moved, or the
+microphone in use. It also runs when a part asked for it. A Timer asks for the frame of its timeout,
+an animated sprite for its next picture, a coroutine for the frame it waits for, and a sound effect
+for its end. Tweens, transitions, particles, wave effects, walking agents, path searches and
+revealing text ask for every frame while they run. A script that changes things every frame on its
+own calls `requestFrame()`.
+
+Frame counts include idle frames. `idle_frames::step()` says how many frames a run frame stands for,
+and the counting parts advance by it, so a Timer fires on the same frame with the mode on or off.
+Display capture at every frame (dual-screen 3D, SubViewports, multipass) keeps every frame running,
+because the captures alternate between pictures (`platform::needsEveryFrame`). `FrameWatch` counts
+an idle frame's VBlank as shown, not dropped, and the PC monitor's Time tab shows the idle frames of
+the last second.
+
 ## Decisions
 
 **A fixed step locked to VBlank.** Every duration in the engine is a count of frames: tweens,
@@ -112,10 +135,25 @@ one, and `present()` copies everything in VBlank. Writing to the hardware during
 rejected because a change in the middle of drawing tears the picture. The cost is the rule above:
 VRAM on screen waits for VBlank, and a frame's VRAM copies must fit into about 4.5 ms.
 
+**Idle frames: the game opts in, and parts ask for their frames (C1, 2026-12-22).** The mode is
+off by default. Detecting idle frames with the mode always on was rejected, because a script that
+changes a node in `process()` without the engine seeing it would stop drawing, and that bug is hard
+to find. Parts ask for the frame they next need, rather than keeping every frame awake while they
+run, so a screen with a slow animation (the launcher's fox) is idle between its pictures. The
+switch is a project setting, as in Godot. A setting per scene was rejected because the mode is
+global and the two screens can show scenes that disagree.
+
+**One follow-up frame after each frame that ran for a reason (C1).** `process()` interleaves engine
+and game code node by node, and tweens and coroutines run after it. A script can therefore start an
+animation after that node's turn, and nothing would ask for the next frame. The follow-up frame sees
+the change, with `step()` 1. The cost is that each wake-up runs two frames, and a still screen goes
+idle after two frames.
+
 ## Folders
 
 - `duality/app.cpp`: the loop and the order of the passes
 - `duality/frame_watch.*`: dropped frames and stage times
+- `duality/nodes/tree/idle_frames.*`: which frames run with idle frames on
 - `duality/nodes/tree/`: `SceneTree`'s passes, `SceneStage`, tweens, transitions
 - `duality/platform/platform.h`: `pollInput`, `present`, the VBlank count
 - `duality/platform/nds/platform.cpp`: `present()` on the DS, the VBlank interrupt, the line DMAs
