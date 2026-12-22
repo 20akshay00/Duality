@@ -1,4 +1,5 @@
 #include "duality/nodes/2d/navigation/navigation_region2d.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/core/navigation/navigation_cost.h"
@@ -141,4 +142,6 @@ void NavigationRegion2D::engineProcess()
     const int units = queue_.process(expansionsPerFrame);
     navigationFrameCost.ticks += platform::ticks() - t0;
     navigationFrameCost.units += uint32_t(units);
+    if (units > 0)
+        idle_frames::requestFrame(); // a search under way
 }

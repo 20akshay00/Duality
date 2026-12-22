@@ -1,4 +1,5 @@
 #include "duality/nodes/tree/tween.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/assert.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -351,7 +352,10 @@ void update()
 {
     for (Tween &t : tweenPool)
         if (t.isRunning())
+        {
             TweenPool::update(t);
+            idle_frames::requestFrame(); // tweens move things every frame
+        }
 }
 
 int running()

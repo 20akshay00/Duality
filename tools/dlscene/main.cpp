@@ -1,6 +1,7 @@
 // dlscene: the scene converter program, run by the build (duality.mk).
 //
 //   dlscene --out build/scenes.cpp [--registry build/registry.json] [--start NAME] [--start-other NAME]
+//           [--low-processor-mode 1]
 //           scenes/*.scene.json
 //           [--fonts-out build/fonts.cpp fonts/*.font.json] [--art-root art]
 //   dlscene --art-out build/art.cpp --art-root art
@@ -184,6 +185,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
+    std::string lowProcessorMode; // "1": idle frames from the start
     std::string inputOut, inputFile, tablesOut, dataDir, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
     std::string stringsOut, storiesOut, dialogueDir;
     bool format = false;
@@ -204,6 +206,7 @@ int main(int argc, char **argv)
                              : arg == "--registry"      ? &registryOut
                              : arg == "--start"         ? &scenes.start
                              : arg == "--start-other"   ? &scenes.startOther
+                             : arg == "--low-processor-mode" ? &lowProcessorMode
                              : arg == "--fonts-out"     ? &fontsOut
                              : arg == "--art-out"       ? &artOut
                              : arg == "--art-root"      ? &scenes.artRoot
@@ -245,6 +248,7 @@ int main(int argc, char **argv)
         else
             scenes.sceneFiles.push_back(arg);
     }
+    scenes.lowProcessorMode = lowProcessorMode == "1";
     if (format)
         return formatScenes(scenes.sceneFiles);
     if (!inputOut.empty())

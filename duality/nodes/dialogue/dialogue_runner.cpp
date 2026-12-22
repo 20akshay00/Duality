@@ -1,4 +1,5 @@
 #include "duality/nodes/dialogue/dialogue_runner.h"
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/nodes/dialogue/story_functions.h"
 
 #include "duality/core/assert.h"
@@ -132,7 +133,10 @@ void DialogueRunner::pump()
         if (s.phase() == Phase::Fetching)
         {
             if (!s.fetch(FETCH_BUDGET_MICROS))
+            {
+                idle_frames::requestFrame();
                 return; // more next frame
+            }
             for (int i = 0; i < s.tagCount(); i++)
             {
                 // "speaker: wizard" -> "speaker", "wizard". The name is copied: the tag is the story's.

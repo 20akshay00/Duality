@@ -1,4 +1,5 @@
 #include "duality/nodes/object/coroutine.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/assert.h"
 
@@ -200,6 +201,7 @@ void update()
     // A resumed coroutine may start or end others, in any slot: each slot is checked once, and one
     // that starts waiting during this pass is first checked next frame (its due is later, or it
     // was not a waiting slot when the loop passed it).
+    frameCounter += uint32_t(idle_frames::step() - 1); // the idle frames before this one
     for (int i = 0; i < DL_COROUTINES; i++)
     {
         Record &r = records[i];
@@ -209,7 +211,19 @@ void update()
             (r.wait == Wait::Until && r.check(r.context)))
             detail::resume(i);
     }
-    frameCounter++; // after the pass: a wait of n made during this frame resumes n passes later
+    frameCounter++; // after the pass: a wait of n made during this frame resumes n frames later
+    // Wake for the waits: a frame wait on its due frame (the pass there sees frameCounter + step - 1),
+    // a condition every frame. A wait for a signal wakes with whatever emits it.
+    for (int i = 0; i < DL_COROUTINES; i++)
+    {
+        const Record &r = records[i];
+        if (!r.used || r.running)
+            continue;
+        if (r.wait == Wait::Frames)
+            idle_frames::requestFrameIn(int(int32_t(r.due - frameCounter)) + 1);
+        else if (r.wait == Wait::Until)
+            idle_frames::requestFrame();
+    }
 }
 
 int running() { return used; }

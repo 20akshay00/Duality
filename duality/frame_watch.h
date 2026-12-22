@@ -43,6 +43,8 @@ public:
     // the renderer's figures and the last 3D send (platform::geometrySendTicks). True when a
     // second has ended: lastSecond() is new.
     bool frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks = 0);
+    // After an idle frame's VBlank (nodes/tree/idle_frames.h): the picture stayed on purpose, not dropped.
+    void idleFrame(uint32_t vblanks) { lastVBlanks_ = vblanks; }
 
     uint32_t dropped() const { return dropped_; } // since the first frame
     const Second &lastSecond() const { return last_; }

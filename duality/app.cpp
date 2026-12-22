@@ -10,6 +10,7 @@
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/registry.h"
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/nodes/tree/tween.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h"
@@ -24,6 +25,7 @@ SceneStage stage_;
 Renderer renderer_;
 DisplayState display_;
 uint32_t frames_ = 0;
+int idleThisSecond_ = 0, idleLastSecond_ = 0; // idle frames, counted per 60 VBlanks
 int cpuPercent_ = 0;
 FrameTimes frameTimes_;
 FrameWatch watch_;
@@ -60,6 +62,14 @@ void drawFrameTimes(const FrameWatch::Second &s, const char *title)
     const uint32_t nsPerUnit = units ? uint32_t(uint64_t(platform::ticksToMicros(navigationTotal_.ticks)) * 1000 / units) : 0;
     debug::printAt(row++, 0, "nav %uus %uu %u/%uns     ", unsigned(platform::ticksToMicros(navigationWorst_.ticks)),
                    unsigned(navigationWorst_.units), unsigned(nsPerUnit), unsigned(navigationBestNsPerUnit_));
+}
+
+// Whether input keeps this frame awake (idle frames): a button or the stylus held, or let go since the
+// last VBlank, the lid moved, the microphone in use.
+bool inputActive(const input::RawInput &raw, const input::RawInput &last)
+{
+    return raw.buttons != 0 || raw.touching || last.buttons != 0 || last.touching || raw.lidClosed != last.lidClosed ||
+           input::micWanted() || audio::recording();
 }
 
 void clearFrameTimes()
@@ -109,6 +119,7 @@ void start()
 [[noreturn]] void loop()
 {
     FrameTimes times; // this frame's, published to frameTimes_ when it's complete
+    input::RawInput lastRaw;
     while (true)
     {
         StageClock clock(times);
@@ -118,6 +129,29 @@ void start()
         if (replay_.apply && replayFrame_ <= replay_.lastFrame)
             replay_.apply(replayFrame_++, raw);
         input::update(raw);
+        const bool active = inputActive(raw, lastRaw);
+        lastRaw = raw;
+        if (platform::needsEveryFrame())
+            idle_frames::requestFrame();
+        const bool run = idle_frames::beginFrame(active);
+        idleThisSecond_ += !run;
+        if (idle_frames::frame() % 60 == 0)
+        {
+            idleLastSecond_ = idleThisSecond_;
+            idleThisSecond_ = 0;
+        }
+        if (!run)
+        {
+            // An idle frame (nodes/tree/idle_frames.h): the same picture again. Audio still runs: the
+            // streamed song's next blocks are read from the ROM here, and fades go on.
+            audio::update();
+            if (audio::endWaiting()) // a player's `finished`
+                idle_frames::requestFrame();
+            frameTimes_ = {}; // no stage ran (the PC monitor's Time tab)
+            platform::presentIdle();
+            watch_.idleFrame(platform::vblankCount());
+            continue;
+        }
         translation::applyLanguageChange(); // one asked for last frame: from here on, all text is the new language's
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
@@ -155,6 +189,8 @@ void start()
         stage_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);
         audio::update(); // music fades
+        if (audio::endWaiting())
+            idle_frames::requestFrame();
         clock.lap(FrameStage::Audio);
         stage_.render(renderer_, base, display_);
         clock.lap(FrameStage::Render);
@@ -213,6 +249,7 @@ Renderer &renderer() { return renderer_; }
 uint32_t frameCount() { return frames_; }
 int cpuPercent() { return cpuPercent_; }
 uint32_t droppedFrames() { return watch_.dropped(); }
+int idleFramesLastSecond() { return idleLastSecond_; }
 void showFrameTimes(bool on) { showTimes_ = on; }
 void playReplay(const InputReplay &replay) { replay_ = replay; }
 const FrameTimes &frameTimes() { return frameTimes_; }

@@ -10,6 +10,7 @@
 //       "startScene": "world",              // optional with one scene
 //       "startSceneOther": "inventory",     // optional: a one-screen scene on the other screen
 //       "icon": "icon.bmp",                 // optional: 32x32 BMP or PNG, 16 colours; default duality's
+//       "lowProcessorMode": true,           // optional: skip frames where nothing changes (idle_frames.h)
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
@@ -40,6 +41,9 @@ struct ProjectFile
     // "console": "DS" (the default: runs on a DS and a DSi, sized for the DS's 4 MB) or "DSi"
     // (DSi only: the program and its data may use the DSi's 16 MB).
     std::string console = "DS";
+    // "lowProcessorMode": true starts the game with idle frames on (nodes/tree/idle_frames.h): a frame in
+    // which nothing changes is skipped, saving battery. Off by default.
+    bool lowProcessorMode = false;
     // "link": "" (the default: the Wi-Fi link only in debug builds, DEBUG=1) or "receiver" (every
     // build has the link and acts as dlrun, the program that receives builds and starts them;
     // docs/learning/remote-run.html, R3b). Not shown in the editor: only dlrun's project sets it.

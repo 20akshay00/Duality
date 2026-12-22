@@ -1,9 +1,11 @@
 #include "duality/pc_tools/monitor/monitor_panels.h"
 
+#include "duality/app.h"
 #include "duality/audio/audio.h"
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/object/registry.h"
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/story/loaded_story.h"
 
@@ -1007,6 +1009,10 @@ void timing(const MonitorPanelInput &in)
          "which stage grows. It doesn't say whether the DS keeps 60 frames a second: the DS is much slower, and "
          "differently so. On the DS (melonDS), dropped frames are logged once a second with the stages that took "
          "the time, and app::showFrameTimes(true) shows the DS's own timings on the bottom screen.");
+    ImGui::Text("Idle frames in the last second: %d of 60", app::idleFramesLastSecond());
+    ImGui::SameLine();
+    ImGui::TextDisabled(idle_frames::enabled() ? "(on: a frame where nothing changed is skipped, and its stages show 0)"
+                                               : "(off: project.json's lowProcessorMode turns it on)");
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp;
     if (!ImGui::BeginTable("stages", 5, flags))
         return;

@@ -1,4 +1,5 @@
 #include "duality/nodes/3d/navigation/navigation_region3d.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/hash.h"
 #include "duality/core/navigation/navigation_cost.h"
@@ -235,4 +236,6 @@ void NavigationRegion3D::engineProcess()
     units += second.process(expansionsPerFrame - units);
     navigationFrameCost.ticks += platform::ticks() - t0;
     navigationFrameCost.units += uint32_t(units);
+    if (units > 0)
+        idle_frames::requestFrame(); // a search under way
 }

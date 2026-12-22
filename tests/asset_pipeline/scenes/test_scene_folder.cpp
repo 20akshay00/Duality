@@ -88,6 +88,10 @@ TEST(scene_run_needs_a_start_scene_among_several)
     in.startOther = "a";
     run = makeScenesCpp(in, fontsCpp);
     CHECK(run.ok() && run.cpp.find("dlStartSceneOther = \"a\"") != std::string::npos);
+    CHECK(run.cpp.find("dlLowProcessorMode = false;") != std::string::npos);
+    in.lowProcessorMode = true;
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.cpp.find("dlLowProcessorMode = true;") != std::string::npos);
 }
 
 TEST(scene_run_rejects_a_file_name_that_is_no_identifier)

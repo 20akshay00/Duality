@@ -1,4 +1,5 @@
 #include "duality/nodes/3d/navigation/navigation_agent3d.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 DL_TYPE(NavigationAgent3D,
         DL_FIELD(region),
@@ -150,6 +151,7 @@ void NavigationAgent3D::engineProcess()
         return;
     }
     arrived_ = false;
+    idle_frames::requestFrame(); // on its way: the body moves every frame
 
     if (request_.state == RequestState::Found)
     {

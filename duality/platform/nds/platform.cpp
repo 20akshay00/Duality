@@ -1355,6 +1355,18 @@ void writeEcho(int echo)
                          DCAP_SRC_ADDR(0) | DCAP_A(16 - echo) | DCAP_B(echo);
 }
 
+void presentIdle()
+{
+#if defined(DL_LINK)
+    debug_link::beforeVBlank();
+    debug_link::waitForVBlank();
+#else
+    swiWaitForVBlank();
+#endif
+}
+
+bool needsEveryFrame() { return captures.mainBank >= 0; }
+
 void present(const DisplayState &state)
 {
     // 1. Write the RAM copies of OAM (safe at any time).

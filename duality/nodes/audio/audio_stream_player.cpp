@@ -1,4 +1,5 @@
 #include "duality/nodes/audio/audio_stream_player.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/nodes/tree/scene_tree.h"
 
@@ -90,6 +91,8 @@ void AudioStreamPlayer::engineProcess()
     {
     case Kind::Effect:
         ended = int32_t(audio::frame() - endsAt_) >= 0; // (wraps safely)
+        if (!ended) // audio::frame() counts idle frames too (audio::update runs in them)
+            idle_frames::requestFrameIn(int(int32_t(endsAt_ - audio::frame())));
         break;
     case Kind::Music:
         if (audio::musicEnded() == stream_)

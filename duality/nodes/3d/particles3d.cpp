@@ -1,4 +1,5 @@
 #include "duality/nodes/3d/particles3d.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/debug.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -161,6 +162,8 @@ void Particles3D::engineProcess()
         alive += l.emitter.alive();
     }
     wasEmitting_ = emitting;
+    if (emitting || alive > 0)
+        idle_frames::requestFrame(); // particles move every frame
     if (emitting && oneShot && --oneShotFramesLeft_ <= 0)
         emitting = false;
     if (alive > 0)

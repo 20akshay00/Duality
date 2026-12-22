@@ -15,6 +15,7 @@
 // (pc_tools/node_values.h).
 
 #include "duality/app.h"
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/host_options.h"
@@ -30,6 +31,7 @@
 
 extern const char *const dlStartScene;      // build/pc/start_scene.cpp: START_SCENE ("" if unset)
 extern const char *const dlStartSceneOther; // and START_SCENE_OTHER
+extern const bool dlLowProcessorMode;        // LOW_PROCESSOR_MODE (project.json's lowProcessorMode)
 
 namespace {
 
@@ -64,6 +66,7 @@ int main(int argc, char **argv)
 {
     // --scene alone (Play's "this scene") starts that scene alone; --scene-other adds one.
     std::string start = dlStartScene, other = dlStartSceneOther, dir = "scenes";
+    idle_frames::setEnabled(dlLowProcessorMode);
     for (int i = 1; i < argc; i++)
     {
         if (std::strcmp(argv[i], "--scene") == 0 && i + 1 < argc)

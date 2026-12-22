@@ -8,6 +8,7 @@
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/particles/particle_emitter2d.h"
 #include "duality/nodes/object/signal.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 DL_ENUM(EmissionShape2D,
         DL_ENUM_VALUE(EmissionShape2D, Point),
@@ -111,7 +112,12 @@ public:
 
 protected:
     void engineEnterTree() override;
-    void engineProcess() override { advance(); }
+    void engineProcess() override
+    {
+        advance();
+        if (emitting || emitter_.alive() > 0)
+            idle_frames::requestFrame(); // particles move every frame
+    }
 
 private:
     ParticleSettings2D settings() const;

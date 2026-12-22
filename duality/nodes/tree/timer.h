@@ -11,6 +11,7 @@
 #include "duality/core/math/scalar/fixed.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 /// Emits `timeout` after `waitTime` seconds, then again every `waitTime` seconds unless `oneShot`.
 ///
@@ -57,4 +58,5 @@ protected:
 
 private:
     int framesLeft_ = 0; // 0: stopped
+    CountedFrames counted_;
 };
