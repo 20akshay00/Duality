@@ -21,7 +21,7 @@ Planned pages, in writing order:
 8. [Sound and streamed music](sound.md)
 9. [The PC host and its models of the DS hardware](pc-host.md)
 10. [The editor](editor.md): the document, commands and the live preview
-11. Testing, measuring and the hardware rules
+11. [Testing, measuring and the hardware rules](testing.md)
 12. Decisions that span several subsystems
 
 ```{toctree}
@@ -37,4 +37,5 @@ rendering-3d
 sound
 pc-host
 editor
+testing
 ```
