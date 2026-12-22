@@ -62,17 +62,16 @@ The tools live in `duality/pc_tools/`, above the asset pipeline and below the ed
 cannot include a layer above it, so it calls hooks (`platform/pc/pc_tool_hooks.h`) that
 `pc_tools::install` fills in from `main.cpp`.
 
-- **F4, the resource monitor**: a second window in Dear ImGui with every counter against its
+- F4 opens the resource monitor, a second window in Dear ImGui with every counter against its
   capacity (sprites, VRAM blocks and their owners, palette slots, scene memory, pools, sound, frame
   stage times). The counters come from the engine's own allocators and books, so they are exact,
   except node sizes, which are the PC's.
-- **Scene reloading**: every scene file is converted at start-up with the same code as dlscene and
+- Scene reloading: every scene file is converted at start-up with the same code as dlscene and
   polled a few times a second. A changed file replaces its scene's data, and the running scene
   restarts at the end of the frame. A file with errors shows them over the game, and the scene
   keeps running.
-- **F2** draws collision shapes, **F3** opens and closes the lid, **F5** restarts, **F6** pauses and
-  **F7** steps one frame. The engine runs a fixed step, so a step is exact.
-- **The Remote tree** (`--remote`): the editor reads the running game's tree over the host's
+- F2 draws collision shapes, F3 opens and closes the lid, F5 restarts, F6 pauses and F7 steps one frame. The engine runs a fixed step, so a step is exact.
+- The Remote tree (`--remote`): the editor reads the running game's tree over the host's
   standard input and output, and live edits go through the registry's setters between frames.
 
 ## Replays
