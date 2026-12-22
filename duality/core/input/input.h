@@ -196,6 +196,12 @@ bool lidJustClosed();
 /// True on the frame the lid opened.
 bool lidJustOpened();
 
+// The engine reacts to the DSi's power button too: onPowerButton() on every node, then the reset.
+/// True on the frame the DSi's power button was pressed (a DSi build: `CONSOLE := DSi` or
+/// `DSI_SYSTEM := 1`). Every node's onPowerButton() runs that frame; after it the console goes back
+/// to the menu it was started from, or turns off if the button was held. PC host: F8 (then it quits).
+bool powerButtonJustPressed();
+
 // --- Engine-internal -----------------------------------------------------------
 
 // What the platform reports each frame: the current state only, no edges.
@@ -205,6 +211,7 @@ struct RawInput
     bool touching = false;
     int touchX = 0, touchY = 0;
     bool lidClosed = false;
+    bool powerPressed = false; // the power button was pressed: true from then on, until the reset
     int micLevel = 0; // fx12 raw, 0-4096 (core/input/mic_level.h); 0 while the microphone is off
 };
 

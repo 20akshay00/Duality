@@ -207,6 +207,7 @@ bool needsEveryFrame() { return false; }
 void readSettings(os::Settings &) {}
 os::DateTime localTime() { return {}; }
 void sleepUntilLidOpens() {}
+void powerButtonHandled() {}
 bool storageAvailable() { return false; }
 int readFile(const char *, uint8_t *, int) { return -1; }
 int readCardFile(const char *, uint32_t, uint8_t *, int) { return -1; }

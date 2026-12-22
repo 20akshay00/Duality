@@ -67,11 +67,12 @@ void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 }
 
 // Whether input keeps this frame awake (idle frames): a button or the stylus held, or let go since the
-// last VBlank, the lid moved, the microphone in use.
+// last VBlank, the lid moved, the DSi's power button pressed (skipped, its frame would lose the game's
+// onPowerButton() save), the microphone in use.
 bool inputActive(const input::RawInput &raw, const input::RawInput &last)
 {
     return raw.buttons != 0 || raw.touching || last.buttons != 0 || last.touching || raw.lidClosed != last.lidClosed ||
-           input::micWanted() || audio::recording();
+           raw.powerPressed != last.powerPressed || input::micWanted() || audio::recording();
 }
 
 void clearFrameTimes()
@@ -161,6 +162,11 @@ void start()
         const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())
             stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
+        if (input::powerButtonJustPressed())
+        {
+            stage_.notifyPowerButton(); // onPowerButton: the game saves
+            debug::log("power button: every node has had onPowerButton()");
+        }
         clock.lap(FrameStage::Input);
 
         stage_.updateGui(base); // focus, taps, ui_accept: Button::pressed
@@ -242,6 +248,10 @@ void start()
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (input::lidJustClosed() && os::sleepOnLid())
             platform::sleepUntilLidOpens();
+        // The power button was pressed this frame: every node has had onPowerButton() and its
+        // saves are written. Now the console may reset or turn off.
+        if (input::powerButtonJustPressed())
+            platform::powerButtonHandled();
     }
 }
 

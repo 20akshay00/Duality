@@ -1044,6 +1044,7 @@ void init()
 const ScreenLayout &screenLayout() { return LAYOUT; }
 
 int micLevelNow(); // microphone.cpp
+bool powerPressedNow(); // programs.cpp
 
 void pollInput(input::RawInput &raw)
 {
@@ -1054,6 +1055,7 @@ void pollInput(input::RawInput &raw)
     raw.buttons = keys & BUTTON_BITS;
     raw.touching = keys & KEY_TOUCH;
     raw.lidClosed = keys & KEY_LID;
+    raw.powerPressed = powerPressedNow();
     if (raw.touching)
     {
         touchPosition t;

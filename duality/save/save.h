@@ -56,6 +56,8 @@
 ///     save::load(progress);         // at start-up; missing members keep their defaults
 ///     save::store(progress);        // at a quiet moment: it blocks for a moment
 ///
+/// On a DSi, a node's `onPowerButton()` is the last chance to store before the console resets.
+///
 /// Only the listed members are saved. Their types: integers and enums of up to 32 bits, bool,
 /// fx12, Vector2, Color, char[N] (a string), fixed arrays of 8-, 16- and 32-bit integers, and
 /// an ItemBag or GameFlags; another type is a compile error. A save file holds 4096 bytes (raise it in Project

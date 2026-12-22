@@ -139,6 +139,8 @@ endif
 # the engine (platform/os.h: os::isDSi()).
 ifeq ($(CONSOLE),DSi)
     DEFINES      += -DDL_CONSOLE_DSI
+    # Every DSi build links duality's own ARM7 program: the power button lets the game save first.
+    DSI_SYSTEM   := 1
     DSI_DATA     := .twl
     NDSTOOL_ARGS += -uc 3
     # The game's objects apart (they're compiled with DEFINES).
@@ -376,9 +378,11 @@ endif
 ifeq ($(START_PROGRAMS),1)
     DS_DEFINES += -DDL_START_PROGRAMS
 endif
-# DSI_SYSTEM := 1 (the game's Makefile): os::setWirelessOn and os::startSystemSettings work on a
-# DSi. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links duality's own ARM7
-# program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi in debug builds.
+# DSI_SYSTEM := 1 (the game's Makefile; CONSOLE := DSi sets it): os::setWirelessOn and
+# os::startSystemSettings work on a DSi, and its power button runs every node's onPowerButton()
+# before the reset. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links
+# duality's own ARM7 program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi
+# in debug builds.
 ifeq ($(DSI_SYSTEM),1)
     DS_DEFINES  += -DDL_DSI_SYSTEM
     ARM7_DSWIFI := $(filter -DDL_LINK,$(DS_DEFINES))

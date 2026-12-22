@@ -37,6 +37,32 @@ frame, and the order below is the order in that function.
 If the lid closed during the frame, the console sleeps after step 12. Every node has had
 `onPaused()` and one frame to act on it, so a save in progress is never cut in half.
 
+## The DSi's power button
+
+A press of the DSi's power button gives the game a last chance to save. The DS has a power switch
+that cuts power at once, so this is DSi only: builds with duality's own ARM7 program, `DSI_SYSTEM :=
+1`, which `CONSOLE := DSi` sets. A `CONSOLE := DS` ROM without it runs BlocksDS' prebuilt ARM7 on a
+DSi, which resets at once.
+
+The power chip raises an I2C interrupt on the ARM7, and its register 0x10 says which press: 0x08
+when the button goes down, then 0x01 on release after a tap or 0x02 once it is held. libnds' handler
+resets or powers off at once. Duality's ARM7 (`duality/platform/nds/arm7/`) puts its own handler in
+place of that one, sends the ARM9 one message and waits. The press then takes the lid's path:
+`RawInput::powerPressed`, `onPowerButton()` on every node in step 1 (muting doesn't hide it, and it
+wakes an idle frame), then, after step 12, `platform::powerButtonHandled()` answers the ARM7. A tap
+then ends the ARM7's main loop, which returns to the loader (TWiLight Menu++, dlrun) or restarts;
+a held press powers off. If no answer comes within 3 s (a stuck ARM9), the ARM7 acts anyway. The
+PC host's F8 presses the button; after the frame the host quits.
+
+Measured on a DSi (2026-12-22, `hardware_probes/power_button/`): after a tap the chip waits for the
+ARM7 (still on 28 s later); after 0x02 it cuts the power 3.3 s later whatever the ARM7 does. A 4 KB
+save takes 15-23 ms.
+
+The handler goes in only when the ARM9 asks: a release build on its first frame, a debug build once
+its link has joined Wi-Fi. Installed at start-up, it kept Wi-Fi from ever joining on the DSi (three
+runs; the same build without it joined in 9 s). Why is not known: the handler only reads the register
+libnds' own one reads. In a debug build a press before Wi-Fi has joined resets at once.
+
 A pass that reads global transforms goes after step 6. Inside `process()`, a node's global
 transform is the one from the last frame.
 
@@ -100,8 +126,8 @@ redraw from VRAM at every refresh, so the picture stays. The 3D engine draws its
 when no new one is swapped in: in melonDS, a still 3D scene with 58 of every 60 frames idle kept its
 whole picture (2026-12-22; not yet checked on a DSi).
 
-A frame runs when there is input: a button or the stylus held or just let go, the lid moved, or the
-microphone in use. It also runs when a part asked for it. A Timer asks for the frame of its timeout,
+A frame runs when there is input: a button or the stylus held or just let go, the lid moved, the
+DSi's power button pressed, or the microphone in use. It also runs when a part asked for it. A Timer asks for the frame of its timeout,
 an animated sprite for its next picture, a coroutine for the frame it waits for, and a sound effect
 for its end. Tweens, transitions, particles, wave effects, walking agents, path searches and
 revealing text ask for every frame while they run. A script that changes things every frame on its
@@ -121,6 +147,11 @@ frames were idle, with the fox's animation and the follow-up frames running the 
 loop's stages, not `present()`'s copies in VBlank, which idle frames also skip.
 
 ## Decisions
+
+The game saves itself on the power button, in a node callback, `onPowerButton()`, like the lid's
+`onPaused()` (decided 2026-12-22, docs/console-plan.md C2). A flag that writes a `DL_SAVE` struct by
+itself was rejected: the engine can't tell whether the game's data is worth keeping at that moment.
+A signal on `os::` was rejected too: signals live in the node layer, above `os::`.
 
 **A fixed step locked to VBlank.** Every duration in the engine is a count of frames: tweens,
 timers, animations, and transitions. Fixed-point maths stays exact, and a replay gives the same

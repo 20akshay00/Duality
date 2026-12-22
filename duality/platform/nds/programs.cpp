@@ -11,6 +11,9 @@
 #if defined(DL_DSI_SYSTEM)
 #include "duality/platform/nds/arm7/dsi_system_fifo.h"
 #endif
+#if defined(DL_DSI_SYSTEM) && defined(DL_LINK)
+#include "duality/platform/nds/remote/debug_link.h"
+#endif
 
 #include <nds.h>
 
@@ -138,6 +141,45 @@ const char *setWirelessOn(bool on)
 #else
     (void)on;
     return "built without DSI_SYSTEM := 1";
+#endif
+}
+
+// The DSi's power button. Our ARM7 sends one message on a press and holds the reset until
+// powerButtonHandled answers (or its time limit, arm7/dsi_system_arm7.c). Builds without
+// DSI_SYSTEM run BlocksDS' ARM7, which resets at once: nothing ever arrives.
+bool powerPressedNow() // pollInput, platform.cpp
+{
+#if defined(DL_DSI_SYSTEM)
+    // The ARM7 takes the button over only when asked: a debug build asks once its link has joined
+    // Wi-Fi (the handler kept Wi-Fi from joining, arm7/dsi_system_arm7.c); until then a press resets
+    // at once, as before. A release build asks on the first frame.
+    static bool taken = false;
+#if defined(DL_LINK)
+    const bool mayTake = debug_link::wifiJoined();
+#else
+    const bool mayTake = true;
+#endif
+    if (!taken && mayTake && isDSiMode())
+    {
+        fifoSendValue32(DL_FIFO_DSI_SYSTEM, DL_DSI_TAKE_POWER_BUTTON);
+        taken = true;
+    }
+    static bool pressed = false; // stays true: RawInput holds the state, not the edge
+    if (fifoCheckValue32(DL_FIFO_POWER_BUTTON))
+    {
+        fifoGetValue32(DL_FIFO_POWER_BUTTON); // which press: the ARM7 acts on it, the game needn't know
+        pressed = true;
+    }
+    return pressed;
+#else
+    return false;
+#endif
+}
+
+void powerButtonHandled()
+{
+#if defined(DL_DSI_SYSTEM)
+    fifoSendValue32(DL_FIFO_DSI_SYSTEM, DL_DSI_POWER_SAVED);
 #endif
 }
 

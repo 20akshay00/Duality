@@ -295,6 +295,9 @@ os::DateTime localTime();
 // Sleep until the lid opens (DS: the console's sleep mode; PC host: until F3 opens
 // the simulated lid, with the sound paused). Called between frames.
 void sleepUntilLidOpens();
+// The DSi's power button (pollInput's RawInput::powerPressed): the game has had onPowerButton(),
+// so the press may go on (DS: the ARM7 resets or powers off; PC host: it quits). Called between frames.
+void powerButtonHandled();
 
 // Write `state` into the hardware's RAM copies, wait for the start of the
 // next VBlank, then copy them into the hardware. Background maps are copied

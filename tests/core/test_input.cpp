@@ -137,6 +137,20 @@ TEST(lid_edges_last_one_frame_and_ignore_muting)
     input::setMuted(false);
 }
 
+TEST(power_button_edge_lasts_one_frame_and_ignores_muting)
+{
+    input::update({});
+    input::RawInput pressed;
+    pressed.powerPressed = true; // the platform holds it until the reset
+    input::setMuted(true);       // a transition mustn't hide it: the game would lose its save
+    input::update(pressed);
+    CHECK(input::powerButtonJustPressed());
+    input::update(pressed);
+    CHECK(!input::powerButtonJustPressed());
+    input::update({});
+    input::setMuted(false);
+}
+
 TEST(axis_and_vector_combine_actions_like_godots)
 {
     input::resetActions();

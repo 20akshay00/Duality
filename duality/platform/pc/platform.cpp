@@ -6,6 +6,7 @@
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
 //   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
+//   power     F8 presses the DSi's power button (node.h: onPowerButton), then the host quits
 //   pause     F6 pauses, F7 steps one frame
 //   replay    --input: an input script replaces the keyboard and mouse; --frames, --capture,
 //             --record (host_options.h, input_script/)
@@ -78,6 +79,7 @@ struct HostState
     bool paused = false;     // F6 (F7 steps one frame)
     bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
+    bool powerPressed = false; // F8
     bool mainOnBottom = false; // the last frame's DisplayState::mainOnBottom
 
     // Replays and recordings (host_options.h). Frames are numbered as input scripts count them:
@@ -365,6 +367,8 @@ void pollInput(input::RawInput &raw)
                 setScale(1 + int(event.key.scancode - SDL_SCANCODE_1));
             if (event.key.scancode == SDL_SCANCODE_F3)
                 h.lidClosed = !h.lidClosed;
+            if (event.key.scancode == SDL_SCANCODE_F8)
+                h.powerPressed = true;
             if (event.key.scancode == SDL_SCANCODE_F6 || event.key.scancode == SDL_SCANCODE_F7)
                 h.paused = true; // F7 while running pauses too; while paused it steps
         }
@@ -399,6 +403,7 @@ void pollInput(input::RawInput &raw)
     SDL_RenderCoordinatesFromWindow(h.renderer, wx, wy, &x, &y); // window -> DS pixels
     y -= SCREEN_H + GAP;
     raw.lidClosed = h.lidClosed;
+    raw.powerPressed = h.powerPressed;
     raw.touching = !h.lidClosed && SDL_GetMouseFocus() == h.window && (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
     if (raw.touching)
     {
@@ -505,6 +510,13 @@ int frameTimePercent()
 {
     // PC time, not DS time: says nothing about performance on the DS.
     return int((SDL_GetTicksNS() - host().frameStart) * 100 / FRAME_NS);
+}
+
+void powerButtonHandled()
+{
+    // A short press on a DSi goes back to the menu it was started from: the PC host has none.
+    std::printf("duality: power button (F8): every node had onPowerButton(); the PC host quits\n");
+    quit();
 }
 
 void sleepUntilLidOpens()
