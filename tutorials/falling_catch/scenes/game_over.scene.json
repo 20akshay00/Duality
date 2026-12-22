@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    { "name": "GameOver", "type": "GameOver", "props": { "scoreLabel": "Score", "bestLabel": "Best" } },
+    { "name": "Tree", "type": "Background2D", "parent": ".",
+      "props": { "texture": "top", "layer": "Back", "screens": "Top" } },
+    { "name": "Meadow", "type": "Background2D", "parent": ".",
+      "props": { "texture": "bottom", "layer": "Back", "screens": "Bottom", "position": [0, 256] } },
+    { "name": "Jingle", "type": "AudioStreamPlayer", "parent": ".",
+      "props": { "stream": "game_over", "autoplay": true } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Game over", "position": [128, 84], "align": "Center", "color": "#203048" } },
+    { "name": "Score", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 104], "align": "Center", "color": "#203048" } },
+    { "name": "Best", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 300], "align": "Center", "color": "#803040" } },
+    { "name": "Again", "type": "Label", "parent": ".",
+      "props": { "text": "Tap or press Start to play again", "position": [128, 320], "align": "Center",
+                 "color": "#203048" } }
+  ]
+}

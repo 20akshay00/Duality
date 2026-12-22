@@ -4,7 +4,8 @@ duality is a game engine for the Nintendo DS, modelled on [Godot](https://godote
 tree, scenes, signals and an editor, with scripts in C++. The same game also runs on the PC, through
 a model of the DS hardware, for debugging.
 
-- **New to duality?** Start with [Getting started](getting-started/index.md).
+- **New to duality?** Start with [Getting started](getting-started/index.md), then make a whole
+  game in the tutorial [Falling Catch](tutorial/index.md).
 - **Enemies that chase the player around walls?** The guide
   [Enemies that find their way](guides/navigation.md) sets up navigation in 2D and 3D.
 - **Monsters, items and quest progress?** [Monsters, items and flags](guides/game-data.md) keeps a
@@ -22,6 +23,7 @@ a model of the DS hardware, for debugging.
 :hidden:
 
 getting-started/index
+tutorial/index
 guides/navigation
 guides/game-data
 guides/baked-3d-art

@@ -6,7 +6,7 @@ pipeline's converters, so its preview of a scene is the real engine's picture of
 a game's own code. Builds, the PC host and the emulators run as child processes, and their output
 comes back to the Output panel through pipes.
 
-```
+```text
  panels / canvas  --(commands)-->  document  --(rebuild)-->  preview SceneTree  -->  canvas
        ^                              |
        '-------- read each frame -----'      project: settings, builds, processes, file watching
