@@ -70,7 +70,8 @@ cannot include a layer above it, so it calls hooks (`platform/pc/pc_tool_hooks.h
   polled a few times a second. A changed file replaces its scene's data, and the running scene
   restarts at the end of the frame. A file with errors shows them over the game, and the scene
   keeps running.
-- F2 draws collision shapes, F3 opens and closes the lid, F5 restarts, F6 pauses and F7 steps one frame. The engine runs a fixed step, so a step is exact.
+- F2 draws collision shapes, F3 opens and closes the lid, F5 restarts, F6 pauses and F7 steps
+  one frame. The engine runs a fixed step, so a step is exact.
 - The Remote tree (`--remote`): the editor reads the running game's tree over the host's
   standard input and output, and live edits go through the registry's setters between frames.
 

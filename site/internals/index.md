@@ -26,7 +26,7 @@ Planned pages, in writing order:
 13. [Gameplay helpers](gameplay-helpers.md): timers, coroutines, keyframe animations, state machines, paths and 2D particles
 14. [Physics, collision and navigation](physics.md)
 15. [GUI and input](gui-and-input.md): controls, focus, lists, gestures and input actions
-16. Text, dialogue and localization
+16. [Text, dialogue and localization](text-and-dialogue.md)
 17. Game data and saves: items, data tables, flags and save data
 18. Releases: Linux builds, toolchain packages and crash reports
 
@@ -48,4 +48,5 @@ decisions
 gameplay-helpers
 physics
 gui-and-input
+text-and-dialogue
 ```

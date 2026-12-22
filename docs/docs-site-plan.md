@@ -18,7 +18,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | Piece | State |
 |---|---|
 | S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
-| S-3 internals pages (site/internals/) | 15/18 written (13-18 added 2026-12-22 for features since the index; then architecture.md is retired): layers.md done 2026-12-06; nodes.md 2026-12-09, scenes.md and assets-and-memory.md 2026-12-21, frame.md, rendering-2d.md, rendering-3d.md, sound.md, pc-host.md, editor.md, testing.md, decisions.md, gameplay-helpers.md, physics.md and gui-and-input.md 2026-12-22, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it; its Phase log moved early (2026-12-21) to docs/learning/phase-log.md |
+| S-3 internals pages (site/internals/) | 16/18 written (13-18 added 2026-12-22 for features since the index; then architecture.md is retired): layers.md done 2026-12-06; nodes.md 2026-12-09, scenes.md and assets-and-memory.md 2026-12-21, frame.md, rendering-2d.md, rendering-3d.md, sound.md, pc-host.md, editor.md, testing.md, decisions.md, gameplay-helpers.md, physics.md, gui-and-input.md and text-and-dialogue.md 2026-12-22, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it; its Phase log moved early (2026-12-21) to docs/learning/phase-log.md |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
