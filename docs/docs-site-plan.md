@@ -23,6 +23,9 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
 | G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
+| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-3 guide: game data (tables, items, flags) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-4 guide: 3D art that looks good on a DS (baked light) | planned 2026-12-22, agreed with the owner in outline; not started |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
@@ -297,6 +300,10 @@ short internals pages instead, written to docs/writing-guide.md, one per session
 - When every page exists, architecture.md's current-state sections are deleted (its Phase log is
   already in docs/learning/phase-log.md, moved 2026-12-21), and CLAUDE.md points at the internals pages.
 - Done when: every page in the index exists and architecture.md is retired.
+- Gap found 2026-12-22 (G-2 planning): none of the 12 planned pages covers the game features (dialogue,
+  coroutines, timers, items, tables, flags, localization, message log, gestures, paths, particles,
+  keyframes, lists and focus). They live only in architecture.md's sections, so retiring it needs a page
+  for them (or one per group). To agree with the owner before S-3 reaches its last pages.
 
 ### S-4 Look and theme
 
@@ -418,6 +425,38 @@ Made in G-1 (2026-12-22):
 Done when: `py site/make.py build` has no warnings; every node, property and signal named links to its
 reference page; the owner has followed sections 2-6 in the editor on the showcase and the look test,
 and checked both widgets.
+
+### Guides G-2 to G-4 (added 2026-12-22)
+
+Chosen with the owner (2026-12-22) from architecture.md's feature sections: features with no Godot
+equivalent, or one a Godot user would look for in the wrong place. Left out: Timer, keyframes, paths,
+2D particles, lists and focus, localization (Godot's own way works, the reference suffices); state
+machines (internals/nodes.md has them; S-6's tutorial can use them); testing on the console (overlaps
+internals/frame.md, onboarding/budget.md and the planned internals page 11; revisit as a narrow "why
+does my game drop frames" task only if those leave a gap). Each guide follows G-1's form: one page in
+`site/guides/`, the writing rules above, a toctree entry and a line on the front page, widgets only for
+consequences and agreed with the owner before building, and links to internals or onboarding pages for
+the "why" instead of explaining it again. Each session first writes its page's flow here and gets the
+owner's agreement, as G-1 did.
+
+G-2 Conversations. Read: architecture.md, "Dialogue" (D1 to D5) and "Items" (the bag, functions ink
+calls); docs/dialogue-plan.md's Status and Decisions; `templates/dialogue/`; the editor's Story panel.
+Covers, in outline: writing an ink story and where it goes; DialogueRunner and the stories the engine
+holds; copying a view template (Templates menu) and changing its look (RichTextLabel, NinePatchRect,
+ScreenAnchor2D); choices; ink calling game functions and the flags (not ink variables); playing a story
+through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
+way, so the guide shows what a real game did.
+
+G-3 Game data. Read: architecture.md, "Data tables", "Items", "Game flags"; `templates/items/`; an
+example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
+generated `tables.h` (Godot readers expect Resources); weighted tables and `Random::game()`; items and
+`ItemBag` as one of the tables; `GameFlags` and how flags save; what each costs in ROM and RAM.
+
+G-4 3D art. Read: docs/baked-3d-art.md (the source; written for us, so rewritten for a reader),
+examples/wizard/CLAUDE.md, the look test. Starts where onboarding/3d.md stops (it covers polygon
+budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
+meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
+mock-ups. Its "still to check on the DS" items stay marked as unmeasured.
 
 ### O-0 Onboarding plan in detail
 
