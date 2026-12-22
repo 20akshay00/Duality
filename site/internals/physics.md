@@ -1,0 +1,117 @@
+# Physics, collision and navigation
+
+Duality has no physics engine of its own and vendors none. It has collision shapes, a per-tree
+physics server that reports overlaps and answers queries, and kinematic bodies that a script moves
+and that stop or slide against solid things. There are no rigid bodies, no stacking and no joints.
+Path finding runs on grids, built from tile maps in 2D and baked from the level's static bodies in 3D.
+All of it is integer maths, so the PC tests predict the DS bit for bit.
+
+## Collision objects and the server
+
+`CollisionObject2D` (`nodes/2d/physics/collision_object2d.h`) holds its shape inline, with no
+child shape node: a circle, a rectangle, a capsule, a convex polygon of up to 8 points, or a world
+boundary, the infinite line through the node with everything beyond it solid. The node's global
+position, rotation and scale apply. `layer` and `mask` are bit sets, and A is told about B when
+`A.mask & B.layer`. `oneWay` makes a platform that blocks only motions arriving from the side its
+"up" faces.
+
+Each `SceneTree` owns a `PhysicsServer` (`nodes/servers/physics_server.h`) and a `PhysicsServer3D`.
+The overlap pass runs once a frame after propagation. Every `Area2D` is tested against every other
+object, the server keeps the overlapping pairs, and it emits the difference from the last frame:
+first the pairs that ended (`areaExited`, `bodyExited`), then the pairs that began. The order follows
+when objects entered the tree, so it is the same on the DS and the PC. An object that leaves the tree
+tells the objects that detected it at once.
+
+Queries can run at any time, `process()` included. `raycast` finds the first body, or area if asked,
+along a segment, and `castShape` moves a shape in a straight line and reports the first contact. They
+see objects where the last overlap pass left them, except bodies that `moveAndCollide` moved since,
+which are seen where they are now. Tile map layers are registered too, and a query tests only the
+cells under its path, so a level of thousands of tiles costs a few cells per move.
+
+## One primitive
+
+Every 2D cast reduces to one test (`core/math/geometry/point_cast.h`). Moving shape A against shape
+B equals moving A's centre against B grown by A, the Minkowski sum, and for circles and unturned
+rectangles that sum is always a box with rounded corners. `castPoint` intersects a point's motion
+with such a box: slabs for the outer box with times as exact 64-bit fractions, then a flat face or a
+quadratic against the quarter circle at a corner, solved with the hardware square root at 1/64 px.
+Turned rectangles, capsules and polygons go through convex polygons (`convex_polygon.h`). A motion
+that starts inside or on a surface is blocked only when it goes further in, which lets bodies slide
+along and leave surfaces. A motion must be under 512 px and a radius under 256 px, and both are
+asserted.
+
+3D uses the same idea (`core/math/geometry/rounded_core.h`). Each shape is a convex core grown by a
+radius: a sphere is a point, a capsule a segment, a box its 8 corners, a triangle its 3. Moving A
+against B tests A's core against B's core grown by both radii, feature by feature: faces are linear
+tests, and edges and corners quadratic ones. Only spheres and capsules may move. Fixed shapes may be
+any of those, plus convex hulls, mesh triangles and a world boundary plane. A body whose shape cannot
+move refuses `moveAndCollide` with an error.
+
+## Bodies
+
+`PhysicsBody2D` adds `moveAndCollide(motion)`, which moves the body until it touches something and
+returns the contact. `StaticBody2D` stays put. `CharacterBody2D` has `velocity` in pixels per frame,
+an up direction and a maximum floor angle (45°), and `moveAndSlide()` makes at most 4 moves, each
+time sliding the velocity and the rest of the motion along the surface it hit. It then reports
+`isOnFloor()`, `isOnWall()` and `isOnCeiling()`. Only bodies block a body, and areas only report
+bodies. While one body moves, the others count as fixed, so there is no pushing. `RayCast2D` asks its
+question when first read in a frame and keeps the answer for the rest of it.
+
+The 3D nodes mirror the 2D ones in `nodes/3d/physics/`, in metres. A level's collision comes from its
+model. A glTF node whose name ends in `-col` is drawn and collides, and one ending in `-colonly` only
+collides, as in Godot's import hints. The converter files the mesh's triangles into a grid of cells
+on the X/Z plane, sized to hold about 8 triangles a cell, and a query tests only the cells under its
+path.
+
+## Navigation
+
+`core/navigation/` is plain integer C++. `NavigationGrid` holds one bit a cell, with 8 neighbours,
+costs of 10 and 14, and no cutting of corners. `PathSearch` is A* with a binary heap. Its
+`step(budget)` gives the same path however the work is split over frames. `StringPull` then turns
+the cells into at most 32 straight runs. `NavigationQueue` serves the requests of a region's agents
+in order within a budget of `expansionsPerFrame`, 200 by default, which keeps navigation under 1 ms
+of the frame. The search memory, 16 bytes a cell of the largest region, is allocated when a region
+builds its grid on its first frame and only grows when a larger map loads.
+
+`NavigationRegion2D` builds its grid from a `TileMapLayer`, where a tile whose shape is on a layer in
+`collisionMask` blocks. `NavigationAgent2D` steers its parent `CharacterBody2D` and plans again when
+the target moves. In 3D, `NavigationHeightGrid` stores a height and flags for each cell, and a
+walker may step at most `maxStepUnits` between neighbours while a flier ignores heights. The 3D grid
+is baked at build time by asking the engine's own physics about the scene's static bodies: a ray down
+for the floor, a capsule for room to stand, and a ball for room to fly. The bake goes into the ROM,
+and a region copies only the flags to RAM. The PC host and the editor bake from the live tree
+instead.
+
+`PathSearch::step` runs from ITCM as 32-bit ARM code, with everything it calls inlined, and the
+grid's rows are a power of two apart, so a cell's x and y come from a mask and a shift. The ARM9 has
+no divide instruction, and division had been a fifth of the cost. A unit of work, one expansion or
+one cell looked at by string pulling, costs about 4.4 µs on average in melonDS.
+
+## Decisions
+
+**No physics engine.** Box2D and Chipmunk use floating point, which the DS has no unit for, and the
+PC tests predict the DS bit for bit only in fixed point. Their core is a constraint solver for
+stacking and joints, which platformers, top-down games and brick-breakers do not use. Static and
+kinematic bodies cover them. The cost is that there are no rigid bodies.
+
+**No handles between nodes and the server.** Godot's nodes push their state to the server through
+RIDs, so the server can run on another thread. Duality's server reads the nodes directly, which
+keeps one copy of each shape in the DS's 4 MB of RAM. See [decisions](decisions.md).
+
+**Only spheres and capsules move in 3D.** Moving boxes and hulls need vertex-face and edge-edge
+contacts between two polyhedra, which the grown-core test does not cover yet. They are left for
+later.
+
+**The bake asks the engine's physics.** The 3D bake runs the engine's own queries against the
+scene's static bodies, so it sees shapes and meshes exactly as the game's bodies do. Recast is
+credited for the ideas. The cost is a build step per scene with a region: the build loads that scene
+into a tree in editor mode, with the models' collision meshes.
+
+## Folders
+
+- `duality/core/math/geometry/`: casts, convex polygons, grown cores, collision meshes
+- `duality/nodes/servers/physics_server.*`, `physics_server3d.*`: the overlap pass and the queries
+- `duality/nodes/2d/physics/`, `nodes/3d/physics/`: collision objects, areas, bodies, ray casts
+- `duality/core/navigation/`: grids, the search, string pulling, the queue
+- `duality/nodes/2d/navigation/`, `nodes/3d/navigation/`: regions and agents
+- `duality/asset_pipeline/navigation/`: the 3D bake

@@ -24,7 +24,7 @@ Planned pages, in writing order:
 11. [Testing, measuring and the hardware rules](testing.md)
 12. [Decisions that span several subsystems](decisions.md)
 13. [Gameplay helpers](gameplay-helpers.md): timers, coroutines, keyframe animations, state machines, paths and 2D particles
-14. Physics, collision and navigation
+14. [Physics, collision and navigation](physics.md)
 15. GUI and input: controls, focus, lists, gestures and input actions
 16. Text, dialogue and localization
 17. Game data and saves: items, data tables, flags and save data
@@ -46,4 +46,5 @@ editor
 testing
 decisions
 gameplay-helpers
+physics
 ```
