@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
 | C2 save on the DSi's power button | planned 2026-12-19; step 1 (read the source) first |
-| C3a local wireless play | planned 2026-12-19; decisions open |
+| C3a local wireless play | decisions made 2026-12-22 (branch c3a-plan); next: step 1, the probe ROM |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -31,14 +31,26 @@ Each has a recommendation; a piece starts only when its decisions are made.
    Recommended: yes for DSi builds, once C2 works; DS builds keep BlocksDS' prebuilt one.
 3. C3: which wireless first. Recommended: local play (C3a). It needs no server and no account, runs in
    two melonDS windows, and needs no IP stack. Internet play (C3b) needs a server someone runs.
+   **Decided 2026-12-22: local play first.**
 4. C3a: how consoles stay in step. Recommended: they share inputs, and every console runs the same
    fixed-point simulation (lockstep). The engine's input replay (G3) already shows that a scene played
    from the same inputs gives the same result. Sending positions from the host was rejected as the
    default: it needs per-game code for every moving thing and larger packets.
+   **Decided 2026-12-22: lockstep, with a fixed input delay of D frames.** Rejected: rollback (GGPO),
+   which keeps about ten copies of the game state and can run up to eight frames of the game in one
+   frame; neither fits a 67 MHz ARM9 with 4 MB.
 5. C3a: hardware for the check. The owner has a DSi and a New 3DS. A 3DS plays DS software in its DS
    mode, and the owner's runs homebrew (custom firmware with TWiLight Menu++, confirmed 2026-12-19).
    Open: whether local wireless works for homebrew started that way. A test ROM that hosts on one console and joins from the other answers it before
    C3a's code is written.
+   **Decided 2026-12-22: the probe comes first** (C3a step 1), in melonDS, then on the DSi and the 3DS.
+6. C3a, decided 2026-12-22:
+   - A new example game shows it; no existing game needs it yet.
+   - Designed for 2 to 4 players; 16 must still work.
+   - Players join only in a lobby, which is a template a game copies in (`templates/`).
+   - A checksum mismatch stops the game with a message in every build, release included.
+   - Download Play (one cartridge, several consoles) is out of scope: every console runs the ROM from its
+     own SD card. Homebrew can't carry the signature the receiving console checks.
 
 ## C1 Idle frames
 
@@ -96,28 +108,78 @@ short press returns to.
 
 ## C3a Local wireless play
 
-**Goal.** Two to sixteen consoles play one game over the DS's local wireless, without an access point.
+**Goal.** Two to four consoles (sixteen at most) play one game over the DS's local wireless, without an
+access point. Every console has the ROM on its own SD card.
 
-**What exists.** dswifi 2.x (BlocksDS) offers a host mode for up to 15 clients, with fixed-size packets
-each way every frame (`Wifi_MultiplayerHostMode`, `Wifi_MultiplayerClientMode`). Local play works only
-with Wi-Fi started in DS mode; a DSi game starts it that way (`WIFI_DS_MODE_ONLY`). `WIFI_LOCAL_ONLY`
-leaves out the IP stack and its heap, which fits the engine's no-heap rule. The remote run
-(docs/learning/remote-run.html) already links dswifi in debug builds; dswifi takes timer 3.
+**What exists.** dswifi 2.x (BlocksDS) has a host mode for up to 15 clients. Facts from its source
+(github.com/blocksds/dswifi, read 2026-12-22):
+- An exchange is a CMD packet from the host to all clients, then a REPLY from each client
+  (`Wifi_MultiplayerHostCmdTxFrame`, `Wifi_MultiplayerClientReplyTxFrame`). Each send of a CMD starts one
+  exchange; there is no fixed rate. The SDK's example sends one per frame. A queued REPLY replaces an
+  unsent one.
+- Sizes are set when the host starts. Worked out from the source's buffer limits, not tested: at most
+  276 bytes host to client and 227 bytes client to host.
+- The hardware retries a CMD up to 7 times. Nothing in dswifi notices a client that stops answering:
+  the game must time it out.
+- Packet handlers run in an interrupt: they may only copy into a fixed buffer.
+- Separate one-off packets (`...DataTxFrame`) suit lobby messages. `Wifi_MultiplayerAllowNewClients(false)`
+  closes the lobby (it takes 1 or 2 frames). Don't change channel once clients join.
+- On a DSi, local play always runs in DS mode. `WIFI_LOCAL_ONLY` leaves out the IP stack and its heap
+  (over 100 KB), which fits the no-heap rule. The remote run already links dswifi in debug builds; dswifi
+  takes timer 3.
 
-**Design.**
-- A node, `LocalSession`: host or search, a list of hosts found, peers, signals for a peer joining and
-  leaving, and the frame's packet.
-- With lockstep (decision 4), each console sends its input for frame N; the scene runs frame N once all
-  inputs arrive. A late packet stalls every console for a frame, which shows as a dropped frame.
-- The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure the ROM and RAM it
-  adds.
+The engine steps the game by frames (`process()` has no delta) and replays scenes exactly (G3), which
+lockstep needs. C1's frame counter keeps timers in frames too.
 
-**PC host and editor.** Two PC hosts on one machine talk over UDP on localhost, standing in for the radio
-(tooling stays PC-side). The editor's Play gets "Play 2 instances". A test runs two trees in lockstep from
-recorded inputs and compares them.
+**Design.** Three layers, each unaware of the one above:
+1. **Transport**: fixed-size packets to and from peers. Two back ends: dswifi on the DS, UDP on
+   localhost on the PC host. Godot's `MultiplayerPeer` has this shape; borrow its names
+   (`peer_connected`, `peer_disconnected`, `get_unique_id()` with the host as 1, `CONNECTION_*`
+   status, `refuse_new_connections`). Not borrowed: `@rpc` and the synchronizer and spawner nodes, which
+   copy state, not inputs, and need the heap.
+2. **Lockstep**:
+   - A console's input for a frame is its input actions as a bit mask, plus the stylus position.
+   - Input read on frame N is used on frame N + D. Each REPLY carries the client's inputs not yet
+     acknowledged (Doom resends the same way), so a lost REPLY costs no stall while the delay covers it.
+   - The host's CMD carries every player's inputs for the frames it has complete, and every few frames a
+     checksum of the game state.
+   - A frame runs only when all its inputs have arrived (Doom's `lowtic`), never on a timer. A late frame
+     stalls every console, which shows as a dropped frame. A fixed D is chosen over one that changes:
+     the Age of Empires article found steady latency matters more than low latency.
+   - The host counts frames without a REPLY from each client. Past a limit (to be measured), the client
+     has left: it gets neutral input and `peer_disconnected` fires.
+   - The start message carries the scene, the seed for `Random::game()`, and each player's number.
+   - On a checksum mismatch the game stops with a message saying the frame. Debug builds also keep the
+     last frames' checksums and inputs, to replay the difference on the PC.
+3. **`LocalSession` node**: host, or search and join; the hosts found; peers; the signals above. Games
+   use only this layer. While a session runs, idle frames (C1) are off.
 
-**Checks.** Two melonDS windows (melonDS emulates local wireless between its instances; confirm with the
-installed version), then the DSi and the New 3DS.
+**What must not reach game state** in a networked game: `os::` values (clock, owner, battery, lid), the
+microphone unless it is sent as input, and any randomness but `Random::game()`. Cosmetic randomness
+keeps its own generator, as particle emitters already do, so it can't change how many times
+`Random::game()` is called.
+The checksum covers more than positions (Doom's single coordinate missed most differences).
+
+**Templates and example.** `templates/lobby/`: host or join, the list of hosts, the players, start.
+A new example game uses it.
+
+**Steps.**
+1. Probe ROM (`hardware_probes/local_wireless/`, plain libnds): hosts on one console, joins from the other,
+   prints round trips in frames, lost packets and the largest sizes that work. Run it in two melonDS
+   windows (this also checks that melonDS emulates local wireless between its windows), then DSi as
+   host with the 3DS joining, and the other way round. The result sets D.
+2. A test: two scene trees in one process, fed recorded inputs with a delay, comparing checksums. No
+   radio.
+3. Transport over UDP, the lockstep layer, `LocalSession`, the lobby template, the editor's "Play 2
+   instances".
+4. The dswifi back end. The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure
+   the ROM and RAM it adds.
+5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.
+
+**Read for ideas only** (name them in CREDITS.md's "Referenced" when the code lands): dswifi's
+`local_multiplayer` example in the BlocksDS SDK, Doom's `d_net.c` (linuxdoom-1.10), "1500 Archers on a
+28.8" (Bettner and Terrano, 2001), GGPO's developer guide (the reason for rejecting rollback), Godot's
+`MultiplayerPeer`.
 
 ## C3b Internet play
 
