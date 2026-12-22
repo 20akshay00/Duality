@@ -96,7 +96,9 @@ A game can turn on idle frames with project.json's `lowProcessorMode`, or at run
 every VBlank and reads the input, but it skips the frame unless something asked for it. An idle
 frame runs only `audio::update()`, because the streamed song's reads from the cartridge happen
 there, and then `platform::presentIdle()`, which waits for VBlank and copies nothing. The 2D engines
-redraw from VRAM at every refresh, so the picture stays.
+redraw from VRAM at every refresh, so the picture stays. The 3D engine draws its last list again
+when no new one is swapped in: in melonDS, a still 3D scene with 58 of every 60 frames idle kept its
+whole picture (2026-12-22; not yet checked on a DSi).
 
 A frame runs when there is input: a button or the stylus held or just let go, the lid moved, or the
 microphone in use. It also runs when a part asked for it. A Timer asks for the frame of its timeout,
