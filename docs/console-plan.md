@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | planned 2026-12-19; decisions open |
 | C2 save on the DSi's power button | planned 2026-12-19; step 1 (read the source) first |
-| C3a local wireless play | decisions made 2026-12-22 (branch c3a-plan); next: step 1, the probe ROM |
+| C3a local wireless play | step 1 probe ROM run in melonDS 2026-12-22 (branch c3a-plan; results under Steps); next: the DSi and 3DS runs |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -168,6 +168,16 @@ A new example game uses it.
    prints round trips in frames, lost packets and the largest sizes that work. Run it in two melonDS
    windows (this also checks that melonDS emulates local wireless between its windows), then DSi as
    host with the 3DS joining, and the other way round. The result sets D.
+   **melonDS 1.0, 2026-12-22** (two instances in one process, System > Multiplayer > Launch new
+   instance; two consoles; about 1600 exchanges per run):
+   - dswifi refuses a REPLY of 228 bytes; 276 / 227 is accepted. The limits hold.
+   - 64 / 64 and 128 / 128: no packet lost or damaged. Every REPLY echoed the CMD sent one frame
+     before. The only gap without replies (3 or 4 frames) came while the client joined.
+   - 276 / 227 and 276 / 226: about half the REPLYs arrive with 2 to 8 wrong bytes, always starting at
+     offset 218 to 224; header and number are right. At 276 / 226 the client also lost 17 to 29 CMDs and
+     saw 11 to 21 damaged. Whether this is melonDS or dswifi is open; the DSi run decides it.
+   - Joining takes 5 frames after the host is found.
+   Still to run: DSi and 3DS (the probe now starts with 128 / 128; SELECT reaches 276 / 227).
 2. A test: two scene trees in one process, fed recorded inputs with a delay, comparing checksums. No
    radio.
 3. Transport over UDP, the lockstep layer, `LocalSession`, the lobby template, the editor's "Play 2
