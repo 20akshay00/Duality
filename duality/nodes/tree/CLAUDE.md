@@ -15,6 +15,8 @@ them and call them in the frame's order. The node types themselves live in `node
 - Frame-counted helpers: `tween.h` (one pool for the whole game), `timer.h`, `keyframe_animation.h`
   (played by `nodes/3d/skeleton/animation_player.h`), `transition.h` (docs/learning/transitions.html).
 - `scene_pool.h`: scene instances spawned in fixed slots.
+- `idle_frames.h`: idle frames (site/internals/frame.md): which frames run when the
+  game turns the mode on.
 
 ## Invariants
 
@@ -28,6 +30,9 @@ them and call them in the frame's order. The node types themselves live in `node
 - Scene changes, plan changes, moves, swaps and frees happen at the end of the frame (or when a
   transition's "out" covers the screen), never in the middle of a pass. Code that requests one
   continues safely in the current frame.
+- A part that changes the picture over time asks for its frames (`idle_frames::requestFrame` or
+  `requestFrameIn`), and a frame-counted part advances by `idle_frames::step()`, not by 1. A new
+  node type with an `engineProcess` that animates must do both, or it freezes with idle frames on.
 - No heap during gameplay. Nodes live in scene memory (the two trees share one block); tweens and
   scene pools use fixed slots and panic with names when full.
 - Below `SceneStage` everything speaks of `Engine` (Main, Sub). Only the stage's API maps to physical

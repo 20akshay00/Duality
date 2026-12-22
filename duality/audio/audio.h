@@ -114,6 +114,8 @@ void playJingle(const SoundEntry &jingle);
 void stopJingle();
 const SoundEntry *jingle();      // the jingle playing; nullptr if none
 const SoundEntry *jingleEnded(); // one that played to its end since the last call; else nullptr
+// Whether musicEnded() or jingleEnded() has an end to report: the frame after it must run (idle frames).
+bool endWaiting();
 
 // --- Recordings (audio/recording.h) ---
 // Records the microphone into `into` from now (over what it held) until it's full or

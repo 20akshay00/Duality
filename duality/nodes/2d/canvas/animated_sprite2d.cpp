@@ -27,10 +27,13 @@ void AnimatedSprite2D::engineProcess()
     if (!t)
         return;
     bool ended = false;
-    frame = playback_.advance(*t, playing, loop, speed, ended, name());
+    const bool running = playing && speed > 0;
+    frame = playback_.advance(*t, playing, loop, speed, counted_.advance(running), ended, name());
     if (ended)
     {
         playing = false; // stays on the last frame
         finished.emit(*this);
     }
+    else if (running)
+        idle_frames::requestFrameIn(playback_.framesToNextFrame(*t, speed)); // the next picture's frame
 }

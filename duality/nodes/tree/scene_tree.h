@@ -32,6 +32,7 @@
 
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/core/memory/engine_limits.h" // DL_SCENE_MEMORY, DL_FRAME_MEMORY, DL_FREE_QUEUE, DL_CAMERAS
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/servers/physics_server.h"
 #include "duality/nodes/servers/physics_server3d.h"
@@ -215,6 +216,17 @@ public:
     // no sound starts. The editor never calls process(). Set before loading.
     void setEditorMode(bool on) { editorMode_ = on; }
     bool editorMode() const { return editorMode_; }
+
+    // Idle frames (docs/console-plan.md, C1), for the whole game: while on, a frame in which nothing asks
+    // to run is skipped, saving battery; the screens keep their picture. Input, tweens, transitions,
+    // particles, Timers, animations and coroutine waits ask by themselves. A script whose process()
+    // changes things on its own (a counter, a clock read every frame) calls requestFrame() for every frame
+    // it needs, or requestFrameIn(n) for one n frames from now. A scene file turns it on with the root's
+    // "lowProcessorMode". Off by default.
+    void setLowProcessorMode(bool on) { idle_frames::setEnabled(on); }
+    bool lowProcessorMode() const { return idle_frames::enabled(); }
+    void requestFrame() { idle_frames::requestFrame(); }
+    void requestFrameIn(int frames) { idle_frames::requestFrameIn(frames); }
 
     void process();
     void propagate();

@@ -83,16 +83,16 @@ int TextureAnimationPlayback::frameAt(int step) const
     }
 }
 
-int TextureAnimationPlayback::advance(const Texture &t, bool playing, bool loop, fx12 speed, bool &finished,
-                                      const char *owner)
+int TextureAnimationPlayback::advance(const Texture &t, bool playing, bool loop, fx12 speed, int frames,
+                                      bool &finished, const char *owner)
 {
     finished = false;
     if (resolvedFor_ != &t)
         resolve(t, owner);
 
-    if (playing && speed > 0)
+    if (playing && speed > 0 && frames > 0)
     {
-        elapsed_ += speed;
+        elapsed_ += speed * frames;
         // Past the current frame's time: on to the next (several, if speed is high).
         while (elapsed_ >= fx12(t.frameTicks(frameAt(step_))))
         {
@@ -110,4 +110,12 @@ int TextureAnimationPlayback::advance(const Texture &t, bool playing, bool loop,
         }
     }
     return frameAt(step_);
+}
+
+int TextureAnimationPlayback::framesToNextFrame(const Texture &t, fx12 speed) const
+{
+    const int32_t left = (fx12(t.frameTicks(frameAt(step_))) - elapsed_).raw();
+    const int32_t perFrame = speed.raw();
+    const int32_t frames = perFrame > 0 ? (left + perFrame - 1) / perFrame : 1;
+    return frames < 1 ? 1 : int(frames);
 }

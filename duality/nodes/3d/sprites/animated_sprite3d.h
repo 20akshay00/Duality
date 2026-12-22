@@ -6,6 +6,7 @@
 #include "duality/nodes/3d/sprites/sprite3d.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/render/textures/texture_animation_playback.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 /// A picture in the 3D world that plays its texture's animations: the tags (or top-level layers) of its
 /// art file.
@@ -55,4 +56,5 @@ protected:
 
 private:
     TextureAnimationPlayback playback_;
+    CountedFrames counted_; // frames of play since the last run frame (idle frames)
 };

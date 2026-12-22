@@ -13,7 +13,7 @@ namespace {
 using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
-                                    "startSceneOther", "icon", "console", "collisionLayers", "screenPlan",
+                                    "startSceneOther", "icon", "console", "lowProcessorMode", "collisionLayers", "screenPlan",
                                     "vramRecipe", "link", "limits"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
@@ -88,6 +88,13 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
     text_("icon", out.icon, false);
     text_("console", out.console, false);
     text_("link", out.link, false);
+    if (doc.contains("lowProcessorMode"))
+    {
+        if (doc["lowProcessorMode"].is_boolean())
+            out.lowProcessorMode = doc["lowProcessorMode"].get<bool>();
+        else
+            errors.push_back("\"lowProcessorMode\" must be true or false");
+    }
     // The values' checks, but not again for a missing name or title (reported above).
     std::vector<std::string> checks;
     checkProjectFile(out, checks);
@@ -211,6 +218,8 @@ std::string writeProjectFile(const ProjectFile &p)
     optional("icon", p.icon);
     if (p.console != "DS")
         optional("console", p.console);
+    if (p.lowProcessorMode)
+        out += ",\n  \"lowProcessorMode\": true";
     std::vector<std::string> layers = p.collisionLayers;
     while (!layers.empty() && layers.back().empty())
         layers.pop_back();
@@ -251,6 +260,7 @@ std::string projectMakefile(const ProjectFile &p)
     line("START_SCENE_OTHER", p.startSceneOther);
     line("GAME_ICON", p.icon);
     line("CONSOLE", p.console);
+    line("LOW_PROCESSOR_MODE", p.lowProcessorMode ? "1" : "");
     line("LINK", p.link);
     // The engine limits as compiler flags (duality.mk adds them to DEFINES): engine objects built with
     // them are kept apart, and the game's own objects are rebuilt when they change.

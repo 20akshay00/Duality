@@ -1,4 +1,5 @@
 #include "duality/nodes/2d/text/rich_text_label.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/render/text/font.h"
 
@@ -80,6 +81,7 @@ void RichTextLabel::engineProcess()
 {
     if (!revealing_)
         return;
+    idle_frames::requestFrame(); // revealing, or waiting inside the text: counted in frames
     const bool instant = revealSpeed <= 0;
     if (waitFrames_ > 0 && !instant)
     {

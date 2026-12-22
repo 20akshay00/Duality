@@ -22,10 +22,15 @@ public:
     // finished).
     void rewindIfFinished(bool playing, bool loop);
 
-    // One frame of time (`speed` frames' worth while `playing`) on `texture`, which must not be null.
-    // Returns the frame to show. `finished` is set when a non-looping animation reached its last frame
-    // now: the owner turns `playing` off and emits its signal. An unknown name panics, naming `owner`.
-    int advance(const Texture &texture, bool playing, bool loop, fx12 speed, bool &finished, const char *owner);
+    // `frames` frames of time (each `speed` frames' worth while `playing`; more than 1 after idle frames,
+    // 0 to only find the animation) on `texture`, which must not be null. Returns the frame to show.
+    // `finished` is set when a non-looping animation reached its last frame now: the owner turns
+    // `playing` off and emits its signal. An unknown name panics, naming `owner`.
+    int advance(const Texture &texture, bool playing, bool loop, fx12 speed, int frames, bool &finished,
+                const char *owner);
+    // Frames until the shown frame changes at `speed` (above 0), at least 1: the frame the owner asks to
+    // wake at (nodes/tree/idle_frames.h). After advance() on the same texture.
+    int framesToNextFrame(const Texture &texture, fx12 speed) const;
 
 private:
     void resolve(const Texture &texture, const char *owner);

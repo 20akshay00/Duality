@@ -393,6 +393,8 @@ const SoundEntry *jingleEnded()
     return e;
 }
 
+bool endWaiting() { return music_.ended || jingle_.ended; }
+
 void update()
 {
     frame_++;

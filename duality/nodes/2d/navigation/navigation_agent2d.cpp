@@ -1,4 +1,5 @@
 #include "duality/nodes/2d/navigation/navigation_agent2d.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 DL_TYPE(NavigationAgent2D,
         DL_FIELD(region),
@@ -126,6 +127,7 @@ void NavigationAgent2D::engineProcess()
         return;
     }
     arrived_ = false;
+    idle_frames::requestFrame(); // on its way: the body moves every frame
 
     if (request_.state == RequestState::Found)
     {

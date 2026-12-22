@@ -301,4 +301,12 @@ void sleepUntilLidOpens();
 // only when they differ from the ones last shown.
 void present(const DisplayState &state);
 
+// An idle frame (nodes/tree/idle_frames.h): wait for the next VBlank and keep the picture. Nothing is
+// copied; the 2D engines redraw from VRAM each refresh, and the 3D engine draws its last list again.
+void presentIdle();
+
+// Whether every frame must run: the 3D picture is captured each frame (dual-screen 3D, SubViewports,
+// multipass), and the captures alternate between pictures, so a left-out frame would freeze half of them.
+bool needsEveryFrame();
+
 } // namespace platform

@@ -87,6 +87,8 @@ void reportFrameSecond(int, int, uint32_t, uint32_t) {}
 ThreeDLoad threeDLoad() { return {}; }
 GxTestResults runGeometryTests(const uint32_t *, int) { return {}; }
 void present(const DisplayState &) {}
+void presentIdle() {}
+bool needsEveryFrame() { return false; }
 void readSettings(os::Settings &) {}
 os::DateTime localTime() { return {}; }
 void sleepUntilLidOpens() {}

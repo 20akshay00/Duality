@@ -64,6 +64,8 @@ const FrameTimes &frameTimes(); // the last complete frame's stages
 // showed the last picture again (frame_watch.h). On the DS, every second with drops also writes
 // a log line saying which stages took the time. The PC host doesn't drop frames.
 uint32_t droppedFrames();
+// Idle frames (nodes/tree/idle_frames.h) in the last whole second: frames skipped because nothing changed.
+int idleFramesLastSecond();
 // On the debug text layer (the bottom screen), once a second: each stage's average time, the
 // renderer's parts, the slowest frame and the drops. For finding where a frame's time goes on the
 // console itself; off by default.

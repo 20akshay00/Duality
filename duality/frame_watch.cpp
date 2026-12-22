@@ -82,6 +82,14 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     Second s;
     s.frames = frames_;
     s.dropped = droppedNow_;
+    s.idle = idleNow_;
+    {
+        uint64_t busy = idleTicks_;
+        for (uint64_t t : stageTicks_)
+            busy += t;
+        const uint32_t micros = platform::ticksToMicros(uint32_t(busy < 0xFFFFFFFFu ? busy : 0xFFFFFFFFu));
+        s.busyMicros = uint32_t(uint64_t(micros) * SECOND / (vblanks - secondStart_));
+    }
     const uint32_t n = uint32_t(frames_ > 0 ? frames_ : 1);
     for (int i = 0; i < FRAME_STAGE_COUNT; i++)
     {
@@ -111,7 +119,8 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     slowestLineMicros_ = 0;
     geometrySendTicks_ = 0;
     slowestGeometrySendTicks_ = 0;
-    frames_ = droppedNow_ = 0;
+    frames_ = droppedNow_ = idleNow_ = 0;
+    idleTicks_ = 0;
     return true;
 }
 

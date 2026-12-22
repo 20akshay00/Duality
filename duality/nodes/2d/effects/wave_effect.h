@@ -12,6 +12,7 @@
 #pragma once
 
 #include "duality/nodes/2d/effects/layer_effect.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 /// A travelling sine wave across the lines of its parent's layer: each line moves sideways (or up and down)
 /// by a little more or less than the one above. Water, heat haze, dreams.
@@ -63,7 +64,12 @@ public:
     DL_HOT void line(Engine engine, int y, LayerLine &line) const override;
 
 protected:
-    void engineProcess() override { phase_ = (phase_ + speed * 128) & 0x7FFF; } // 1/256 turn = 128 binary radians
+    void engineProcess() override
+    {
+        phase_ = (phase_ + speed * idle_frames::step() * 128) & 0x7FFF; // 1/256 turn = 128 binary radians
+        if (speed != 0)
+            idle_frames::requestFrame(); // it moves every frame
+    }
 
 private:
     int phase_ = 0; // binary radians (32768: a turn), wrapped by sinFx

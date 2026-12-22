@@ -13,7 +13,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 
 | Piece | State |
 |---|---|
-| C1 idle frames | planned 2026-12-19; decisions open |
+| C1 idle frames | committed 2026-12-22 on branch c1-idle-frames (2e3b571d, worktree ../duality-prs), not merged; design in site/internals/frame.md; 3D picture stays without a swap (melonDS, 2026-12-22: 58 of 60 frames idle, picture whole; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle); not merged |
 | C2 save on the DSi's power button | planned 2026-12-19; step 1 (read the source) first |
 | C3a local wireless play | planned 2026-12-19; decisions open |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
@@ -27,6 +27,15 @@ Each has a recommendation; a piece starts only when its decisions are made.
    input, no running tween, animation, Timer or particle effect, and no `requestFrame()` call. Detecting
    idleness with the mode always on was rejected: a script that changes a node in `process()` without the
    engine seeing it would stop drawing, and finding that bug costs more than one call.
+   **Decided 2026-12-22: the game turns the mode on, as recommended.**
+1b. C1: what keeps a frame awake. **Decided 2026-12-22: parts report the frame they next need.** An
+   AnimatedSprite asks for its next animation frame, a Timer for its timeout, a game for any frame
+   (`requestFrameAt`); tweens, particles and transitions ask for every frame. Timers and animations
+   count against a frame counter that includes idle frames. Rejected: anything running keeps every
+   frame awake, which leaves the launcher's home screen (an animated fox) never idle.
+1c. C1: where the switch lives. **Decided 2026-12-22: project.json's `lowProcessorMode`**, a checkbox in
+   the editor's project settings; scripts can still turn it on or off (`SceneTree::setLowProcessorMode`).
+   Rejected: a setting per scene file (the mode is global, and two shown scenes could disagree).
 2. C2: whether every DSi build links duality's own ARM7 program. Today only `DSI_SYSTEM := 1` games do.
    Recommended: yes for DSi builds, once C2 works; DS builds keep BlocksDS' prebuilt one.
 3. C3: which wireless first. Recommended: local play (C3a). It needs no server and no account, runs in
@@ -56,8 +65,8 @@ spends is the frame itself: `process()`, physics, the renderer's lists, the VBla
 - The 2D engines redraw from VRAM every refresh, so the picture stays. For 3D, check in melonDS and on
   the DSi whether the last rendered frame stays without a new buffer swap. If it does not, an idle frame
   sends the last geometry list again (a DMA copy of a list the engine already holds).
-- Streamed music keeps playing: its buffer fill runs from timer 0's interrupt, outside the frame. Confirm
-  in archive/architecture.md, "streaming", before relying on it.
+- Streamed music keeps playing: checked 2026-12-22, its ROM reads run in `audio::update()` in the main
+  loop, so an idle frame still calls `audio::update()`.
 - Timers and tweens count real time: after idle frames, the first frame's delta covers the gap.
 
 **Editor.** The root node's inspector gets the setting (scene file: a tree property). The PC host's

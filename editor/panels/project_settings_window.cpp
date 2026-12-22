@@ -241,6 +241,12 @@ bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNam
                 }
             ImGui::EndCombo();
         }
+        label("Idle frames", "Skip each frame in which nothing changes on screen, which saves battery. The\n"
+                             "screens keep their picture. Buttons, the stylus, tweens, animations, Timers and\n"
+                             "particles wake the game by themselves. A script that changes things every frame\n"
+                             "on its own calls requestFrame(). Scripts can turn it on and off with\n"
+                             "setLowProcessorMode(). Best for menus and other still screens.");
+        changed |= ImGui::Checkbox("##lowProcessorMode", &project_.lowProcessorMode);
         ImGui::EndTable();
     }
     std::vector<std::string> errors;

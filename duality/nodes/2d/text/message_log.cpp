@@ -1,4 +1,5 @@
 #include "duality/nodes/2d/text/message_log.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
@@ -120,6 +121,8 @@ void MessageLog::engineProcess()
 {
     if (!busy_)
         return;
+    if (!armed_ || advance != MessageAdvance::Wait)
+        idle_frames::requestFrame(); // counting down (a Wait line waits for a press, which wakes the loop)
     // A line shown this frame, before or after this pass, starts counting next frame: the press that
     // moved the previous line on (or that the game answered by posting) must not skip the new one, and
     // an Auto line stays its whole time wherever in the frame it was posted.

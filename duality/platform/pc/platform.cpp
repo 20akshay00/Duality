@@ -565,8 +565,14 @@ int setBacklight(int level)
     return pcConsole().backlight;
 }
 
+namespace {
+void finishFrame(); // below
+const DisplayState *lastShown = nullptr; // the last present()'s, for presentIdle's monitor update
+} // namespace
+
 void present(const DisplayState &state)
 {
+    lastShown = &state;
     presents++;
     pc_host::stepDsiLinkStandIn();
     HostState &h = host();
@@ -597,6 +603,28 @@ void present(const DisplayState &state)
     }
     if (pcToolHooks().frameShown)
         pcToolHooks().frameShown(h.engine, state, displayMicros);
+    finishFrame();
+}
+
+void presentIdle()
+{
+    // The DS shows the same picture again: the pixels of the last present() are still the screens'.
+    presents++;
+    pc_host::stepDsiLinkStandIn();
+    drawWindow();
+    if (pcToolHooks().frameShown && lastShown) // the monitor goes on (its Time tab shows the idle frame)
+        pcToolHooks().frameShown(host().engine, *lastShown, 0);
+    finishFrame();
+}
+
+bool needsEveryFrame() { return host().engine.vram().capture.mainBank >= 0; }
+
+namespace {
+
+// The end of a shown frame, run or idle: replay captures and the wait for the next frame.
+void finishFrame()
+{
+    HostState &h = host();
     if (hostOptions().replaying())
     {
         const int shown = h.frame - 1;
@@ -626,5 +654,7 @@ void present(const DisplayState &state)
         h.nextFrame = now;
     h.frameStart = SDL_GetTicksNS();
 }
+
+} // namespace
 
 } // namespace platform
