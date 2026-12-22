@@ -6,6 +6,7 @@
 #include "tests/check.h"
 
 #include <cstring>
+#include <string>
 
 namespace {
 
@@ -235,4 +236,76 @@ TEST(navigation_queue_spreads_requests_over_frames)
     queue.cancel(a);
     CHECK(a.state == RequestState::Idle && queue.idle());
     CHECK(t.memory.user == nullptr);
+}
+
+namespace {
+
+// Runs one request through a queue to the end at `budget` a frame; the corner points as "x,y x,y".
+struct QueueRun
+{
+    RequestState state;
+    int expansions, frames, units;
+    std::string points;
+};
+
+QueueRun runQueue(TextGrid &t, int sx, int sy, int gx, int gy, int budget)
+{
+    NavigationQueue<NavigationGrid> queue(t.grid, t.memory);
+    NavigationRequest r;
+    queue.submit(r, t.at(sx, sy), t.at(gx, gy));
+    QueueRun run{RequestState::Idle, 0, 0, 0, ""};
+    while (!queue.idle())
+    {
+        run.units += queue.process(budget);
+        ++run.frames;
+    }
+    run.state = r.state;
+    run.expansions = r.expansions;
+    for (int i = 0; i < r.points.count; ++i)
+        run.points += (i ? " " : "") + std::to_string(t.grid.nodeX(r.points.nodes[i])) + "," +
+                      std::to_string(t.grid.nodeY(r.points.nodes[i]));
+    return run;
+}
+
+} // namespace
+
+// The docs site's navigation guide copies the search into JavaScript for its widgets
+// (site/_static/widgets/navigation-search.js); tools/test_navigation_widgets.js checks that copy
+// against these same numbers. When a change to the search changes them, update both.
+TEST(navigation_matches_the_site_widgets)
+{
+    TextGrid snake({"..........#.........",
+                    ".########.#.#######.",
+                    ".#......#.#.#.....#.",
+                    ".#.####.#...#.###.#.",
+                    ".#.#..#.#####.#.#.#.",
+                    ".#.#.##.......#.#.#.",
+                    ".#.#....#######.#.#.",
+                    ".#.######.......#.#.",
+                    ".#........#######.#.",
+                    ".##########........."});
+    const QueueRun s = runQueue(snake, 0, 0, 5, 4, 16);
+    CHECK(s.state == RequestState::Found);
+    CHECK(s.expansions == 83 && s.frames == 22 && s.units == 395);
+    CHECK(s.points == "9,0 9,3 11,3 11,0 19,0 19,9 17,9 17,2 13,2 13,5 7,5 7,6 4,6 4,4 5,4");
+
+    TextGrid zigzag({"................................",
+                     "#.#.#.#.#.#.#.#.#.#.#.#.#.#.#.#.",
+                     "................................",
+                     ".#.#.#.#.#.#.#.#.#.#.#.#.#.#.#.#",
+                     "................................"});
+    const QueueRun z = runQueue(zigzag, 0, 0, 31, 4, 1000);
+    CHECK(z.expansions == 93 && z.units == 573);
+    CHECK(z.points == "29,0 29,2 30,2 30,4 31,4");
+
+    TextGrid maze({"..........",
+                   ".####.###.",
+                   "....#...#.",
+                   ".##.###.#.",
+                   "..#.....#.",
+                   "..######..",
+                   ".........."});
+    const QueueRun m = runQueue(maze, 0, 0, 5, 4, 7);
+    CHECK(m.expansions == 15 && m.frames == 6 && m.units == 41);
+    CHECK(m.points == "0,2 3,2 3,4 5,4");
 }

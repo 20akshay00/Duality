@@ -22,7 +22,10 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
-| G-1 guide: enemies that find their way (navigation) | planned 2026-12-13, agreed with the owner; not started |
+| G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
+| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-3 guide: game data (tables, items, flags) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-4 guide: 3D art that looks good on a DS (baked light) | planned 2026-12-22, agreed with the owner in outline; not started |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
@@ -67,6 +70,7 @@ From the repo root, with any Python 3 (`site/make.py` reruns itself in `site/.ve
 | The whole site into `build/site/html/` | `py site/make.py build` |
 | Only the reference pages (`site/reference/`, generated, not committed) | `py site/make.py reference` |
 | The generator's tests | `python tools/make_reference.py --test` |
+| The navigation guide's JavaScript search against the engine's numbers | `node tools/test_navigation_widgets.js` |
 
 The reference needs `build/tools/dldoc.exe` (any game's build makes it; libclang's DLLs come from
 `C:\msys64\ucrt64\bin`, which make.py puts on PATH) and a game's `registry.json`: the newest
@@ -403,9 +407,52 @@ the session with the editor's own capture, not hand-drawn.
 Decided with the owner (2026-12-13): one page for 2D and 3D (2D is short and introduces the ideas 3D
 builds on); the two widgets above; a `guides/` folder (S-6's tutorial is a separate, longer kind of page).
 
+Made in G-1 (2026-12-22):
+- The search is copied once, into `site/_static/widgets/navigation-search.js` (not a widget; both widgets load
+  it). The engine's test `navigation_matches_the_site_widgets` and the Node test check the same exact
+  numbers (expansions, frames, units, corners), so an engine change fails the C++ test first. Node is not
+  part of `tools/test.cmd`.
+- "A door too narrow" puts the enemy and player below the doorway: lined up with it, the path never comes
+  near a wall and a small radius shows nothing wrong.
+- "Ten enemies at once" offers budgets 16, 50, 200, 600, 2000 as buttons (a linear slider hides 16-200),
+  costs a unit at 4.7 us (melonDS, chase replay) and adds 13 ms for the rest of the game, labelled as an
+  example.
+
 Done when: `py site/make.py build` has no warnings; every node, property and signal named links to its
 reference page; the owner has followed sections 2-6 in the editor on the showcase and the look test,
 and checked both widgets.
+
+### Guides G-2 to G-4 (added 2026-12-22)
+
+Chosen with the owner (2026-12-22) from architecture.md's feature sections: features with no Godot
+equivalent, or one a Godot user would look for in the wrong place. Left out: Timer, keyframes, paths,
+2D particles, lists and focus, localization (Godot's own way works, the reference suffices); state
+machines (internals/nodes.md has them; S-6's tutorial can use them); testing on the console (overlaps
+internals/frame.md, internals/testing.md and onboarding/budget.md; revisit as a narrow "why
+does my game drop frames" task only if those leave a gap). Each guide follows G-1's form: one page in
+`site/guides/`, the writing rules above, a toctree entry and a line on the front page, widgets only for
+consequences and agreed with the owner before building, and links to internals or onboarding pages for
+the "why" instead of explaining it again. Each session first writes its page's flow here and gets the
+owner's agreement, as G-1 did.
+
+G-2 Conversations. Links to internals/text-and-dialogue.md for the design. Read: architecture.md, "Dialogue" (D1 to D5) and "Items" (the bag, functions ink
+calls); docs/dialogue-plan.md's Status and Decisions; `templates/dialogue/`; the editor's Story panel.
+Covers, in outline: writing an ink story and where it goes; DialogueRunner and the stories the engine
+holds; copying a view template (Templates menu) and changing its look (RichTextLabel, NinePatchRect,
+ScreenAnchor2D); choices; ink calling game functions and the flags (not ink variables); playing a story
+through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
+way, so the guide shows what a real game did.
+
+G-3 Game data. Links to internals/game-data.md for the design. Read: architecture.md, "Data tables", "Items", "Game flags"; `templates/items/`; an
+example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
+generated `tables.h` (Godot readers expect Resources); weighted tables and `Random::game()`; items and
+`ItemBag` as one of the tables; `GameFlags` and how flags save; what each costs in ROM and RAM.
+
+G-4 3D art. Read: docs/baked-3d-art.md (the source; written for us, so rewritten for a reader),
+examples/wizard/CLAUDE.md, the look test; links to internals/rendering-3d.md. Starts where onboarding/3d.md stops (it covers polygon
+budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
+meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
+mock-ups. Its "still to check on the DS" items stay marked as unmeasured.
 
 ### O-0 Onboarding plan in detail
 
