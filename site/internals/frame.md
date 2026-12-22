@@ -1,0 +1,123 @@
+# The frame
+
+The engine runs one fixed step per display frame. The DS draws 263 lines a frame at 59.83 Hz, so a
+frame lasts 16.7 ms. Lines 0 to 191 are visible. During the last 71 lines, the vertical blank
+(VBlank, about 4.5 ms), the screens draw nothing and the hardware's registers and video memory
+(VRAM) can change without tearing the picture. `app::loop()` in `duality/app.cpp` is the whole
+frame, and the order below is the order in that function.
+
+## Order of the passes
+
+1. Input. `platform::pollInput` reads the buttons, the stylus, the lid and the microphone level,
+   and a replay script, if one plays, overwrites that reading. `input::update` turns it into the
+   frame's snapshot, which every node reads for the rest of the frame. A language change asked for
+   in the last frame takes effect here, and a lid that opened or closed calls `onPaused()` or
+   `onResumed()` on every node.
+2. The GUI pass. Focus moves, taps land, and `ui_accept` presses a button. A button's `pressed`
+   signal therefore fires before any `process()` of the same frame.
+3. `process()` on every node, parents first. The two trees run one after the other, each with its
+   input muted while its scene's transition runs.
+4. Tweens and coroutines. Tweens step after `process()`, so a value a script set this frame and a
+   tween's value both reach the picture of this frame. Coroutines resume the frame waits that are
+   due.
+5. Transitions. A fade or slide advances one step, and once its "out" half covers the screen, the
+   scene change it waits for is booked for the end of the frame.
+6. Propagation. Each `Node2D`'s global transform and visibility is computed from its parents, and the
+   cameras then follow their targets.
+7. The overlap pass. Areas and bodies that started or stopped overlapping send `areaEntered` and
+   `areaExited`.
+8. Frees. The nodes queued with `queueFree()` leave the tree, and their pool slots are freed.
+9. Audio. Music fades step.
+10. Rendering. The renderer walks both trees and writes a `DisplayState`, a plain description of
+    what both screens show (sprites, maps, palettes, line tables, and the 3D state). Nothing touches
+    the hardware in this step.
+11. `platform::present()` hands the `DisplayState` to the hardware (next section).
+12. Scene changes, moves and swaps that code asked for during the frame are applied.
+
+If the lid closed during the frame, the console sleeps after step 12. Every node has had
+`onPaused()` and one frame to act on it, so a save in progress is never cut in half.
+
+A pass that reads global transforms goes after step 6. Inside `process()`, a node's global
+transform is the one from the last frame.
+
+## Changing the tree during a pass
+
+`process()` first copies a list of every node, in pre-order, into frame memory and then walks that
+list. A node added during the pass starts in the next frame, and a node removed during the pass is
+skipped. `addChild` and `removeChild` are therefore safe anywhere in game code. Frame memory is reset
+at every such walk, so nothing may keep a pointer into it from one pass to the next.
+
+Freeing a node, changing a scene, changing the screen plan, and moving or swapping scenes between
+screens all wait for the end of the frame (or for a transition's "out" half). The code that asks for
+one only records the request and continues safely in the current frame.
+
+## Present and VBlank
+
+The hardware draws frame N while the CPU computes frame N + 1. `present()` on the DS follows the
+order below, and the comments above each block of `platform/nds/platform.cpp` explain the details.
+
+1. Copies of state that lives in main RAM are written, and changed background maps are prepared.
+2. The line tables are staged into the set that the direct memory access (DMA) channels are not
+   reading. A line table holds one value per screen line, such as a scroll offset or a window edge,
+   and an HBlank DMA copies the next entry into its register after each line is drawn.
+3. The 3D command list is sent to the geometry engine by DMA. The send runs while the CPU waits for
+   VBlank, so it costs the CPU nothing.
+4. The CPU waits for VBlank. The VBlank interrupt arms the line DMAs from the tables `present()`
+   handed over last, and it does so every frame, including a frame the main loop misses.
+5. In VBlank, the CPU writes the registers first and then copies the object attribute memory (OAM,
+   the sprite list), the palettes and the tiles, which can take most of VBlank.
+
+Video memory the shown frame uses is never rewritten or reused before the next `present()`. A freed
+run of VRAM stays taken until then (`platform/frame_safe_allocator.h`), and a rewrite of a run on
+screen waits in a queue with a byte budget per VBlank (`platform/vram_write_queue.h`). A rewrite
+that does not fit the budget waits for the next VBlank.
+
+The PC host follows the same order. Its `present()` models the DS's display in software
+(`platform/pc/ds_display/`) and then waits on a high-resolution clock until 1/59.83 s has passed
+since the last frame.
+
+## Overruns and frame times
+
+A frame whose work does not end before VBlank misses it. `present()` then waits for the next one,
+so the screen shows the old picture twice and the game runs at half speed for that frame. The
+engine never skips game time to catch up.
+
+`FrameWatch` (`duality/frame_watch.h`) counts the VBlanks between presents. Two or more mean a frame
+was dropped. Every second with a drop writes one line to the log with the slowest frame and its
+stage times, and `app::showFrameTimes(true)` shows the second's averages on the debug text layer.
+The PC host presents once per frame by construction and never drops one, so frame times only mean
+something on the DS or in melonDS. A replay build (`build REPLAY=SCRIPT`) plays a script on the DS
+and shows the worst second's times at the end.
+
+## Decisions
+
+**A fixed step locked to VBlank.** Every duration in the engine is a count of frames: tweens,
+timers, animations, and transitions. Fixed-point maths stays exact, and a replay gives the same
+result on every run, which the tests and the replay builds rely on. A variable step with a `dt`
+argument was rejected because every script would have to scale its movement by `dt` in fixed point,
+and a replay would no longer repeat exactly, as the frame times differ from run to run. The cost is that an overrun slows the game down. A
+catch-up loop that runs several steps per drawn frame remains possible later.
+
+**Global transforms once per frame, after `process()`.** Computing them once costs one walk of the
+tree. Godot's way, a dirty flag per node and a recomputation when a script reads the value, was
+rejected because every read of a global position would first walk up to check its parents. The
+cost is that `process()` sees last frame's global transforms.
+
+**Changes at the end of the frame.** No node is destroyed, and no scene unloaded, while node code
+runs, so a script can free itself or change the scene and return normally. Applying them at once
+was rejected because the pass that runs the script would walk freed memory.
+
+**Work overlaps the drawing.** The CPU computes the next frame while the hardware draws the current
+one, and `present()` copies everything in VBlank. Writing to the hardware during the frame was
+rejected because a change in the middle of drawing tears the picture. The cost is the rule above:
+VRAM on screen waits for VBlank, and a frame's VRAM copies must fit into about 4.5 ms.
+
+## Folders
+
+- `duality/app.cpp`: the loop and the order of the passes
+- `duality/frame_watch.*`: dropped frames and stage times
+- `duality/nodes/tree/`: `SceneTree`'s passes, `SceneStage`, tweens, transitions
+- `duality/platform/platform.h`: `pollInput`, `present`, the VBlank count
+- `duality/platform/nds/platform.cpp`: `present()` on the DS, the VBlank interrupt, the line DMAs
+- `duality/platform/frame_safe_allocator.h`: VRAM that waits for the next `present()`
+- `duality/platform/pc/platform.cpp`: the PC host's frame pacing
