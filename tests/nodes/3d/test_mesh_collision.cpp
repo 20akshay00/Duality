@@ -203,53 +203,58 @@ TEST(mesh_casts_skip_only_triangles_they_cannot_touch)
 {
     // castMesh and meshNear skip triangles by their boxes and planes before the exact test. Against a
     // turned, moved level, both must agree with the exact test run on every triangle.
+    // Also with the level scaled up evenly: meshNear's plane test then works with the radius scaled down.
     MeshLevel level{::level()};
     const CollisionMesh &m = level.mesh;
-    const Transform3D place = Transform3D::fromPositionEulerScale({1, 0.5, -2}, {0, 5000, 0}, {1, 1, 1});
-    std::vector<Vector3> corners(size_t(m.triangleCount) * 3), normals(size_t(m.triangleCount) * 2);
-    for (int t = 0; t < m.triangleCount; t++)
+    for (const fx12 scale : {fx12(1), fx12(2)})
     {
-        for (int k = 0; k < 3; k++)
-            corners[size_t(t) * 3 + k] = place * m.vertices[m.triangles[t][k]];
-        coreNormals(&corners[size_t(t) * 3], TRIANGLE_TOPOLOGY, corners[size_t(t) * 3], &normals[size_t(t) * 2]);
-    }
-    uint32_t seed = 1;
-    auto random = [&](double lo, double hi) { // fx12 from a double is compile-time only: raw units
-        seed = seed * 1664525u + 1013904223u;
-        const int32_t rlo = int32_t(lo * 4096), rhi = int32_t(hi * 4096);
-        return fx12::fromRaw(rlo + int32_t((seed >> 8) % uint32_t(rhi - rlo + 1)));
-    };
-    int casts = 0, hits = 0, mismatches = 0;
-    for (int i = 0; i < 3000; i++)
-    {
-        const Vector3 centre{random(-20, 15), random(-0.5, 4), random(-20, 20)};
-        const Vector3 halfAxis = i % 3 == 0 ? Vector3{} : Vector3{random(-0.3, 0.3), random(0, 0.6), random(-0.3, 0.3)};
-        const Vector3 motion{random(-2, 2), random(-3, 1), random(-2, 2)};
-        const fx12 radius = random(0.1, 0.6);
-        const bool segment = halfAxis != Vector3{};
-        CastHit3D fromMesh, h;
-        const bool meshHit = castMesh(m, place, centre, halfAxis, segment, motion, radius, fromMesh);
-        bool anyHit = false, anyNear = false;
-        fx12 earliest = 2;
+        const Transform3D place = Transform3D::fromPositionEulerScale({1, 0.5, -2}, {0, 5000, 0}, {scale, scale, scale});
+        const Transform3D placeInverse = place.affineInverse();
+        std::vector<Vector3> corners(size_t(m.triangleCount) * 3), normals(size_t(m.triangleCount) * 2);
         for (int t = 0; t < m.triangleCount; t++)
         {
-            const ConvexCore core{&corners[size_t(t) * 3], &normals[size_t(t) * 2], 3, &TRIANGLE_TOPOLOGY};
-            const bool touched = segment ? castSegmentCore(centre, halfAxis, motion, core, radius, h)
-                                         : castPointCore(centre, motion, core, radius, h);
-            if (touched)
-                anyHit = true, earliest = std::min(earliest, h.t);
-            Vector3 nearest, normal;
-            const fx12 d = segment ? coreSegmentDistance(core, centre - halfAxis, centre + halfAxis, normal)
-                                   : coreDistance(core, centre, nearest, normal);
-            anyNear |= d < radius;
+            for (int k = 0; k < 3; k++)
+                corners[size_t(t) * 3 + k] = place * m.vertices[m.triangles[t][k]];
+            coreNormals(&corners[size_t(t) * 3], TRIANGLE_TOPOLOGY, corners[size_t(t) * 3], &normals[size_t(t) * 2]);
         }
-        casts++;
-        hits += anyHit;
-        mismatches += meshHit != anyHit || (meshHit && fromMesh.t != earliest) ||
-                      meshNear(m, place, centre - halfAxis, centre + halfAxis, radius) != anyNear;
+        uint32_t seed = 1;
+        auto random = [&](double lo, double hi) { // fx12 from a double is compile-time only: raw units
+            seed = seed * 1664525u + 1013904223u;
+            const int32_t rlo = int32_t(lo * 4096), rhi = int32_t(hi * 4096);
+            return fx12::fromRaw(rlo + int32_t((seed >> 8) % uint32_t(rhi - rlo + 1)));
+        };
+        int casts = 0, hits = 0, mismatches = 0;
+        for (int i = 0; i < 3000; i++)
+        {
+            const Vector3 centre{random(-20, 15), random(-0.5, 4), random(-20, 20)};
+            const Vector3 halfAxis = i % 3 == 0 ? Vector3{} : Vector3{random(-0.3, 0.3), random(0, 0.6), random(-0.3, 0.3)};
+            const Vector3 motion{random(-2, 2), random(-3, 1), random(-2, 2)};
+            const fx12 radius = random(0.1, 0.6);
+            const bool segment = halfAxis != Vector3{};
+            CastHit3D fromMesh, h;
+            const bool meshHit = castMesh(m, place, placeInverse, centre, halfAxis, segment, motion, radius, fromMesh);
+            bool anyHit = false, anyNear = false;
+            fx12 earliest = 2;
+            for (int t = 0; t < m.triangleCount; t++)
+            {
+                const ConvexCore core{&corners[size_t(t) * 3], &normals[size_t(t) * 2], 3, &TRIANGLE_TOPOLOGY};
+                const bool touched = segment ? castSegmentCore(centre, halfAxis, motion, core, radius, h)
+                                             : castPointCore(centre, motion, core, radius, h);
+                if (touched)
+                    anyHit = true, earliest = std::min(earliest, h.t);
+                Vector3 nearest, normal;
+                const fx12 d = segment ? coreSegmentDistance(core, centre - halfAxis, centre + halfAxis, normal)
+                                       : coreDistance(core, centre, nearest, normal);
+                anyNear |= d < radius;
+            }
+            casts++;
+            hits += anyHit;
+            mismatches += meshHit != anyHit || (meshHit && fromMesh.t != earliest) ||
+                          meshNear(m, place, placeInverse, scale, centre - halfAxis, centre + halfAxis, radius) != anyNear;
+        }
+        CHECK(mismatches == 0);
+        CHECK(hits > casts / 10); // enough of them touch something to mean anything
     }
-    CHECK(mismatches == 0);
-    CHECK(hits > casts / 10); // enough of them touch something to mean anything
 }
 
 TEST(mesh_rays_agree_with_the_exact_test)
@@ -282,7 +287,7 @@ TEST(mesh_rays_agree_with_the_exact_test)
         const Vector3 from{random(-20, 15), random(-0.5, 5), random(-20, 20)};
         const Vector3 motion{random(-6, 6), random(-6, 3), random(-6, 6)};
         CastHit3D fromMesh, h;
-        const bool meshHit = castMesh(m, place, from, {}, false, motion, 0, fromMesh, StartInside::Ignore);
+        const bool meshHit = castMesh(m, place, place.affineInverse(), from, {}, false, motion, 0, fromMesh, StartInside::Ignore);
         bool anyHit = false;
         fx12 earliest = 2;
         Vector3 normal, corner;

@@ -1,6 +1,8 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per particle: its place in the view, 64-bit products
+
 #include "duality/render/3d/particles/particle_quads.h"
 
-#include "duality/core/math/scalar/intrinsics.h"
 #include "duality/platform/three_d/geometry_list.h"
 #include "duality/render/textures/texture.h"
 
@@ -29,7 +31,15 @@ struct Writer
     ParticleQuadCounts counts;
 
     int frameCount = 0; // 0: untextured
-    int width = 8, height = 8;
+    uint32_t texCoords[4] = {}; // the corners' TEXCOORD words, once the size is known (setSize)
+
+    void setSize(int width, int height) // in texels; coordinates in 1/16 texel
+    {
+        texCoords[0] = gxTexCoord(0, 0);
+        texCoords[1] = gxTexCoord(width * 16, 0);
+        texCoords[2] = gxTexCoord(width * 16, height * 16);
+        texCoords[3] = gxTexCoord(0, height * 16);
+    }
 
     uint32_t imageOf(const Particle &p) const
     {
@@ -87,18 +97,15 @@ struct Writer
             sentAttributes = encoded;
         }
 
-        // Top left, top right, bottom right, bottom left (texture coordinates in 1/16 texel).
+        // Top left, top right, bottom right, bottom left (texCoords: the same order).
         const Vector3 corners[4] = {c - a + b, c + a + b, c + a - b, c - a - b};
-        const int32_t s[4] = {0, width * 16, width * 16, 0};
-        const int32_t t[4] = {0, 0, height * 16, height * 16};
-        list.color(emitter.colourOf(p));
+        uint32_t words[8];
         for (int k = 0; k < 4; k++)
         {
-            list.texCoord(s[k], t[k]);
-            const uint32_t words[2] = {gxVertex16XY(corners[k].x.raw() >> VERTEX_SHIFT, corners[k].y.raw() >> VERTEX_SHIFT),
-                                       gxVertex16Z(corners[k].z.raw() >> VERTEX_SHIFT)};
-            list.add(GxCommand::Vertex16, words);
+            words[2 * k] = gxVertex16XY(corners[k].x.raw() >> VERTEX_SHIFT, corners[k].y.raw() >> VERTEX_SHIFT);
+            words[2 * k + 1] = gxVertex16Z(corners[k].z.raw() >> VERTEX_SHIFT);
         }
+        list.colouredQuad(emitter.colourOf(p), texCoords, words);
         counts.quads++;
         return true;
     }
@@ -122,10 +129,11 @@ ParticleQuadCounts write(ParticleEmitter &emitter, const Transform3D &toView, co
     {
         w.frameCount = t->frameCount();
         const Texture3DData *stored = t->texture3D();
-        w.width = stored ? stored->artWidth : t->width();
-        w.height = stored ? stored->artHeight : t->height();
+        w.setSize(stored ? stored->artWidth : t->width(), stored ? stored->artHeight : t->height());
         list.paletteBase(t->quadPalette());
     }
+    else
+        w.setSize(8, 8);
     if (d.align == ParticleAlign::Ground)
     {
         w.axisA = toView.basis.x;
