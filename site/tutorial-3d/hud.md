@@ -384,5 +384,6 @@ frame, and the processor is busy for about 10 ms of each frame's 16.7.
   lamplighter round the well and the walls.
 - [3D art that looks good on a DS](../guides/baked-3d-art.md) explains how the courtyard, its baked
   light and the lamplighter were made, with the Blender scripts in the finished game's `models/`.
-- [Monsters, items and flags](../guides/game-data.md) keeps a game's items and progress, for a
-  lamplighter with a task given by someone in the courtyard.
+- [Conversations](../guides/conversations.md) and [Monsters, items and flags](../guides/game-data.md)
+  give the lamplighter someone in the courtyard to talk to, a task from them, and the progress kept
+  in the save.
