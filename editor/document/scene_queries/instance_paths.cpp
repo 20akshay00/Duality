@@ -1,5 +1,7 @@
 #include "editor/document/scene_queries/instance_paths.h"
 
+#include "editor/document/scene_queries/kept_scene_files.h"
+
 namespace {
 
 constexpr int MAX_DEPTH = 8;
@@ -32,14 +34,12 @@ void collect(const SceneFile &file, const std::string &prefix, const SceneTextSo
         if (depth >= MAX_DEPTH)
             continue;
         const std::optional<std::string> source = sources(instance);
-        SceneFile inner;
-        std::string error;
-        if (source && readSceneFile(*source, inner, error))
+        if (const std::shared_ptr<const SceneFile> inner = source ? keptSceneFile(instance, *source) : nullptr)
         {
             std::string innerPrefix = prefix;
             if (i > 0)
                 innerPrefix += path + "/";
-            collect(inner, innerPrefix, sources, depth + 1, out);
+            collect(*inner, innerPrefix, sources, depth + 1, out);
         }
     }
 }

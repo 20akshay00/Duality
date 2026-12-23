@@ -1,5 +1,7 @@
 #include "editor/document/scene_queries/node_groups.h"
 
+#include "editor/document/scene_queries/kept_scene_files.h"
+
 #include <algorithm>
 
 namespace {
@@ -21,10 +23,10 @@ std::vector<std::string> rootGroups(const std::string &name, const SceneTextSour
     std::optional<std::string> text = sources && depth < 8 ? sources(name) : std::nullopt;
     if (!text)
         return {};
-    const OrderedJson doc = OrderedJson::parse(*text, nullptr, false, /*ignore_comments=*/true);
-    if (!doc.is_object() || !doc.contains("nodes") || !doc["nodes"].is_array() || doc["nodes"].empty())
+    const std::shared_ptr<const SceneFile> file = keptSceneFile(name, *text);
+    if (!file || file->nodes.empty())
         return {};
-    const OrderedJson &root = doc["nodes"][0];
+    const OrderedJson &root = file->nodes[0].value;
     std::vector<std::string> out;
     if (root.is_object() && root.contains("instance") && root["instance"].is_string())
         out = rootGroups(root["instance"], sources, depth + 1);

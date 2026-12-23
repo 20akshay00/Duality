@@ -1,5 +1,6 @@
 #include "editor/document/scene_queries/node_values.h"
 
+#include "editor/document/scene_queries/kept_scene_files.h"
 #include "editor/document/scene_queries/scene_paths.h"
 
 namespace {
@@ -39,13 +40,12 @@ NodeValues resolve(const SceneFile &file, int node, const std::string &inner, co
     // The instanced scene: its root (for the instance itself) or the node at `inner`.
     out.instanceOf = instance;
     const std::optional<std::string> text = sources(instance);
-    SceneFile scene;
-    std::string error;
-    if (!text || !readSceneFile(*text, scene, error))
+    const std::shared_ptr<const SceneFile> scene = text ? keptSceneFile(instance, *text) : nullptr;
+    if (!scene)
         return out;
     std::string rest;
-    const int there = inner.empty() ? 0 : scene_paths::owner(scene, inner, rest);
-    const NodeValues base = resolve(scene, there, rest, sources, depth + 1);
+    const int there = inner.empty() ? 0 : scene_paths::owner(*scene, inner, rest);
+    const NodeValues base = resolve(*scene, there, rest, sources, depth + 1);
     out.type = inner.empty() && entry.contains("type") && entry["type"].is_string() ? entry["type"].get<std::string>()
                                                                                     : base.type; // a script on the instance
     overlay(out.inherited, base.inherited);

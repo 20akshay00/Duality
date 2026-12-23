@@ -671,8 +671,6 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - A scene changed outside the editor reloads in its tab only if the tab has no unsaved changes
     (otherwise Output says so, and saving writes over the outside change). Files are compared
     once a second.
-  - The inspector re-reads an instance's scene (its file) every frame while a node from it is
-    selected. This is cheap at our scene sizes; cache it if profiles say otherwise.
   - A map's scene can't be opened in the editor, because it is made from its file in `maps/`
     (edit that in Tiled).
   - Textures that game code draws itself show as placeholders on the canvas.

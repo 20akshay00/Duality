@@ -67,7 +67,7 @@ bool SceneDocument::saveAs(const std::string &path, std::string &error)
 
 bool SceneDocument::writeTo(const std::string &path, std::string &error)
 {
-    const std::string text = writeSceneFile(file_);
+    const std::string &text = this->text();
     const std::filesystem::path target = utf8Path(path);
     const std::filesystem::path temporary = utf8Path(path + ".saving");
     {
@@ -107,20 +107,34 @@ std::string SceneDocument::sceneName() const
     return name;
 }
 
+const std::string &SceneDocument::text() const
+{
+    if (textRevision_ != revision_)
+    {
+        text_ = writeSceneFile(file_);
+        textRevision_ = revision_;
+    }
+    return text_;
+}
+
 void SceneDocument::execute(std::unique_ptr<SceneCommand> command)
 {
     // A command that changes nothing (a node dropped where it already was) leaves no
-    // undo step and doesn't mark the scene changed.
-    const std::string before = writeSceneFile(file_);
+    // undo step and doesn't mark the scene changed. The text before is usually kept already
+    // (text()), so a command costs one writing of the scene, not two.
+    text();
     command->apply(file_);
-    if (writeSceneFile(file_) == before)
+    std::string after = writeSceneFile(file_);
+    if (after == text_)
     {
-        command->revert(file_);
+        command->revert(file_); // exactly as it was (SceneCommand's rule): text_ still holds
         return;
     }
     const int select = command->selectAfter();
     history_.push(std::move(command));
     revision_++;
+    text_ = std::move(after);
+    textRevision_ = revision_;
     if (select >= 0)
         this->select(select);
     keepSelectionValid();
