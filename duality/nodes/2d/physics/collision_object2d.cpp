@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // the overlap tests: 64-bit squares
+
 #include "duality/nodes/2d/physics/collision_object2d.h"
 
 #include "duality/core/assert.h"

@@ -22,7 +22,8 @@ DL_TYPE(CollisionObject3D,
 
 CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
 {
-    const Transform3D global = parentTransform() * localTransform();
+    // Unmoved since propagate: the global transform is already the product.
+    const Transform3D global = movedSincePropagate() ? parentTransform() * localTransform() : globalTransform();
     const Basis &b = global.basis;
     WorldShape w;
     w.centre = global.origin;
@@ -78,6 +79,18 @@ CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
     return w;
 }
 
+bool CollisionObject3D::worldShapeCurrent() const
+{
+    const WorldShapeInputs &w = worldInputs_;
+    return w.stamp != 0 && w.stamp == transformStamp() && !movedSincePropagate() && w.shape == shape &&
+           w.mesh == collisionMesh && w.radius == radius && w.height == height && w.halfSize == halfSize;
+}
+
+void CollisionObject3D::rememberWorldShapeInputs()
+{
+    worldInputs_ = {transformStamp(), shape, collisionMesh, radius, height, halfSize};
+}
+
 fx12 CollisionObject3D::extentAlong(const WorldShape &w, CollisionShape3D kind, Vector3 n)
 {
     switch (kind)
@@ -123,7 +136,8 @@ bool CollisionObject3D::test(const WorldShape &a, CollisionShape3D shapeA, const
         const CollisionShape3D kind = shapeA == Mesh ? shapeB : shapeA;
         if (!mesh.mesh || (kind != CollisionShape3D::Sphere && kind != CollisionShape3D::Capsule))
             return false;
-        return meshNear(*mesh.mesh, mesh.place, other.corners[0], other.corners[other.cornerCount - 1], other.radius);
+        return meshNear(*mesh.mesh, mesh.place, mesh.placeInverse, mesh.evenScale ? mesh.placeScale : fx12(0),
+                        other.corners[0], other.corners[other.cornerCount - 1], other.radius);
     }
     if (shapeA == WorldBoundary || shapeB == WorldBoundary)
     {

@@ -348,6 +348,45 @@ TEST(area_3d_reports_bodies)
     CHECK(events3d == "in out ");
 }
 
+TEST(area_3d_sees_a_shape_change_without_a_move)
+{
+    // The overlap pass keeps each world shape while nothing it is made from changes: a radius, a
+    // shape kind or a position changed (even without propagate) must still count.
+    Node3D root;
+    Area3D zone;
+    PhysicsBody3D b;
+    box(zone, {0, 0, 0}, {1, 1, 1});
+    zone.mask = 1;
+    ball(b, {3, 0, 0}, 0.5);
+    root.addChild(zone);
+    root.addChild(b);
+    SceneTree tree;
+    tree.setRoot(root);
+    PhysicsServer3D &server = tree.physics3d();
+    tree.propagate();
+    server.update();
+    CHECK(!server.isOverlapping(zone));
+    b.radius = 2.5; // reaches 0.5 into the zone
+    server.update();
+    CHECK(server.isOverlapping(zone));
+    b.radius = 0.5;
+    server.update();
+    CHECK(!server.isOverlapping(zone));
+    b.shape = CollisionShape3D::Box;
+    b.halfSize = {2.5, 0.5, 0.5};
+    server.update();
+    CHECK(server.isOverlapping(zone));
+    b.position.x = 6; // moved by a script, not yet propagated
+    server.update();
+    CHECK(!server.isOverlapping(zone));
+    tree.propagate();
+    server.update();
+    CHECK(!server.isOverlapping(zone));
+    zone.halfSize = {4, 1, 1}; // the detector itself grows
+    server.update();
+    CHECK(server.isOverlapping(zone));
+}
+
 TEST(collision_objects_3d_overlap_tests)
 {
     Node3D root;

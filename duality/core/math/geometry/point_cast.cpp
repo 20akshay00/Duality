@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // 64-bit products throughout
+
 #include "duality/core/math/geometry/point_cast.h"
 
 #include "duality/core/assert.h"

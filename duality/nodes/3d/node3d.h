@@ -97,6 +97,12 @@ public:
     // Changes whenever globalTransform() does (0: never placed), so a cache keyed on it is rebuilt
     // only when the node moved (the renderer's matrices, the physics servers' world shapes).
     uint32_t transformStamp() const { return transformStamp_; }
+    // Whether position, rotation or scale changed since the last propagate (or it never ran): if not,
+    // globalTransform() is parentTransform() * localTransform() without the product.
+    bool movedSincePropagate() const
+    {
+        return transformStamp_ == 0 || position != builtPosition_ || rotation != builtRotation_ || scale != builtScale_;
+    }
 
 protected:
     InheritedState propagate(InheritedState fromParent) override;
