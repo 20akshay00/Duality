@@ -37,6 +37,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/project/screen_plan_file.h"
+#include "editor/canvas/preview/screens_picture.h"
 #include "editor/canvas/view_2d/canvas_items.h"
 #include "editor/canvas/view_2d/canvas_view.h"
 #include "editor/canvas/view_2d/gizmos/gizmo_set.h"
@@ -114,6 +115,7 @@ private:
         CanvasMode tabShown = CanvasMode::World;
     };
     Viewport3D view3D_;
+    ScreensPicture screens_; // the Screens view's and Through Camera3D's DS frame
 
     // The views as a tab strip; under it, the bar of what the view uses (nothing in Source).
     void drawViewTabs(DocumentView &dv);

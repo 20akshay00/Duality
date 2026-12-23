@@ -59,7 +59,15 @@ and rebuilds once the drag ends. The screens view draws the tree with the engine
 `DisplayEmulator`, so it shows the DS's two screens with the hardware's limits. 3D nodes go into
 the preview's own `GeometryList`, as in the game. The list records which node each call draws, so a
 click on a 3D pixel selects its mesh. The free 3D view builds its own list from the same tree and
-draws it with the PC's model of the 3D hardware.
+draws it with the PC's model of the 3D hardware, on threads kept between pictures, one band of rows
+each.
+
+Both pictures are drawn again only when what they show may have changed. `PreviewScene::changes()`
+counts rebuilds and `update()` calls, and whatever moves a preview node (a drag, an animation or
+particles preview playing) calls `update()`. The 3D view also compares its camera, the selection and
+its size. The screens picture (`screens_picture.h`) is drawn a few frames more after a change,
+because the display model finishes some VRAM work a frame late, and every 30 frames anyway, for any
+change the count misses.
 
 The editor's platform layer (`preview_platform.h`) has no window, input, sound or save data. There
 `core::panic` throws an `EnginePanic` instead of ending the program, so a scene the engine cannot

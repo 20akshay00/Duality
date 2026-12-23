@@ -28,8 +28,8 @@ public:
     SDL_Texture *frame(const Texture &texture, int frame, const uint16_t *sharedPalette);
     SDL_Texture *tileMap(const TileMapData &map);
     SDL_Texture *text(const Font &font, const char *text, uint16_t ink, uint16_t edge, int &width, int &height);
-    // A streaming texture of WIDTH x HEIGHT updated from `pixels` (the screens view).
-    SDL_Texture *screen(int index, const uint32_t *pixels, int width, int height);
+    // A streaming texture of WIDTH x HEIGHT (the screens view). `update`: copy `pixels` in (they changed).
+    SDL_Texture *screen(int index, const uint32_t *pixels, int width, int height, bool update);
     // A 3D picture (view_3d_renderer.h), see-through where nothing was drawn; remade when its size
     // changes. `update`: copy `pixels` in (they changed). Slots: VIEW_3D_CANVAS, VIEW_3D_MODEL_PREVIEW.
     static constexpr int VIEW_3D_CANVAS = 0, VIEW_3D_MODEL_PREVIEW = 1;
