@@ -17,6 +17,7 @@ a model of the DS hardware, for debugging.
   the light in Blender and spends the DS's polygons and texture memory on one area.
 - **New to the DS?** The [DS onboarding course](onboarding/index.md) explains what the hardware can
   do and what it costs: video memory, sprites, palettes, layers, 3D and sound.
+- **What can it do?** The [feature map](features.md) lists every feature with the page that shows it.
 - **Looking something up?** The [Reference](reference/index.md) lists every node type, property,
   signal and function.
 - **Working on the engine itself?** The [internals](internals/index.md) describe how it is built
@@ -32,6 +33,7 @@ guides/navigation
 guides/game-data
 guides/conversations
 guides/baked-3d-art
+features
 onboarding/index
 internals/index
 reference/index
