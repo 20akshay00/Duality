@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per mesh: camera-relative matrices, 64-bit products
+
 #include "duality/nodes/servers/renderer_3d.h"
 
 #include "duality/core/color.h"
@@ -382,7 +385,7 @@ void addSkyMeshes(const Node &node, const Walk &walk)
     if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
         if (const Mesh *mesh = instance->mesh;
             mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
-            meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
+            meshMatrix(walk.view, *instance, instance->drawnSplit, mesh->scaleShift, matrix))
             drawInstance(*instance, skeleton, matrix, walk);
     for (const Node &child : node.children())
         addSkyMeshes(child, walk);
@@ -418,7 +421,7 @@ void addMeshes(const Node &node, const Walk &walk)
         const Skeleton3D *skeleton = nullptr;
         if (const Mesh *mesh = instance->mesh;
             mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
-            meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
+            meshMatrix(walk.view, *instance, instance->drawnSplit, mesh->scaleShift, matrix))
         {
             bool translucent = false, shadow = false;
             for (int s = 0; s < mesh->surfaceCount; s++)
@@ -471,7 +474,7 @@ void addMeshes(const Node &node, const Walk &walk)
         MeshMatrix matrix;
         Later &later = *walk.later;
         if (const Mesh *mesh = volume->volumeMesh();
-            mesh && meshMatrix(walk.view, volume->globalTransform(), mesh->scaleShift, matrix))
+            mesh && meshMatrix(walk.view, *volume, volume->drawnSplit, mesh->scaleShift, matrix))
         {
             if (walk.culling && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewPoint))
                 later.culled++;
@@ -536,10 +539,10 @@ void addTranslucent(const Walk &walk)
             drawParticles(*m.particles, walk);
         else if (m.volume)
         {
-            if (meshMatrix(walk.view, m.volume->globalTransform(), m.volume->volumeMesh()->scaleShift, matrix))
+            if (meshMatrix(walk.view, *m.volume, m.volume->drawnSplit, m.volume->volumeMesh()->scaleShift, matrix))
                 drawVolume(*m.volume, matrix, walk);
         }
-        else if (meshMatrix(walk.view, m.instance->globalTransform(), m.instance->mesh->scaleShift, matrix))
+        else if (meshMatrix(walk.view, *m.instance, m.instance->drawnSplit, m.instance->mesh->scaleShift, matrix))
             drawInstance(*m.instance, m.skeleton, matrix, walk);
     }
 }
@@ -557,7 +560,7 @@ void setRegisters(const ScreenEnvironment &env, const ViewPoint &camera, ShadeTa
         range.orthographic = camera.orthographic;
         range.zNear = camera.zNear;
         range.zFar = camera.zFar;
-        const FogRegisters fog = fog_table::fogFor(env.fogDepthBegin, env.fogDepthEnd, range);
+        const FogRegisters &fog = fog_table::fogForCached(env.fogDepthBegin, env.fogDepthEnd, range);
         control = uint16_t(control | gx_control::FOG | uint16_t(fog.shift & 15) << 8);
         out.fogColor = uint32_t(env.fogLightColor.value & 0x7FFF) | uint32_t(alpha5(env.fogLightColor)) << 16;
         out.fogOffset = fog.offset;
@@ -618,6 +621,21 @@ bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift,
     return true;
 }
 
+bool meshMatrix(const CameraView &view, const Node3D &node, RotationScaleCache &split, int scaleShift, MeshMatrix &out)
+{
+    const Transform3D &mesh = node.globalTransform();
+    if (split.stamp == 0 || split.stamp != node.transformStamp())
+    {
+        split.valid = splitRotationScale(mesh.basis, split.rotation, split.scale);
+        split.stamp = node.transformStamp();
+    }
+    if (!split.valid)
+        return false;
+    out.loaded = {view.inverseRotation * split.rotation, view.inverseRotation * (mesh.origin - view.origin)};
+    out.scale = split.scale * (1 << scaleShift);
+    return true;
+}
+
 bool prepareCulling(const Projection &projection)
 {
     uint32_t words[48];
@@ -673,7 +691,7 @@ void pickMeshes(Node &node, const CameraView &view, Vector3 viewPoint, int layer
     if (MeshInstance3D *instance = node.as<MeshInstance3D>(); instance && (instance->layers & layers))
     {
         MeshMatrix matrix;
-        if (const Mesh *mesh = instance->mesh; mesh && meshMatrix(view, instance->globalTransform(), mesh->scaleShift, matrix))
+        if (const Mesh *mesh = instance->mesh; mesh && meshMatrix(view, *instance, instance->drawnSplit, mesh->scaleShift, matrix))
         {
             const GxTestResults r = testBox(mesh->bounds, mesh->scaleShift, matrix, true);
             ran = ran && r.ran;

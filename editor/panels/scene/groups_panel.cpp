@@ -23,7 +23,11 @@ bool contains(const std::vector<std::string> &list, const std::string &s)
 
 void GroupsPanel::draw(SceneDocument *doc, const SceneTextSource &sources)
 {
-    ImGui::Begin(WINDOW_ID);
+    if (!ImGui::Begin(WINDOW_ID)) // hidden (another tab of its dock, or collapsed): nothing to work out
+    {
+        ImGui::End();
+        return;
+    }
     if (!doc || doc->selected < 0 || !doc->selectedInner.empty())
     {
         ImGui::TextDisabled(doc && !doc->selectedInner.empty() ? "A node inside an instance: set its groups in its own scene."

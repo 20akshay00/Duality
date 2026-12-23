@@ -25,6 +25,7 @@ public:
     // Whether that player is previewing that animation (still advancing, or held at the end of one
     // that doesn't loop).
     bool playing(const std::string &playerPath, const std::string &animation) const;
+    bool active() const { return !path_.empty(); } // an animation shown (the editor keeps drawing)
 
     // Once a frame, before the canvas draws: the player moves on by `seconds`.
     void step(PreviewScene &scene, double seconds);

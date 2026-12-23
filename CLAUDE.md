@@ -24,6 +24,7 @@ only, and update *Status* at the end.
 - docs/3d-plan.md: the 3D engine, piece by piece.
 - docs/crash-reports-plan.md: crash reports from released editors (log file, crash handler, symbols).
 - docs/docs-site-plan.md: the online docs site and DS onboarding course (read its *Catching up*).
+- docs/perf-plan.md: the 2026-12-23 performance pass (editor and DS frame), its measurements and what is open.
 
 Not split into pieces: docs/2d-todo.md (what 2D still lacks) and docs/editor-plan.md (the editor's design,
 agreed 2026-11-26).

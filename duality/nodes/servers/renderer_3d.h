@@ -53,6 +53,8 @@
 
 class GeometryList;
 class MeshInstance3D;
+class Node3D;
+struct RotationScaleCache;
 class Node;
 class SubViewport;
 struct StandardMaterial3D;
@@ -80,6 +82,8 @@ struct MeshMatrix
     Vector3 scale;
 };
 bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift, MeshMatrix &out);
+// The same for a drawn node, with its basis split only when its transform changed (`split` is the node's).
+bool meshMatrix(const CameraView &view, const Node3D &node, RotationScaleCache &split, int scaleShift, MeshMatrix &out);
 
 // Culling (3D-17, docs/learning/phase-log.md "3D-17"): each mesh's box goes through the geometry engine's
 // box test before its commands are added; a mesh wholly outside the view isn't sent. The test sees only

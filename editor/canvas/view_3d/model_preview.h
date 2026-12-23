@@ -39,6 +39,8 @@ public:
     // Once a frame, after the panels: unloads the scene if nothing drew it.
     void endFrame();
     void unload();
+    // A model is shown, turning (after endFrame: it was drawn this frame).
+    bool shown() const { return !loaded_.empty(); }
 
 private:
     AnimationPlayer *player() const;

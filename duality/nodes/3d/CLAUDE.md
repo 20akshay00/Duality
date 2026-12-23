@@ -23,7 +23,8 @@ header names its section); design and decisions: docs/learning/phase-log.md, "Ph
 ## Invariants
 
 - All maths is fixed point (`fx12`, 1/4096 metre). A node rebuilds its basis from position, rotation and
-  scale each frame, never accumulates turns. Inside `process()`, `globalTransform()` is last frame's.
+  scale, never accumulates turns, and only when those or its parent's transform changed (caches key on
+  `transformStamp()`). Inside `process()`, `globalTransform()` is last frame's.
 - The renderer finds nodes by type (`node.as<T>()`) and sends everything camera-relative. A new drawn
   type is added to `renderer_3d.cpp`'s walk; the node holds its state and textures, the renderer draws.
 - Order within a frame: sky first, then solid meshes (with opaque sprites and cutout particles), shadow

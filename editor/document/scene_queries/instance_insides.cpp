@@ -1,5 +1,6 @@
 #include "editor/document/scene_queries/instance_insides.h"
 
+#include "editor/document/scene_queries/kept_scene_files.h"
 #include "editor/document/scene_queries/scene_paths.h"
 
 namespace {
@@ -43,11 +44,10 @@ std::vector<InstanceInside> insidesOf(const std::string &sceneName, const std::s
     if (depth > MAX_DEPTH)
         return {};
     const std::optional<std::string> source = sources(sceneName);
-    SceneFile file;
-    std::string error;
-    if (!source || !readSceneFile(*source, file, error) || file.nodes.empty())
+    const std::shared_ptr<const SceneFile> file = source ? keptSceneFile(sceneName, *source) : nullptr;
+    if (!file || file->nodes.empty())
         return {};
-    return childrenOf(file, 0, prefix, sources, depth);
+    return childrenOf(*file, 0, prefix, sources, depth);
 }
 
 } // namespace

@@ -87,9 +87,11 @@ frame.
 IDs are FNV-1a hashes of the names, computed at compile time. Scene files on the DS store the 32-bit
 IDs, so the loader compares integers and the ROM holds no property names it does not need.
 
-`node.is<T>()` and `node.as<T>()` check a node's type by walking the chain of registered bases,
-because the DS build disables C++'s own run-time type information. A subclass that is not registered
-still works, and reports its nearest registered ancestor.
+`node.is<T>()` and `node.as<T>()` check a node's type against the chain of registered bases, because
+the DS build disables C++'s own run-time type information. Each `TypeInfo` holds its chain from `Node`
+down, built at compile time, and T's depth in it is known when compiling, so a check reads one entry
+instead of walking the bases. The renderers make several checks per node per frame. A subclass that is
+not registered still works, and reports its nearest registered ancestor.
 
 ## Properties
 

@@ -53,9 +53,11 @@
 #pragma once
 
 #include "duality/platform/display_state.h" // ThreeDState
+#include "duality/platform/pc/ds_display/band_workers.h"
 #include "duality/platform/pc/ds_display/polygon_list.h"
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 struct ThreeDPixel
@@ -86,6 +88,9 @@ public:
     // the same order into its own rows (with scratch of its own), so the picture is exactly the one
     // a single thread draws. Default 1 (the PC host and the tests at the DS's size).
     void setThreads(int threads) { threads_ = threads < 1 ? 1 : threads; }
+    // The threads that draw the bands, kept between frames (made on first use); the editor's 3D view runs its
+    // own per-pixel pass on them too.
+    BandWorkers &workers();
 
     // Draws the frame's polygons over the rear plane, with DISP3DCNT's switches
     // (ThreeDState::control) and the special passes, from the given texture memory (512 KB, the
@@ -157,6 +162,7 @@ private:
     std::vector<uint8_t> shadowMarks_ = std::vector<uint8_t>(WIDTH * HEIGHT);       // the shadow mask's stencil
     std::vector<Band> bands_;
     int threads_ = 1;
+    std::unique_ptr<BandWorkers> workers_; // (a pointer: the engine stays movable)
     std::vector<int> lineCounts_ = std::vector<int>(HEIGHT);
     ThreeDPixel clearPixel_;  // the rear plane's (register) pixel; the bitmap's ID and depth vary
     int busiestLine_ = 0;

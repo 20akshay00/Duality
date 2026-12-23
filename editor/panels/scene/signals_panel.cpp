@@ -50,7 +50,11 @@ std::optional<SignalsPanelOpen> SignalsPanel::draw(SceneDocument *doc, const Typ
                                                    const SceneTextSource &sources)
 {
     open_.reset();
-    ImGui::Begin(WINDOW_ID);
+    if (!ImGui::Begin(WINDOW_ID)) // hidden (another tab of its dock, or collapsed): nothing to work out
+    {
+        ImGui::End();
+        return std::nullopt;
+    }
     if (!doc || doc->selected < 0 || !doc->selectedInner.empty())
     {
         ImGui::TextDisabled(doc && !doc->selectedInner.empty() ? "A node inside an instance: connect its signals in its own scene."

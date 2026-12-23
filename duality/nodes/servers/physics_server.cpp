@@ -102,7 +102,18 @@ void PhysicsServer::update()
 {
     step_++;
     for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
         o->world_ = o->computeWorldShape();
+        o->worldHalf_ = CollisionObject2D::boundsHalf(o->world_, o->shape);
+    }
+    // Boxes apart on an axis (touching doesn't count, as in test()): no overlap, without the exact test.
+    // A world boundary is endless.
+    auto boxesApart = [](const CollisionObject2D &a, const CollisionObject2D &b) {
+        if (a.shape == CollisionShape::WorldBoundary || b.shape == CollisionShape::WorldBoundary)
+            return false;
+        const Vector2 d = a.world_.centre - b.world_.centre, reach = a.worldHalf_ + b.worldHalf_;
+        return abs(d.x) > reach.x || abs(d.y) > reach.y;
+    };
 
     // 1. This frame's pairs. Walking the list in registration order produces
     //    them already sorted.
@@ -112,7 +123,8 @@ void PhysicsServer::update()
         if (!a->detects_ || !a->mask)
             continue;
         for (CollisionObject2D *b = first_; b; b = b->next_)
-            if (b != a && (a->mask & b->layer) && CollisionObject2D::test(a->world_, a->shape, b->world_, b->shape))
+            if (b != a && (a->mask & b->layer) && !boxesApart(*a, *b) &&
+                CollisionObject2D::test(a->world_, a->shape, b->world_, b->shape))
             {
                 DL_ASSERT(now < DL_OVERLAPS, "collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
                           DL_OVERLAPS);

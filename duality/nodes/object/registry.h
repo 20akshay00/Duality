@@ -203,9 +203,13 @@ struct TypeInfo
     int signalCount;
     const MethodInfo *methods;        // this class's own connectable methods
     int methodCount;
+    // The chain from Node down: ancestors[0] is Node's, ancestors[depth] this one. Node::is<T>() reads
+    // one entry instead of walking `base` (the renderers ask several times per node per frame).
+    const TypeInfo *const *ancestors;
+    int depth;
 
-    // Is this type `other` or derived from it? Walks the base chain.
-    bool inherits(const TypeInfo &other) const;
+    // Is this type `other` or derived from it?
+    bool inherits(const TypeInfo &other) const { return depth >= other.depth && ancestors[other.depth] == &other; }
 
     // Own and inherited properties; nullptr if there's none of that name.
     const Property *findProperty(uint32_t id) const;
@@ -568,6 +572,33 @@ constexpr Member autoAccessor(const char *name)
 template <class T>
 Node *constructAt(void *memory) { return new (memory) T; }
 
+// How many registered bases a type has (Node: 0), and the chain of their TypeInfos (TypeInfo::ancestors).
+template <class T>
+constexpr int typeDepth()
+{
+    if constexpr (std::is_same_v<T, Node>)
+        return 0;
+    else
+        return typeDepth<typename T::BaseClass>() + 1;
+}
+
+template <class T>
+constexpr std::array<const TypeInfo *, typeDepth<T>() + 1> makeAncestors()
+{
+    std::array<const TypeInfo *, typeDepth<T>() + 1> chain{};
+    if constexpr (!std::is_same_v<T, Node>)
+    {
+        const auto above = makeAncestors<typename T::BaseClass>();
+        for (size_t i = 0; i < above.size(); i++)
+            chain[i] = above[i];
+    }
+    chain[typeDepth<T>()] = &T::TYPE;
+    return chain;
+}
+
+template <class T>
+inline constexpr auto ancestorsOf = makeAncestors<T>();
+
 template <class T>
 constexpr TypeInfo makeType(const char *name, const Property *properties, int count, const SignalInfo *signals,
                             int signalCount, const MethodInfo *methods, int methodCount)
@@ -579,7 +610,8 @@ constexpr TypeInfo makeType(const char *name, const Property *properties, int co
     if constexpr (std::is_default_constructible_v<T> && !std::is_abstract_v<T>)
         construct = &constructAt<T>;
     return TypeInfo{name, core::hashName(name), base, uint32_t(sizeof(T)), uint32_t(alignof(T)),
-                    construct, properties, count, signals, signalCount, methods, methodCount};
+                    construct, properties, count, signals, signalCount, methods, methodCount,
+                    ancestorsOf<T>.data(), typeDepth<T>()};
 }
 
 } // namespace registry::detail

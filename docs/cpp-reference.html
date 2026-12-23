@@ -281,6 +281,11 @@ for (int i = 0; i < bytes / 2; i++)
     summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
     code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,
     where: ["duality/core/math/scalar/trig.h"] },
+  { name: "variable templates", since: "C++14", cat: "Compile time",
+    summary: "A variable with template parameters: one variable per type it is used with, made by the compiler on first use. The registry keeps each node type's chain of base TypeInfos this way, built at compile time from the class's BaseClass, so `is<T>()` reads one entry of it instead of walking the bases at run time.",
+    code: `template <class T>
+inline constexpr auto ancestorsOf = makeAncestors<T>();   // ancestorsOf<Sprite2D>: Node, Node2D, Sprite2D`,
+    where: ["duality/nodes/object/registry.h"] },
   { name: "Constants of a class's own type (Vector3::UP)", since: "C++17", cat: "Compile time",
     summary: "A class can't define a constexpr constant of its own type inside its braces: the type is still incomplete there, so the compiler doesn't yet know its size or constructor. The way round: declare the member `static const` inside the class, then define it after the closing brace as `inline constexpr`. Users write `Vector3::UP` as in Godot, and it is still a compile-time constant (usable in static_assert). `inline` gives one definition across every file that includes the header.",
     julia: "Like a const defined right after a struct, `const UP = Vector3(0, 1, 0)`, but reached through the type's own name.",
@@ -1035,6 +1040,20 @@ worker_ = std::thread([this] { /* run the build */ finished_ = true; });
 // main loop, each frame:
 if (finished_) { worker_.join(); /* read the result */ }`,
     where: ["editor/project/builds/registry_refresh.cpp"] },
+  { name: "std::condition_variable", since: "C++11", cat: "Memory",
+    summary: "Lets a thread sleep until another tells it something changed. wait(lock, test) releases the mutex while asleep and returns, holding it again, once the test is true; notify_one / notify_all wake the sleepers, which check the test themselves (a thread can also wake for no reason). The editor's 3D view keeps its drawing threads asleep this way between pictures, instead of making a thread per band per picture.",
+    julia: "Like Threads.Condition: wait(c) inside lock(c), notify(c) from the other thread.",
+    code: `std::unique_lock<std::mutex> lock(mutex_);
+wake_.wait(lock, [&] { return stopping_ || generation_ != seen; });
+// the calling thread, after changing generation_ under the lock:
+wake_.notify_all();`,
+    where: ["duality/platform/pc/ds_display/band_workers.cpp"] },
+  { name: "std::shared_ptr", since: "C++11", cat: "Memory",
+    summary: "A pointer that counts its owners and deletes what it points to when the last one lets go. The editor keeps other scenes' files read and hands them out as shared_ptr<const SceneFile>: when a scene's text changes the table drops its copy, but a query still holding the old one keeps it whole until it is done. The engine never uses it: it allocates nothing during gameplay.",
+    julia: "Every Julia reference behaves like this, with the garbage collector instead of a count.",
+    code: `std::shared_ptr<const SceneFile> file = keptSceneFile(name, *text);
+if (file && !file->nodes.empty()) { /* read file->nodes[0] */ }`,
+    where: ["editor/document/scene_queries/kept_scene_files.cpp"] },
   { name: "char8_t and std::u8string", since: "C++20", cat: "Types and syntax",
     summary: "A character type for UTF-8 text, distinct from char. std::filesystem::path built from a u8string reads it as UTF-8 on every OS, while one built from a plain std::string is read in Windows' local code page there (a name with an accent would be mangled). The editor keeps paths as UTF-8 std::strings and converts at the edge with two small helpers.",
     code: `std::filesystem::path utf8Path(const std::string &t) { return std::u8string(t.begin(), t.end()); }

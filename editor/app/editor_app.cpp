@@ -2,6 +2,7 @@
 #include "editor/project/strings/key_rename.h"
 #include "editor/project/builds/toolchain_here.h"
 #include "editor/document/scene_queries/instance_insides.h"
+#include "editor/document/scene_queries/kept_scene_files.h"
 #include "editor/widgets/editor_checkbox.h"
 
 #include "duality/asset_pipeline/navigation/navigation_baker.h"
@@ -81,17 +82,29 @@ int EditorApp::run(const std::string &projectFolder, bool crashTest)
     if (!project_.isOpen())
         refreshProjectList(true);
 
+    // Idle: after a while with no input and nothing moving on its own (movingOnItsOwn), the loop waits
+    // for an event instead of drawing at the display's rate, waking a few times a second for what is
+    // polled (the project watcher, dialogs' answers, the DSi's messages).
+    constexpr uint64_t QUIET_BEFORE_IDLE_MS = 750; // ImGui's tooltip and hover delays end well within it
+    uint64_t lastInput = SDL_GetTicks();
     while (running_)
     {
         SDL_Event event;
-        while (SDL_PollEvent(&event))
-        {
+        auto handle = [&] {
             ImGui_ImplSDL3_ProcessEvent(&event);
             dropEvent(event);
             if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
                                                  event.window.windowID == SDL_GetWindowID(window_)))
                 requestQuit();
+            lastInput = SDL_GetTicks();
+        };
+        if (SDL_GetTicks() - lastInput > QUIET_BEFORE_IDLE_MS && !movingOnItsOwn())
+        {
+            if (SDL_WaitEventTimeout(&event, dsiWatch_.watching() ? 100 : 250))
+                handle();
         }
+        while (SDL_PollEvent(&event))
+            handle();
         if (SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED)
         {
             SDL_Delay(50);
@@ -110,6 +123,20 @@ int EditorApp::run(const std::string &projectFolder, bool crashTest)
     finishTypeBuild();
     shutdown();
     return 0;
+}
+
+// What changes on screen without input, frame by frame: while any of it goes on, the loop draws at
+// the display's rate. Anything slower (a file scan, a debounce, a status message's few seconds)
+// is fine at the idle loop's few frames a second.
+bool EditorApp::movingOnItsOwn() const
+{
+    const ImGuiIO &io = ImGui::GetIO();
+    return runner_.state() != GameRunner::State::Idle || // a build's output, the running game's Remote tree
+           registry_.running() || toolchainInstall_.running() ||
+           animationPreview_.active() || particlesPreview_.active() || // playing in the canvas
+           (modelPreview_ && modelPreview_->shown()) || inspectorAnimating_ || assetAudio_.playing() ||
+           canvas_.dragging() || ImGui::IsAnyMouseDown() || ImGui::IsAnyItemActive() ||
+           io.WantTextInput || storyPanel_.textFocused(); // a text cursor blinks
 }
 
 // Quitting while the game's type build runs: the window stays up, saying so, until it ends.
@@ -580,12 +607,24 @@ std::optional<std::string> EditorApp::sceneText(const std::string &name)
     for (int i = 0; i < scenes_.count(); i++)
         if (scenes_.at(i).sceneName() == name)
             return scenes_.at(i).text();
-    std::ifstream in(utf8Path(project_.scenePath(name)), std::ios::binary);
-    if (in)
+    // The panels ask for instanced scenes every frame: the file is read again only when its time
+    // changed (one stat, about a tenth of reading it).
+    const std::string path = project_.scenePath(name);
+    std::error_code error;
+    const std::filesystem::file_time_type time = std::filesystem::last_write_time(utf8Path(path), error);
+    if (!error)
     {
-        std::stringstream text;
-        text << in.rdbuf();
-        return text.str();
+        auto kept = diskSceneTexts_.find(path);
+        if (kept != diskSceneTexts_.end() && kept->second.time == time)
+            return kept->second.text;
+        std::ifstream in(utf8Path(path), std::ios::binary);
+        if (in)
+        {
+            std::stringstream text;
+            text << in.rdbuf();
+            diskSceneTexts_[path] = {time, text.str()};
+            return text.str();
+        }
     }
     return assets_.convertedScene(name);
 }
@@ -688,12 +727,12 @@ void EditorApp::syncAlongside(bool force)
     alongside_->unload();
 
     // The project's one-screen scenes: the choices here, and for the second start scene.
+    // (Each scene's file is kept read: keptSceneFile, and sceneText's copies of the files.)
     for (const std::string &name : project_.sceneNames())
         if (std::optional<std::string> text = sceneText(name))
         {
-            SceneFile file;
-            std::string error;
-            if (readSceneFile(*text, file, error) && SetSceneSettingsCommand::read(file).layout == SceneLayout::Single)
+            const std::shared_ptr<const SceneFile> file = keptSceneFile(name, *text);
+            if (file && SetSceneSettingsCommand::read(*file).layout == SceneLayout::Single)
                 alongsideChoice_.choices.push_back(name);
         }
     if (!single || wanted.empty() || wanted == doc->sceneName())
@@ -782,6 +821,7 @@ bool EditorApp::saveUntitled(SceneDocument &doc, const std::string &name)
         return false;
     }
     log_.info("Saved " + doc.path());
+    watcher_.markSeen({doc.path()}); // rescanned here: the watcher needn't report it
     project_.rescan();
     refreshChoices();
     focusScene_ = &doc; // its window changed (tabTitle)
@@ -2199,7 +2239,10 @@ void EditorApp::saveScene(SceneDocument &doc)
         return;
     std::string error;
     if (doc.save(error))
+    {
         log_.info("Saved " + doc.path());
+        watcher_.markSeen({doc.path()}); // the editor's own write: nothing to reload a second later
+    }
     else
         log_.error(error);
 }
@@ -2261,6 +2304,7 @@ void EditorApp::drawProjectWindows()
     inspectedDoc_ = active;
     inspectedSelections_ = active ? active->selections : 0;
     const ProjectFileEntry *inspectedFile = inspectFile_ ? fileSystem_.selectedEntry() : nullptr;
+    inspectorAnimating_ = false;
     if (remoteShown)
         remoteInspector_.draw(remote_, assets_.catalog(), inspectorChoices_, fonts_.sansBold);
     else if (inspectedFile)
@@ -2269,6 +2313,9 @@ void EditorApp::drawProjectWindows()
         if (std::optional<FileSystemAction> file = assetInspector_.draw(
                 *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_))
             fileAction(*file, open);
+        if (const std::vector<std::string> written = assetInspector_.takeWrittenFiles(); !written.empty())
+            watcher_.markSeen(written);
+        inspectorAnimating_ = assetInspector_.animating();
         outlineFocusedPanel();
         ImGui::End();
     }

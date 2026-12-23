@@ -48,7 +48,9 @@ public:
     // Its tab's name: the scene's name, or "[empty]" (untitled, no root) or "[unsaved]" (untitled).
     std::string tabName() const;
     const SceneFile &file() const { return file_; }
-    std::string text() const { return writeSceneFile(file_); } // what save() would write
+    // What save() would write. Kept until the revision changes (execute compares it with the text
+    // after a command; the Source tab and the preview read it every change or frame).
+    const std::string &text() const;
 
     // --- Changes -------------------------------------------------------------------------
     void execute(std::unique_ptr<SceneCommand> command);
@@ -135,4 +137,6 @@ private:
     const std::vector<NodeLinks> &links() const;
     mutable std::vector<NodeLinks> links_;
     mutable uint64_t linksRevision_ = UINT64_MAX; // none yet
+    mutable std::string text_; // text(), as of textRevision_
+    mutable uint64_t textRevision_ = UINT64_MAX;
 };

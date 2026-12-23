@@ -17,13 +17,37 @@ void GeometryList::clear()
     projectionCount_ = 0;
 }
 
-void GeometryList::push(uint32_t word)
+// inline on these three: always_inline (DL_HOT_HELPER) needs it.
+inline void GeometryList::needRoom(int words) const
 {
-    DL_ASSERT(count_ < capacity_,
+    DL_ASSERT(count_ + words <= capacity_,
               "3D command list full: %d words (%d polygons, %d vertices so far); raise it in Project "
               "Settings > Engine limits > 3D command list",
               capacity_, polygons(), vertices_);
+}
+
+inline void GeometryList::push(uint32_t word)
+{
+    needRoom(1);
     words_[count_++] = word;
+}
+
+inline void GeometryList::pack(GxCommand command, const uint32_t *parameters, int n)
+{
+    if (slot_ == 4) // a new group: its command word first
+    {
+        if (!lastHasParameters_)
+            words_[count_++] = 0; // the last group ended on a command without parameters: its dummy parameter
+        header_ = count_;
+        words_[count_++] = 0;
+        slot_ = 0;
+    }
+    words_[header_] |= uint32_t(command) << (8 * slot_);
+    slot_++;
+    for (int i = 0; i < n; i++)
+        words_[count_++] = parameters[i];
+    lastHasParameters_ = n > 0;
+    commands_++;
 }
 
 void GeometryList::add(GxCommand command, const uint32_t *parameters)
@@ -45,20 +69,24 @@ void GeometryList::add(GxCommand command, const uint32_t *parameters)
         vertices_++;
     }
 
-    if (slot_ == 4) // a new group: its command word first
+    needRoom(n + (slot_ == 4 ? (lastHasParameters_ ? 1 : 2) : 0)); // with a new group's command word (and dummy)
+    pack(command, parameters, n);
+}
+
+void GeometryList::colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8])
+{
+    DL_ASSERT(!finished_, "3D command list: a command after finish() (SWAP_BUFFERS ends the frame's list)");
+    DL_ASSERT(inPrimitive_, "3D command list: a vertex outside Begin .. End");
+    needRoom(COLOURED_QUAD_WORDS);
+    const uint32_t colour = rgb & 0x7FFFu;
+    pack(GxCommand::Color, &colour, 1);
+    for (int k = 0; k < 4; k++)
     {
-        if (!lastHasParameters_)
-            push(0); // the last group ended on a command without parameters: its dummy parameter
-        header_ = count_;
-        push(0);
-        slot_ = 0;
+        pack(GxCommand::TexCoord, &texCoords[k], 1);
+        pack(GxCommand::Vertex16, &corners[2 * k], 2);
     }
-    words_[header_] |= uint32_t(command) << (8 * slot_);
-    slot_++;
-    for (int i = 0; i < n; i++)
-        push(parameters[i]);
-    lastHasParameters_ = n > 0;
-    commands_++;
+    primitiveVertices_ += 4;
+    vertices_ += 4;
 }
 
 void GeometryList::addMatrix(GxCommand command, const int32_t *words)

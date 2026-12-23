@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <thread>
 
 namespace {
 
@@ -183,12 +182,14 @@ template <typename Work> void RenderingEngine::eachBand(Work work)
         work(bands_[0]);
         return;
     }
-    std::vector<std::thread> threads;
-    for (size_t i = 1; i < bands_.size(); i++)
-        threads.emplace_back([&work, this, i] { work(bands_[i]); });
-    work(bands_[0]);
-    for (std::thread &t : threads)
-        t.join();
+    workers().run(int(bands_.size()), [&](int i) { work(bands_[size_t(i)]); });
+}
+
+BandWorkers &RenderingEngine::workers()
+{
+    if (!workers_)
+        workers_ = std::make_unique<BandWorkers>();
+    return *workers_;
 }
 
 void RenderingEngine::render(const PolygonList &list, const ThreeDState &settings, const uint8_t *textureMemory,

@@ -81,7 +81,13 @@ const char *dragType(const ProjectFileEntry &e)
 std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &project, const std::string &activeScene)
 {
     action_.reset();
-    ImGui::Begin("FileSystem");
+    if (!ImGui::Begin("FileSystem")) // hidden (another tab of its dock, or collapsed): no scan, no rows
+    {
+        dropTarget_.clear();
+        dropRows_.clear();
+        ImGui::End();
+        return std::nullopt;
+    }
     if (!project.isOpen())
     {
         ImGui::TextDisabled("No project open (File > Open Project).");

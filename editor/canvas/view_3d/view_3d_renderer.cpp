@@ -116,14 +116,9 @@ bool View3DRenderer::render(const Node &root, const renderer_3d::ViewPoint &view
         for (const ViewLine &line : lines) // then the lines, over the rows just written
             drawLine(line, first, end);
     };
-    // In bands, like the rendering engine (each thread writes its own rows).
+    // In bands, on the rendering engine's threads (each writes its own rows).
     const int bands = std::min(threads_, height);
-    std::vector<std::thread> threads;
-    for (int k = 1; k < bands; k++)
-        threads.emplace_back(convertRows, height * k / bands, height * (k + 1) / bands);
-    convertRows(0, height / bands);
-    for (std::thread &t : threads)
-        t.join();
+    rendering_.workers().run(bands, [&](int k) { convertRows(height * k / bands, height * (k + 1) / bands); });
     return true;
 }
 

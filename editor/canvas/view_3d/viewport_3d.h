@@ -44,6 +44,7 @@ class CanvasTextures;
 class Node;
 class Node3D;
 class PreviewScene;
+class ScreensPicture;
 
 // The canvas's tool as the 3D view uses it.
 struct View3DTools
@@ -71,7 +72,8 @@ public:
     // Draws the view in the canvas rectangle and handles its navigation and the selection's handles
     // (the canvas's invisible button is the last item). `throughCamera` is the view menu's Camera toggle.
     View3DResult draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview, Node *selected,
-                      const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin, CanvasPoint size);
+                      const View3DTools &tools, CanvasTextures &textures, ScreensPicture &screens, CanvasPoint origin,
+                      CanvasPoint size);
     // Where something dropped at `mouse` lands, in the world: on the surface drawn there, else on the
     // ground (y = 0) in front, else 5 m ahead; x and z snapped to the step when `snap.on`.
     Vec3f dropPoint(const OrbitCamera &camera, CanvasPoint origin, CanvasPoint size, CanvasPoint mouse,
@@ -108,10 +110,24 @@ private:
     bool handleGizmo(const OrbitCamera &camera, PreviewScene &preview, Node3D &node, const View3DTools &tools,
                      CanvasPoint origin, CanvasPoint size, View3DResult &result);
     void drawGizmoShapes(const std::vector<GizmoShape> &shapes, CanvasPoint origin, Gizmo3DHandle lit) const;
-    std::optional<Node *> drawThroughCamera(PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
-                                            CanvasPoint size);
+    std::optional<Node *> drawThroughCamera(PreviewScene &preview, CanvasTextures &textures, ScreensPicture &screens,
+                                            CanvasPoint origin, CanvasPoint size);
 
     View3DRenderer renderer_;
+    // What the free view's last picture was made from. While all of it stays the same the picture
+    // does too, and a frame skips making the list and the lines (PreviewScene::changes counts every
+    // change to the preview's nodes).
+    struct DrawnFrom
+    {
+        const Node *root = nullptr;
+        uint64_t changes = 0;
+        const Node *selected = nullptr;
+        int width = 0, height = 0;
+        const uint8_t *textures = nullptr;
+        renderer_3d::ViewPoint view;
+        bool sameAs(const DrawnFrom &o) const;
+    };
+    std::optional<DrawnFrom> drawnFrom_;
     bool flying_ = false;
     bool cameraOverride_ = false; // "through camera" without a camera in the scene
     float renderMillis_ = 0;      // the last redraw's time

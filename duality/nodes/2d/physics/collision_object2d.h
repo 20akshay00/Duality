@@ -191,4 +191,5 @@ private:
     CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
     uint32_t serial_ = 0;                                  // registration order
     WorldShape world_{};
+    Vector2 worldHalf_; // boundsHalf(world_), for the overlap pass's box test
 };
