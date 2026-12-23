@@ -73,14 +73,15 @@ IMGUI_CXXFLAGS := -std=c++20 $(OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 
 OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
-# The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d/view_3d_renderer.h) at -O2
-# without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
-# (The debug profile keeps -O0 for everything.)
-HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/ds_display/geometry_engine.cpp \
-                 duality/platform/pc/ds_display/rendering_engine.cpp duality/platform/pc/ds_display/texture_sampler.cpp \
-                 duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d/view_3d_renderer.cpp)
+# The per-pixel code at -O2 without UBSan: about twice as fast as -O1 with it. That is the PC's
+# models of the DS display (platform/pc/ds_display/: the 3D engines the 3D view draws with, the 2D
+# compositor the Screens view and "Through Camera3D" draw with) and the 3D view's own pass
+# (editor/canvas/view_3d/view_3d_renderer.h). The tests still build them with UBSan, as does the
+# debug profile (-O0 for everything).
+HOT_PIXEL_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(wildcard duality/platform/pc/ds_display/*.cpp) \
+                    editor/canvas/view_3d/view_3d_renderer.cpp)
 ifneq ($(PROFILE),debug)
-$(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
+$(HOT_PIXEL_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
 # ImGuiColorTextEdit, the Story panel's text editor (third_party/imgui_color_text_edit/README.md).

@@ -47,7 +47,10 @@ CMake nor the X11 headers. Windows and macOS use their package's SDL3.
 The release zips carry the editor built with `PROFILE=release` (`-O2`, no UBSan) and stripped of its
 debug info by `tools/package_release.sh`. Debug info was 93 % of the Linux editor's 211 MB, and
 nothing reads it at run time. Local builds keep the development profile, with debug info and UBSan
-traps, which stops at undefined behaviour.
+traps, which stops at undefined behaviour. The exception is the per-pixel code: the PC's models of
+the DS display (`platform/pc/ds_display/`) and the 3D view's own pass are built at `-O2` without
+UBSan in every profile but debug, as the PC host builds them, because at `-O1` with UBSan they took
+about twice as long. The tests still build them with UBSan.
 
 ## Logs and crash reports
 
