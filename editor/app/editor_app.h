@@ -58,7 +58,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <deque>
+#include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -141,6 +144,8 @@ private:
     void openProblem(const BuildProblem &problem);
     // Files dragged in from the file manager (SDL's drop events), copied into the project.
     void dropEvent(const SDL_Event &event);
+    bool movingOnItsOwn() const; // something animates without input: no idle waiting (run())
+    bool inspectorAnimating_ = false; // the Inspector shows a file that animates (a sprite's frames)
     void importDropped();
     // A file or folder (absolute) in the system's program for it.
     void openExternally(const std::string &path);
@@ -286,6 +291,13 @@ private:
     std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning
     CanvasAlongside alongsideChoice_;           // its name, the choices, and alongside_ once loaded
     std::vector<std::string> previewProblems_;
+    // sceneText's copies of the scene files on disk (by path), with the time they were read at.
+    struct DiskSceneText
+    {
+        std::filesystem::file_time_type time;
+        std::string text;
+    };
+    std::map<std::string, DiskSceneText> diskSceneTexts_;
     InspectorChoices inspectorChoices_;
 
     SceneDocument *focusScene_ = nullptr;   // a tab to bring to the front next frame

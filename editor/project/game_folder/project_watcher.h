@@ -9,8 +9,10 @@
 //   models/ materials/
 //   project.json               "settings changed"
 //
-// Source files are the registry refresh's (registry_refresh.h). The editor's own saves
-// show up too; the app compares text before reloading, so they cost nothing.
+// Source files are the registry refresh's (registry_refresh.h). The editor marks its own
+// writes seen (markSeen: a scene's save, a moved file, a chip sound's edit), or each would
+// cost a reload a second later: a scene's, the preview's, or every asset's conversion. A
+// write it doesn't mark still shows up; the app compares a scene's text before reloading it.
 //
 // Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
 
@@ -40,7 +42,7 @@ public:
     ProjectChanges poll();
     // Scans now (tests).
     ProjectChanges scan();
-    // These files (whole paths) count as seen as they are now: the editor moved them itself.
+    // These files (whole paths) count as seen as they are now: the editor wrote or moved them itself.
     void markSeen(const std::vector<std::string> &paths);
 
 private:

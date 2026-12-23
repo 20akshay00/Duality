@@ -114,6 +114,13 @@ scene edited by hand reloads in the editor, and every change diffs cleanly in gi
 copy of the scene to keep in sync. They hold only view state, such as scroll positions and folded
 rows.
 
+**Idle when nothing moves.** Immediate mode draws every frame, but a frame without input or
+anything moving on its own draws the same picture. After 750 ms without input, while nothing
+animates (`EditorApp::movingOnItsOwn`: a build or the running game, a preview playing, a model
+turning, a drag, a text cursor), the main loop waits for an event, waking four times a second (ten
+while the DSi is watched) for what it polls. The cost is that something new that animates without
+input must be added to that list, or it moves at four frames a second.
+
 **Pipes, not sockets.** The editor always launches the game, so the child process's standard input
 and output are already there. Pipes need no ports and raise no firewall prompts, and the PC host
 works on its own when no editor reads them.

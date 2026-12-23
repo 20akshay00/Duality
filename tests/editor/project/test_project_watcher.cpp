@@ -66,3 +66,20 @@ TEST(project_watcher_skips_the_editors_own_moves)
     write(root / "models/sky.glb", "m"); // models and materials are assets too
     CHECK(w.scan().assets);
 }
+
+TEST(project_watcher_skips_the_editors_own_writes)
+{
+    // A scene's save and a chip sound's edit: marked seen, no reload (an asset's would convert them all).
+    const fs::path root = fs::temp_directory_path() / "dl_project_watcher_writes";
+    fs::remove_all(root);
+    write(root / "scenes/world.scene.json", "{}");
+    write(root / "sounds/blip.sfx.json", "{}");
+    ProjectWatcher w;
+    w.watch(root.generic_string());
+    touchLater(root / "scenes/world.scene.json");
+    touchLater(root / "sounds/blip.sfx.json");
+    w.markSeen({(root / "scenes/world.scene.json").generic_string(), (root / "sounds/blip.sfx.json").generic_string()});
+    CHECK(!w.scan().any());
+    touchLater(root / "sounds/blip.sfx.json"); // not marked: an outside change
+    CHECK(w.scan().assets);
+}

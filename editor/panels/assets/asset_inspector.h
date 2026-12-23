@@ -38,6 +38,11 @@ public:
                                          const ProjectAssets &assets, CanvasTextures &textures, AssetAudio &audio);
     // Where a model is drawn turning (the app's; none: no preview).
     void setModelPreview(ModelPreview *preview) { modelPreview_ = preview; }
+    // The files the inspector wrote since the last call (a chip sound's edits): the app's own writes,
+    // which the project watcher mustn't take for outside changes (they would convert every asset).
+    std::vector<std::string> takeWrittenFiles() { return chipSound_.takeWritten(); }
+    // The last draw showed an animation (a sprite's frames by the clock): the editor keeps drawing.
+    bool animating() const { return animating_; }
 
 private:
     // A model: turning, then its cost (converted once per change of the file).
@@ -81,6 +86,7 @@ private:
     std::map<std::string, Effect> effects_;
     ChipSoundPanel chipSound_;
     std::string animation_; // the animation playing ("" for all frames)
+    bool animating_ = false;
     std::string shown_;     // the file shown last (a new one starts from its first animation)
     std::string playError_;
 };
