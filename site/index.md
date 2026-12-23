@@ -10,6 +10,8 @@ a model of the DS hardware, for debugging.
   [Enemies that find their way](guides/navigation.md) sets up navigation in 2D and 3D.
 - **Monsters, items and quest progress?** [Monsters, items and flags](guides/game-data.md) keeps a
   game's data in tables and its progress in the save.
+- **Characters who talk?** [Conversations](guides/conversations.md) plays an ink story through a
+  dialogue box and speech bubbles you copy in and restyle.
 - **3D levels that don't look flat?** [3D art that looks good on a DS](guides/baked-3d-art.md) bakes
   the light in Blender and spends the DS's polygons and texture memory on one area.
 - **New to the DS?** The [DS onboarding course](onboarding/index.md) explains what the hardware can
@@ -26,6 +28,7 @@ getting-started/index
 tutorial/index
 guides/navigation
 guides/game-data
+guides/conversations
 guides/baked-3d-art
 onboarding/index
 internals/index
