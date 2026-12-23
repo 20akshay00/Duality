@@ -1,0 +1,3 @@
+# Walks onto the wisp's path and waits there until it comes round, then plays again with Start.
+0-52 Up
+600-605 Start

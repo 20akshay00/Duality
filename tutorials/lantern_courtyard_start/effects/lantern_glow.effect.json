@@ -1,0 +1,8 @@
+{
+  // The halo round the lantern on the lamplighter's pole: a slow warm pulse.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "halo", "rate": 3, "speed": 0, "lifetime": 1, "size": [[0, 0.45], [0.5, 0.6], [1, 0.45]],
+      "colour": "#ffc050", "alpha": [[0, 0], [0.5, 0.45], [1, 0]], "polygonIds": [52, 53] }
+  ]
+}

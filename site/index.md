@@ -5,7 +5,8 @@ tree, scenes, signals and an editor, with scripts in C++. The same game also run
 a model of the DS hardware, for debugging.
 
 - **New to duality?** Start with [Getting started](getting-started/index.md), then make a whole
-  game in the tutorial [Falling Catch](tutorial/index.md).
+  game in the tutorial [Falling Catch](tutorial/index.md), and a 3D one in
+  [Lantern Courtyard](tutorial-3d/index.md).
 - **Enemies that chase the player around walls?** The guide
   [Enemies that find their way](guides/navigation.md) sets up navigation in 2D and 3D.
 - **Monsters, items and quest progress?** [Monsters, items and flags](guides/game-data.md) keeps a
@@ -26,6 +27,7 @@ a model of the DS hardware, for debugging.
 
 getting-started/index
 tutorial/index
+tutorial-3d/index
 guides/navigation
 guides/game-data
 guides/conversations

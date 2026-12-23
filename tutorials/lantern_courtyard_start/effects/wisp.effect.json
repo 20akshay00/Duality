@@ -1,0 +1,14 @@
+{
+  // The wisp: a pale cold core that flickers, and a trail of motes it leaves behind as it moves (they
+  // stay where they were made while the node moves on).
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "core", "rate": 20, "shape": "Sphere", "radius": 0.06, "speed": 0, "lifetime": 0.3,
+      "size": [[0, 0.7], [1, 0.35]], "colour": [[0, "#e0f8ff"], [1, "#60c0ff"]], "alpha": [[0, 0.8], [1, 0]],
+      "polygonIds": [40, 41] },
+    { "name": "trail", "rate": 14, "shape": "Sphere", "radius": 0.12, "speed": 0.15, "spread": 180,
+      "lifetime": 1.2, "lifetimeSpread": 0.4, "drag": 1, "gravity": [0, 0.2, 0],
+      "size": [[0, 0.12], [1, 0.04]], "colour": [[0, "#a0e0ff"], [1, "#8060ff"]], "alpha": [[0, 1], [1, 0]],
+      "polygonIds": [42, 45] }
+  ]
+}

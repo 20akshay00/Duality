@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    { "name": "Lantern", "type": "Lantern",
+      "props": { "radius": 0.35, "layer": 4, "mask": 2, "model": "Model", "sparks": "Sparks" } },
+    { "name": "Model", "instance": "lantern", "parent": ".", "props": { "scale": [1.5, 1.5, 1.5] } },
+    { "name": "Sparks", "type": "Particles3D", "parent": ".",
+      "props": { "effect": "pickup", "oneShot": true, "emitting": false, "position": [0, 0.2, 0] } }
+  ]
+}

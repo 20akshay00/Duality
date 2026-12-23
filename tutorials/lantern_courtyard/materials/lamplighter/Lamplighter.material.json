@@ -1,0 +1,5 @@
+{
+  // Replaces the material 'Lamplighter' inside models/lamplighter.glb: its texture, lit by the scene's
+  // moon, with polygon ID 1, the shadow volume's under it, so it isn't darkened by its own shadow.
+  "albedoTexture": "lamplighter/lamplighter", "polygonId": 1
+}
