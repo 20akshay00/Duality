@@ -89,3 +89,57 @@ was written three times. Listing the one-screen scenes over 23 scenes went from 
 - **`writeSceneFile` takes 1.7 to 4.5 ms for a 17 KB scene**, slow for its size.
 - The asset reload after an outside change still converts every asset, on the UI thread.
 - The project folder scans (every 0.5 s and 1 s) still run on the UI thread.
+
+## Pass 2: the 3D view on real scenes (2026-12-24)
+
+The owner still felt lag orbiting in the 3D view. A scratch program (not committed) loaded
+examples/wizard and examples/looktest through the editor's own `ProjectAssets`, `PreviewScene` and
+`View3DRenderer`, orbited 40 frames and dragged a mesh 40 frames. It also ran main's rendering engine
+on the same polygons in the same process, so both were timed under the same load and their pictures
+compared. A parallel build loaded the machine at 30 to 100%, so single runs varied by up to 2×.
+
+Where a 1280 × 720 orbit frame went before (wizard `mystic`, 821 polygons, 16 threads): drawing the
+polygons and passes 14 to 16 ms, the texture upload about 2 ms, the grid and collision lines 1 ms,
+the geometry engine 0.4 ms, building the list 0.05 ms. Moving a node and `preview.update()` cost
+0.01 ms. A canvas of 2560 × 1400 is drawn at 1280 × 700 (the pixel budget), so it costs the same.
+
+A sampling profile of one thread put about 75% of the time in polygon drawing (two 64-bit divisions
+per pixel for the perspective weights), 10 to 15% in fog, 10% in turning the picture into ARGB and 4%
+in the lines. With 16 threads the drawing ran only 3.5× faster than on one: the bands were one per
+thread, and the ground's rows hold most of the work.
+
+Two commits on branch `perf-editor-2`:
+
+| Change | Effect |
+|---|---|
+| aa252581 about four bands per thread, each thread taking the next one left; fog's divisions by its step (a power of two) as shifts | Drawing at 16 threads: wizard `play` 1280 × 720 22.4 → 12.6 ms (best frame), `mystic` 1600 × 940 25.6 → 19.4 ms, looktest `play` 18.0 → 11.5 ms. Means under load 31 → 19 ms. Identical pictures in every frame. One thread unchanged |
+| 8accaaa7 the 3D view's SDL texture static instead of streaming | `SDL_UpdateTexture` 1.9 to 3.2 ms → 0.3 to 0.8 ms (Direct3D 11, drawn and presented each frame) |
+
+Tried and dropped: finding hidden pixels from their depth before interpolating the rest, the w
+reduction once per line, and the divisions done in double precision with a correction. The pictures
+stayed identical but one thread got 5 to 10% slower, so the change was reverted.
+
+Other measurements, wizard and looktest:
+
+- An edit and its undo: `execute` 0.2 to 1.5 ms, each preview rebuild 0.7 to 4.4 ms, then one
+  redraw. `writeSceneFile` 0.1 to 1.4 ms for scenes of 1 to 5.5 KB.
+- The asset load on opening a game: 0.2 to 0.9 s with the build's texture cache. Without it (a game
+  never built in that folder) 26 s for looktest and 44 s for wizard, on the user interface thread.
+- Editor startup to the first frame was not timed: the editor can't run here without taking the
+  owner's screen. Its parts are the asset load above, the scene's load (0.2 to 1.5 ms) and its
+  rebuild (1 to 10 ms).
+
+### Open after pass 2
+
+- Lower resolution while the camera moves (owner's decision). Even after pass 2 a heavy scene takes
+  12 to 20 ms a picture at the pixel budget, too much for a 60 Hz frame. Drawing at half size while
+  orbiting or dragging (a quarter of the pixels, about 4 ms) and at full size about 150 ms after the
+  camera stops would keep the view at 60 Hz. Recommended. The cost is a softer picture while it moves.
+- The per-pixel divisions remain most of one thread's time. An exact incremental form (the linear
+  weight stepped by its quotient and remainder) could remove one of the two. Not tried.
+- The first open of a game whose build has no texture cache takes 26 to 44 s with no progress shown.
+  Recommended: run `ProjectAssets::load` on a worker thread into a new `ProjectAssets` and swap it in
+  when done (the engine's registries, `Texture::find` and the others, would need to change at the
+  swap only). The same would take the 0.2 to 0.9 s reload off the user interface thread.
+- `writeSceneFile` no longer looks slow on these scenes (under 1.5 ms). The 17 KB showcase case was
+  not measured again.
