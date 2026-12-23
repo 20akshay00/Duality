@@ -57,7 +57,9 @@ Each frame the renderer goes through these steps for sprites:
    is 0 under a `CanvasLayer` and a `Parallax2D`'s `scrollScale` under one.
 2. It collects every visible `Sprite2D` (and `TextureButton`, `TextureProgressBar`) that has a
    texture, with its `zIndex` added up through its ancestors. A node with `ySortEnabled` has its
-   children walked in order of their y position.
+   children walked in order of their y position, equal y in tree order. Each child's y is read once
+   into a key that also holds its place among its siblings, and the keys are sorted in place
+   (`std::stable_sort` would take a buffer from the heap).
 3. It sorts by z. The hardware draws the sprite with the lowest index in the object attribute memory
    (OAM, the sprite list) on top, so higher z goes first, and for equal z the later node in the walk
    goes on top, as in Godot. Each sprite's hardware priority comes from its z compared with the z of

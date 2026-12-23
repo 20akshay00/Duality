@@ -176,6 +176,15 @@ TEST(as_walks_the_base_chain)
 
     const Node &cs = sprite;
     CHECK(cs.as<Sprite2D>() == &sprite);
+
+    // Siblings at the same depth (Sprite2D and Bow both derive from Node2D) are told apart, and a type
+    // never counts as one deeper than itself.
+    Bow bow;
+    Node &b = bow;
+    CHECK(b.is<Node2D>() && b.is<Bow>() && !b.is<Sprite2D>());
+    CHECK(!s.is<Bow>());
+    CHECK(Sprite2D::TYPE.inherits(Node2D::TYPE) && !Node2D::TYPE.inherits(Sprite2D::TYPE));
+    CHECK(Bow::TYPE.depth == Node2D::TYPE.depth + 1 && Node::TYPE.depth == 0);
 }
 
 // --- Properties ------------------------------------------------------------------------

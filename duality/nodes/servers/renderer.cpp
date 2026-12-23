@@ -776,21 +776,25 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             collect(child, z, factor);
         return;
     }
-    // y-sort: the children in order of their y (a stable sort: equal y keeps tree
-    // order), each followed by its subtree. The list is a slice of ySorted_, given
-    // back when done (nested y-sorts take the slices after it).
+    // y-sort: the children in order of their y (equal y keeps tree order), each followed
+    // by its subtree. The list is a slice of ySorted_, given back when done (nested y-sorts
+    // take the slices after it). Each y is read once into the key; std::sort sorts in place
+    // (std::stable_sort takes a buffer from the heap). y is clamped so the key can't overflow.
     const int first = ySortUsed_;
+    constexpr int32_t Y_LIMIT = INT32_MAX / MAX_YSORT - 1;
     for (const Node &child : node.children())
     {
         DL_ASSERT(ySortUsed_ < MAX_YSORT, "more than %d children under y-sorted nodes "
                   "(Project Settings > Engine limits > Y-sorted children)", MAX_YSORT);
-        ySorted_[ySortUsed_++] = &child;
+        const int32_t y = std::clamp<int32_t>(ySortY(child), -Y_LIMIT, Y_LIMIT);
+        ySorted_[ySortUsed_] = {&child, y * MAX_YSORT + (ySortUsed_ - first)};
+        ySortUsed_++;
     }
-    std::stable_sort(ySorted_ + first, ySorted_ + ySortUsed_,
-                     [](const Node *a, const Node *b) { return ySortY(*a) < ySortY(*b); });
+    std::sort(ySorted_ + first, ySorted_ + ySortUsed_,
+              [](const YSorted &a, const YSorted &b) { return a.key < b.key; });
     const int end = ySortUsed_;
     for (int i = first; i < end; i++)
-        collect(*ySorted_[i], z, factor);
+        collect(*ySorted_[i].node, z, factor);
     ySortUsed_ = first;
 }
 

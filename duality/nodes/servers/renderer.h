@@ -373,9 +373,15 @@ private:
     int spriteAlpha_[ENGINE_COUNT] = {-1, -1};         // the frontmost translucent sprite's opacity; -1: none
     int spriteMosaic_[ENGINE_COUNT] = {1, 1};          // the largest mosaic of the sprites drawn
     void setAlpha(Engine engine, ScreenEffects &effects); // the screen's alpha level and translucent layers
-    // Children of y-sorted nodes, being walked (a stack of slices).
+    // Children of y-sorted nodes, being walked (a stack of slices), each with its sort key: its y times
+    // MAX_YSORT plus its place among its siblings, so an in-place sort keeps equal y in tree order.
     static constexpr int MAX_YSORT = DL_YSORT_CHILDREN;
-    const Node *ySorted_[MAX_YSORT];
+    struct YSorted
+    {
+        const Node *node;
+        int32_t key;
+    };
+    YSorted ySorted_[MAX_YSORT];
     int ySortUsed_ = 0;
     int keyboardCount_ = 0;
     int treeOrder_ = 0;

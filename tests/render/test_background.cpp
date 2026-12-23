@@ -444,6 +444,40 @@ TEST(y_sort_draws_lower_children_in_front)
     CHECK(top.sprites[0].x == 30 - w);
 }
 
+TEST(y_sort_keeps_tree_order_among_equal_ys)
+{
+    // Twenty sprites on four rows, in tree order mixed between the rows: each row comes out in tree
+    // order (its x rising), the rows lowest first.
+    Scene scene;
+    Node2D world;
+    world.ySortEnabled = true;
+    scene.root.addChild(world);
+    Sprite2D sprites[20] = {Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture), Sprite2D(&spriteTexture),
+                            Sprite2D(&spriteTexture), Sprite2D(&spriteTexture)};
+    const int rows[4] = {70, 30, 90, 50};
+    for (int i = 0; i < 20; i++)
+    {
+        sprites[i].position = {fx12(10 + i * 10), fx12(rows[(i * 3) % 4])};
+        world.addChild(sprites[i]);
+    }
+    scene.frame();
+    const ScreenState &top = scene.display[Engine::Main];
+    CHECK(top.spriteCount == 20);
+    // OAM index 0 is in front: the lowest row (y 90) first; within a row, later in the tree in front.
+    bool ordered = true;
+    for (int k = 1; k < 20; k++)
+    {
+        const OamEntry &a = top.sprites[k - 1], &b = top.sprites[k];
+        ordered = ordered && (a.y > b.y || (a.y == b.y && a.x > b.x));
+    }
+    CHECK(ordered);
+}
+
 // --- Turned and scaled layers (extended rotation) ---------------------------------------------
 
 TEST(render_turned_background_gets_a_matrix_and_the_cells_it_needs)
