@@ -37,6 +37,32 @@ frame, and the order below is the order in that function.
 If the lid closed during the frame, the console sleeps after step 12. Every node has had
 `onPaused()` and one frame to act on it, so a save in progress is never cut in half.
 
+## The DSi's power button
+
+A press of the DSi's power button gives the game a last chance to save. The DS has a power switch
+that cuts power at once, so this is DSi only: builds with duality's own ARM7 program, `DSI_SYSTEM :=
+1`, which `CONSOLE := DSi` sets. A `CONSOLE := DS` ROM without it runs BlocksDS' prebuilt ARM7 on a
+DSi, which resets at once.
+
+The power chip raises an I2C interrupt on the ARM7, and its register 0x10 says which press: 0x08
+when the button goes down, then 0x01 on release after a tap or 0x02 once it is held. libnds' handler
+resets or powers off at once. Duality's ARM7 (`duality/platform/nds/arm7/`) puts its own handler in
+place of that one, sends the ARM9 one message and waits. The press then takes the lid's path:
+`RawInput::powerPressed`, `onPowerButton()` on every node in step 1 (muting doesn't hide it, and it
+wakes an idle frame), then, after step 12, `platform::powerButtonHandled()` answers the ARM7. A tap
+then ends the ARM7's main loop, which returns to the loader (TWiLight Menu++, dlrun) or restarts;
+a held press powers off. If no answer comes within 3 s (a stuck ARM9), the ARM7 acts anyway. The
+PC host's F8 presses the button; after the frame the host quits.
+
+Measured on a DSi (2026-12-22, `hardware_probes/power_button/`): after a tap the chip waits for the
+ARM7 (still on 28 s later); after 0x02 it cuts the power 3.3 s later whatever the ARM7 does. A 4 KB
+save takes 15-23 ms.
+
+The handler goes in only when the ARM9 asks: a release build on its first frame, a debug build once
+its link has joined Wi-Fi. Installed at start-up, it kept Wi-Fi from ever joining on the DSi (three
+runs; the same build without it joined in 9 s). Why is not known: the handler only reads the register
+libnds' own one reads. In a debug build a press before Wi-Fi has joined resets at once.
+
 A pass that reads global transforms goes after step 6. Inside `process()`, a node's global
 transform is the one from the last frame.
 
@@ -89,7 +115,43 @@ The PC host presents once per frame by construction and never drops one, so fram
 something on the DS or in melonDS. A replay build (`build REPLAY=SCRIPT`) plays a script on the DS
 and shows the worst second's times at the end.
 
+## Idle frames
+
+A game can turn on idle frames with project.json's `lowProcessorMode`, or at run time with
+`SceneTree::setLowProcessorMode` (`duality/nodes/tree/idle_frames.h`). The loop then still wakes at
+every VBlank and reads the input, but it skips the frame unless something asked for it. An idle
+frame runs only `audio::update()`, because the streamed song's reads from the cartridge happen
+there, and then `platform::presentIdle()`, which waits for VBlank and copies nothing. The 2D engines
+redraw from VRAM at every refresh, so the picture stays. The 3D engine draws its last list again
+when no new one is swapped in: in melonDS, a still 3D scene with 58 of every 60 frames idle kept its
+whole picture (2026-12-22; not yet checked on a DSi).
+
+A frame runs when there is input: a button or the stylus held or just let go, the lid moved, the
+DSi's power button pressed, or the microphone in use. It also runs when a part asked for it. A Timer asks for the frame of its timeout,
+an animated sprite for its next picture, a coroutine for the frame it waits for, and a sound effect
+for its end. Tweens, transitions, particles, wave effects, walking agents, path searches and
+revealing text ask for every frame while they run. A script that changes things every frame on its
+own calls `requestFrame()`.
+
+Frame counts include idle frames. `idle_frames::step()` says how many frames a run frame stands for,
+and the counting parts advance by it, so a Timer fires on the same frame with the mode on or off.
+Display capture at every frame (dual-screen 3D, SubViewports, multipass) keeps every frame running,
+because the captures alternate between pictures (`platform::needsEveryFrame`). `FrameWatch` counts
+an idle frame's VBlank as shown, not dropped, and the PC monitor's Time tab shows the idle frames of
+the last second.
+
+The frame-time overlay (`app::showFrameTimes`) shows `busy`, the loop's CPU time per second with
+idle frames included, and `idle`, the idle frames of that second. On the launcher's home screen in
+melonDS (2026-12-22), busy time fell from 257 ms a second to 76 ms with idle frames on: 45 of 60
+frames were idle, with the fox's animation and the follow-up frames running the rest. This counts the
+loop's stages, not `present()`'s copies in VBlank, which idle frames also skip.
+
 ## Decisions
+
+The game saves itself on the power button, in a node callback, `onPowerButton()`, like the lid's
+`onPaused()` (decided 2026-12-22, docs/console-plan.md C2). A flag that writes a `DL_SAVE` struct by
+itself was rejected: the engine can't tell whether the game's data is worth keeping at that moment.
+A signal on `os::` was rejected too: signals live in the node layer, above `os::`.
 
 **A fixed step locked to VBlank.** Every duration in the engine is a count of frames: tweens,
 timers, animations, and transitions. Fixed-point maths stays exact, and a replay gives the same
@@ -101,7 +163,12 @@ catch-up loop that runs several steps per drawn frame remains possible later.
 **Global transforms once per frame, after `process()`.** Computing them once costs one walk of the
 tree. Godot's way, a dirty flag per node and a recomputation when a script reads the value, was
 rejected because every read of a global position would first walk up to check its parents. The
-cost is that `process()` sees last frame's global transforms.
+cost is that `process()` sees last frame's global transforms. A `Node3D` keeps the position, rotation
+and scale its global transform was built from, and the stamp of its parent's, and rebuilds it only when
+one of them changed: a 3D product costs 36 64-bit multiplies and most of a level stands still. Its new
+stamp lets the renderer and the physics servers rebuild what they cache from it. The comparison, not a
+setter, catches the writes, as scripts, tweens and the editor write the fields directly. A `Node2D`'s
+product is a third of that and is still made every frame.
 
 **Changes at the end of the frame.** No node is destroyed, and no scene unloaded, while node code
 runs, so a script can free itself or change the scene and return normally. Applying them at once
@@ -112,10 +179,25 @@ one, and `present()` copies everything in VBlank. Writing to the hardware during
 rejected because a change in the middle of drawing tears the picture. The cost is the rule above:
 VRAM on screen waits for VBlank, and a frame's VRAM copies must fit into about 4.5 ms.
 
+**Idle frames: the game opts in, and parts ask for their frames (C1, 2026-12-22).** The mode is
+off by default. Detecting idle frames with the mode always on was rejected, because a script that
+changes a node in `process()` without the engine seeing it would stop drawing, and that bug is hard
+to find. Parts ask for the frame they next need, rather than keeping every frame awake while they
+run, so a screen with a slow animation (the launcher's fox) is idle between its pictures. The
+switch is a project setting, as in Godot. A setting per scene was rejected because the mode is
+global and the two screens can show scenes that disagree.
+
+**One follow-up frame after each frame that ran for a reason (C1).** `process()` interleaves engine
+and game code node by node, and tweens and coroutines run after it. A script can therefore start an
+animation after that node's turn, and nothing would ask for the next frame. The follow-up frame sees
+the change, with `step()` 1. The cost is that each wake-up runs two frames, and a still screen goes
+idle after two frames.
+
 ## Folders
 
 - `duality/app.cpp`: the loop and the order of the passes
 - `duality/frame_watch.*`: dropped frames and stage times
+- `duality/nodes/tree/idle_frames.*`: which frames run with idle frames on
 - `duality/nodes/tree/`: `SceneTree`'s passes, `SceneStage`, tweens, transitions
 - `duality/platform/platform.h`: `pollInput`, `present`, the VBlank count
 - `duality/platform/nds/platform.cpp`: `present()` on the DS, the VBlank interrupt, the line DMAs

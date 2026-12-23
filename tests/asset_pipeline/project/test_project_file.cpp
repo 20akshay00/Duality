@@ -95,6 +95,20 @@ TEST(project_file_has_a_start_scene_for_the_other_screen)
     CHECK(projectMakefile(p).find("START_SCENE_OTHER := inventory\n") != std::string::npos);
 }
 
+TEST(project_file_turns_on_idle_frames)
+{
+    const std::string text = "{\n  \"name\": \"menu\",\n  \"title\": \"Menu\",\n  \"lowProcessorMode\": true\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors) && p.lowProcessorMode);
+    CHECK(writeProjectFile(p) == text);
+    CHECK(projectMakefile(p).find("LOW_PROCESSOR_MODE := 1\n") != std::string::npos);
+    p.lowProcessorMode = false; // the default: left out
+    CHECK(writeProjectFile(p).find("lowProcessorMode") == std::string::npos);
+    CHECK(projectMakefile(p).find("LOW_PROCESSOR_MODE") == std::string::npos);
+    CHECK(!readProjectFile("{ \"name\": \"m\", \"title\": \"M\", \"lowProcessorMode\": \"yes\" }", p, errors));
+}
+
 TEST(project_file_names_its_console)
 {
     const std::string text = "{\n  \"name\": \"big\",\n  \"title\": \"Big\",\n  \"console\": \"DSi\"\n}\n";

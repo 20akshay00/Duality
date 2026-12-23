@@ -24,6 +24,7 @@ only, and update *Status* at the end.
 - docs/3d-plan.md: the 3D engine, piece by piece.
 - docs/crash-reports-plan.md: crash reports from released editors (log file, crash handler, symbols).
 - docs/docs-site-plan.md: the online docs site and DS onboarding course (read its *Catching up*).
+- docs/perf-plan.md: the 2026-12-23 performance pass (editor and DS frame), its measurements and what is open.
 
 Not split into pieces: docs/2d-todo.md (what 2D still lacks) and docs/editor-plan.md (the editor's design,
 agreed 2026-11-26).
@@ -106,7 +107,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   editor's Project > Watch the DSi, `editor/project/builds/dsi_watch`). The editor's Play target
   "DSi (Wi-Fi)" (R5): `game_runner` + `remote_run/dsi_choice`, panel `editor/panels/output/dsi_panel`.
 - **`hardware_probes/`**: throwaway raw-libnds ROMs, each answering one hardware question (`wifi/`: R0's
-  round trips and speed; `dual_3d/`: 3D on both screens; `multipass/`: one picture in two halves; `local_wireless/`: C3a's host and join, round trips and packet sizes). Not part of the engine; outside the layer check.
+  round trips and speed; `dual_3d/`: 3D on both screens; `multipass/`: one picture in two halves; `power_button/`: the DSi power chip's raw presses and the time it allows, C2; `local_wireless/`: C3a's host and join, round trips and packet sizes). Not part of the engine; outside the layer check.
 - **Editor** (`editor/`, above everything; its CLAUDE.md): `document/` (plain C++, tested:
   `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md) ->
   `output_log/` -> `project/` (`game_folder/`, `node_types/`, `builds/`: Play and export) -> `widgets/` (ImGui pieces

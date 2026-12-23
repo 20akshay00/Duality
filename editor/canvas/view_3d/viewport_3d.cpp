@@ -10,6 +10,7 @@
 #include "editor/canvas/preview/canvas_textures.h"
 #include "editor/canvas/preview/preview_platform.h"
 #include "editor/canvas/preview/preview_scene.h"
+#include "editor/canvas/preview/screens_picture.h"
 #include "editor/canvas/view_3d/collision_shape_lines.h"
 #include "editor/canvas/view_3d/view_grid.h"
 #include "editor/widgets/editor_metrics.h"
@@ -23,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -350,17 +352,16 @@ void Viewport3D::drawSelectedGizmo(const OrbitCamera &camera, const Node &select
 }
 
 std::optional<Node *> Viewport3D::drawThroughCamera(PreviewScene &preview, CanvasTextures &textures,
-                                                    CanvasPoint origin, CanvasPoint size)
+                                                    ScreensPicture &screens, CanvasPoint origin, CanvasPoint size)
 {
     ImDrawList *draw = ImGui::GetWindowDrawList();
     constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
-    static uint32_t pixels[ENGINE_COUNT][W * H];
-    preview.renderScreens(pixels[0], pixels[1]);
+    const bool redrawn = screens.render(preview);
     const int scale = std::max(1, int(std::min(size.x / W, size.y / H)));
     const float left = origin.x + std::floor((size.x - float(W * scale)) / 2);
     const float top = origin.y + std::floor((size.y - float(H * scale)) / 2);
     const int main = int(Engine::Main);
-    if (SDL_Texture *t = textures.screen(main, pixels[main], W, H))
+    if (SDL_Texture *t = textures.screen(main, screens.pixels(main), W, H, redrawn))
         draw->AddImage(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))), {left, top},
                        {left + float(W * scale), top + float(H * scale)});
     draw->AddRect({left - 1, top - 1}, {left + float(W * scale) + 1, top + float(H * scale) + 1},
@@ -379,7 +380,8 @@ std::optional<Node *> Viewport3D::drawThroughCamera(PreviewScene &preview, Canva
 }
 
 View3DResult Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview, Node *selected,
-                              const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin, CanvasPoint size)
+                              const View3DTools &tools, CanvasTextures &textures, ScreensPicture &screens,
+                              CanvasPoint origin, CanvasPoint size)
 {
     // The canvas's own button is the last item until the menu's are drawn, last of all.
     View3DResult result;
@@ -388,7 +390,7 @@ View3DResult Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewS
         flying_ = false;
         if (gizmo_.dragging())
             cancelDrag(preview);
-        result.picked = drawThroughCamera(preview, textures, origin, size);
+        result.picked = drawThroughCamera(preview, textures, screens, origin, size);
     }
     else
         result = drawFreeView(camera, preview, selected, tools, textures, origin, size);
@@ -585,6 +587,17 @@ Vec3f Viewport3D::dropPoint(const OrbitCamera &camera, CanvasPoint origin, Canva
     return at;
 }
 
+bool Viewport3D::DrawnFrom::sameAs(const DrawnFrom &o) const
+{
+    // The view point's transform and projection are fixed-point numbers only (no padding).
+    return root == o.root && changes == o.changes && selected == o.selected && width == o.width &&
+           height == o.height && textures == o.textures &&
+           std::memcmp(&view.transform, &o.view.transform, sizeof view.transform) == 0 &&
+           std::memcmp(&view.projection, &o.view.projection, sizeof view.projection) == 0 &&
+           view.orthographic == o.view.orthographic && view.zNear == o.view.zNear && view.zFar == o.view.zFar &&
+           view.size == o.view.size;
+}
+
 View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview, Node *selected,
                                       const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin,
                                       CanvasPoint size)
@@ -602,26 +615,36 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
     const int w = std::max(1, int(size.x) / scale), h = std::max(1, int(size.y) / scale);
     if (const Node *root = preview.root())
     {
-        std::vector<const Node *> outlined;
-        if (selected)
-            meshesUnder(*selected, outlined);
         const DisplayEmulator &emu = preview_platform::display();
+        // Nothing the picture is made from changed (the camera, the preview's nodes, the selection, the
+        // size)? Then the list, the lines and the outline needn't be made again to find that out. A
+        // selected region or path draws lines that follow the mouse: always made then.
+        const DrawnFrom now{root, preview.changes(), selected, w, h, emu.textureMemory().data(), camera.viewPoint(w, h)};
+        const bool toolLines = selected && (selected->as<NavigationRegion3D>() || selected->as<Path3D>());
+        const bool same = drawnFrom_ && !toolLines && drawnFrom_->sameAs(now);
+        drawnFrom_ = now;
         bool changed = false;
         const auto start = std::chrono::steady_clock::now();
-        try
+        if (!same)
         {
-            std::vector<ViewLine> lines = viewGridLines(camera, float(w), float(h));
-            const std::vector<ViewLine> shapes = collisionShapeLines(*root, selected, camera, float(w), float(h));
-            lines.insert(lines.end(), shapes.begin(), shapes.end());
-            if (NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr)
-                navigation_.addLines(*region, camera, float(w), float(h), lines);
-            PathTool3D::addLines(*root, selected, camera, float(w), float(h), lines);
-            changed = renderer_.render(*root, camera.viewPoint(w, h), w, h, emu.textureMemory().data(),
-                                       emu.texturePalettes().data(), outlined, OUTLINE_ARGB, lines);
-        }
-        catch (const EnginePanic &)
-        {
-            // Reported when the scene loaded; the view shows what it can.
+            try
+            {
+                std::vector<const Node *> outlined;
+                if (selected)
+                    meshesUnder(*selected, outlined);
+                std::vector<ViewLine> lines = viewGridLines(camera, float(w), float(h));
+                const std::vector<ViewLine> shapes = collisionShapeLines(*root, selected, camera, float(w), float(h));
+                lines.insert(lines.end(), shapes.begin(), shapes.end());
+                if (NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr)
+                    navigation_.addLines(*region, camera, float(w), float(h), lines);
+                PathTool3D::addLines(*root, selected, camera, float(w), float(h), lines);
+                changed = renderer_.render(*root, now.view, w, h, emu.textureMemory().data(),
+                                           emu.texturePalettes().data(), outlined, OUTLINE_ARGB, lines);
+            }
+            catch (const EnginePanic &)
+            {
+                // Reported when the scene loaded; the view shows what it can.
+            }
         }
         if (changed)
             renderMillis_ = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();

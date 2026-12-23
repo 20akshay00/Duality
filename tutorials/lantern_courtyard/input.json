@@ -1,0 +1,10 @@
+{
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "move_forward": ["Up"],
+  "move_back": ["Down"],
+  "camera_left": ["L"],
+  "camera_right": ["R"],
+  "flare": ["A"],
+  "again": ["Start", "A"]
+}

@@ -47,5 +47,9 @@ fx12 distanceAt(int32_t depth, const DepthRange &range);
 
 // The registers for fog from `begin` metres (none nearer) to `end` (full beyond).
 FogRegisters fogFor(fx12 begin, fx12 end, const DepthRange &range);
+// fogFor, remembered: its 32 entries cost about 100 64-bit divisions, and the inputs change only when the
+// environment's fog or the camera's range does. Keeps the last two (two screens may alternate). Valid
+// until the next call.
+const FogRegisters &fogForCached(fx12 begin, fx12 end, const DepthRange &range);
 
 } // namespace fog_table

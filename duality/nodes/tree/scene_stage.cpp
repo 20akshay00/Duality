@@ -178,6 +178,12 @@ void SceneStage::notifyLid(bool closed)
         t.notifyLid(closed); // the lid isn't muted: it isn't a game input
 }
 
+void SceneStage::notifyPowerButton()
+{
+    for (SceneTree &t : trees_)
+        t.notifyPowerButton(); // not muted either: a transition mustn't cost the save
+}
+
 void SceneStage::updateGui(const ScreenLayout &base)
 {
     const SceneTree &touched = tree(Screen::Bottom);

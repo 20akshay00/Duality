@@ -18,6 +18,7 @@ void PhysicsServer3D::add(CollisionObject3D &o)
     (last_ ? last_->next_ : first_) = &o;
     last_ = &o;
     o.world_ = o.computeWorldShape();
+    o.worldInputs_.stamp = 0; // computed before it entered the tree, perhaps: again at the next update
 }
 
 void PhysicsServer3D::remove(CollisionObject3D &o, bool notify)
@@ -100,7 +101,23 @@ void PhysicsServer3D::update()
 {
     step_++;
     for (CollisionObject3D *o = first_; o; o = o->next_)
-        o->world_ = o->computeWorldShape();
+    {
+        if (!o->worldShapeCurrent())
+        {
+            o->world_ = o->computeWorldShape();
+            o->rememberWorldShapeInputs();
+        }
+        o->worldHalf_ = CollisionObject3D::boundsHalf(o->world_, o->shape);
+    }
+
+    // Boxes apart on an axis (touching doesn't count, as in test()): no overlap, without the exact test.
+    // A world boundary is endless.
+    auto boxesApart = [](const CollisionObject3D &a, const CollisionObject3D &b) {
+        if (a.shape == CollisionShape3D::WorldBoundary || b.shape == CollisionShape3D::WorldBoundary)
+            return false;
+        const Vector3 d = a.world_.centre - b.world_.centre, reach = a.worldHalf_ + b.worldHalf_;
+        return abs(d.x) > reach.x || abs(d.y) > reach.y || abs(d.z) > reach.z;
+    };
 
     // 1. This frame's pairs, already sorted by walking in registration order.
     int now = 0;
@@ -109,7 +126,8 @@ void PhysicsServer3D::update()
         if (!a->detects_ || !a->mask)
             continue;
         for (CollisionObject3D *b = first_; b; b = b->next_)
-            if (b != a && (a->mask & b->layer) && CollisionObject3D::test(a->world_, a->shape, b->world_, b->shape))
+            if (b != a && (a->mask & b->layer) && !boxesApart(*a, *b) &&
+                CollisionObject3D::test(a->world_, a->shape, b->world_, b->shape))
             {
                 DL_ASSERT(now < DL_OVERLAPS, "3D collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
                           DL_OVERLAPS);
@@ -182,7 +200,7 @@ bool castAgainst(Vector3 from, Vector3 motion, const WorldShape &target, Collisi
         if (!target.mesh)
             return false;
         const bool segment = mover && moverKind == CollisionShape3D::Capsule;
-        return castMesh(*target.mesh, target.place, from, segment ? mover->halfAxis : Vector3{}, segment, motion,
+        return castMesh(*target.mesh, target.place, target.placeInverse, from, segment ? mover->halfAxis : Vector3{}, segment, motion,
                         mover ? mover->radius : fx12(0), hit, start);
     }
     const ConvexCore core = CollisionObject3D::core(target);

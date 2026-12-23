@@ -207,7 +207,8 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
         tools.snap = snap3D_;
         tools.snap.on = snap_ != ImGui::GetIO().KeyCtrl;
         tools.editable = doc.selected >= 0 && !canvas_flags::locked(doc.file(), doc.selected);
-        const View3DResult r = view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, tools, textures, origin, size);
+        const View3DResult r =
+            view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, tools, textures, screens_, origin, size);
         if (r.picked)
             selectFromCanvas(doc, preview, *r.picked);
         if (r.gizmoFinished && !r.changes.empty() && doc.selected >= 0)
@@ -928,8 +929,7 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
     constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
     const ScreenLayout &layout = platform::screenLayout();
     const int gap = layout.worldTop[1] - layout.worldTop[0] - H;
-    static uint32_t pixels[ENGINE_COUNT][W * H];
-    preview.renderScreens(pixels[0], pixels[1], alongside.preview);
+    const bool redrawn = screens_.render(preview, alongside.preview);
     const Screens shown = shownEngines(preview);
 
     // Whole scales only, so pixels stay square and sharp: the largest that fits, unless
@@ -965,7 +965,7 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
         corner[s] = {left, top + float(s * (H + gap) * scale)};
-        SDL_Texture *t = textures.screen(s, pixels[s], W, H);
+        SDL_Texture *t = textures.screen(s, screens_.pixels(s), W, H, redrawn);
         const ImVec2 a = iv(corner[s]), b{a.x + float(W * scale), a.y + float(H * scale)};
         if (t)
             draw->AddImage(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))), a, b);

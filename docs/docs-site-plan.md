@@ -21,11 +21,13 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-3 internals pages (site/internals/) | done 2026-12-22: 18 pages (13-18 added for features built since the index was planned), awaiting owner's review; layers.md reviewed 2026-12-06. architecture.md archived to docs/archive/ (its roadmap moved to docs/roadmap.md, the editor's known limitations to docs/editor-plan.md section 12; references repointed to the internals pages) |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
-| S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
+| S-6a tutorial: falling catch (2D, both screens) | merged 2026-12-22 (485888e2): site/tutorial/ (index + 4 chapters), starter `tutorials/falling_catch_start` (art, sounds, project.json), finished `tutorials/falling_catch` (art drawn by its make_art.py; replays/sweep.txt plays to game over). Site builds; the only warning left is MessageLog missing from this worktree's stale example registry. Owner to follow it from the starter on melonDS |
+| S-6b tutorial: lantern courtyard (3D top, 2D HUD below) | merged 2026-12-23 (37aad1c9): site/tutorial-3d/ (index + 4 chapters), starter `tutorials/lantern_courtyard_start`, finished `tutorials/lantern_courtyard` (models by its Blender scripts, on examples/wizard's kit; mystic mood and a new lamplighter character, owner's choices; replays all_five.txt (wins) and caught.txt). Plays through on the PC host; melonDS replay: 1 dropped frame in its worst second, at most 1460 polygons. Site builds without warnings. Chapters 2-3's in-between code not compiled on its own. Found: a particle layer that gets no room in the pool (blocks of 32) draws nothing without a warning; the editor has no field for a scene's own VRAM recipe (the end scene needs "2D"). Owner to review and follow it from the starter on melonDS |
+| S-7 feature map | written 2026-12-23 (site/features.md, branch s7-feature-map in ../duality-buildspeed); eleven groups (the plan's seven plus 2D, 3D, timing and animation, menus and touch, testing and shipping); internals sections for engine developers (layers, nodes, the editor, the build) left out; links to internals where no guide, tutorial or reference page exists (3D on both screens, idle frames, the power button, replays, crash reports); owner to read it |
 | G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
-| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22, agreed with the owner in outline; not started |
-| G-3 guide: game data (tables, items, flags) | planned 2026-12-22, agreed with the owner in outline; not started |
-| G-4 guide: 3D art that looks good on a DS (baked light) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22; written 2026-12-22 (site/guides/conversations.md, branch g2-conversations-guide in ../duality-buildspeed); owner to read it and try the talk scene; the Story panel screenshot not taken (the editor has no capture of its own) |
+| G-3 guide: game data (tables, items, flags) | written 2026-12-22 (site/guides/game-data.md, branch g3-game-data); owner to read it and try the encounter and satchel scenes |
+| G-4 guide: 3D art that looks good on a DS (baked light) | written 2026-12-22 (site/guides/baked-3d-art.md, branch g4-baked-art in ../duality-f10); owner to read it; Compressed4x4 on hardware and the DSi still unmeasured |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
@@ -339,16 +341,45 @@ Read: `README.md`, CLAUDE.md's *Commands*, `examples/showcase`.
 - Install (BlocksDS through MSYS2, the editor), a first project, running on melonDS and the PC
   host, the editor's panels, a first script. Short; links into onboarding and reference.
 
-### S-6 Tutorial: a small game from start to finish (added 2026-12-13)
+### S-6a, S-6b Tutorials: two small games from start to finish (added 2026-12-13, split 2026-12-22)
 
-Read: S-5's page, `examples/looktest` (scene `play`), docs/baked-3d-art.md's summary.
-- After getting-started, a newcomer builds one small, finished-looking game in the editor: a level, a
-  body that moves on input actions, an enemy, a HUD on the other screen with a touch button, a sound,
-  a scene change on losing, save data. Each step links to the reference page of what it uses.
-- Uses the engine's real look (baked light), not grey boxes: the result should be something worth
-  showing. Art comes ready-made in the tutorial's starter project.
-- Decide with the owner first: 2D or 3D (or one of each), and the game's idea.
-- Done when: the owner has followed it from an empty project to the finished game on melonDS.
+Decided with the owner (2026-12-22): two tutorials, read in order. They teach the way of working (the
+node tree, scenes, scripts, actions, the build-and-run loop, the editor), not the feature list: dialogue,
+items, flags, navigation, data tables and large maps stay in the guides. Each chapter ends with a game
+that runs. Each step links to the reference page of what it uses. Art and sounds come ready-made in each
+tutorial's starter project (only art, sounds and `project.json`); the finished game is kept as an example
+to compare against (folder names chosen in the session). Pages in `site/tutorial/`, a toctree entry after
+getting-started.
+
+**S-6a Falling catch (2D, both screens), the onboarding one.** Read: S-5's page, `examples/showcase`,
+internals/scenes.md (the Dual layout), reference pages for Area2D, Timer, CanvasLayer, save-data.
+Things fall from the top screen, through the gap, into the bottom screen, where the player catches them
+in a basket moved with the D-pad or dragged with the stylus. Bad things cost a life; losing the last one
+changes to a game-over scene; the save keeps the high score. In order: a project and its two screens as
+one tall world; the basket on actions (`input.json`) and the stylus; a falling thing as its own scene,
+instanced by a Timer; catching with an Area2D's signal; score and lives in Labels on a CanvasLayer; a
+sound and a tween on a catch; the game-over scene and back; the high score as a `DL_SAVE` struct.
+
+**S-6b Lantern courtyard (3D top, 2D HUD below).** Read: S-6a, `examples/looktest` (scene `play`),
+docs/baked-3d-art.md's summary, reference pages for CharacterBody3D, Camera3D / SpringArm3D, Path3D,
+Area3D. Assumes S-6a and covers only what is new. The player collects lanterns in a small courtyard with
+baked light while a wisp patrols; a touch button on the bottom screen flares the light and pushes the wisp
+back; being caught changes to a "lost" scene; the save keeps the best time. In order: the ready-made
+courtyard and its materials; a CharacterBody3D moving on actions relative to the camera; the camera that
+follows; lanterns as Area3Ds; the wisp on a Path3D; the HUD on the other engine with the flare button;
+lost scene and best time. Ends with "where next": G-1 makes the wisp chase, G-4 explains how the courtyard
+was made, G-2 and G-3 for a character who gives the task.
+
+Done when (each): `py site/make.py build` has no warnings; the owner has followed it from the starter
+project to the finished game on melonDS.
+
+### S-7 Feature map (added 2026-12-22)
+
+One page, `site/features.md`, linked from the front page: what the engine can do, grouped by what a game
+needs (moving and colliding, the two screens, talking, items and progress, levels, sound, the console).
+One line a feature, linking to its guide, its tutorial step, or its reference page where neither exists.
+No prose beyond a sentence a group. Read: docs/roadmap.md, internals/index.md, the guides' list.
+Done when: every feature section of internals/ has a line, every link resolves, and the owner has read it.
 
 ### G-1 Guide: enemies that find their way (added 2026-12-13)
 
@@ -443,16 +474,83 @@ ScreenAnchor2D); choices; ink calling game functions and the flags (not ink vari
 through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
 way, so the guide shows what a real game did.
 
+G-2's flow, agreed with the owner 2026-12-22. familiar has no dialogue yet (no commits, no `.ink`), so
+the worked example is the showcase's `talk` and `talk_box` scenes and `dialogue/talk.ink`. Page
+`site/guides/conversations.md`. No widget (a stretched frame or a lost portrait colour shows as a
+screenshot); pictures are PC captures of the talk scene and the Story panel, taken by the session.
+1. **Where it differs from Godot.** Godot has no dialogue system; people add Dialogic or a Yarn
+   plugin. duality adopts ink and splits three ways: the story (ink), a runner that plays it and draws
+   nothing, views the game copies in and owns. Links internals/text-and-dialogue.md for the why.
+2. **A first story.** `dialogue/NAME.ink` in the game folder; the build runs inklecate and dlstory
+   (a bad line stops the build, naming it); lines, `#speaker:` tags, knots, `-> END`. Playing it
+   through in the Story panel (double-click in FileSystem): step back, variables, knots.
+3. **The runner.** A DialogueRunner with `@story`, `start(knot)`; its signals and `advance()` /
+   `choose(i)`; a story stays loaded across scenes, at most `DL_STORIES` at once.
+4. **A view from a template.** Templates > dialogue: DialogueBox on the bottom screen, SpeechBubble
+   over a 3D speaker (ScreenAnchor2D); a view finds its runner by story name
+   (`DialogueRunner::playing`); which lines go where (the speaker tag).
+5. **Changing its look.** NinePatchRect frames (edges repeat in 8 to 64 pixel pieces, never
+   stretch); RichTextLabel's reveal and markup; markup colours cost bitmap colours
+   (`DL_MARKUP_COLORS`); portrait and name plate.
+6. **Choices.** `+ [text]`; the box's buttons; `choiceText()` for a view of your own.
+7. **The story and the game.** Tags as events (`tagged`); `give_item`, `item_count` and the flag
+   functions after `useItemBag` / `useGameFlags`; flags, not ink variables, for what the game reads;
+   `getInt`/`setInt` for the rest. No functions of the game's own yet: a tag does that job.
+8. **Saving and languages.** `save()` / `restore()`, restore in a scene load; `NAME.fr.ink`,
+   `reloadStory()` in `onLanguageChanged`.
+9. **What it costs.** ~118 KB of code only when a story is played; file + ~20 KB a loaded story; a
+   line up to 3.6 ms on the DSi, spread at most 2 ms a frame; no allocation while playing. Try it:
+   the showcase's talk scene and `replays/talk_flags.txt`; one line onward.
+
 G-3 Game data. Read: internals/game-data.md (the design; the guide links to it); `templates/items/`; an
 example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
 generated `tables.h` (Godot readers expect Resources); weighted tables and `Random::game()`; items and
 `ItemBag` as one of the tables; `GameFlags` and how flags save; what each costs in ROM and RAM.
+
+Made in G-3 (2026-12-22, owner): the flow above as drafted (eight sections, ending in Try it); no new
+widget, since saving rows by hash is chapter 11's `save-versions` lesson, which the page recalls.
 
 G-4 3D art. Read: docs/baked-3d-art.md (the source; written for us, so rewritten for a reader),
 examples/wizard/CLAUDE.md, the look test; links to internals/rendering-3d.md. Starts where onboarding/3d.md stops (it covers polygon
 budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
 meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
 mock-ups. Its "still to check on the DS" items stay marked as unmeasured.
+
+G-4's flow, drafted 2026-12-22. Decided with the owner (2026-12-22): the wizard as the example, scripts
+with one line on hand-made files, no widget. The flow: `site/guides/baked-3d-art.md`, worked example
+`examples/wizard` (measured on the DS in melonDS; the look test is not), the look test named where it
+differs (the realistic look).
+1. **Where it differs from Godot.** Godot lights at run time (lamps, shadows, global illumination); the
+   DS lights vertices from four directional lights, no shadows. So Cycles bakes the light into the
+   texture and the DS draws it unlit; the limit becomes texture memory. Baked light doesn't move:
+   characters keep run-time light. Picture: the clearing's Cycles render beside the game's capture.
+2. **The budget for one area.** The wizard's table (level ~1000 polygons, cards 70, sky 128, wizard 160;
+   96 + 96 + 16 + 4 KB in `3DBigTextures`); glTF quads become two polygons; Compressed4x4's slots and
+   "3D texture memory full" at load (no build check yet). Links onboarding/3d.md for the 2048.
+3. **A level from a script.** Blender run headless, the script and `.glb` committed; copy
+   `clearing_blender.py` and the kit; bevels and noise, hidden faces deleted, one object and one
+   texture; the UV margin against Compressed4x4 blocks; sharing the texture by what the camera sees;
+   `NAME.import.json` (`maxTextureSize`, `format3d`). Hand-made Blender files work the same; one line.
+4. **Baking the light.** The bake settings; Standard view and colours at most 0.5, or the sun clips to
+   white; one shared `lighting.py`, and the scene's DirectionalLight3D matched to its sun; detail from
+   materials (big stepped patches, grass on faces that look up, emission for glows); a second mood from
+   the same script.
+5. **Collision.** A separate `-colonly` mesh; 48 triangles near one body and the script's check; steps
+   as one ramp; no wall at the rim (the SpringArm3D pulls the camera in).
+6. **A character.** One bone per part with weight 1; bake only its colour and shade; a lit material
+   and a DirectionalLight3D; Palette256 outside slot 0; ShadowVolume3D and the polygon ID; the pose
+   contact sheet; the walk played at the speed it moves (`speedScale`).
+7. **Grass cards.** Two crossed cards, Palette16 cut-out; light baked into vertex colours; the
+   corners that bake black.
+8. **The sky.** A dome under Sky3D, not a background layer (why: tiles); the panorama render; the
+   half-texel edge and the cone underneath; `"fog": false`.
+9. **Checking it.** The script's `_cycles.png`, a PC capture, `build REPLAY=` and the worst second;
+   two fires cost 2 ms. What isn't measured yet (Compressed4x4 on hardware, the DSi), marked so. Try
+   it: the wizard's replay; one line onward.
+
+No widget proposed: the consequences here (a clipped sun, a black bake, a seam) show best as real
+pictures. Pictures: PC captures and Blender's own renders from `examples/wizard`, one melonDS capture
+if the owner wants it.
 
 ### O-0 Onboarding plan in detail
 

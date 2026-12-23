@@ -316,10 +316,13 @@ GxTestResults runGeometryTests(const uint32_t *words, int count)
     return tester.runTests(words, count);
 }
 void present(const DisplayState &) {}
+void presentIdle() {}
+bool needsEveryFrame() { return false; }
 
 void readSettings(os::Settings &out) { out = host_platform::console().settings; }
 os::DateTime localTime() { return host_platform::console().time; }
 void sleepUntilLidOpens() { host_platform::console().sleeps++; }
+void powerButtonHandled() {}
 
 // Save storage: host_platform::storage().
 namespace {

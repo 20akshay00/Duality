@@ -22,6 +22,8 @@ class ChipSoundPanel
 {
 public:
     void draw(const std::string &absolutePath, AssetAudio &audio);
+    // The files written since the last call (AssetInspector::takeWrittenFiles).
+    std::vector<std::string> takeWritten() { return std::move(written_); }
 
 private:
     void load(const std::string &absolutePath);
@@ -39,4 +41,5 @@ private:
     std::string playError_;
     bool playOnChange_ = true;
     uint32_t seed_ = 0;          // the dice for presets and mutations
+    std::vector<std::string> written_;
 };

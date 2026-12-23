@@ -1044,6 +1044,7 @@ void init()
 const ScreenLayout &screenLayout() { return LAYOUT; }
 
 int micLevelNow(); // microphone.cpp
+bool powerPressedNow(); // programs.cpp
 
 void pollInput(input::RawInput &raw)
 {
@@ -1054,6 +1055,7 @@ void pollInput(input::RawInput &raw)
     raw.buttons = keys & BUTTON_BITS;
     raw.touching = keys & KEY_TOUCH;
     raw.lidClosed = keys & KEY_LID;
+    raw.powerPressed = powerPressedNow();
     if (raw.touching)
     {
         touchPosition t;
@@ -1354,6 +1356,18 @@ void writeEcho(int echo)
                          DCAP_SRC_B(0) | DCAP_SIZE(3) | DCAP_BANK(unsigned(loan.captureBank)) | DCAP_OFFSET(0) |
                          DCAP_SRC_ADDR(0) | DCAP_A(16 - echo) | DCAP_B(echo);
 }
+
+void presentIdle()
+{
+#if defined(DL_LINK)
+    debug_link::beforeVBlank();
+    debug_link::waitForVBlank();
+#else
+    swiWaitForVBlank();
+#endif
+}
+
+bool needsEveryFrame() { return captures.mainBank >= 0; }
 
 void present(const DisplayState &state)
 {

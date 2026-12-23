@@ -1,6 +1,8 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per particle: steps and spawns, 64-bit products
+
 #include "duality/render/3d/particles/particle_emitter.h"
 
-#include "duality/core/math/scalar/intrinsics.h"
 #include "duality/core/math/scalar/trig.h"
 
 namespace {

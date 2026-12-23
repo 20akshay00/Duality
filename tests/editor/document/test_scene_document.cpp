@@ -83,6 +83,22 @@ TEST(scene_document_undoes_and_redoes_property_changes_in_order)
     CHECK(!doc.history().canRedo());
 }
 
+TEST(scene_document_drops_a_command_that_changes_nothing)
+{
+    // Found by comparing the text before and after (the one before kept from the last change).
+    SceneDocument doc = loaded();
+    const std::string before = doc.text();
+    const uint64_t revision = doc.revision();
+    doc.execute(std::make_unique<SetPropertyCommand>(1, "position", OrderedJson::array({10, 20}))); // as it is
+    CHECK(!doc.history().canUndo() && doc.revision() == revision && !doc.isDirty() && doc.text() == before);
+    doc.execute(std::make_unique<SetPropertyCommand>(1, "position", OrderedJson::array({11, 20})));
+    CHECK(doc.history().canUndo() && doc.revision() == revision + 1);
+    CHECK(doc.text().find(R"("position": [11, 20])") != std::string::npos);
+    doc.execute(std::make_unique<SetPropertyCommand>(1, "position", OrderedJson::array({11, 20}))); // as it is now
+    CHECK(doc.revision() == revision + 1);
+    CHECK(doc.undo() && doc.text() == before && !doc.history().canUndo());
+}
+
 TEST(scene_document_renames_a_node_with_its_descendants_and_connections)
 {
     SceneDocument doc = loaded();

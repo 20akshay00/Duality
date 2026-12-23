@@ -1,5 +1,7 @@
 #include "duality/nodes/tree/timer.h"
 
+#include "duality/nodes/tree/idle_frames.h"
+
 DL_TYPE(Timer,
         DL_FIELD(waitTime),
         DL_FIELD(oneShot),
@@ -27,6 +29,7 @@ int framesFor(fx12 seconds)
 void Timer::start()
 {
     framesLeft_ = framesFor(waitTime);
+    counted_.restart();
 }
 
 void Timer::stop()
@@ -47,11 +50,20 @@ void Timer::engineEnterTree()
 
 void Timer::engineProcess()
 {
-    if (isStopped() || paused)
+    const int frames = counted_.advance(!isStopped() && !paused); // more than 1 after idle frames
+    if (frames == 0)
         return;
-    if (--framesLeft_ > 0)
+    framesLeft_ -= frames;
+    if (framesLeft_ > 0)
+    {
+        idle_frames::requestFrameIn(framesLeft_); // the timeout's frame runs
         return;
+    }
+    framesLeft_ = 0;
     if (!oneShot)
-        start();
+    {
+        framesLeft_ = framesFor(waitTime); // counting on: not start(), which counts this frame again
+        idle_frames::requestFrameIn(framesLeft_);
+    }
     timeout.emit(*this); // last: a handler may stop(), start() or free the timer
 }

@@ -55,6 +55,7 @@ void ChipSoundPanel::write()
     std::error_code ec;
     loadedTime_ = fs::last_write_time(diskPath(path_), ec);
     saved_ = settings_;
+    written_.push_back(path_);
 }
 
 void ChipSoundPanel::step(std::vector<ChipSoundSettings> &from, std::vector<ChipSoundSettings> &to, AssetAudio &audio)

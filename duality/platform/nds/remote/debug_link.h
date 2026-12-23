@@ -23,6 +23,10 @@ void start();
 // received build's start (which doesn't return).
 void beforeVBlank();
 
+// True once Wi-Fi has joined and the link listens. The DSi's power button waits for it
+// (programs.cpp, powerPressedNow).
+bool wifiJoined();
+
 // Waits for the next VBlank while letting the Wi-Fi thread run (swiWaitForVBlank halts the CPU
 // without switching threads, so the IP stack would starve).
 void waitForVBlank();

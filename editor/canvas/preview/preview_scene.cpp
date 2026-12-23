@@ -51,6 +51,7 @@ PreviewScene::~PreviewScene() { unload(); }
 
 void PreviewScene::unload()
 {
+    changes_++;
     try
     {
         if (tree_->root())
@@ -137,6 +138,7 @@ std::string PreviewScene::pathOf(const Node &node, const Node &root)
 
 void PreviewScene::update()
 {
+    changes_++;
     if (!tree_->root())
         return;
     tree_->propagate();

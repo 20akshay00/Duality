@@ -6,7 +6,7 @@ pipeline's converters, so its preview of a scene is the real engine's picture of
 a game's own code. Builds, the PC host and the emulators run as child processes, and their output
 comes back to the Output panel through pipes.
 
-```
+```text
  panels / canvas  --(commands)-->  document  --(rebuild)-->  preview SceneTree  -->  canvas
        ^                              |
        '-------- read each frame -----'      project: settings, builds, processes, file watching
@@ -59,7 +59,15 @@ and rebuilds once the drag ends. The screens view draws the tree with the engine
 `DisplayEmulator`, so it shows the DS's two screens with the hardware's limits. 3D nodes go into
 the preview's own `GeometryList`, as in the game. The list records which node each call draws, so a
 click on a 3D pixel selects its mesh. The free 3D view builds its own list from the same tree and
-draws it with the PC's model of the 3D hardware.
+draws it with the PC's model of the 3D hardware, on threads kept between pictures, one band of rows
+each.
+
+Both pictures are drawn again only when what they show may have changed. `PreviewScene::changes()`
+counts rebuilds and `update()` calls, and whatever moves a preview node (a drag, an animation or
+particles preview playing) calls `update()`. The 3D view also compares its camera, the selection and
+its size. The screens picture (`screens_picture.h`) is drawn a few frames more after a change,
+because the display model finishes some VRAM work a frame late, and every 30 frames anyway, for any
+change the count misses.
 
 The editor's platform layer (`preview_platform.h`) has no window, input, sound or save data. There
 `core::panic` throws an `EnginePanic` instead of ending the program, so a scene the engine cannot
@@ -105,6 +113,13 @@ scene edited by hand reloads in the editor, and every change diffs cleanly in gi
 **Immediate mode.** Dear ImGui redraws every panel from the document each frame, so panels keep no
 copy of the scene to keep in sync. They hold only view state, such as scroll positions and folded
 rows.
+
+**Idle when nothing moves.** Immediate mode draws every frame, but a frame without input or
+anything moving on its own draws the same picture. After 750 ms without input, while nothing
+animates (`EditorApp::movingOnItsOwn`: a build or the running game, a preview playing, a model
+turning, a drag, a text cursor), the main loop waits for an event, waking four times a second (ten
+while the DSi is watched) for what it polls. The cost is that something new that animates without
+input must be added to that list, or it moves at four frames a second.
 
 **Pipes, not sockets.** The editor always launches the game, so the child process's standard input
 and output are already there. Pipes need no ports and raise no firewall prompts, and the PC host

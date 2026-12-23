@@ -32,6 +32,7 @@
 
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/core/memory/engine_limits.h" // DL_SCENE_MEMORY, DL_FRAME_MEMORY, DL_FREE_QUEUE, DL_CAMERAS
+#include "duality/nodes/tree/idle_frames.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/servers/physics_server.h"
 #include "duality/nodes/servers/physics_server3d.h"
@@ -127,6 +128,9 @@ public:
     // onPaused() (lid closed) or onResumed() on every node, parents first; the app
     // loop calls it before the GUI pass on the frame the lid changes.
     void notifyLid(bool closed);
+    // onPowerButton() on every node, parents first; the app loop calls it before the GUI pass on
+    // the frame the DSi's power button is pressed.
+    void notifyPowerButton();
 
     // The running transition: the app loop steps it once per frame after process()
     // and lays its effect over each screen's (renderer output).
@@ -216,6 +220,17 @@ public:
     void setEditorMode(bool on) { editorMode_ = on; }
     bool editorMode() const { return editorMode_; }
 
+    // Idle frames (docs/console-plan.md, C1), for the whole game: while on, a frame in which nothing asks
+    // to run is skipped, saving battery; the screens keep their picture. Input, tweens, transitions,
+    // particles, Timers, animations and coroutine waits ask by themselves. A script whose process()
+    // changes things on its own (a counter, a clock read every frame) calls requestFrame() for every frame
+    // it needs, or requestFrameIn(n) for one n frames from now. A scene file turns it on with the root's
+    // "lowProcessorMode". Off by default.
+    void setLowProcessorMode(bool on) { idle_frames::setEnabled(on); }
+    bool lowProcessorMode() const { return idle_frames::enabled(); }
+    void requestFrame() { idle_frames::requestFrame(); }
+    void requestFrameIn(int frames) { idle_frames::requestFrameIn(frames); }
+
     void process();
     void propagate();
     void applyFrees(); // end of the frame: see Node::queueFree
@@ -282,6 +297,9 @@ private:
     void requestScene(const SceneData &scene, const Transition &transition);
     void cancelRequest(); // a requested scene won't come (the stage empties this tree)
 
+    // Calls `callback` on every node in the tree, parents first, from a list made first (a
+    // callback may add or remove nodes; one removed meanwhile is skipped).
+    void callOnEveryNode(void (Node::*callback)());
     static size_t countNodes(const Node &node);
     static void listNodes(Node &node, Node **list, size_t &next);
     void queueFree(Node &node);

@@ -140,13 +140,15 @@ protected:
         const int own = mosaic < 1 ? 1 : mosaic > 16 ? 16 : mosaic;
         mosaicInTree_ = uint8_t(own > fromParent.mosaic ? own : fromParent.mosaic);
         clippedInTree_ = fromParent.clipped;
-        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, fromParent.clip};
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, fromParent.clip,
+                fromParent.node3d};
     }
     // Without the ClipBox, which lives only during propagation: a child added between two
     // propagations is clipped at the next one, before anything is drawn.
     InheritedState passedToChildren() const override
     {
-        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_};
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, nullptr,
+                receivedFromParent().node3d};
     }
     // A Control (an item of a ScrollContainer) sets it after Node2D::propagate.
     void setClippedInTree(bool clipped) { clippedInTree_ = clipped; }

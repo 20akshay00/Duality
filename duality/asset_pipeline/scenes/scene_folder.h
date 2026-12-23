@@ -23,6 +23,7 @@ struct SceneRunInputs
     std::string modelCosts; // the model run's NAME.costs.json (asset_costs.h); empty: budgets without models
     std::string start;      // START_SCENE; empty: the only scene there is
     std::string startOther; // START_SCENE_OTHER, a one-screen scene for the other screen; empty: none
+    bool lowProcessorMode = false; // LOW_PROCESSOR_MODE: the game starts with idle frames on
     std::string stringsFile; // strings.csv: Label text shaped like a key is checked against it; empty or missing: none
 };
 

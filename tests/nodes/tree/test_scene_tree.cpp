@@ -161,6 +161,13 @@ struct Sleeper : Node
     Sleeper(std::string n, Log &l) : name(std::move(n)), log(&l) {}
     void onPaused() override { log->push_back(name + " paused"); }
     void onResumed() override { log->push_back(name + " resumed"); }
+    Node *removeOnPower = nullptr; // a handler that changes the tree
+    void onPowerButton() override
+    {
+        log->push_back(name + " power");
+        if (removeOnPower)
+            removeOnPower->parent()->removeChild(*removeOnPower);
+    }
 };
 } // namespace
 
@@ -179,6 +186,21 @@ TEST(lid_notifies_every_node_parents_first)
     log.clear();
     tree.notifyLid(false);
     CHECK((log == Log{"r resumed", "a resumed", "a1 resumed", "b resumed"}));
+}
+
+TEST(power_button_notifies_every_node_and_skips_one_a_handler_removed)
+{
+    Log log;
+    Sleeper root("r", log), a("a", log), a1("a1", log), b("b", log);
+    root.addChild(a);
+    a.addChild(a1);
+    root.addChild(b);
+    a.removeOnPower = &b; // a's save code frees a later node: it mustn't be called
+
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.notifyPowerButton();
+    CHECK((log == Log{"r power", "a power", "a1 power"}));
 }
 
 TEST(tree_on_its_own_takes_the_memory_sizes_asked_for)

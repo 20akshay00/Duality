@@ -1,4 +1,5 @@
 #include "duality/nodes/3d/skeleton/animation_player.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/assert.h"
 
@@ -454,14 +455,20 @@ void AnimationPlayer::engineProcess()
     if (keyframes_)
     {
         if (playing_)
+        {
             advanceKeyframes(speedScale); // a frame a frame, at speed 1
+            idle_frames::requestFrame();
+        }
         return;
     }
     // A fade also runs on after a play-once animation ends (a held pose shorter than the blend), or it
     // would freeze part way; advancing an ended one only holds its last sample. Paused, it waits.
     const bool ended = animation_ && !animation_->loop && frame_ >= fx12(animation_->length());
     if ((playing_ && animation_) || (fading_ && (!animation_ || ended)))
+    {
         advanceFrames(fx12(clock()->fps) * speedScale / 60); // not advance(1/60): 1/60 s isn't exact in fx12
+        idle_frames::requestFrame(); // a pose every frame
+    }
 }
 
 void AnimationPlayer::engineExitTree()

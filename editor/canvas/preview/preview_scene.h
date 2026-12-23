@@ -73,6 +73,9 @@ public:
 
     // Global transforms and cameras, after the canvas moved a node.
     void update();
+    // One more after every rebuild, unload and update(): the views draw again only when it moved.
+    // Whoever changes the tree's nodes calls update(), or the pictures stay as they were.
+    uint64_t changes() const { return changes_; }
 
     // Both screens as the DS shows them, DisplayEmulator::WIDTH x HEIGHT each, 0xAARRGGBB;
     // and which sprite drew each OAM entry (for picking in the screens view). `alongside`,
@@ -103,4 +106,5 @@ private:
     std::string name_;
     SceneData data_{};
     std::set<std::string> instanceRoots_;
+    uint64_t changes_ = 0;
 };

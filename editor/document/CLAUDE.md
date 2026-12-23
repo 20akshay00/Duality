@@ -11,7 +11,9 @@ all of it (`tests/editor/document/`). Design: docs/editor-plan.md, sections 2.3 
 - `scene_queries/`: plain functions over a `SceneFile`. `scene_paths.h` (start here: a node's "parent" path,
   and the edits that keep paths consistent when nodes move) is what every command builds on; the rest
   answer what the panels and the canvas show (property values with instance overrides, instance insides,
-  lock and group flags). They only read, except `movePaths`, which the commands call.
+  lock and group flags). They only read, except `movePaths`, which the commands call. Another
+  scene's file is read through `kept_scene_files.h` (kept while its text is the same): panels ask
+  every frame, and reading the JSON each time was most of their cost.
 - `undo/`: `SceneCommand` (start here), `UndoHistory`, `CommandGroup` (several commands as one undo step),
   and `TreeEditCommand`, the base of commands that change the node list.
 - `tree_edits/`: commands that change which nodes exist or where they sit: add, delete, duplicate, move,

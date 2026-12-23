@@ -41,6 +41,7 @@ class SceneTree; // forward declaration: we only need the name here, not the def
 class Tween;
 struct Connection;
 class SignalBase;
+class Node3D;
 
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
@@ -62,6 +63,7 @@ struct InheritedState
     uint8_t mosaic = 1;              // Node2D::mosaic: the largest down the tree
     bool clipped = false;            // scrolled out of a ScrollContainer's box: visible, not drawn
     const ClipBox *clip = nullptr;   // the nearest ScrollContainer's box above, during propagation only
+    const Node3D *node3d = nullptr;  // the nearest Node3D above (nullptr: none); 2D nodes pass it through
 };
 
 /// The base of everything in the scene tree: a name, a parent and children.
@@ -94,7 +96,7 @@ struct InheritedState
 /// Project Settings > Engine limits); a scene that doesn't fit stops with a message as it loads. `queueFree()`
 /// removes a node at the end of the frame. Signal connections and tweens come from fixed pools (by
 /// default 256 connections and 32 tweens). When the lid closes, every node gets `onPaused()`, and
-/// `onResumed()` when it opens.
+/// `onResumed()` when it opens; on a DSi's power button, `onPowerButton()`.
 class Node
 {
     friend struct DlTypeDef_Node; // Node's registry entry (node.cpp); subclasses use DL_NODE
@@ -129,6 +131,13 @@ public:
     virtual void onPaused() {}
     /// Runs on the frame after the lid opens again, on every node in the tree, parents first.
     virtual void onResumed() {}
+    /// Runs when the DSi's power button is pressed, on that frame before process(), on every node in
+    /// the tree, parents first. Save here: after this frame the console goes back to the menu it
+    /// was started from (a short press) or turns off (held), within about 3 seconds.
+    ///
+    /// Only in a DSi build (`CONSOLE := DSi`, or `DSI_SYSTEM := 1`); a DS has a power switch, which
+    /// gives no warning. PC host: F8, and then it quits.
+    virtual void onPowerButton() {}
     /// Runs on the frame after the language changes (`translation::setLanguage`), before process(), on
     /// every node in the tree, parents first. Set again any text made with `tr()` here; a Label whose
     /// text is a key follows by itself.
@@ -139,10 +148,15 @@ public:
     static const TypeInfo TYPE;
     virtual const TypeInfo &type() const { return TYPE; } // the most derived registered type
 
-    // Type checks without RTTI (which the DS build disables): walks the chain of
-    // registered base types.
+    // Type checks without RTTI (which the DS build disables): one entry of the type's chain of
+    // registered bases (TypeInfo::ancestors), at T's depth, known when compiling.
     /// Whether this node is a T or a type derived from it (`node.is<Sprite2D>()`).
-    template <class T> bool is() const { return type().inherits(T::TYPE); }
+    template <class T> bool is() const
+    {
+        constexpr int depth = registry::detail::typeDepth<T>();
+        const TypeInfo &t = type();
+        return t.depth >= depth && t.ancestors[depth] == &T::TYPE;
+    }
     /// This node as a T, or nullptr if it isn't one (`if (auto *s = node.as<Sprite2D>()) ...`).
     template <class T> T *as() { return is<T>() ? static_cast<T *>(this) : nullptr; }
     /// This node as a read-only T, or nullptr if it isn't one.

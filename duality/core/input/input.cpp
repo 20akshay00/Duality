@@ -14,6 +14,7 @@ Touch touch_;
 Touch mutedTouch_; // what touch() returns while muted: touch_ without its flags
 bool muted_ = false;
 bool lid_ = false, lidBefore_ = false;
+bool power_ = false, powerBefore_ = false;
 fx12 micLevel_ = 0;
 fx12 micThreshold_ = fx12::fromRaw(2048);
 bool micAsked_ = false, micAskedBefore_ = false; // micLevel() or the Mic button asked about, this frame and the last
@@ -190,6 +191,7 @@ const GestureSettings &gestureSettings() { return gestures_.settings(); }
 bool lidClosed() { return lid_; }
 bool lidJustClosed() { return lid_ && !lidBefore_; }
 bool lidJustOpened() { return !lid_ && lidBefore_; }
+bool powerButtonJustPressed() { return power_ && !powerBefore_; }
 
 void setMuted(bool muted) { muted_ = muted; }
 bool muted() { return muted_; }
@@ -214,6 +216,8 @@ void update(const RawInput &raw)
     held_ = buttons;
     lidBefore_ = lid_;
     lid_ = raw.lidClosed;
+    powerBefore_ = power_;
+    power_ = raw.powerPressed;
 
     bool wasTouching = touch_.held;
     touch_.held = raw.touching;

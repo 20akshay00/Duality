@@ -1,4 +1,5 @@
 #include "duality/nodes/tree/transition.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 #include "duality/core/assert.h"
 
@@ -70,6 +71,8 @@ bool TransitionPlayer::start(const Transition &t)
 
 bool TransitionPlayer::step()
 {
+    if (phase_ != Phase::None)
+        idle_frames::requestFrame(); // the picture changes every frame
     switch (phase_)
     {
     case Phase::None:

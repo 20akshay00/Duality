@@ -139,6 +139,8 @@ endif
 # the engine (platform/os.h: os::isDSi()).
 ifeq ($(CONSOLE),DSi)
     DEFINES      += -DDL_CONSOLE_DSI
+    # Every DSi build links duality's own ARM7 program: the power button lets the game save first.
+    DSI_SYSTEM   := 1
     DSI_DATA     := .twl
     NDSTOOL_ARGS += -uc 3
     # The game's objects apart (they're compiled with DEFINES).
@@ -243,6 +245,8 @@ SCENEDIR    ?= scenes
 START_SCENE ?=
 # A one-screen scene for the other screen at start (project.json's startSceneOther).
 START_SCENE_OTHER ?=
+# 1: the game starts with idle frames on (project.json's lowProcessorMode; nodes/tree/idle_frames.h).
+LOW_PROCESSOR_MODE ?=
 SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
 # Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/learning/text.html.
 FONTDIR     ?= fonts
@@ -374,9 +378,11 @@ endif
 ifeq ($(START_PROGRAMS),1)
     DS_DEFINES += -DDL_START_PROGRAMS
 endif
-# DSI_SYSTEM := 1 (the game's Makefile): os::setWirelessOn and os::startSystemSettings work on a
-# DSi. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links duality's own ARM7
-# program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi in debug builds.
+# DSI_SYSTEM := 1 (the game's Makefile; CONSOLE := DSi sets it): os::setWirelessOn and
+# os::startSystemSettings work on a DSi, and its power button runs every node's onPowerButton()
+# before the reset. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links
+# duality's own ARM7 program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi
+# in debug builds.
 ifeq ($(DSI_SYSTEM),1)
     DS_DEFINES  += -DDL_DSI_SYSTEM
     ARM7_DSWIFI := $(filter -DDL_LINK,$(DS_DEFINES))
@@ -616,7 +622,7 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 SCENES_STAMP := $(BUILDDIR)/scenes.stamp
 $(call converterInputs,$(BUILDDIR)/scenes,$(SCENEDIR) $(DUALITY)/fonts $(FONTDIR) $(ARTDIR) $(SOUNDDIR) $(MAPDIR) \
     $(MATERIALDIR) $(MODELDIR) $(EFFECTDIR) $(KEYFRAMEDIR) $(STRINGSFILE),\
-    $(START_SCENE) | $(START_SCENE_OTHER) | $(SCENES) $(FONTS),$(SCENES_CPP))
+    $(START_SCENE) | $(START_SCENE_OTHER) | $(LOW_PROCESSOR_MODE) | $(SCENES) $(FONTS),$(SCENES_CPP))
 $(SCENES_CPP): $(SCENES_STAMP)
 	@:
 $(SCENES_STAMP): $(BUILDDIR)/scenes.inputs $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) $(MODELS_STAMP)
@@ -624,7 +630,8 @@ $(SCENES_STAMP): $(BUILDDIR)/scenes.inputs $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) 
 	$(V)$(DLSCENE) --out $(SCENES_CPP) --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
 	    --effect-root "$(EFFECTDIR)" --keyframe-root "$(KEYFRAMEDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
-	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) --strings "$(STRINGSFILE)" $(SCENES) $(FONTS)
+	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) \
+	    $(if $(filter 1,$(LOW_PROCESSOR_MODE)),--low-processor-mode 1) --strings "$(STRINGSFILE)" $(SCENES) $(FONTS)
 	@touch $@
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
@@ -1079,8 +1086,8 @@ endif
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
 $(PC_START_CPP): FORCE
 	@mkdir -p $(@D)
-	@printf 'extern const char *const dlStartScene = "%s";\nextern const char *const dlStartSceneOther = "%s";\n' \
-	    "$(START_SCENE)" "$(START_SCENE_OTHER)" > $@.tmp
+	@printf 'extern const char *const dlStartScene = "%s";\nextern const char *const dlStartSceneOther = "%s";\nextern const bool dlLowProcessorMode = %s;\n' \
+	    "$(START_SCENE)" "$(START_SCENE_OTHER)" "$(if $(filter 1,$(LOW_PROCESSOR_MODE)),true,false)" > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)

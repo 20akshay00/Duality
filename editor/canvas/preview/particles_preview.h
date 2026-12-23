@@ -21,6 +21,7 @@ public:
     // Ends the preview; the scene is rebuilt (takeResetRequest).
     void stop();
     bool playing(const std::string &path) const { return !path_.empty() && path == path_; }
+    bool active() const { return !path_.empty(); } // particles shown (the editor keeps drawing)
 
     // Once a frame, before the canvas draws: the node moves on by `seconds`.
     void step(PreviewScene &scene, double seconds);

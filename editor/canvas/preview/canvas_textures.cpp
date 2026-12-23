@@ -80,7 +80,7 @@ SDL_Texture *CanvasTextures::text(const Font &font, const char *text, uint16_t i
     return e.texture;
 }
 
-SDL_Texture *CanvasTextures::screen(int index, const uint32_t *pixels, int width, int height)
+SDL_Texture *CanvasTextures::screen(int index, const uint32_t *pixels, int width, int height, bool update)
 {
     SDL_Texture *&t = screens_[index];
     if (!t)
@@ -89,8 +89,10 @@ SDL_Texture *CanvasTextures::screen(int index, const uint32_t *pixels, int width
         if (!t)
             return nullptr;
         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+        update = true;
     }
-    SDL_UpdateTexture(t, nullptr, pixels, width * 4);
+    if (update)
+        SDL_UpdateTexture(t, nullptr, pixels, width * 4);
     return t;
 }
 

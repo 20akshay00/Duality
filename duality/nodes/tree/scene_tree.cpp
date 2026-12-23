@@ -319,6 +319,16 @@ void SceneTree::process()
 
 void SceneTree::notifyLid(bool closed)
 {
+    callOnEveryNode(closed ? &Node::onPaused : &Node::onResumed);
+}
+
+void SceneTree::notifyPowerButton()
+{
+    callOnEveryNode(&Node::onPowerButton);
+}
+
+void SceneTree::callOnEveryNode(void (Node::*callback)())
+{
     if (!root_)
         return;
     // As process(): a list first, since a handler may add or remove nodes.
@@ -329,12 +339,7 @@ void SceneTree::notifyLid(bool closed)
     listNodes(*root_, list, next);
     for (size_t i = 0; i < nodeCount_; i++)
         if (list[i]->tree_ == this)
-        {
-            if (closed)
-                list[i]->onPaused();
-            else
-                list[i]->onResumed();
-        }
+            (list[i]->*callback)();
 }
 
 size_t SceneTree::countNodes(const Node &node)

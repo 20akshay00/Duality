@@ -189,10 +189,10 @@ int64_t edgeSide(Vector3 e0, Vector3 e1, Vector3 start, Vector3 step)
 // its plane (two dot products), then for those it crosses three exact edge tests; one divide for the hit.
 // The general test costs tenths of a millisecond a triangle on the DS. A triangle has no inside: a ray
 // starting on one passes.
-bool castRayMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 from, Vector3 motion, CastHit3D &hit)
+bool castRayMesh(const CollisionMesh &mesh, const Transform3D &place, const Transform3D &in, Vector3 from,
+                 Vector3 motion, CastHit3D &hit)
 {
     DL_ASSERT(mesh.planes, "collision mesh '%s' has no triangle planes: convert it again", mesh.name);
-    const Transform3D in = place.affineInverse();
     const Vector3 start = in * from, step = in.basis * motion; // in the mesh's metres
     int best = -1;
     int64_t bestAbove = 0, bestDrop = 1; // the best crossing's fraction: bestAbove / bestDrop
@@ -236,11 +236,11 @@ bool castRayMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 fr
 
 } // namespace
 
-bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centre, Vector3 halfAxis, bool segment,
-              Vector3 motion, fx12 radius, CastHit3D &hit, StartInside start)
+bool castMesh(const CollisionMesh &mesh, const Transform3D &place, const Transform3D &placeInverse, Vector3 centre,
+              Vector3 halfAxis, bool segment, Vector3 motion, fx12 radius, CastHit3D &hit, StartInside start)
 {
     if (radius == 0 && !segment)
-        return castRayMesh(mesh, place, centre, motion, hit);
+        return castRayMesh(mesh, place, placeInverse, centre, motion, hit);
     const Vector3 reach = absolute(halfAxis) + Vector3{radius, radius, radius};
     const Vector3 to = centre + motion;
     const Vector3 lo = Vector3{std::min(centre.x, to.x), std::min(centre.y, to.y), std::min(centre.z, to.z)} - reach;
@@ -252,7 +252,7 @@ bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centr
     const int64_t coreReach = int64_t(radius.raw()) + halfAxis.length().raw() + 4 * PLANE_MARGIN;
     uint16_t tested[48];
     int testedCount = 0;
-    forTrianglesNear(mesh, place.affineInverse(), lo, hi, [&](int t) {
+    forTrianglesNear(mesh, placeInverse, lo, hi, [&](int t) {
         for (int i = 0; i < testedCount; i++)
             if (tested[i] == t)
                 return false;
@@ -299,12 +299,29 @@ bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centr
     return found;
 }
 
-bool meshNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 a, Vector3 b, fx12 radius)
+bool meshNear(const CollisionMesh &mesh, const Transform3D &place, const Transform3D &placeInverse, fx12 placeScale,
+              Vector3 a, Vector3 b, fx12 radius)
 {
     const Vector3 r{radius, radius, radius};
     const Vector3 lo = Vector3{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)} - r;
     const Vector3 hi = Vector3{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)} + r;
-    return forTrianglesNear(mesh, place.affineInverse(), lo, hi, [&](int t) {
+    // The ends in the mesh's metres and the radius there: a triangle whose plane both ends are farther
+    // from, on one side, can't be near. Two dot products against building the triangle in the world and
+    // the exact distance. The radius is divided by the smallest scale an "even" one allows (1/64 under
+    // placeScale) and rounded up, plus a margin for the ends' and the stored planes' rounding.
+    const int32_t smallestScale = placeScale.raw() - placeScale.raw() / 64 - 1;
+    const bool byPlanes = smallestScale > 0 && mesh.planes;
+    const Vector3 la = placeInverse * a, lb = placeInverse * b;
+    const int64_t reach =
+        byPlanes ? (int64_t(radius.raw()) * 4096 + smallestScale - 1) / smallestScale + 2 * PLANE_MARGIN : 0;
+    return forTrianglesNear(mesh, placeInverse, lo, hi, [&](int t) {
+        if (byPlanes && mesh.planes[t].normal != Vector3{})
+        {
+            const TrianglePlane &p = mesh.planes[t];
+            const int64_t ha = (p.normal.rawDot(la) >> 12) - p.offset.raw(), hb = (p.normal.rawDot(lb) >> 12) - p.offset.raw();
+            if ((ha > reach && hb > reach) || (ha < -reach && hb < -reach))
+                return false;
+        }
         const WorldTriangle tri(mesh, place, t);
         Vector3 nearest, normal;
         const fx12 d = a == b ? coreDistance(tri.core(), a, nearest, normal)

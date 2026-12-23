@@ -81,9 +81,10 @@ private:
 
 // A point (`segment` false) or the segment centre +- halfAxis, moving by `motion` (world metres),
 // against the mesh placed in the world by `place`, grown by `radius`: the earliest contact, as
-// castPointCore / castSegmentCore.
-bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centre, Vector3 halfAxis, bool segment,
-              Vector3 motion, fx12 radius, CastHit3D &hit, StartInside start = StartInside::Block);
+// castPointCore / castSegmentCore. `placeInverse` is place.affineInverse(), which the caller keeps.
+bool castMesh(const CollisionMesh &mesh, const Transform3D &place, const Transform3D &placeInverse, Vector3 centre,
+              Vector3 halfAxis, bool segment, Vector3 motion, fx12 radius, CastHit3D &hit,
+              StartInside start = StartInside::Block);
 
 // The triangles under the world box from lo to hi, each once (`placeInverse`: world -> the mesh's metres,
 // the inverse of its placing): writes their indices to out and returns how many; panics past `capacity`.
@@ -94,5 +95,7 @@ int trianglesNear(const CollisionMesh &mesh, const Transform3D &placeInverse, Ve
 bool pushOutOfMeshTriangle(const CollisionMesh &mesh, int t, Vector3 a, Vector3 b, fx12 radius, PushOut &out);
 
 // Is the point a (a == b) or the segment from a to b closer than `radius` to the placed mesh?
-// Touching doesn't count.
-bool meshNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 a, Vector3 b, fx12 radius);
+// Touching doesn't count. `placeInverse` is place.affineInverse(); `placeScale` the placing's scale when
+// it is the same along x, y and z (triangles far from their stored planes are skipped), else 0.
+bool meshNear(const CollisionMesh &mesh, const Transform3D &place, const Transform3D &placeInverse, fx12 placeScale,
+              Vector3 a, Vector3 b, fx12 radius);

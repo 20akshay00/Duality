@@ -124,6 +124,7 @@ public:
     // --- The frame's passes over both trees (the app loop, in this order) -------------------
 
     void notifyLid(bool closed);
+    void notifyPowerButton();
     void updateGui(const ScreenLayout &base); // the stylus to the bottom screen's tree
     void process();
     void updateTransitions();

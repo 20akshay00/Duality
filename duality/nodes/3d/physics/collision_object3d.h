@@ -168,11 +168,27 @@ private:
     friend class PhysicsServer3D;
     friend class PhysicsBody3D;
     WorldShape computeWorldShape() const; // where it is now (parentTransform() * localTransform())
+    // world_ is computeWorldShape() for the node's transform and shape as they are: the overlap pass then
+    // skips the square roots and the inverse (most objects stand still).
+    bool worldShapeCurrent() const;
+    void rememberWorldShapeInputs();
+
+    // What world_ was computed from (worldShapeCurrent); stamp 0: unknown.
+    struct WorldShapeInputs
+    {
+        uint32_t stamp = 0;
+        CollisionShape3D shape = CollisionShape3D::Sphere;
+        const CollisionMesh *mesh = nullptr;
+        fx12 radius, height;
+        Vector3 halfSize;
+    };
 
     PhysicsServer3D *registeredIn_ = nullptr;
     CollisionObject3D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
     uint32_t serial_ = 0;                                  // registration order
     WorldShape world_{};
+    WorldShapeInputs worldInputs_;
+    Vector3 worldHalf_; // boundsHalf(world_), for the overlap pass's box test
 };
 
 // A body near a moving one, for push-out: the whole body, or one triangle of a Mesh body.

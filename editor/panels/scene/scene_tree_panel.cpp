@@ -57,7 +57,11 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
 {
     toOpen_.clear();
     catalog_ = &catalog;
-    ImGui::Begin("Scene");
+    if (!ImGui::Begin("Scene")) // hidden (another tab of its dock, or collapsed): nothing to work out
+    {
+        ImGui::End();
+        return "";
+    }
     toolbar(commands);
     if (remote && remoteTabs())
     {

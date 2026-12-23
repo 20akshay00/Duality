@@ -55,6 +55,9 @@ public:
     // is in the tree (and again when a script changes `mesh`).
     const StandardMaterial3D &material(int surface = 0) const;
 
+    // The renderer's split of the global basis (renderer_3d::meshMatrix); not for games.
+    mutable RotationScaleCache drawnSplit;
+
 protected:
     void engineEnterTree() override;
     void engineExitTree() override;

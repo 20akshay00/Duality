@@ -1,0 +1,5 @@
+{
+  // Replaces the material 'Sky' inside models/sky_mystic.glb, as materials/sky/Sky.material.json does for
+  // the day's sky: the panorama unlit and out of the fog.
+  "albedoTexture": "sky_mystic/sky_mystic_panorama", "shadingMode": "Unshaded", "fog": false
+}

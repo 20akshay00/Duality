@@ -352,5 +352,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     out.cpp += "extern const char *const dlStartScene = \"" + start + "\";\n";
     out.cpp += "// A one-screen scene on the other screen at start (START_SCENE_OTHER; \"\": none).\n";
     out.cpp += "extern const char *const dlStartSceneOther = \"" + in.startOther + "\";\n";
+    out.cpp += "// Idle frames from the start (project.json's lowProcessorMode; nodes/tree/idle_frames.h).\n";
+    out.cpp += std::string("extern const bool dlLowProcessorMode = ") + (in.lowProcessorMode ? "true" : "false") + ";\n";
     return out;
 }

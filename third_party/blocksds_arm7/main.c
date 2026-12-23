@@ -9,7 +9,8 @@
 // Default ARM7 core
 //
 // Altered for duality (README.md): Maxmod always, dswifi with USE_DSWIFI, the libxm7 and
-// DEBUG_LIBS branches removed, and one added call, dlInstallDsiSystemFifo().
+// DEBUG_LIBS branches removed, and two added calls, dlInstallDsiSystemFifo() and, in the main
+// loop, dlPowerButtonFrame().
 
 #include <nds.h>
 
@@ -20,6 +21,7 @@
 #include <maxmod7.h>
 
 void dlInstallDsiSystemFifo(void); // duality/platform/nds/arm7/dsi_system_arm7.c
+bool dlPowerButtonFrame(void);     // the same file: true when a short press of the power button is due
 
 volatile bool exit_loop = false;
 
@@ -89,6 +91,9 @@ int main(void)
         uint16_t keys_pressed = ~REG_KEYINPUT;
 
         if ((keys_pressed & key_mask) == key_mask)
+            exit_loop = true;
+
+        if (dlPowerButtonFrame())
             exit_loop = true;
 
         cothread_yield_irq(IRQ_VBLANK);

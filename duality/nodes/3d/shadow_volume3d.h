@@ -47,6 +47,9 @@ public:
     // The material it's drawn with: shadowColor, `shadowVolume` set, the polygon ID described above.
     const StandardMaterial3D &material() const;
 
+    // The renderer's split of the global basis (renderer_3d::meshMatrix); not for games.
+    mutable RotationScaleCache drawnSplit;
+
 private:
     mutable StandardMaterial3D material_; // refreshed by material(): the parent's ID may change any frame
 };

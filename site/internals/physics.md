@@ -22,6 +22,13 @@ first the pairs that ended (`areaExited`, `bodyExited`), then the pairs that beg
 when objects entered the tree, so it is the same on the DS and the PC. An object that leaves the tree
 tells the objects that detected it at once.
 
+A pair whose bounding boxes are apart on an axis skips the exact test. In 3D a mesh's triangles whose
+stored planes both ends of a capsule are farther from than its radius are skipped as well, before the
+triangle is placed in the world. A 3D object keeps its world shape (corners, normals, a mesh's inverse
+placing) while its `transformStamp()` and its shape's fields stay the same; a 2D shape is rebuilt every
+frame, as it is a few multiplies. In the wizard's casting replay the 3D pass fell from 114 to 26 µs a
+frame (melonDS).
+
 Queries can run at any time, `process()` included. `raycast` finds the first body, or area if asked,
 along a segment, and `castShape` moves a shape in a straight line and reports the first contact. They
 see objects where the last overlap pass left them, except bodies that `moveAndCollide` moved since,

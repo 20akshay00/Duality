@@ -1,0 +1,8 @@
+# Walks past all five lanterns, keeping out of the wisp's way, and ends the game.
+0-89 Left
+90-269 Up
+270-359 Right
+360-426 Up
+427-493 Down
+494-583 Right
+584-700 Down

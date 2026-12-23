@@ -131,7 +131,11 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
 void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const InspectorChoices &baseChoices,
                           const SceneTextSource &sources, ImFont *bold)
 {
-    ImGui::Begin("Inspector");
+    if (!ImGui::Begin("Inspector")) // hidden (another tab of its dock, or collapsed): nothing to work out
+    {
+        ImGui::End();
+        return;
+    }
     if (updating)
         ImGui::TextColored(colour(monitor_style::WARN), "Updating the game's types...");
     if (!doc || doc->selected < 0 || doc->selected >= doc->nodeCount())

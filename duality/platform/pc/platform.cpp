@@ -6,6 +6,7 @@
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
 //   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
+//   power     F8 presses the DSi's power button (node.h: onPowerButton), then the host quits
 //   pause     F6 pauses, F7 steps one frame
 //   replay    --input: an input script replaces the keyboard and mouse; --frames, --capture,
 //             --record (host_options.h, input_script/)
@@ -78,6 +79,7 @@ struct HostState
     bool paused = false;     // F6 (F7 steps one frame)
     bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
+    bool powerPressed = false; // F8
     bool mainOnBottom = false; // the last frame's DisplayState::mainOnBottom
 
     // Replays and recordings (host_options.h). Frames are numbered as input scripts count them:
@@ -365,6 +367,8 @@ void pollInput(input::RawInput &raw)
                 setScale(1 + int(event.key.scancode - SDL_SCANCODE_1));
             if (event.key.scancode == SDL_SCANCODE_F3)
                 h.lidClosed = !h.lidClosed;
+            if (event.key.scancode == SDL_SCANCODE_F8)
+                h.powerPressed = true;
             if (event.key.scancode == SDL_SCANCODE_F6 || event.key.scancode == SDL_SCANCODE_F7)
                 h.paused = true; // F7 while running pauses too; while paused it steps
         }
@@ -399,6 +403,7 @@ void pollInput(input::RawInput &raw)
     SDL_RenderCoordinatesFromWindow(h.renderer, wx, wy, &x, &y); // window -> DS pixels
     y -= SCREEN_H + GAP;
     raw.lidClosed = h.lidClosed;
+    raw.powerPressed = h.powerPressed;
     raw.touching = !h.lidClosed && SDL_GetMouseFocus() == h.window && (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
     if (raw.touching)
     {
@@ -507,6 +512,13 @@ int frameTimePercent()
     return int((SDL_GetTicksNS() - host().frameStart) * 100 / FRAME_NS);
 }
 
+void powerButtonHandled()
+{
+    // A short press on a DSi goes back to the menu it was started from: the PC host has none.
+    std::printf("duality: power button (F8): every node had onPowerButton(); the PC host quits\n");
+    quit();
+}
+
 void sleepUntilLidOpens()
 {
     // Like the DS asleep: both screens dark, no sound, nothing runs, until F3.
@@ -565,8 +577,14 @@ int setBacklight(int level)
     return pcConsole().backlight;
 }
 
+namespace {
+void finishFrame(); // below
+const DisplayState *lastShown = nullptr; // the last present()'s, for presentIdle's monitor update
+} // namespace
+
 void present(const DisplayState &state)
 {
+    lastShown = &state;
     presents++;
     pc_host::stepDsiLinkStandIn();
     HostState &h = host();
@@ -597,6 +615,28 @@ void present(const DisplayState &state)
     }
     if (pcToolHooks().frameShown)
         pcToolHooks().frameShown(h.engine, state, displayMicros);
+    finishFrame();
+}
+
+void presentIdle()
+{
+    // The DS shows the same picture again: the pixels of the last present() are still the screens'.
+    presents++;
+    pc_host::stepDsiLinkStandIn();
+    drawWindow();
+    if (pcToolHooks().frameShown && lastShown) // the monitor goes on (its Time tab shows the idle frame)
+        pcToolHooks().frameShown(host().engine, *lastShown, 0);
+    finishFrame();
+}
+
+bool needsEveryFrame() { return host().engine.vram().capture.mainBank >= 0; }
+
+namespace {
+
+// The end of a shown frame, run or idle: replay captures and the wait for the next frame.
+void finishFrame()
+{
+    HostState &h = host();
     if (hostOptions().replaying())
     {
         const int shown = h.frame - 1;
@@ -626,5 +666,7 @@ void present(const DisplayState &state)
         h.nextFrame = now;
     h.frameStart = SDL_GetTicksNS();
 }
+
+} // namespace
 
 } // namespace platform

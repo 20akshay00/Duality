@@ -27,6 +27,7 @@
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/render/textures/texture_animation_playback.h"
+#include "duality/nodes/tree/idle_frames.h"
 
 /// A sprite that plays its texture's animations: the tags (or top-level layers) of its art file.
 ///
@@ -83,4 +84,5 @@ protected:
 
 private:
     TextureAnimationPlayback playback_;
+    CountedFrames counted_; // frames of play since the last run frame (idle frames)
 };

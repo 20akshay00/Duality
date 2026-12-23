@@ -194,10 +194,10 @@ void TypeCatalog::add(CatalogType type)
 
 const CatalogType *TypeCatalog::find(const std::string &name) const
 {
-    for (const CatalogType &t : types_)
-        if (t.name == name)
-            return &t;
-    return nullptr;
+    // types_ is sorted by name (load, add): the panels ask many times a frame.
+    const auto at = std::lower_bound(types_.begin(), types_.end(), name,
+                                     [](const CatalogType &t, const std::string &n) { return t.name < n; });
+    return at != types_.end() && at->name == name ? &*at : nullptr;
 }
 
 const CatalogEnum *TypeCatalog::findEnum(const std::string &name) const
@@ -210,8 +210,9 @@ const CatalogEnum *TypeCatalog::findEnum(const std::string &name) const
 
 bool TypeCatalog::isA(const std::string &type, const std::string &base) const
 {
-    std::set<std::string> seen; // a broken registry can't loop forever
-    for (const CatalogType *t = find(type); t && seen.insert(t->name).second; t = find(t->base))
+    // A broken registry (a loop of bases) can't loop forever: a chain has at most every type once.
+    size_t steps = 0;
+    for (const CatalogType *t = find(type); t && steps++ < types_.size(); t = find(t->base))
         if (t->name == base)
             return true;
     return false;
@@ -220,8 +221,7 @@ bool TypeCatalog::isA(const std::string &type, const std::string &base) const
 std::vector<const CatalogType *> TypeCatalog::chain(const std::string &type) const
 {
     std::vector<const CatalogType *> out;
-    std::set<std::string> seen;
-    for (const CatalogType *t = find(type); t && seen.insert(t->name).second; t = find(t->base))
+    for (const CatalogType *t = find(type); t && std::find(out.begin(), out.end(), t) == out.end(); t = find(t->base))
         out.insert(out.begin(), t);
     return out;
 }

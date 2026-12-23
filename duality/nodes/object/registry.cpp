@@ -50,14 +50,6 @@ const EnumValue *EnumInfo::find(int32_t value) const
     return nullptr;
 }
 
-bool TypeInfo::inherits(const TypeInfo &other) const
-{
-    for (const TypeInfo *t = this; t; t = t->base)
-        if (t == &other)
-            return true;
-    return false;
-}
-
 const Property *TypeInfo::findProperty(uint32_t propertyId) const
 {
     for (const TypeInfo *t = this; t; t = t->base)

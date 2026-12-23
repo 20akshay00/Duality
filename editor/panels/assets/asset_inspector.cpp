@@ -75,6 +75,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
 {
     using Kind = FileSystemAction::Kind;
     std::optional<FileSystemAction> action;
+    animating_ = false;
     const bool selected = shown_ != file.path;
     if (selected)
     {
@@ -241,6 +242,7 @@ void AssetInspector::drawArt(const ProjectFileEntry &file, const ProjectAssets &
         int frame = first;
         if (!art->background && count > 1)
         {
+            animating_ = true;
             int total = 0;
             for (int i = 0; i < count; i++)
                 total += std::max(1, size_t(first + i) < art->frameTicks.size() ? art->frameTicks[size_t(first + i)] : 6);

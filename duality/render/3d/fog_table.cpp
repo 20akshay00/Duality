@@ -68,4 +68,33 @@ FogRegisters fogFor(fx12 begin, fx12 end, const DepthRange &range)
     return out;
 }
 
+const FogRegisters &fogForCached(fx12 begin, fx12 end, const DepthRange &range)
+{
+    struct Remembered
+    {
+        bool filled = false;
+        fx12 begin, end;
+        DepthRange range;
+        FogRegisters fog;
+        bool matches(fx12 b, fx12 e, const DepthRange &r) const
+        {
+            return filled && begin == b && end == e && range.wBuffer == r.wBuffer &&
+                   range.orthographic == r.orthographic && range.zNear == r.zNear && range.zFar == r.zFar;
+        }
+    };
+    static Remembered remembered[2];
+    static int older = 0; // the one replaced next
+    for (Remembered &r : remembered)
+        if (r.matches(begin, end, range))
+            return r.fog;
+    Remembered &r = remembered[older];
+    older ^= 1;
+    r.filled = true;
+    r.begin = begin;
+    r.end = end;
+    r.range = range;
+    r.fog = fogFor(begin, end, range);
+    return r.fog;
+}
+
 } // namespace fog_table
