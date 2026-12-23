@@ -84,6 +84,23 @@ TEST(fog_table_is_linear_in_metres)
     }
 }
 
+TEST(fog_table_cached_follows_its_inputs)
+{
+    // Three ranges in turn, then the first again: each answer is fogFor's for the inputs given.
+    const DepthRange near = perspective(1, 100), far = perspective(1, 200);
+    const auto same = [](const FogRegisters &a, const FogRegisters &b) {
+        bool equal = a.offset == b.offset && a.shift == b.shift;
+        for (int i = 0; i < 32; i++)
+            equal = equal && a.density[i] == b.density[i];
+        return equal;
+    };
+    CHECK(same(fog_table::fogForCached(10, 40, near), fog_table::fogFor(10, 40, near)));
+    CHECK(same(fog_table::fogForCached(10, 40, far), fog_table::fogFor(10, 40, far)));
+    CHECK(same(fog_table::fogForCached(5, 40, far), fog_table::fogFor(5, 40, far)));
+    CHECK(same(fog_table::fogForCached(10, 40, near), fog_table::fogFor(10, 40, near)));
+    CHECK(same(fog_table::fogForCached(10, 40, near), fog_table::fogFor(10, 40, near)));
+}
+
 // --- Material files --------------------------------------------------------------------------
 
 TEST(material_file_reads_every_key)

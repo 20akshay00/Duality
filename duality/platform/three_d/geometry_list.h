@@ -36,6 +36,7 @@
 #pragma once
 
 #include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/scalar/intrinsics.h" // DL_HOT
 #include "duality/core/math/linalg/vector3.h"
 #include "duality/platform/three_d/gx_command.h"
 
@@ -73,7 +74,8 @@ public:
     void clear();
 
     // Any command, with gxParameterCount(command) words from `parameters`.
-    void add(GxCommand command, const uint32_t *parameters = nullptr);
+    // In ITCM: every command of a frame goes through it (a particle quad is nine).
+    DL_HOT void add(GxCommand command, const uint32_t *parameters = nullptr);
 
     // --- Matrices ---
     void matrixMode(GxMatrixMode mode) { add1(GxCommand::MatrixMode, uint32_t(mode)); }
@@ -103,6 +105,13 @@ public:
     {
         add1(GxCommand::VertexXY, gxVertex16XY(xRaw, yRaw));
     }
+    // One coloured, textured corner after another, four times (inside Begin(Quads) .. End): COLOR, then
+    // TEXCOORD and VTX_16 per corner, the words add() would write. One check of the room for all nine
+    // commands: a particle system writes hundreds a frame. `texCoords` are gxTexCoord() words, `corners`
+    // two words each (gxVertex16XY, gxVertex16Z).
+    DL_HOT void colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8]);
+    // At most the words colouredQuad() writes: 13 parameters, 3 command words and a dummy parameter.
+    static constexpr int COLOURED_QUAD_WORDS = 17;
     // Room left, in words (a frame's list has DL_GEOMETRY_WORDS).
     int wordsLeft() const { return capacity_ - count_; }
 
@@ -179,7 +188,10 @@ public:
 private:
     void add1(GxCommand command, uint32_t parameter) { add(command, &parameter); }
     void addMatrix(GxCommand command, const int32_t *words);
-    void push(uint32_t word);
+    DL_HOT_HELPER void push(uint32_t word);
+    DL_HOT_HELPER void needRoom(int words) const; // panics when the list can't take `words` more
+    // A command and its n parameters into the open group (a new one when it's full); room checked before.
+    DL_HOT_HELPER void pack(GxCommand command, const uint32_t *parameters, int n);
     void closePrimitive(); // counts it, checks it was complete
 
     void closeGroupForBlock(); // before a block: the open group's dummy parameter

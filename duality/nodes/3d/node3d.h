@@ -22,6 +22,17 @@
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/nodes/object/node.h"
 
+// A drawn node's global basis split into a rotation and a scale along its axes, kept for the 3D renderer
+// (renderer_3d::meshMatrix). The split costs 3 square roots and 9 divisions, so it is redone only when the
+// node's transformStamp() changes.
+struct RotationScaleCache
+{
+    uint32_t stamp = 0; // the transformStamp() it was split at (0: never)
+    bool valid = false; // false: a zero scale on an axis, nothing to draw
+    Basis rotation;
+    Vector3 scale;
+};
+
 /// A node with a position, rotation and scale in the 3D world, relative to its parent.
 ///
 /// The base of everything 3D: cameras, meshes and lights. Its children move, turn and scale with it, so

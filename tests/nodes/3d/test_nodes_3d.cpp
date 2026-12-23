@@ -259,6 +259,45 @@ TEST(geometry_list_append_packed_closes_the_open_group)
     CHECK(list.wordCount() == 2 + plane.wordCount + 2);
 }
 
+TEST(geometry_list_coloured_quad_writes_what_nine_adds_write)
+{
+    // From every slot of an open group, and after a group ending without parameters (MatrixIdentity).
+    const int32_t s16[4] = {0, 128, 128, 0}, t16[4] = {0, 0, 128, 128};
+    uint32_t st[4];
+    for (int k = 0; k < 4; k++)
+        st[k] = gxTexCoord(s16[k], t16[k]);
+    const uint32_t corners[8] = {gxVertex16XY(-100, 100), gxVertex16Z(-50), gxVertex16XY(100, 100), gxVertex16Z(-50),
+                                 gxVertex16XY(100, -100), gxVertex16Z(-50), gxVertex16XY(-100, -100), gxVertex16Z(-50)};
+    for (int before = 0; before < 5; before++)
+    {
+        uint32_t wordsA[64] = {}, wordsB[64] = {};
+        GeometryList a(wordsA, 64), b(wordsB, 64);
+        for (GeometryList *list : {&a, &b})
+        {
+            if (before == 4)
+                list->matrixIdentity();
+            list->begin(GxPrimitive::Quads);
+            for (int i = 0; i < before && i < 3; i++)
+                list->textureImage(0);
+        }
+        a.colouredQuad(0xFFFF, st, corners); // the top bit isn't a colour's
+        b.color(0xFFFF);
+        for (int k = 0; k < 4; k++)
+        {
+            b.texCoord(s16[k], t16[k]);
+            b.add(GxCommand::Vertex16, &corners[2 * k]);
+        }
+        a.end();
+        b.end();
+        CHECK(a.wordCount() == b.wordCount() && a.vertices() == b.vertices() && a.polygons() == b.polygons() &&
+              a.commands() == b.commands());
+        bool same = true;
+        for (int i = 0; i < a.wordCount(); i++)
+            same = same && wordsA[i] == wordsB[i];
+        CHECK(same);
+    }
+}
+
 TEST(a_called_mesh_draws_as_a_copied_one)
 {
     // The same frame twice: meshes copied into the list, then sent from where they are. The
@@ -325,6 +364,32 @@ TEST(renderer_3d_camera_relative_matrix)
     CHECK(near(m.scale, Vector3{4, 4, 4})); // its scale of 2, times 2^1
     CHECK(!renderer_3d::meshMatrix(renderer_3d::cameraView(camera),
                                    Transform3D{Basis::fromScale({1, 0, 1}), {}}, 0, m)); // flattened: not drawn
+}
+
+TEST(renderer_3d_node_matrix_follows_the_node_through_its_cached_split)
+{
+    // The node's split is kept between frames; each change (turn, scale, flattened and back) shows.
+    MeshInstance3D node;
+    SceneTree tree;
+    tree.setRoot(node);
+    const renderer_3d::CameraView view = renderer_3d::cameraView(Transform3D{Basis{}, Vector3{0, 0, 5}});
+    const auto sameAsUncached = [&] {
+        tree.propagate();
+        renderer_3d::MeshMatrix cached, direct;
+        const bool drawn = renderer_3d::meshMatrix(view, node, node.drawnSplit, 0, cached);
+        const bool expected = renderer_3d::meshMatrix(view, node.globalTransform(), 0, direct);
+        return drawn == expected && (!drawn || (cached.loaded == direct.loaded && cached.scale == direct.scale));
+    };
+    CHECK(sameAsUncached());
+    node.rotation.y = QUARTER_TURN;
+    CHECK(sameAsUncached());
+    node.scale = {2, 3, 2};
+    CHECK(sameAsUncached());
+    node.scale = {1, 0, 1};
+    CHECK(sameAsUncached());
+    node.scale = {1, 1, 1};
+    CHECK(sameAsUncached());
+    CHECK(node.drawnSplit.valid);
 }
 
 TEST(renderer_3d_draws_nothing_without_a_camera)

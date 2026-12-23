@@ -46,6 +46,14 @@ Meshes outside the camera's view are culled with box tests on the geometry engin
 2048 and vertices past 6144 a frame. The build adds up each scene's polygons and vertices and warns
 at 90 % of either limit.
 
+**Work kept between frames.** A mesh's rotation and scale, split out of its global basis with three
+square roots and nine divisions, are kept on the node (`RotationScaleCache`) and split again only when
+its `transformStamp()` changes; the camera-relative product is made every frame. The fog table, about
+100 64-bit divisions, is remembered for its last two inputs (`fog_table::fogForCached`). Every command
+goes through `GeometryList::add` in ITCM, and particles write each quad's nine commands with one
+`colouredQuad` call. `renderer_3d.cpp` and the particle code compile as ARM for their 64-bit products.
+In the wizard's casting replay these took the worst second's render step from 8.6 to 4.8 ms (melonDS).
+
 **Camera-relative transforms.** The renderer subtracts the camera's global position from each node's
 global position first, which is exact in fixed point, and then applies the camera's inverse
 rotation. Every value the hardware sees is then the size of the distance from the camera, however
