@@ -41,6 +41,7 @@ class SceneTree; // forward declaration: we only need the name here, not the def
 class Tween;
 struct Connection;
 class SignalBase;
+class Node3D;
 
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
@@ -62,6 +63,7 @@ struct InheritedState
     uint8_t mosaic = 1;              // Node2D::mosaic: the largest down the tree
     bool clipped = false;            // scrolled out of a ScrollContainer's box: visible, not drawn
     const ClipBox *clip = nullptr;   // the nearest ScrollContainer's box above, during propagation only
+    const Node3D *node3d = nullptr;  // the nearest Node3D above (nullptr: none); 2D nodes pass it through
 };
 
 /// The base of everything in the scene tree: a name, a parent and children.

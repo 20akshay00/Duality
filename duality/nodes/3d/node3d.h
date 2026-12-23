@@ -9,6 +9,10 @@
 // Axes and units are Godot's: right-handed, y up, -z forward, 1 unit = 1 metre. Rotations are
 // EulerAngles (binary radians per axis, applied YXZ), shown in degrees in scene files and the editor.
 //
+// propagate() skips the product when nothing it depends on changed (the three fields, and the parent's
+// global transform, known by its stamp): most of a level stands still. The comparison catches every
+// writer (scripts, tweens, animations, the editor) without a setter.
+//
 // Visibility is shared with 2D: a node is visible in the tree if it and its ancestors (2D or 3D)
 // are. Inside process(), globalTransform() and isVisibleInTree() are from the end of the previous
 // frame, as for Node2D.
@@ -79,13 +83,24 @@ public:
     // The nearest Node3D ancestor's global transform (identity without one).
     const Transform3D &parentTransform() const;
 
+    // Changes whenever globalTransform() does (0: never placed), so a cache keyed on it is rebuilt
+    // only when the node moved (the renderer's matrices, the physics servers' world shapes).
+    uint32_t transformStamp() const { return transformStamp_; }
+
 protected:
     InheritedState propagate(InheritedState fromParent) override;
     InheritedState passedToChildren() const override;
     // For a node placed by something else (BoneAttachment3D), in its propagate() after this one's.
-    void replaceGlobalTransform(const Transform3D &global) { globalTransform_ = global; }
+    void replaceGlobalTransform(const Transform3D &global);
 
 private:
     Transform3D globalTransform_;
+    // What globalTransform_ was built from: propagate() rebuilds it only when one of these changed.
+    Vector3 builtPosition_;
+    EulerAngles builtRotation_;
+    Vector3 builtScale_;
+    const Node3D *builtParent_ = nullptr; // the nearest Node3D above at the time (reparenting changes it)
+    uint32_t builtParentStamp_ = 0;
+    uint32_t transformStamp_ = 0;
     bool visibleInTree_ = true;
 };

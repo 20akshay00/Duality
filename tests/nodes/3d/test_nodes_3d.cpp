@@ -97,6 +97,79 @@ TEST(node3d_visibility_is_inherited)
     CHECK(b.isVisibleInTree());
 }
 
+TEST(node3d_a_moved_parent_moves_its_children_and_a_still_one_keeps_its_stamp)
+{
+    Node3D a, b, c;
+    b.position = {0, 0, -2};
+    c.position = {1, 0, 0};
+    a.addChild(b);
+    b.addChild(c);
+    SceneTree tree;
+    tree.setRoot(a);
+    tree.propagate();
+    const uint32_t stampA = a.transformStamp(), stampB = b.transformStamp(), stampC = c.transformStamp();
+    CHECK(stampA != 0 && stampB != 0 && stampC != 0);
+
+    tree.propagate(); // nothing moved: nothing is rebuilt
+    CHECK(a.transformStamp() == stampA && b.transformStamp() == stampB && c.transformStamp() == stampC);
+
+    a.position.x = 3; // the grandchild follows, through a child that didn't move itself
+    tree.propagate();
+    CHECK(b.transformStamp() != stampB && c.transformStamp() != stampC);
+    CHECK(c.globalPosition() == (Vector3{4, 0, -2}));
+
+    c.rotation.y = QUARTER_TURN; // a rotation alone is a change too
+    const uint32_t stampB2 = b.transformStamp();
+    tree.propagate();
+    CHECK(b.transformStamp() == stampB2);
+    CHECK(near(c.globalTransform().basis.z, Vector3{1, 0, 0}));
+    c.scale = {2, 2, 2};
+    tree.propagate();
+    CHECK(near(c.globalTransform().basis.x.length(), fx12(2), 8));
+}
+
+TEST(node3d_reparented_takes_its_new_parents_transform)
+{
+    // Moved under a parent that stood still the whole time: its global transform must still change.
+    Node root;
+    Node3D left, right, child;
+    left.position = {-5, 0, 0};
+    right.position = {5, 0, 0};
+    root.addChild(left);
+    root.addChild(right);
+    left.addChild(child);
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.propagate();
+    CHECK(child.globalPosition() == (Vector3{-5, 0, 0}));
+    left.removeChild(child);
+    right.addChild(child);
+    tree.propagate();
+    CHECK(child.globalPosition() == (Vector3{5, 0, 0}));
+    right.removeChild(child);
+    root.addChild(child); // no 3D parent: its own transform
+    tree.propagate();
+    CHECK(child.globalPosition() == (Vector3{0, 0, 0}));
+    root.removeChild(child);
+}
+
+TEST(node3d_tweened_position_reaches_the_global_transform)
+{
+    host_platform::reset();
+    Node3D a, b;
+    a.addChild(b);
+    SceneTree tree;
+    tree.setRoot(a);
+    tree.propagate();
+    a.createTween().tweenProperty(a, "position", Vector3{4, 0, 0}, 4);
+    tweens::update();
+    tree.propagate();
+    CHECK(b.globalPosition() == (Vector3{1, 0, 0}));
+    tweens::update();
+    tree.propagate();
+    CHECK(b.globalPosition() == (Vector3{2, 0, 0}));
+}
+
 TEST(node3d_look_at_points_forward_at_the_target)
 {
     Node3D parent, eye;

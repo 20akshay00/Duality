@@ -163,7 +163,12 @@ catch-up loop that runs several steps per drawn frame remains possible later.
 **Global transforms once per frame, after `process()`.** Computing them once costs one walk of the
 tree. Godot's way, a dirty flag per node and a recomputation when a script reads the value, was
 rejected because every read of a global position would first walk up to check its parents. The
-cost is that `process()` sees last frame's global transforms.
+cost is that `process()` sees last frame's global transforms. A `Node3D` keeps the position, rotation
+and scale its global transform was built from, and the stamp of its parent's, and rebuilds it only when
+one of them changed: a 3D product costs 36 64-bit multiplies and most of a level stands still. Its new
+stamp lets the renderer and the physics servers rebuild what they cache from it. The comparison, not a
+setter, catches the writes, as scripts, tweens and the editor write the fields directly. A `Node2D`'s
+product is a third of that and is still made every frame.
 
 **Changes at the end of the frame.** No node is destroyed, and no scene unloaded, while node code
 runs, so a script can free itself or change the scene and return normally. Applying them at once
