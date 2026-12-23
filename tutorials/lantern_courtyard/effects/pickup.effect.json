@@ -1,0 +1,10 @@
+{
+  // A lantern picked up: sparks rising and fading.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "sparks", "burst": 14, "shape": "Sphere", "radius": 0.15, "direction": [0, 1, 0], "spread": 35,
+      "speed": 1.6, "speedSpread": 0.6, "lifetime": 0.7, "drag": 1.5,
+      "size": [[0, 0.12], [1, 0.03]], "colour": [[0, "#fff4c0"], [1, "#ffa040"]], "alpha": [[0, 1], [1, 0]],
+      "polygonIds": [54, 56] }
+  ]
+}

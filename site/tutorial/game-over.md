@@ -138,3 +138,5 @@ On the game-over screen, `ready()` can now tell a new best from an old one:
 Press F5, set a score, close the game and start it again. The best is still there. That's the whole
 game, and `tutorials/falling_catch` has the finished version to compare with. The guides cover what
 this game didn't need, such as [enemies that find their way](../guides/navigation.md).
+
+The next tutorial, [Lantern Courtyard](../tutorial-3d/index.md), makes a small game in 3D.

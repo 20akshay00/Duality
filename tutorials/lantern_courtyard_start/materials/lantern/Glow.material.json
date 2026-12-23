@@ -1,0 +1,4 @@
+{
+  // The panes of each lantern in the courtyard: warm light the moon can't dim.
+  "albedoColor": "#ffd060", "emission": "#e0b040"
+}

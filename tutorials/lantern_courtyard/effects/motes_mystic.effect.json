@@ -1,0 +1,10 @@
+{
+  // The night set's motes: more of them, cyan and magenta like its crystals, drifting up and fading.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "motes", "rate": 8, "shape": "Sphere", "radius": 4.5, "direction": [0, 1, 0], "spread": 40,
+      "speed": 0.12, "lifetime": 5, "lifetimeSpread": 1.5, "drag": 0.1,
+      "size": [[0, 0.07], [0.5, 0.13], [1, 0.05]], "colour": [[0, "#80fff0"], [1, "#ff70f0"]],
+      "alpha": [[0, 0], [0.25, 1], [0.75, 1], [1, 0]], "polygonIds": [60, 62] }
+  ]
+}

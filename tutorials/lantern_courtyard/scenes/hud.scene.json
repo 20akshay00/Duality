@@ -1,0 +1,26 @@
+{
+  "layout": "Single",
+  "screen": "Bottom",
+  "screenPlan": { "BG0": "Debug", "BG1": "Labels", "BG2": "Off", "BG3": "Image Back" },
+  "nodes": [
+    { "name": "Hud", "type": "Hud",
+      "props": { "lanternsLabel": "Lanterns", "timeLabel": "Time", "bestLabel": "Best", "flareButton": "Flare",
+                 "cooldown": "Cooldown" } },
+    { "name": "Night", "type": "Background2D", "parent": ".", "props": { "texture": "hud", "layer": "Back" } },
+    { "name": "Lanterns", "type": "Label", "parent": ".",
+      "props": { "text": "Lanterns 0 / 5", "position": [8, 6], "color": "#ffd060" } },
+    { "name": "Time", "type": "Label", "parent": ".",
+      "props": { "text": "Time 0.0 s", "position": [248, 6], "align": "Right", "color": "#e0e8ff" } },
+    { "name": "Best", "type": "Label", "parent": ".",
+      "props": { "text": "Best -", "position": [248, 22], "align": "Right", "color": "#a0a8d0" } },
+    { "name": "Flare", "type": "TextureButton", "parent": ".",
+      "props": { "texture": "flare_button", "position": [128, 92] } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Tap the lantern to flare", "position": [128, 128], "align": "Center", "color": "#a0a8d0" } },
+    { "name": "Cooldown", "type": "Timer", "parent": ".", "props": { "waitTime": 4, "oneShot": true } }
+  ],
+  "connections": [
+    { "from": "Flare", "signal": "pressed", "to": ".", "method": "onFlarePressed" },
+    { "from": "Cooldown", "signal": "timeout", "to": ".", "method": "onCooledDown" }
+  ]
+}

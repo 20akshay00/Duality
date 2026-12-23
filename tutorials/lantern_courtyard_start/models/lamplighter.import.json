@@ -1,0 +1,2 @@
+// Animations sampled 30 times a second, so the walk's quick swings survive; Flare plays once.
+{ "animationFps": 30, "playOnce": ["Flare"] }

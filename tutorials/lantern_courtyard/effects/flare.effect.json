@@ -1,0 +1,12 @@
+{
+  // The flare from the lamplighter's lantern: a flash, and a ring of warm sparks thrown outwards.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "flash", "burst": 3, "speed": 0, "lifetime": 0.5,
+      "size": [[0, 0.6], [1, 1.8]], "colour": "#fff0b0", "alpha": [[0, 0.9], [1, 0]], "polygonIds": [46, 46] },
+    { "name": "sparks", "burst": 24, "shape": "Ring", "radius": 0.1, "surfaceOnly": true, "radialSpeed": 3,
+      "lifetime": 0.8, "lifetimeSpread": 0.2, "drag": 2, "gravity": [0, -1, 0],
+      "size": [[0, 0.14], [1, 0.04]], "colour": [[0, "#fff0a0"], [1, "#ff8020"]], "alpha": [[0, 1], [1, 0]],
+      "polygonIds": [47, 50] }
+  ]
+}

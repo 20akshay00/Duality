@@ -1,0 +1,20 @@
+{
+  "screenPlan": { "BG0": "Debug", "BG1": "Labels", "BG2": "Off", "BG3": "Image Back" },
+  "vramRecipe": "2D",
+  "nodes": [
+    { "name": "End", "type": "EndScreen",
+      "props": { "titleLabel": "Title", "timeLabel": "Time", "bestLabel": "Best" } },
+    { "name": "NightTop", "type": "Background2D", "parent": ".",
+      "props": { "texture": "hud", "layer": "Back", "screens": "Top" } },
+    { "name": "NightBottom", "type": "Background2D", "parent": ".",
+      "props": { "texture": "hud", "layer": "Back", "screens": "Bottom", "position": [0, 256] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "All five lanterns lit", "position": [128, 76], "align": "Center", "color": "#ffd060" } },
+    { "name": "Time", "type": "Label", "parent": ".",
+      "props": { "text": "Time 0.0 s", "position": [128, 100], "align": "Center", "color": "#e0e8ff" } },
+    { "name": "Best", "type": "Label", "parent": ".",
+      "props": { "text": "Best 0.0 s", "position": [128, 116], "align": "Center", "color": "#a0a8d0" } },
+    { "name": "Again", "type": "Label", "parent": ".",
+      "props": { "text": "Press START to play again", "position": [128, 340], "align": "Center", "color": "#e0e8ff" } }
+  ]
+}
