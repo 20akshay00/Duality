@@ -25,7 +25,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-6b tutorial: lantern courtyard (3D top, 2D HUD below) | planned 2026-12-22, game and outline agreed with the owner; not started; after S-6a |
 | S-7 feature map | planned 2026-12-22; not started; best after G-2 to G-4 so most lines have a guide |
 | G-1 guide: enemies that find their way (navigation) | written 2026-12-22 (branch g1-navigation-guide); owner to follow sections 2-6 in the editor and check both widgets; the two editor screenshots not taken yet |
-| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22, agreed with the owner in outline; not started |
+| G-2 guide: conversations (ink and DialogueRunner) | planned 2026-12-22; written 2026-12-22 (site/guides/conversations.md, branch g2-conversations-guide in ../duality-buildspeed); owner to read it and try the talk scene; the Story panel screenshot not taken (the editor has no capture of its own) |
 | G-3 guide: game data (tables, items, flags) | written 2026-12-22 (site/guides/game-data.md, branch g3-game-data); owner to read it and try the encounter and satchel scenes |
 | G-4 guide: 3D art that looks good on a DS (baked light) | written 2026-12-22 (site/guides/baked-3d-art.md, branch g4-baked-art in ../duality-f10); owner to read it; Compressed4x4 on hardware and the DSi still unmeasured |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
@@ -473,6 +473,34 @@ holds; copying a view template (Templates menu) and changing its look (RichTextL
 ScreenAnchor2D); choices; ink calling game functions and the flags (not ink variables); playing a story
 through in the Story panel; what it costs. Wait for familiar's adoption of the views if it is under
 way, so the guide shows what a real game did.
+
+G-2's flow, agreed with the owner 2026-12-22. familiar has no dialogue yet (no commits, no `.ink`), so
+the worked example is the showcase's `talk` and `talk_box` scenes and `dialogue/talk.ink`. Page
+`site/guides/conversations.md`. No widget (a stretched frame or a lost portrait colour shows as a
+screenshot); pictures are PC captures of the talk scene and the Story panel, taken by the session.
+1. **Where it differs from Godot.** Godot has no dialogue system; people add Dialogic or a Yarn
+   plugin. duality adopts ink and splits three ways: the story (ink), a runner that plays it and draws
+   nothing, views the game copies in and owns. Links internals/text-and-dialogue.md for the why.
+2. **A first story.** `dialogue/NAME.ink` in the game folder; the build runs inklecate and dlstory
+   (a bad line stops the build, naming it); lines, `#speaker:` tags, knots, `-> END`. Playing it
+   through in the Story panel (double-click in FileSystem): step back, variables, knots.
+3. **The runner.** A DialogueRunner with `@story`, `start(knot)`; its signals and `advance()` /
+   `choose(i)`; a story stays loaded across scenes, at most `DL_STORIES` at once.
+4. **A view from a template.** Templates > dialogue: DialogueBox on the bottom screen, SpeechBubble
+   over a 3D speaker (ScreenAnchor2D); a view finds its runner by story name
+   (`DialogueRunner::playing`); which lines go where (the speaker tag).
+5. **Changing its look.** NinePatchRect frames (edges repeat in 8 to 64 pixel pieces, never
+   stretch); RichTextLabel's reveal and markup; markup colours cost bitmap colours
+   (`DL_MARKUP_COLORS`); portrait and name plate.
+6. **Choices.** `+ [text]`; the box's buttons; `choiceText()` for a view of your own.
+7. **The story and the game.** Tags as events (`tagged`); `give_item`, `item_count` and the flag
+   functions after `useItemBag` / `useGameFlags`; flags, not ink variables, for what the game reads;
+   `getInt`/`setInt` for the rest. No functions of the game's own yet: a tag does that job.
+8. **Saving and languages.** `save()` / `restore()`, restore in a scene load; `NAME.fr.ink`,
+   `reloadStory()` in `onLanguageChanged`.
+9. **What it costs.** ~118 KB of code only when a story is played; file + ~20 KB a loaded story; a
+   line up to 3.6 ms on the DSi, spread at most 2 ms a frame; no allocation while playing. Try it:
+   the showcase's talk scene and `replays/talk_flags.txt`; one line onward.
 
 G-3 Game data. Read: internals/game-data.md (the design; the guide links to it); `templates/items/`; an
 example game's `data/*.json`. Covers, in outline: a table in `data/` and its typed struct in the
