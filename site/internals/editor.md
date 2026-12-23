@@ -59,8 +59,9 @@ and rebuilds once the drag ends. The screens view draws the tree with the engine
 `DisplayEmulator`, so it shows the DS's two screens with the hardware's limits. 3D nodes go into
 the preview's own `GeometryList`, as in the game. The list records which node each call draws, so a
 click on a 3D pixel selects its mesh. The free 3D view builds its own list from the same tree and
-draws it with the PC's model of the 3D hardware, on threads kept between pictures, one band of rows
-each.
+draws it with the PC's model of the 3D hardware, on threads kept between pictures. The picture is cut into
+about four bands of rows per thread, and each thread takes the next band left, so a crowded band
+(the ground under a sky) doesn't hold up the others.
 
 Both pictures are drawn again only when what they show may have changed. `PreviewScene::changes()`
 counts rebuilds and `update()` calls, and whatever moves a preview node (a drag, an animation or

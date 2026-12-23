@@ -84,7 +84,7 @@ public:
     void setSize(int width, int height);
     int width() const { return width_; }
     int height() const { return height_; }
-    // Tooling: draws with this many threads, each a band of rows. Each band draws every polygon in
+    // Tooling: draws with this many threads, taking bands of rows in turn. Each band draws every polygon in
     // the same order into its own rows (with scratch of its own), so the picture is exactly the one
     // a single thread draws. Default 1 (the PC host and the tests at the DS's size).
     void setThreads(int threads) { threads_ = threads < 1 ? 1 : threads; }
