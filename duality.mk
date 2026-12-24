@@ -927,6 +927,8 @@ include $(DUALITY)/third_party/sdl3/sdl3.mk
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(SDL3_CFLAGS)
     SDL_LIBS   := $(SDL3_LIBS)
+    # Windows sockets, for local wireless between games on one PC (platform/pc/local_link/).
+    PC_SOCKET_LIBS := $(if $(filter Windows_NT,$(OS)),-lws2_32)
     ifeq ($(strip $(SDL_LIBS)),)
         $(error duality.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; macOS: brew install sdl3)
     endif
@@ -1012,7 +1014,7 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
 	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
 	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
-	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(STATIC_RUNTIME)
+	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(PC_SOCKET_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"

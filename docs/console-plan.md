@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); next: step 3 |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; next: step 3b |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -179,8 +179,9 @@ lockstep needs. C1's frame counter keeps timers in frames too.
    - A console's input for a frame is its input actions as a bit mask, plus the stylus position.
    - Input read on frame N is used on frame N + D. Each REPLY carries the client's inputs not yet
      acknowledged (Doom resends the same way), so a lost REPLY costs no stall while the delay covers it.
-   - The host's CMD carries every player's inputs for the frames it has complete, and every few frames a
-     checksum of the game state.
+   - The host's CMD carries every player's inputs for the frames it has complete. Every 16th frame each
+     client's REPLY carries a checksum of its game state; the host compares it with its own and tells
+     every console to stop if they differ.
    - A frame runs only when all its inputs have arrived (Doom's `lowtic`), never on a timer. A late frame
      stalls every console, which shows as a dropped frame. A fixed D is chosen over one that changes:
      the Age of Empires article found steady latency matters more than low latency.
@@ -229,8 +230,23 @@ A new example game uses it.
    frame they happen. In one process, each console swaps its own `Random::game()` in while it steps;
    tweens and coroutines are global, so the test's scene uses neither. Its frame cost on the DS is
    measured in step 4.
-3. Transport over UDP, the lockstep layer, `LocalSession`, the lobby template, the editor's "Play 2
-   instances".
+3. In two parts:
+   - **3a, done 2026-12-24.** The lockstep layer (duality/nodes/lockstep/input_exchange.h) makes and
+     reads the packets and leaves sending to its caller, so the tests run it over a link that loses,
+     delays and reorders packets. The PC's transport (duality/platform/pc/local_link/udp_link.h) finds
+     hosts, joins and carries packets over UDP on 127.0.0.1. Tested with 2, 3, 4 and 16 consoles in one
+     process, no radio and no window; nothing in a game uses it yet.
+     A client repeats its inputs until the host sends them back in a complete frame, and that frame's
+     number is its acknowledgement, so no message exists only to acknowledge. The host names the players
+     present on each frame, so one who leaves does so on the same frame everywhere. Packets stay under
+     128 bytes, the size that ran clean in melonDS: a client's is at most 64, and the host's holds
+     one frame of 16 players or four of 4.
+     Changed from the design: only the host compares checksums (above), so one place decides and all
+     consoles report the same frame and player.
+     For 3b: the silence limit counts from the exchange's start, so consoles must all have loaded the
+     scene before it starts.
+   - **3b.** `LocalSession` and its place in the frame loop, how a script reads each player's input,
+     the lobby template, the editor's "Play 2 instances".
 4. The dswifi back end. The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure
    the ROM and RAM it adds.
 5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.

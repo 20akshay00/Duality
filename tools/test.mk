@@ -8,7 +8,7 @@
 #
 # The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
 # emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels;
-# platform/pc/input_script/: the replay recorder)
+# platform/pc/input_script/: the replay recorder; platform/pc/local_link/: local wireless over UDP)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
 # node_values.cpp (--print's text) and remote_answers.cpp (the Remote tree's answers), plain C++. Also the
@@ -28,7 +28,7 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/local_link/*.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
         duality/pc_tools/node_values.cpp duality/pc_tools/remote_answers.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp editor/output_log/log_file.cpp editor/output_log/crash_report_folder.cpp \
@@ -73,7 +73,7 @@ all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe) $(TEST_S
 # the compiler's DLLs on PATH.
 $(OUT)/host_tests.exe: $(OBJS)
 	@echo "  LD      $@"
-	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS)
+	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS) $(if $(filter Windows_NT,$(OS)),-lws2_32)
 
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"

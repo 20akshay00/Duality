@@ -94,7 +94,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `3d/`), `audio/`,
   `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp), `translation/` (strings.csv's text in
   the current language), `items/` (the item kinds from data/items.json, `ItemBag`), `flags/` (data/flags.json, `GameFlags`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, SceneStage, tweens, Timer, keyframe animations, transitions;
-  `servers/` the passes that walk the node types: renderers, physics servers, GUI input; `io/` scene files; node types in `2d/` (its CLAUDE.md), `3d/` (with `physics/`, `navigation/`, `sprites/`), `audio/`, `gui/` (with `containers/`), `dialogue/` (DialogueRunner); `lockstep/`: the game state's checksum for wireless play) -> the game. Tests mirror the folders.
+  `servers/` the passes that walk the node types: renderers, physics servers, GUI input; `io/` scene files; node types in `2d/` (its CLAUDE.md), `3d/` (with `physics/`, `navigation/`, `sprites/`), `audio/`, `gui/` (with `containers/`), `dialogue/` (DialogueRunner); `lockstep/`: wireless play's input exchange and the game state's checksum) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/`, `navigation/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
   are PC-only, never in a ROM; so is
