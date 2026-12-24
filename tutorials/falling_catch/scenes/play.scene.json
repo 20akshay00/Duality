@@ -16,11 +16,11 @@
       "props": { "texture": "cart", "screens": "Bottom", "position": [0, 8] } },
     { "name": "Hud", "type": "CanvasLayer", "parent": "." },
     { "name": "Best", "type": "Label", "parent": "Hud",
-      "props": { "text": "Best 0", "position": [250, 178], "align": "Right", "color": "#F8D070" } },
+      "props": { "text": "Best 0", "position": [250, 172], "align": "Right", "font": "alagard", "color": "#F8D070" } },
     { "name": "Score", "type": "Label", "parent": "Hud",
-      "props": { "text": "Score 0", "position": [6, 260], "color": "#F8ECD0" } },
+      "props": { "text": "Score 0", "position": [6, 259], "font": "alagard", "color": "#F8ECD0" } },
     { "name": "Lives", "type": "Label", "parent": "Hud",
-      "props": { "text": "Lives 3", "position": [250, 260], "align": "Right", "color": "#F89080" } }
+      "props": { "text": "Lives 3", "position": [250, 259], "align": "Right", "font": "alagard", "color": "#F89080" } }
   ],
   "connections": [
     { "from": "DropTimer", "signal": "timeout", "to": ".", "method": "dropSomething" },

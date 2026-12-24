@@ -8,13 +8,13 @@
     { "name": "Jingle", "type": "AudioStreamPlayer", "parent": ".",
       "props": { "stream": "game_over", "autoplay": true } },
     { "name": "Title", "type": "Label", "parent": ".",
-      "props": { "text": "Game over", "position": [128, 4], "align": "Center", "color": "#F8ECD0" } },
+      "props": { "text": "Game over", "position": [128, 4], "align": "Center", "font": "alagard", "color": "#F8ECD0" } },
     { "name": "Score", "type": "Label", "parent": ".",
-      "props": { "text": "", "position": [128, 260], "align": "Center", "color": "#F8ECD0" } },
+      "props": { "text": "", "position": [128, 259], "align": "Center", "font": "alagard", "color": "#F8ECD0" } },
     { "name": "Best", "type": "Label", "parent": ".",
-      "props": { "text": "", "position": [128, 280], "align": "Center", "color": "#F8D070" } },
+      "props": { "text": "", "position": [128, 280], "align": "Center", "font": "alagard", "color": "#F8D070" } },
     { "name": "Again", "type": "Label", "parent": ".",
-      "props": { "text": "Tap or press Start to play again", "position": [128, 296], "align": "Center",
+      "props": { "text": "Tap or press Start to play again", "position": [128, 304], "align": "Center", "font": "alagard",
                  "color": "#F8ECD0" } }
   ]
 }

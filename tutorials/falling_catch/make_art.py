@@ -257,8 +257,6 @@ def cavern():
     jewels = [material("ruby", [(0.75, 0.02, 0.06)], rough=0.2, shine=0.6, haze=False, glow=0.1),
               material("emerald", [(0.02, 0.62, 0.25)], rough=0.2, shine=0.6, haze=False, glow=0.25),
               material("sapphire", [(0.03, 0.20, 0.75)], rough=0.2, shine=0.6, haze=False, glow=0.1)]
-    crystals = [material("cyan crystal", [(0.04, 0.50, 0.66)], rough=0.3, shine=0.6, haze=False, glow=0.35),
-                material("violet crystal", [(0.42, 0.12, 0.75)], rough=0.3, shine=0.6, haze=False, glow=0.35)]
     rand = random.Random(4)
 
     # The far wall, hollowed in the middle, and the mine's nearer one under the ledge.
@@ -302,7 +300,7 @@ def cavern():
     gem(at(140, 147, -3.9), 0.25, jewels[2], Matrix.Rotation(-0.6, 4, "Y"))
     dragon(gold)
 
-    # The mine: ground, the lava river across it, crystals, a timber frame, the track.
+    # The mine: ground, the lava river across it, a timber frame, the track.
     low = at(0, 440, 0).z
     river = lava_material((0.35, 1.1, 1.0), -0.07)
     sheet(2, 2, lambda u, v: Vector((-9 + 18 * u, 2.6 + 4.5 * v, low - 0.05)), river)
@@ -315,21 +313,6 @@ def cavern():
         boulder(at(-6 + i * 18 + rand.uniform(-4, 4), 334 + rand.uniform(-2, 4), 7.0), (0.6, 0.5, rand.uniform(0.3, 0.7)), rock, 60 + i)
     for i in range(9):
         boulder(at(rand.uniform(0, 256), 366 + rand.uniform(-3, 8), 3.2), (rand.uniform(0.2, 0.45), 0.3, rand.uniform(0.15, 0.35)), ground, 80 + i)
-    def cluster(px, py, d, mat, size, seed):
-        r = random.Random(seed)
-        root = at(px, py, d)
-        for k in range(5):           # the tallest in the middle, the others leaning out round it
-            side = (0, -1, 1, -2, 2)[k]
-            lean = Vector((side * 0.30 + r.uniform(-0.06, 0.06), r.uniform(-0.3, 0.0), 1)).normalized()
-            tall = size * (1.0 - abs(side) * 0.24 + r.uniform(-0.05, 0.05))
-            foot = root + Vector((side * size * 0.13, -0.05 * abs(side), 0))
-            cone(foot - lean * 0.2, foot + lean * tall * 0.78, size * 0.085, mat, 6, size * 0.125)
-            cone(foot + lean * tall * 0.78, foot + lean * tall, size * 0.125, mat, 6)
-        light("POINT", root + Vector((0, -0.6, 0.6)), tuple(mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value)[:3], 22 * size, 0.3)
-    cluster(212, 384, 1.6, crystals[0], 1.5, 1)
-    cluster(62, 380, 2.0, crystals[1], 1.1, 2)
-    cluster(234, 396, 0.6, crystals[1], 0.8, 5)
-    cluster(150, 326, 6.6, crystals[0], 0.9, 3)
     for px in (6, 250):
         box(at(px, 340, -0.2), (0.30, 0.30, 3.1), post, jitter=0.03, cuts=3, seed=px)
         box(at(px + (17 if px < 99 else -17), 292, -0.2), (0.13, 0.16, 0.85), wood, turn=(0, 0.8 if px < 99 else -0.8, 0), jitter=0.02, seed=px)

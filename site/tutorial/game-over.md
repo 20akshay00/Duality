@@ -9,12 +9,12 @@ Make a new scene with a 2D root called `GameOver`. Give it the same two backgrou
 `Cavern` on the top screen, the `Mine` at (0, 256) on the bottom one), and four Labels straight
 under the root, each with `align` Center:
 
-| Name | `text` | `position` | `color` |
-|---|---|---|---|
-| `Title` | Game over | (128, 4) | `#F8ECD0` |
-| `Score` | | (128, 260) | `#F8ECD0` |
-| `Best` | | (128, 280) | `#F8D070` |
-| `Again` | Tap or press Start to play again | (128, 296) | `#F8ECD0` |
+| Name | `text` | `position` | `font` | `color` |
+|---|---|---|---|---|
+| `Title` | Game over | (128, 4) | `alagard` | `#F8ECD0` |
+| `Score` | | (128, 259) | `alagard` | `#F8ECD0` |
+| `Best` | | (128, 280) | `alagard` | `#F8D070` |
+| `Again` | Tap or press Start to play again | (128, 304) | `alagard` | `#F8ECD0` |
 
 Add an {doc}`AudioStreamPlayer <../reference/audiostreamplayer>` called `Jingle` with the `stream`
 `game_over` and `autoplay` on, so the jingle starts with the scene. Save the scene as `game_over`.

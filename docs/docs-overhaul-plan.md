@@ -18,7 +18,7 @@ wait for the owner's approval to commit.
 | V-1b widget audit (added by the owner) | done 2026-12-24, 39b496f5: 32 widgets, 20 kept, 10 removed, 2 turned into drawings |
 | V-2 Install, Key concepts, Your first scene, Coming from Godot | done 2026-12-24, 54709bcb. Install links to the GitHub releases page, unchecked: before publishing, see that a full zip is there. Owner to follow Your first scene in the editor |
 | V-3a course chapters | the course's index and chapters 1, 2, 4 done 2026-12-24, d2f1fe5e (3 was V-1's sample); 5, 6, 7 done, 994b7384; 8 to 11 done: the course is finished. DSi measurements for 5 and 8 pending |
-| Falling Catch's new look (added by the owner) | done 2026-12-24: a dragon's hoard and a mine cart instead of the orchard and basket. Art rendered in Blender by `tutorials/falling_catch/make_art.py`; nodes, scenes, scripts and art files renamed (Cart, Treasure, Fireball, Cavern, Mine), sprites bigger; the names and numbers updated in site/tutorial and Key concepts, the prose otherwise untouched (V-3b). Owner to look at it on a DS |
+| Falling Catch's new look (added by the owner) | done 2026-12-24: a dragon's hoard and a mine cart instead of the orchard and basket. Art rendered in Blender by `tutorials/falling_catch/make_art.py`; nodes, scenes, scripts and art files renamed (Cart, Treasure, Fireball, Cavern, Mine), sprites bigger; the Labels use the Alagard font from the project's `fonts/` (one more setting, agreed with the owner); the names and numbers updated in site/tutorial and Key concepts, the prose otherwise untouched (V-3b). Owner to look at it on a DS |
 | V-3b tutorials and existing guides | |
 | V-3c feature list and internals | |
 | V-4 styling and pictures | |

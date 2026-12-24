@@ -10,14 +10,15 @@ stay where you put them when a camera scrolls the world. This game has no camera
 (heads-up display) belongs there anyway, so it keeps working if you add one later. Under `Hud`, add
 three {doc}`Label <../reference/label>`s:
 
-| Name | `position` | `align` | `color` |
-|---|---|---|---|
-| `Best` | (250, 178) | Right | `#F8D070` |
-| `Score` | (6, 260) | Left | `#F8ECD0` |
-| `Lives` | (250, 260) | Right | `#F89080` |
+| Name | `position` | `align` | `font` | `color` |
+|---|---|---|---|---|
+| `Best` | (250, 172) | Right | `alagard` | `#F8D070` |
+| `Score` | (6, 259) | Left | `alagard` | `#F8ECD0` |
+| `Lives` | (250, 259) | Right | `alagard` | `#F89080` |
 
 `Best` sits in the top screen's bottom-right corner, and the other two along the top of the bottom
-screen. A Label is drawn into tiles on a background layer of its own, once, and drawn again only
+screen. `alagard` is the font in the starter's `fonts/` folder; without one, a Label uses the engine's own.
+A Label is drawn into tiles on a background layer of its own, once, and drawn again only
 when its text changes, so setting the same text every frame costs nothing.
 
 In `game.h`, add `#include "duality/nodes/2d/text/label.h"` and the fields for the three labels and

@@ -19,12 +19,13 @@ spend the time on the game.
 ## The starter project
 
 Copy `tutorials/falling_catch_start` from the duality folder to wherever you keep your games and
-open the copy with File > Open project. It has three things in it:
+open the copy with File > Open project. It has four things in it:
 
 | File | What it is |
 |---|---|
 | `project.json` | the game's name (`falling_catch`, also the ROM's file name) and title |
 | `art/` | the two screens' backgrounds (`top.png`, `bottom.png`), the mine cart, three kinds of treasure in one image, and a fireball |
+| `fonts/` | Alagard, the storybook font of the score and messages |
 | `sounds/` | a catch, a thud for the fireball and a jingle for the end |
 
 `art/treasure.import.json` tells the build that `treasure.png` is three 32x32 frames side by side, so a
