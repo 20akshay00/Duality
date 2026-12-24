@@ -765,12 +765,24 @@ void writeEffects(Engine screen, const ScreenEffects &e)
         enable(imageIds[s][layer], sizes.layerBits & (fx_target::BG2 << layer));
 }
 
-// VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
+// VRAM ignores 8-bit writes, and memset may use them: clear 32 bits at a time, four words a turn (a
+// recipe change clears up to 448 KB of capture banks; 16 bits a turn took about 15 ms in melonDS). Every
+// caller's block starts on a word and is whole words long; a last half word is cleared on its own.
 void clearVram(void *vram, int bytes)
 {
-    volatile uint16_t *p = static_cast<volatile uint16_t *>(vram);
-    for (int i = 0; i < bytes / 2; i++)
-        p[i] = 0;
+    volatile uint32_t *p = static_cast<volatile uint32_t *>(vram);
+    int words = bytes / 4;
+    for (; words >= 4; words -= 4, p += 4)
+    {
+        p[0] = 0;
+        p[1] = 0;
+        p[2] = 0;
+        p[3] = 0;
+    }
+    for (; words > 0; words--)
+        *p++ = 0;
+    if (bytes & 2)
+        *reinterpret_cast<volatile uint16_t *>(p) = 0;
 }
 
 // The 3D engine (docs/learning/3d.html, section 4): powered and shown on the main engine's BG0 while its
