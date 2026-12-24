@@ -17,7 +17,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 
 | Piece | Size | Depends on | State |
 |---|---|---|---|
-| E1 pausing, hit-stop, and slow motion | medium | | not started |
+| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
 | E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
 | E4 shape queries, and areas that detect tiles | medium | | not started |
@@ -38,13 +38,13 @@ moves by itself, must follow its rules.
 
 Each has a recommendation. A piece starts once its decisions are made.
 
-1. E1: what a pause covers. Recommended: both screens at once, `stage.setPaused(true)`, because a pause
+1. E1: what a pause covers. Decided 2026-12-24 as recommended: both screens at once, `stage.setPaused(true)`, because a pause
    menu often opens on the other screen. Per-screen pausing would need a rule for signals and references
    that cross screens.
 2. E1: the lid's callbacks are named `onPaused()` and `onResumed()`, which would now read as the pause
-   menu's. Recommended: rename them to `onLidClosed()` and `onLidOpened()` before more games use them. The
+   menu's. Decided 2026-12-24 as recommended, with `input::lidJustClosed()` kept beside them: rename them to `onLidClosed()` and `onLidOpened()` before more games use them. The
    cost is an edit in the examples, the course, and any game that stores on the lid.
-3. E1: slow motion. Recommended: pausable nodes run on one frame in N. Scaling time instead would need
+3. E1: slow motion. Decided 2026-12-24 as recommended: pausable nodes run on one frame in N. Scaling time instead would need
    every script to multiply its velocities by the scale, since scripts count in pixels per frame.
 4. E5: whether a body moved by a tween or a path carries its riders without being told to. Recommended:
    yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a separate
@@ -86,6 +86,8 @@ A game has no way to stop its world while a menu stays alive, so each script has
   parent.
 - Check: a showcase scene with a walker, a tween, a Timer, particles, a coroutine, and a menu. A replay
   pauses it for 60 frames and the printed state matches an unpaused run shifted by 60.
+- Cost, melonDS, the platformer's `crowd` replay (84 nodes): process 619 -> 667 µs a frame, 0.6 µs a node;
+  busy time unchanged (273 -> 275 ms a second). A `Node` is still 40 bytes.
 
 ## E2 Sound panning and volumes
 

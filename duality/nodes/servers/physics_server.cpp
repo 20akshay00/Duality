@@ -4,6 +4,7 @@
 #include "duality/core/math/geometry/point_cast.h"
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include <algorithm>
 #include <climits>
@@ -204,9 +205,19 @@ void PhysicsServer::update()
     while (i < count_ || j < now)
     {
         if (j == now || (i < count_ && before(pairs_[i], scratch_[j])))
-            ended_[ended++] = pairs_[i++];
+        {
+            // A detector that doesn't run hears nothing now: its pair stays as it was, and is compared again
+            // on every frame until it runs.
+            if (pausing::runs(*pairs_[i].detector))
+                ended_[ended++] = pairs_[i];
+            i++;
+        }
         else if (i == count_ || before(scratch_[j], pairs_[i]))
-            began_[began++] = scratch_[j++];
+        {
+            if (pausing::runs(*scratch_[j].detector))
+                began_[began++] = scratch_[j];
+            j++;
+        }
         else
             i++, j++; // in both: still overlapping
     }

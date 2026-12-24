@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/nodes/3d/physics/area3d.h"
 #include "duality/nodes/3d/physics/physics_body3d.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include <algorithm>
 
@@ -140,9 +141,19 @@ void PhysicsServer3D::update()
     while (i < count_ || j < now)
     {
         if (j == now || (i < count_ && before(pairs_[i], scratch_[j])))
-            ended_[ended++] = pairs_[i++];
+        {
+            // A detector that doesn't run hears nothing now: its pair stays as it was, and is compared again
+            // on every frame until it runs.
+            if (pausing::runs(*pairs_[i].detector))
+                ended_[ended++] = pairs_[i];
+            i++;
+        }
         else if (i == count_ || before(scratch_[j], pairs_[i]))
-            began_[began++] = scratch_[j++];
+        {
+            if (pausing::runs(*scratch_[j].detector))
+                began_[began++] = scratch_[j];
+            j++;
+        }
         else
             i++, j++; // in both: still overlapping
     }

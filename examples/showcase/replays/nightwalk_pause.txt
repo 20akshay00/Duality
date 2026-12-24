@@ -1,0 +1,9 @@
+# The nightwalk scene (E1): a pause of exactly 60 frames, closed with the menu's Resume button. The world ends
+# as it does without the script and 60 frames earlier, so these two print the same:
+#   build\pc\showcase.exe --scene nightwalk --input replays/nightwalk_pause.txt --frames 300 PRINTS
+#   build\pc\showcase.exe --scene nightwalk --frames 240 PRINTS
+# PRINTS: --print World:steps --print World:bells --print World:blinks --print World/Firefly:position
+#     --print World/Walker:position
+# On the DS: build START_SCENE=nightwalk START_SCENE_OTHER= REPLAY=replays/nightwalk_pause.txt
+100       X                 # the menu opens; the world stops from the next frame
+160       A                 # Resume: the world goes on from the next frame

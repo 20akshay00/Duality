@@ -102,6 +102,14 @@ scripts only toggle `visible`, and a hidden scope cannot be left open, trapping 
 scopes and the pushdown state machines are separate and joined by convention: a menu state's enter
 shows its window, and its exit hides it.
 
+## Controls while paused
+
+A control takes the stylus and the buttons only if its `processMode` lets it run ([Pausing](frame.md#pausing)).
+A control that had the focus when the game paused keeps it and hears nothing. The d-pad still moves on from
+it to the menu's controls, and a menu that is a focus scope takes the focus as it opens. An open scope
+that is paused, such as a command window under the pause menu, keeps its place in the stack and bounds
+nothing until the pause ends.
+
 ## Folders
 
 - `duality/core/input/`: the snapshot, actions, gestures, the microphone's level, input scripts

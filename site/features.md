@@ -57,6 +57,7 @@ The game runs in frames, about 60 a second, and these count in frames or seconds
 - [Keyframe animations](reference/animationplayer.md) move any node's properties and call its methods, for doors and cutscenes.
 - [State machines](reference/statemachine.md) keep a script's states as an enum, with each state's code in its own methods.
 - [Paths](tutorial-3d/lanterns.md#the-wisp-on-a-path) move a node along a curve, with [Path2D](reference/path2d.md) and [Path3D](reference/path3d.md).
+- [Pausing](reference/pausing.md) stops the world while a menu runs, holds it for a hit-stop, and slows it down.
 - [ScenePool](tutorial/falling.md#dropping-them) creates instances of a scene while the game runs, without allocating.
 
 ## Menus and touch

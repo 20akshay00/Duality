@@ -1,5 +1,6 @@
 #include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/tree/idle_frames.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include "duality/core/assert.h"
 
@@ -207,6 +208,12 @@ void update()
         Record &r = records[i];
         if (!r.used || r.running)
             continue;
+        if (r.wait != Wait::None && !pausing::runs(*r.owner))
+        {
+            r.due += uint32_t(idle_frames::step()); // held: as far from its due frame as before
+            continue;
+        }
+        const pausing::InputOf input(r.owner); // a condition, or the code after the wait, may read it
         if ((r.wait == Wait::Frames && int32_t(frameCounter - r.due) >= 0) ||
             (r.wait == Wait::Until && r.check(r.context)))
             detail::resume(i);
@@ -217,8 +224,8 @@ void update()
     for (int i = 0; i < DL_COROUTINES; i++)
     {
         const Record &r = records[i];
-        if (!r.used || r.running)
-            continue;
+        if (!r.used || r.running || r.wait == Wait::None || !pausing::runs(*r.owner))
+            continue; // (a held one: pausing::beginFrame asks for the frame it goes on in)
         if (r.wait == Wait::Frames)
             idle_frames::requestFrameIn(int(int32_t(r.due - frameCounter)) + 1);
         else if (r.wait == Wait::Until)

@@ -148,6 +148,7 @@ void start()
         lastRaw = raw;
         if (platform::needsEveryFrame())
             idle_frames::requestFrame();
+        pausing::beginFrame(); // which nodes run; it may ask for this frame, so before the next line
         const bool run = idle_frames::beginFrame(active);
         idleThisSecond_ += !run;
         if (idle_frames::frame() % 60 == 0)
@@ -172,7 +173,7 @@ void start()
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())
-            stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
+            stage_.notifyLid(input::lidClosed()); // onLidClosed / onLidOpened
         if (input::powerButtonJustPressed())
         {
             stage_.notifyPowerButton(); // onPowerButton: the game saves
@@ -257,7 +258,7 @@ void start()
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();
         shownTimes_ = showTimes_;
-        // The lid closed this frame: every node has had onPaused() and a frame to
+        // The lid closed this frame: every node has had onLidClosed() and a frame to
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (input::lidJustClosed() && os::sleepOnLid())
             platform::sleepUntilLidOpens();

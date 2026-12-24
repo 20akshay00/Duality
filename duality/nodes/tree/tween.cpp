@@ -1,5 +1,6 @@
 #include "duality/nodes/tree/tween.h"
 #include "duality/nodes/tree/idle_frames.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include "duality/core/assert.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -351,8 +352,9 @@ namespace tweens {
 void update()
 {
     for (Tween &t : tweenPool)
-        if (t.isRunning())
+        if (t.isRunning() && (t.owner() ? pausing::runs(*t.owner()) : pausing::runsWithoutOwner()))
         {
+            const pausing::InputOf input(t.owner()); // a callback may read it
             TweenPool::update(t);
             idle_frames::requestFrame(); // tweens move things every frame
         }

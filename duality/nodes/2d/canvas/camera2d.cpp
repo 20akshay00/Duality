@@ -1,5 +1,6 @@
 #include "duality/nodes/2d/canvas/camera2d.h"
 
+#include "duality/nodes/tree/pausing.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
@@ -101,7 +102,7 @@ void Camera2D::updateView(const ScreenLayout &layout)
     // Smoothing: a fraction of the way each frame.
     if (fresh_ || !positionSmoothingEnabled)
         smoothed_ = dragged_;
-    else
+    else if (pausing::runs(*this)) // this pass is outside engineProcess()
         smoothed_ += (dragged_ - smoothed_) * positionSmoothingSpeed;
     fresh_ = false;
 

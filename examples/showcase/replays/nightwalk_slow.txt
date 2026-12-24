@@ -1,0 +1,8 @@
+# The nightwalk scene (E1): the menu's Speed button to 1/2, then a hit-stop.
+# PC: build\pc\showcase.exe --scene nightwalk --input replays/nightwalk_slow.txt --frames 300 --print World:steps
+# On the DS: build START_SCENE=nightwalk START_SCENE_OTHER= REPLAY=replays/nightwalk_slow.txt
+100       X                 # the menu
+110       Down              # onto Speed
+120       A                 # half speed
+130       B                 # closes the menu
+200       B                 # a hit-stop of 20 frames
