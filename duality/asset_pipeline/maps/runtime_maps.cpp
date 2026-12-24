@@ -43,6 +43,7 @@ void RuntimeMaps::load(const std::string &root, std::vector<std::string> &errors
             shape.pointCount = uint8_t(c.points.size());
             shape.oneWay = c.oneWay;
             shape.box = c.box;
+            shape.area = c.area;
             shape.radius = uint16_t(c.radius);
             for (size_t p = 0; p < c.points.size() && p < 8; p++)
             {

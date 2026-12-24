@@ -35,6 +35,30 @@ see objects where the last overlap pass left them, except bodies that `moveAndCo
 which are seen where they are now. Tile map layers are registered too, and a query tests only the
 cells under its path, so a level of thousands of tiles costs a few cells per move.
 
+`bodiesInCircle`, `bodiesInBox` and `bodiesAtPoint`, their `areas...` forms, and `bodiesInSphere` and
+`areasInSphere` in 3D write what overlaps a shape to the caller's array and return the full count, as
+`nodesInGroup` does. They walk every object, reject by bounding box, and use the overlap pass's exact
+test, so touching an edge doesn't count. Results come in registration order.
+
+## Tiles that areas detect
+
+A tile shape with the bool property `area` in Tiled (or on a tile that has it) blocks nothing. Bodies
+pass, rays and shape casts hit it only when they ask for areas, and `NavigationRegion2D` leaves its cell
+open. After the pairs, the overlap pass looks at the cells under each `Area2D` whose `mask` shares a bit
+with the layer's `collisionLayer`, and tests the area's exact shape against each area shape until one
+overlaps. The area keeps one bit per tile map layer, and `tilesEntered` and `tilesExited` report a
+change of that bit. `tilesTouched` walks the cells again when a script asks which ones.
+
+Only areas with a connection to one of the two signals are looked at. On a streamed map the pass reads
+no chunk that isn't loaded. Where part of an area lies over missing chunks and the rest touches
+nothing, the last answer stands.
+
+In melonDS, 8 listening areas of 16x16 pixels add about 0.1 ms to the pass. Eight areas as large as the
+screen over 192 solid tiles, the worst case since none of them stops early, add 0.9 ms. The scan compares a
+cell with the last tile found to have no area shape before it looks up anything else, which took that case
+down from 4.5 ms. `tilesTouched` costs about 18 µs a touched tile. With 32 bodies in the scene, `bodiesInCircle`
+takes 0.1 to 0.17 ms, and a `ShapeCast2D` across the screen 0.55 ms against a `RayCast2D`'s 0.52 ms.
+
 ## One primitive
 
 Every 2D cast reduces to one test (`core/math/geometry/point_cast.h`). Moving shape A against shape
@@ -62,7 +86,8 @@ an up direction and a maximum floor angle (45°), and `moveAndSlide()` makes at 
 time sliding the velocity and the rest of the motion along the surface it hit. It then reports
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()`. Only bodies block a body, and areas only report
 bodies. While one body moves, the others count as fixed, so there is no pushing. `RayCast2D` asks its
-question when first read in a frame and keeps the answer for the rest of it.
+question when first read in a frame and keeps the answer for the rest of it. `ShapeCast2D` does the same
+with `castShape` and a shape of its own.
 
 The 3D nodes mirror the 2D ones in `nodes/3d/physics/`, in metres. A level's collision comes from its
 model. A glTF node whose name ends in `-col` is drawn and collides, and one ending in `-colonly` only
@@ -108,6 +133,16 @@ keeps one copy of each shape in the DS's 4 MB of RAM. See [decisions](decisions.
 **Only spheres and capsules move in 3D.** Moving boxes and hulls need vertex-face and edge-edge
 contacts between two polyhedra, which the grown-core test does not cover yet. They are left for
 later.
+
+**One signal per tile map layer.** `tilesEntered` could report each cell, but a wide area moving over
+water would then send dozens of signals a frame. It reports the layer once, and `tilesTouched` lists the
+cells for a script that needs them. The cost is that an area moving from spikes straight into water of
+the same layer hears nothing new, so a game that must tell those apart puts them on two layers or asks
+`tilesTouched` each frame.
+
+**Only listening areas look at tiles.** A coin on a level's layer would otherwise read the cells under it
+every frame for nothing, and far from the camera it would read a streamed map's chunks from the card.
+The cost is that `tilesExited` comes from where the map was last loaded.
 
 **The bake asks the engine's physics.** The 3D bake runs the engine's own queries against the
 scene's static bodies, so it sees shapes and meshes exactly as the game's bodies do. Recast is

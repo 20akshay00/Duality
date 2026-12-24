@@ -12,7 +12,8 @@ that own these servers and call them are in `nodes/tree/`.
   into a `DisplayState` (its header lists the steps; site/internals/rendering-2d.md, "Sprites").
 - `renderer_3d.h`: adds the 3D nodes to the geometry list (docs/learning/3d.html, sections 5f to 5h);
   `raw_three_d_registers.h` is the raw level beneath it.
-- `physics_server.h`, `physics_server3d.h`: the overlap pass and the ray and shape queries. Each
+- `physics_server.h`, `physics_server3d.h`: the overlap pass, the ray and shape casts, and what overlaps a
+  circle, box, point or sphere. Each
   `SceneTree` owns one of each.
 - `gui_input.h`: focus, taps and drags over the Controls (the rules are in `nodes/gui/control.h`).
 

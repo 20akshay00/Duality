@@ -1,0 +1,159 @@
+{
+ "columns": 4,
+ "image": "quarry_tiles.png",
+ "imageheight": 16,
+ "imagewidth": 64,
+ "margin": 0,
+ "name": "quarry_tiles",
+ "spacing": 0,
+ "tilecount": 4,
+ "tiledversion": "1.10.2",
+ "tileheight": 16,
+ "tilewidth": 16,
+ "type": "tileset",
+ "version": "1.10",
+ "tiles": [
+  {
+   "id": 0,
+   "properties": [
+    {
+     "name": "kind",
+     "type": "string",
+     "value": "rock"
+    }
+   ],
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": 1,
+   "properties": [
+    {
+     "name": "kind",
+     "type": "string",
+     "value": "spikes"
+    }
+   ],
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 1,
+      "y": 6,
+      "width": 14,
+      "height": 10,
+      "rotation": 0,
+      "visible": true,
+      "properties": [
+       {
+        "name": "area",
+        "type": "bool",
+        "value": true
+       }
+      ]
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": 2,
+   "properties": [
+    {
+     "name": "kind",
+     "type": "string",
+     "value": "water"
+    }
+   ],
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 4,
+      "width": 16,
+      "height": 12,
+      "rotation": 0,
+      "visible": true,
+      "properties": [
+       {
+        "name": "area",
+        "type": "bool",
+        "value": true
+       }
+      ]
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": 3,
+   "properties": [
+    {
+     "name": "kind",
+     "type": "string",
+     "value": "grate"
+    }
+   ],
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 8,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   }
+  }
+ ]
+}

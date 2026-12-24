@@ -16,8 +16,9 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   on `engineLanguageChanged`. `text()` is the key as written; code that draws or measures the text
   uses `displayedText()`.
   `MessageLog` posts lines one after another onto its Label children (site/internals/text-and-dialogue.md).
-- `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
-  simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
+- `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray and shape casts. No
+  simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision, and areas to
+  detect tiles marked `area` (site/internals/physics.md, "Tiles that areas detect").
   docs/learning/physics.html.
 - `effects/`: per-screen looks (`ScreenEnvironment`), hardware windows (`ScreenWindow`) and line
   effects (`LayerEffect` on one layer, `ScreenEffect` on a whole screen, `RawLineEffect` on the raw

@@ -1,0 +1,46 @@
+{
+  // Quarry (the top screen; not in the hub): spikes and water painted in Tiled as `area` tiles, slimes
+  // that look for the ledge with a ShapeCast2D, and a bomb that finds the slimes around it. The slimes are
+  // on physics layer 2; everything solid is on layer 1.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Quarry", "type": "Node2D" },
+    { "name": "Level", "instance": "quarry_map", "parent": "." },
+    { "name": "SlimeLow", "type": "QuarrySlime", "parent": ".",
+      "props": { "position": [64, 106], "shape": "Rect", "halfSize": [7, 5], "layer": 2, "mask": 1,
+                 "ledge": "Ledge", "picture": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "SlimeLow",
+      "props": { "texture": "quarry_slime", "position": [0, -3], "zIndex": 1 } },
+    { "name": "Ledge", "type": "ShapeCast2D", "parent": "SlimeLow",
+      "props": { "position": [4, 0], "shape": "Rect", "halfSize": [4, 2], "targetPosition": [0, 12] } },
+    { "name": "SlimeHigh", "type": "QuarrySlime", "parent": ".",
+      "props": { "position": [180, 74], "shape": "Rect", "halfSize": [7, 5], "layer": 2, "mask": 1,
+                 "ledge": "Ledge", "picture": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "SlimeHigh",
+      "props": { "texture": "quarry_slime", "position": [0, -3], "zIndex": 1 } },
+    { "name": "Ledge", "type": "ShapeCast2D", "parent": "SlimeHigh",
+      "props": { "position": [4, 0], "shape": "Rect", "halfSize": [4, 2], "targetPosition": [0, 12] } },
+    { "name": "Bomb", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "quarry_bomb", "visible": false, "zIndex": 2 } },
+    { "name": "Blast", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "quarry_blast", "visible": false, "zIndex": 3 } },
+    { "name": "Fuse", "type": "Timer", "parent": ".", "props": { "waitTime": 0.75, "oneShot": true } },
+    { "name": "Miner", "type": "QuarryMiner", "parent": ".",
+      "props": { "position": [48, 152], "shape": "Rect", "halfSize": [5, 7], "mask": 1, "hitbox": "Hitbox",
+                 "bomb": "../Bomb", "fuse": "../Fuse", "blast": "../Blast", "report": "../Report" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Miner", "props": { "texture": "wanderer", "zIndex": 1 } },
+    { "name": "Hitbox", "type": "Area2D", "parent": "Miner",
+      "props": { "shape": "Rect", "halfSize": [5, 7], "layer": 0, "mask": 1 } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Left/Right walk  A jump  B bomb", "font": "ark10", "position": [128, 4],
+                 "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 20], "align": "Center", "color": "#ffe070" } }
+  ],
+  "connections": [
+    { "from": "Miner/Hitbox", "signal": "tilesEntered", "to": "Miner", "method": "onTilesEntered" },
+    { "from": "Miner/Hitbox", "signal": "tilesExited", "to": "Miner", "method": "onTilesExited" },
+    { "from": "Fuse", "signal": "timeout", "to": "Miner", "method": "explode" }
+  ]
+}

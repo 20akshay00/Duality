@@ -1,4 +1,5 @@
-// CollisionShapeGizmo: a CollisionObject2D's shape (Area2D, StaticBody2D, CharacterBody2D)
+// CollisionShapeGizmo: a CollisionObject2D's shape (Area2D, StaticBody2D, CharacterBody2D), or a
+// ShapeCast2D's where the cast starts (shape_cast_gizmo.h),
 // drawn and edited on the canvas (docs/editor-plan.md, section 5.6), in the PC host's F2
 // green. Handles on the selected one:
 //
@@ -21,8 +22,6 @@
 #include "editor/canvas/view_2d/gizmos/gizmo.h"
 #include "editor/canvas/view_2d/gizmos/shape_geometry.h"
 
-class CollisionObject2D;
-
 class CollisionShapeGizmo : public Gizmo
 {
 public:
@@ -44,7 +43,7 @@ public:
 private:
     // Handles in node space, numbered as handleAt returns them.
     static std::vector<CanvasPoint> handles(const ShapeParams &shape);
-    static void apply(CollisionObject2D &object, const ShapeParams &shape); // into the live node
+    static void apply(Node2D &node, const ShapeParams &shape); // into the live node
 
     const Node *active_ = nullptr; // the node being dragged
     ShapeParams start_, now_;

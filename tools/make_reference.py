@@ -43,7 +43,7 @@ FAMILIES = {  # family -> (its name on the badge, icons drawn in it)
     "3d": ("3D", {"Camera3D", "DirectionalLight3D", "MeshInstance3D", "Node3D", "RearPlane3D", "ShadowVolume3D",
                   "Sky3D", "Sprite3D", "AnimatedSprite3D", "SubViewport"}),
     "physics": ("Physics", {"Area2D", "CharacterBody2D", "CollisionObject2D", "PhysicsBody2D", "RayCast2D",
-                            "StaticBody2D"}),
+                            "ShapeCast2D", "StaticBody2D"}),
     "gui": ("GUI", {"Button", "CanvasLayer", "Control", "Keyboard", "Label"}),
     "audio": ("Audio", {"AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"}),
     "plain": ("Node", {"Node", "Instance"}),

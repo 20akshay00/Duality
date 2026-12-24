@@ -1,0 +1,8 @@
+# The quarry scene (E4): the miner lays a bomb under the lower slime and catches it, walks onto the spikes,
+# is thrown over them, and sinks into the water. Expected at frame 420: Miner caught 1, hurts 1,
+# swimming true.
+# PC: build\pc\showcase.exe --scene quarry --input replays/quarry_run.txt --frames 420
+#     --print Miner:caught --print Miner:hurts --print Miner:swimming
+# On the DS: build START_SCENE=quarry REPLAY=replays/quarry_run.txt
+60        B       # the bomb: goes off 45 frames later
+150-330   Right   # onto the spikes and over them, then into the water

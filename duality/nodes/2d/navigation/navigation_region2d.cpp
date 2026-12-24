@@ -98,8 +98,10 @@ void NavigationRegion2D::build()
         {
             const int tile = tile_cell::tile(map.cell(x, y));
             const TileCollisionShape *first = nullptr;
-            if (tile >= 0 && map.tileSet().collisionShapes(tile, first) > 0)
-                grid_.setBlocked(x, y, true);
+            const int shapes = map.tileSet().collisionShapes(tile, first);
+            for (int k = 0; k < shapes; ++k)
+                if (!first[k].area) // an area shape blocks no one
+                    grid_.setBlocked(x, y, true);
         }
 }
 
