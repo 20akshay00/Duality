@@ -13,7 +13,7 @@ So let's look inside. Here's everything a game has to deal with, roughly where i
 
 <div data-widget="ds-schematic">This demonstration needs JavaScript.</div>
 
-Click around if you like. We'll go through it piece by piece, starting with the fact that there
+We'll go through it piece by piece, starting with the fact that there
 are two processors, and only one of them is yours.
 
 ## Two processors
@@ -87,9 +87,14 @@ cost one cycle each.
 
 Which means it matters a lot *how* you read memory. Go through an array in order and you pay for a
 miss once every eight values. Jump around, say by following pointers from one object to another,
-and nearly every read is a miss. Try it:
+and nearly every read is a miss. Here is the same work done three ways, reading each of the 4096 numbers
+in a 16 KB block once:
 
-<div data-widget="memory-speed">This demonstration needs JavaScript.</div>
+| Where the numbers are | Cycles | Share of a frame |
+|---|---|---|
+| Fast memory (TCM) | 4,096 | 0.4% |
+| Main RAM, read in order | 27,136 | 2.4% |
+| Main RAM, jumping around | 188,416 | 17% |
 
 (These are counted from the published timings rather than measured, and they leave out the loop's
 own instructions. The real cache is a little cleverer about what it keeps, but not by much.)
@@ -122,12 +127,9 @@ scaled up. duality's {doc}`fx12 <../reference/fx12>` scales by 4096, so 1.0 is s
 as 4096, 0.5 as 2048, and the smallest step is 1/4096, about 0.00024. Adding two fx12 numbers is
 an ordinary integer addition, one cycle. Multiplying is an integer multiplication and a shift.
 
-The price is that most decimals can't be stored exactly. Type a few in:
-
-<div data-widget="fixed-point">This demonstration needs JavaScript.</div>
-
-0.1 becomes 410/4096, a tiny bit too big. For a position that's invisible; add it to itself a
-thousand times and it starts to show. In practice you rarely notice. In exchange, the same inputs
+The price is that most decimals can't be stored exactly. 0.1 times 4096 is 409.6, so it's stored as 410,
+which stands for 0.100098, a tiny bit too big. For a position that's invisible. Add it up a thousand times
+and you get 100.1 instead of 100. In practice you rarely notice. In exchange, the same inputs
 always give exactly the same results, on the DS and on your PC, which floats can't promise.
 
 All of duality's maths uses fx12, including positions, speeds, scales and angles. When you write a decimal in your

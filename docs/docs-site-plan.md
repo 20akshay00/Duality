@@ -248,7 +248,8 @@ Output: `build/site/` (beside the other build output, not committed).
     next chapter.
   - Draw whatever has a layout or a sequence (the machine's parts, a frame in time), and make it
     clickable or draggable when that teaches something.
-  - **A widget earns its place by showing a consequence the text can't** (owner, 2026-12-03, on
+  - **A widget earns its place by showing a consequence the text can't** (stricter since V-1b of
+    docs-overhaul-plan.md) (owner, 2026-12-03, on
     O-5's first draft): a picture going wrong the way it would on the DS (bullets pointing the wrong
     way, strips missing from a sprite, an image refused with memory free). A slider driving a
     counter or a lookup the paragraph already states is not a widget; leave it as text.

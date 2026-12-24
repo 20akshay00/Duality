@@ -23,13 +23,9 @@ when the screens swapped). The panel reports one point at a time, and not as a p
 tapped two crosses in System Settings, and the firmware kept each tap's reading beside the pixel the
 cross was on.
 
-So the conversion is only as good as those two taps. Tap the buttons below, then move the slider
-to make the calibration taps land to the right of the crosses and tap the same places again:
-
-<div data-widget="touch-calibration">This demonstration needs JavaScript.</div>
-
-Every reading moved left by the same amount, so a tap near the edge of a button pressed its
-neighbour. Your game can't fix this, because it receives only the pixel, and the player's
+So the conversion is only as good as those two taps. If the player tapped a little to the right of both
+crosses, every later reading comes out that much too far left, and a tap near the edge of a button presses
+its neighbour. Your game can't fix this, because it receives only the pixel, and the player's
 calibration is the console's setting for every game. What it can do is leave room. A button the
 size of the stylus tip invites near misses on a badly calibrated DS, so make buttons well larger
 than that, with a gap between neighbours, and keep a destructive button (erase, quit) away from a
@@ -149,13 +145,18 @@ a whole level's state. A second slot is a second file, `save::store(progress, "s
 
 The struct isn't written as its bytes in memory. Each field goes into the file with its name (as a
 number made from the name) and its type, so a later version of the game can load a save made by an
-earlier one, even if the struct changed. Pick a change to the struct and see what the player's save
-becomes in version 2:
+earlier one, even if the struct changed. Say version 1 saved
+`int best`, and the player's best score is 4210. This is what version 2 loads:
 
-<div data-widget="save-versions">This demonstration needs JavaScript.</div>
+| Version 2's struct | What the player gets |
+|---|---|
+| adds `int games = 0;` | `best` is 4210, `games` is 0 |
+| removes `best` | the saved score is skipped, the rest loads |
+| makes an array longer | the saved values, then the new ones at their default |
+| changes `best` to `fx12` | `best` is back to 0 |
+| renames `best` to `highScore` | `highScore` is 0 |
 
-Adding, removing and growing are safe, and the save carries over. A changed type or a new name is
-treated as a field that's gone, and the player loses that value without any error, so a field's name
+The first three are safe. In the last two the player loses the score without any error, so a field's name
 and type are part of your game's file format once it has shipped. Renaming the struct itself makes
 every old save unreadable, unless `DL_SAVE_AS` lists the old name.
 

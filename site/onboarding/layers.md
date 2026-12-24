@@ -114,12 +114,8 @@ window. A window is at most 255 pixels wide, one short of the screen.
 
 That's enough for a lantern in a cave. A {doc}`ScreenWindow <../reference/screenwindow>` follows its
 parent like any node, so put one on the player with the shape `Ellipse` and its `insideEffects` off,
-and a ScreenEnvironment's `fade` darkens everything but the lit part. Add lanterns, move them with a
-click, then try the toggle:
-
-<div data-widget="cave-windows">This demonstration needs JavaScript.</div>
-
-The third lantern stayed dark. A screen has two windows you can shape, duality gives them to the
+and a ScreenEnvironment's `fade` darkens everything but the lit part.
+A third lantern would stay dark. A screen has two windows you can shape, duality gives them to the
 first two ScreenWindows in tree order, and the rest are left out and counted by the resource monitor
 (as "windows left out") instead of stopping the game. Shape `Sprites` is the other way. One sprite
 window serves every sprite drawn as a window (a `Sprite2D` with `asWindow`), so any number of lights

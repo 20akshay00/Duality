@@ -136,19 +136,22 @@ Everything in this chapter shares it: the font that debug text draws with, the t
 their text into, every layer's map, and the tile pool. Remember the {term}`screen plan` from the
 error message in chapter 3, the list of what each of a screen's four layers is for? Now that you
 know what the layers are, here's what the plan really does. It decides how the 128 KB is shared
-out. Pick a use for each layer:
+out:
 
-<div data-widget="bg-memory">This demonstration needs JavaScript.</div>
+| What | Memory |
+|---|---|
+| The debug font and the maps | 16 KB |
+| Labels | 32 KB |
+| A second image layer's map | 16 KB |
+| The image layers' tile pool | up to 64 KB, which is 1024 tiles of 64 bytes |
+| Each Bitmap layer (256 by 256 pixels, a byte a pixel) | 64 KB |
 
-This is the default plan, debug text, Labels, and two image layers. The first 16 KB holds the small
-things (the debug font and the maps), Labels take 32 KB, the second image layer's map takes a
-block, and the pool gets the last 64 KB, which is exactly 1024 tiles of 64 bytes.
+The default plan is debug text, Labels and two image layers. Add up the first four rows and it uses the
+whole 128 KB.
 
-Turn the debug text off and the pool stays at 1024, because a map can't name more tiles than that,
-so nothing gains from the space. Make BG3 a Bitmap and the pool drops to 256 tiles, because a
-bitmap of 256 by 256 pixels at a byte a pixel takes 64 KB, half the memory. Two bitmaps need all
-128 KB, so the text layers have to go. Then try the smaller sizes, which are what some 3D recipes
-leave an engine. At 64 KB, Labels and two image layers no longer fit together. Below 48 KB there are
+The pool never grows past 1024 tiles, because a map can't name more than that. Make BG3 a Bitmap and it
+drops to 256 tiles, since the bitmap takes half the memory and the text keeps its share. Two bitmaps need
+all 128 KB, so the text layers have to go. Some 3D recipes leave an engine less to share. At 64 KB, Labels and two image layers no longer fit together. Below 48 KB there are
 no Labels at all, which is why chapter 3's example writes its report in debug text.
 
 ## Choosing the plan

@@ -14,8 +14,9 @@ wait for the owner's approval to commit.
 
 | Piece | State |
 |---|---|
-| V-1 menu, home page, writing rules, VRAM chapter as the sample | written 2026-12-24, not committed: the owner judges the direction on the home page and the VRAM chapter before V-2. Builds without warnings; links and menu checked. The other pages still open with Godot (V-3) |
-| V-2 Install, Key concepts, Your first scene, Coming from Godot | |
+| V-1 menu, home page, writing rules, VRAM chapter as the sample | done 2026-12-24, 36f95b14; owner approved the direction. The other pages still open with Godot (V-3) |
+| V-1b widget audit (added by the owner) | written 2026-12-24, not committed: 32 widgets, 20 kept, 10 removed, 2 turned into drawings |
+| V-2 Install, Key concepts, Your first scene, Coming from Godot | next |
 | V-3a course chapters | |
 | V-3b tutorials and existing guides | |
 | V-3c feature list and internals | |
@@ -48,6 +49,10 @@ Made by the owner (2026-12-24):
 - **Internals stay on this site**, in a Contributing group at the bottom of the menu, so links and
   search keep working.
 - **The six groups** below.
+
+- **A widget stays only if it teaches something hard to grasp without it** (V-1b): operating it must show a
+  result that a sentence, a table or a still picture wouldn't. Calculators, lookups, and a second widget for a
+  lesson an earlier chapter's widget taught don't qualify. New widgets pass the same test.
 
 Made while writing the plan (the owner can overrule them):
 - **The menu changes, the files stay.** About 40 files outside site/ name pages by path (engine headers,
@@ -121,6 +126,20 @@ Read: site/index.md, site/onboarding/index.md, site/onboarding/vram.md, site/con
 
 Done when: the site builds without new warnings, every page is in the menu once, and the owner has
 looked at the home page and the VRAM chapter in light and dark.
+
+### V-1b The widget audit
+
+| Verdict | Widgets | Why |
+|---|---|---|
+| Kept: a picture goes wrong the way it would on the DS | rotation-settings, line-budget, layer-order, translucency, polygon-budget, line-cache, colour-depth, door-too-narrow | the failure has to be seen |
+| Kept: something that happens over time | frame-time, capture-frames, line-effects, sound-channels, ten-enemies, heap-vs-pool, sprite-memory | order and timing decide the result |
+| Kept: a mechanism the reader works | vram-banks, tile-map, bg-scroll, palette-recolour, chip-sounds | the rules, or the sound, come from trying |
+| Now a drawing | ds-schematic, two-engines | the picture taught; the clicking repeated the text |
+| Replaced by a table or a worked figure | memory-speed, fixed-point, bg-memory, music-memory, save-versions | calculators and lookups |
+| Replaced by prose | palette-slots, cave-windows, touch-calibration, unaligned-load | one fact, stated in a sentence or two |
+| Replaced by prose | texture-memory | sprite-memory's lesson again, and vram-banks shows the slots |
+
+For V-4: a still of `examples/course/07-layers` where cave-windows was, since a lit cave is worth seeing.
 
 ### V-2 Get started
 

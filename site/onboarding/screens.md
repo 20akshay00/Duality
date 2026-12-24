@@ -31,11 +31,11 @@ And there are two of these engines, one for each screen. Their names are the pla
 the **main** engine and the **sub** engine. (If you've met the Game Boy Advance, each one is that
 machine's display hardware, copied twice and extended.)
 
-Here they are, side by side. Put the ship on both screens and watch the sub engine:
+Here they are, side by side, with the same ship on both screens:
 
 <div data-widget="two-engines">This demonstration needs JavaScript.</div>
 
-The sub engine couldn't borrow the ship from the main engine. Each engine reads only its own
+The sub engine can't borrow the ship from the main engine. Each engine reads only its own
 memory, so to show the same picture on the other screen, its image has to be copied into the other
 engine's memory as well. A picture on both screens is in memory twice, and a sprite on one screen
 says nothing about the other.

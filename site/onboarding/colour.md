@@ -104,16 +104,11 @@ palette with every colour multiplied by the tint, puts the copy in a slot of its
 sprite at it. Sprites with the same image and the same tint share a copy, and a tint that changes
 every frame (a tween) keeps its copy and has it rewritten in place.
 
-So every different tint on a screen uses up a slot. Add enemies with a new tint each, then add a
-few new kinds of creature:
-
-<div data-widget="palette-slots">This demonstration needs JavaScript.</div>
-
-The hero, the coins and the enemy image take three slots before anything is tinted, so thirteen
-tints fit. The fourteenth enemy has nowhere for its copy and is drawn in the image's own green,
-and the next new kind of creature stops the game, because an image can't be drawn without its
-palette while a tint can be left off. Switch to two teams and the same 28 enemies need just two
-copies. That's the rule of thumb for tints on hardware sprites: a few tints shared by many sprites
+So every different tint on a screen uses up a slot. Say the hero, the coins and a green enemy take three
+slots before anything is tinted. Thirteen are left, so thirteen enemies can each have a tint of their own.
+The fourteenth has nowhere for its copy and is drawn in the image's own green. A new kind of creature would
+stop the game at that point, because an image can't be drawn without its palette while a tint can be left
+off. Put the enemies in two teams instead, one tint each, and any number of them need just two copies. That's the rule of thumb for tints on hardware sprites: a few tints shared by many sprites
 cost almost nothing, and a different tint on every sprite won't fit. The resource monitor (F4 in
 the PC host) counts the sprites and layers drawn untinted on each screen.
 

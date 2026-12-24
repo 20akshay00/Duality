@@ -122,13 +122,9 @@ The first is a number read from an address that isn't a multiple of its size. A 
 meant to start on a multiple of 4, and C++ keeps your variables that way. But if you read your own
 binary file, a level format say, and point an `int32_t*` into the middle of it, the value can
 start anywhere. The PC reads it correctly. The ARM9 reads the four bytes at the address rounded
-down to a multiple of 4, and turns them so the byte you pointed at comes first. Choose where the
-enemy's x starts:
-
-<div data-widget="unaligned-load">This demonstration needs JavaScript.</div>
-
-At 1000 + 1 the DS reads 50,331,748 where the file says 100, with no error and no crash, and the
-enemy simply isn't there. Copying the bytes into a variable with `memcpy` gives the right value on
+down to a multiple of 4, and turns them so the byte you pointed at comes first. Say an
+enemy's x is 100 and starts one byte late, after a byte holding 3. The PC reads 100. The DS reads
+50,331,748, with no error and no crash, and the enemy simply isn't there. Copying the bytes into a variable with `memcpy` gives the right value on
 both, and that's how duality reads its own scene files.
 
 The second is {term}`DMA`, the copying unit from chapter 7. It reads main RAM directly and doesn't

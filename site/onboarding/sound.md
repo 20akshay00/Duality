@@ -68,9 +68,13 @@ notes, not its length. The looping song in this chapter's example is 7 KB.
 There's another way out, which is to leave the recording where it is. The ROM can carry files after
 the program, which stay on the cartridge (or the SD card) until the game reads them.
 {term}`Streaming <streaming>` reads such a file a little at a time into a small buffer while a
-channel plays from that buffer. Pick a format and a length, and see where the music ends up:
+channel plays from that buffer. For a song of three minutes, the choices come to this:
 
-<div data-widget="music-memory">This demonstration needs JavaScript.</div>
+| The song as | In the program (3.5 MB at most) | In the ROM's files |
+|---|---|---|
+| a tracker module (this chapter's song) | 7 KB | nothing |
+| a recording kept in RAM, 16-bit mono | 7.6 MB, so it doesn't fit | nothing |
+| a streamed recording, stereo | 40 KB of buffers | 5.6 MB |
 
 Streaming has a price too. The file takes 32 KB of the ROM for every second of stereo, about 1 KB is
 read from the cartridge each frame, and decoding it takes roughly 2% of the ARM9's time. (The
