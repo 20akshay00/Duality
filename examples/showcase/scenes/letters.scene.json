@@ -1,0 +1,17 @@
+{
+  // Letters (the bottom screen; not in the hub): text files from the project's files/ folder, read from the
+  // ROM while the game runs.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Letters", "type": "Letters", "props": { "heading": "Heading", "body": "Body", "report": "Report" } },
+    { "name": "Heading", "type": "Label", "parent": ".",
+      "props": { "text": "No letters in files/letters/", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Body", "type": "RichTextLabel", "parent": ".", "props": { "position": [16, 32], "width": 224 } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 160], "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Left/Right: letters  Start: hub", "font": "ark10", "position": [128, 176], "align": "Center",
+                 "color": "#a0c8ff" } }
+  ]
+}

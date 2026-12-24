@@ -120,7 +120,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   change scenes only through commands. Its known limitations: docs/editor-plan.md, section 12.
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
-  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds; `data/flags.json`: the game's flags). Showcase:
+  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds; `data/flags.json`: the game's flags), `files/` (packed into the ROM as it is, read with `rom::`, `duality/platform/rom.h`). Showcase:
   `examples/showcase`. `templates/`: views a game copies in (`dialogue/`, `items/`, `messages/`; the editor's Templates menu, one submenu per folder's `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
   scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
