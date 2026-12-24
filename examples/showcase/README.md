@@ -68,6 +68,12 @@ platforms and a press, all `StaticBody2D`s: one goes across, one up and down, on
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
 starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
 
+Harbour (`harbour`, bottom screen) is not in the hub: `run pc harbour` or `build START_SCENE=harbour
+START_SCENE_OTHER=`. It joins the title screen and the save slots of the editor's Templates > Menus, and a
+slot opens `voyage`, where a boat counts miles and Start opens the pause menu. Quit saves the miles in the
+slot. `replays/harbour_buttons.txt` and `replays/harbour_stylus.txt` go through all of it with the buttons
+alone and with the stylus alone (but for the Start that pauses).
+
 Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
 START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
 A frog on the left and a bell on the right each hold an `AudioStreamPlayer2D`, and the camera follows the

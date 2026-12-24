@@ -1,0 +1,20 @@
+{
+  // Voyage (the bottom screen; opened from the harbour): a boat, the miles sailed, and the pause menu of
+  // Templates > Menus (source/voyage.h). The Labels are under Hud, which hides while the menu is open.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Voyage", "type": "Voyage",
+      "props": { "boat": "Boat", "distance": "Hud/Distance", "log": "Hud/Log", "pause": "PauseMenu" } },
+    { "name": "Boat", "type": "Sprite2D", "parent": ".", "props": { "texture": "boat", "position": [0, 104] } },
+    { "name": "Hud", "type": "Node2D", "parent": "." },
+    { "name": "Distance", "type": "Label", "parent": "Hud",
+      "props": { "text": "", "position": [8, 8], "color": "#ffe070" } },
+    { "name": "Log", "type": "RichTextLabel", "parent": "Hud",
+      "props": { "text": "", "font": "ark12", "position": [8, 152], "width": 240 } },
+    { "name": "Hint", "type": "Label", "parent": "Hud",
+      "props": { "text": "Start: pause", "font": "ark10", "position": [8, 176], "color": "#a0c8ff" } },
+    { "name": "PauseMenu", "instance": "pause_menu", "parent": ".",
+      "props": { "titleScene": "harbour", "hideWhilePaused": "../Hud" } }
+  ]
+}
