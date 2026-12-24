@@ -13,7 +13,8 @@
 //   Text                  the text Save writes (read only)
 //
 // Tools (transform_tool.h): Q select, W move, E rotate, R scale; arrows nudge by a pixel
-// (Shift: by the grid); F frames the selection; Esc cancels a drag. Snapping to the grid
+// (Shift: by the grid), in 3D by 0.1 m along the ground (Shift: by the snap step) and Page Up and Page
+// Down up and down; F frames the selection; Esc cancels a drag. Snapping to the grid
 // (8 px, a DS tile) is on by default; Ctrl while dragging turns it off or on. In the 3D view the
 // same tools give the selection 3D handles (transform_gizmo_3d.h); T switches move and rotate
 // between the world's axes and the node's own; snapping steps are 1 m, 15 degrees and 10 %.
@@ -193,7 +194,11 @@ private:
     std::vector<Follower> followers_;
     CanvasTransform mainParent_;
     Vector2 mainStart_;
+    // The other selected nodes an edit of the main one takes along: the outermost, without the locked
+    // ones. None when the main one is inside an instance or another selected node (which moves it).
+    static std::vector<int> nodesAlongWithMain(const SceneDocument &doc);
     void startFollowers(SceneDocument &doc, PreviewScene &preview);
+    void nudge3D(SceneDocument &doc, PreviewScene &preview, const OrbitCamera &camera, const Node3D &main);
     void moveFollowers();
     // The file's own node a click on `node` is (-1: one inside an instance).
     int ownNodeAt(const SceneDocument &doc, const PreviewScene &preview, const Node &node);
@@ -203,4 +208,6 @@ private:
     bool boxAdds_ = false;
     CanvasPoint boxFrom_; // world
     void finishBox(SceneDocument &doc, const PreviewScene &preview, CanvasPoint to);
+    // Selects what a box touched (`adds`: besides what is selected), without the locked nodes and the root.
+    void selectBoxed(SceneDocument &doc, const PreviewScene &preview, const std::vector<Node *> &nodes, bool adds);
 };

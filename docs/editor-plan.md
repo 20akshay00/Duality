@@ -646,8 +646,8 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
     as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
     unlike collision layers).
-  - The 3D view's handles (3D-13, docs/learning/3d.html 5l) move only the main selected node (2D moves the
-    others along; 3D doesn't yet), and arrow keys don't nudge 3D nodes. A scene (not a model)
+  - In the 3D view several selected nodes turn and scale each about its own origin (no shared pivot), and a
+    box takes only what shows in it, not what is hidden behind. A scene (not a model)
     dropped into the 3D view gets a 3D position even if its root is 2D (the converter then
     reports it: undo). A camera's or light's own settings (fov, size) have no handles: use the
     inspector. The 3D view draws on the CPU at the canvas's size,
@@ -758,7 +758,7 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
     limits that are set (an unset one is typed first). Parallax2D's children show unscrolled in
     the world view (scrolled in the Screens view). Side by side moves VS Code only on Windows.
   - With several nodes selected, the inspector shows the main one's values (Godot shows the
-    shared properties, blank where they differ); rotate and scale handles, gizmos, Save branch,
+    shared properties, blank where they differ); 2D rotate and scale handles, gizmos, Save branch,
     Change type and Attach script act on the main one only. A box selects images and labels,
     not shapes without a sprite (bodies), nor nodes inside a closed instance.
   - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn

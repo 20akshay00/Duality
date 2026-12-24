@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | not started |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
-| E11 editor conveniences | five small pieces | | E11a and E11b committed on branch e11-editor-conveniences, not merged; open: the owner tries both in the editor; E11c, E11d and E11e not started |
+| E11 editor conveniences | five small pieces | | E11a, E11b and E11c committed on branch e11-editor-conveniences, not merged; open: the owner tries all three in the editor; E11d and E11e not started |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
 

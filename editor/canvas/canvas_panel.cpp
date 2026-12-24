@@ -207,12 +207,42 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
         tools.snap = snap3D_;
         tools.snap.on = snap_ != ImGui::GetIO().KeyCtrl;
         tools.editable = doc.selected >= 0 && !canvas_flags::locked(doc.file(), doc.selected);
+        std::vector<int> followers; // the document's nodes behind tools.followers
+        if (preview.root())
+        {
+            for (int n : doc.alsoSelected)
+                if (const Node *node = preview.find(doc.nodePath(n)))
+                    tools.alsoSelected.push_back(node);
+            for (int n : nodesAlongWithMain(doc))
+                if (Node *node = preview.find(doc.nodePath(n)))
+                    if (Node3D *n3 = node->as<Node3D>())
+                    {
+                        tools.followers.push_back(n3);
+                        followers.push_back(n);
+                    }
+        }
         const View3DResult r =
             view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, tools, textures, screens_, origin, size);
-        if (r.picked)
-            selectFromCanvas(doc, preview, *r.picked);
+        // The drag's changes first: they are the nodes' that were selected while it went on.
         if (r.gizmoFinished && !r.changes.empty() && doc.selected >= 0)
-            doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, r.changes, r.label));
+        {
+            auto group = std::make_unique<CommandGroup>(r.label);
+            group->add(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, r.changes, r.label));
+            for (size_t i = 0; i < r.followerChanges.size() && i < followers.size(); i++)
+                group->add(std::make_unique<SetPropertiesCommand>(followers[i], "", r.followerChanges[i], r.label));
+            doc.execute(std::move(group));
+        }
+        if (r.boxed)
+            selectBoxed(doc, preview, *r.boxed, r.adds);
+        else if (r.picked)
+        {
+            // Shift: in or out of the selection (on empty space it starts a box, which adds).
+            const int own = r.adds && *r.picked ? ownNodeAt(doc, preview, **r.picked) : -1;
+            if (own >= 0)
+                doc.toggleSelected(own);
+            else if (!r.adds || *r.picked)
+                selectFromCanvas(doc, preview, *r.picked);
+        }
     }
     endPixelSampling(draw);
     if (dv.mode == CanvasMode::World)
@@ -1104,20 +1134,27 @@ int CanvasPanel::ownNodeAt(const SceneDocument &doc, const PreviewScene &preview
     return inner.empty() ? owner : -1;
 }
 
+std::vector<int> CanvasPanel::nodesAlongWithMain(const SceneDocument &doc)
+{
+    std::vector<int> along;
+    if (!doc.selectedInner.empty() || doc.alsoSelected.empty())
+        return along;
+    const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
+    if (std::find(outer.begin(), outer.end(), doc.selected) == outer.end())
+        return along;
+    for (int n : outer)
+        if (n != doc.selected && !canvas_flags::locked(doc.file(), n))
+            along.push_back(n);
+    return along;
+}
+
 void CanvasPanel::startFollowers(SceneDocument &doc, PreviewScene &preview)
 {
     Node2D *main = tool_.node();
     mainParent_ = CanvasTransform::parentOf(*main);
     mainStart_ = main->position;
-    // The outermost selected: a node inside another moves with it. Not when the main one
-    // is inside another selected node (both would move it).
-    const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
-    if (!doc.selectedInner.empty() || std::find(outer.begin(), outer.end(), doc.selected) == outer.end())
-        return;
-    for (int n : outer)
+    for (int n : nodesAlongWithMain(doc))
     {
-        if (n == doc.selected || canvas_flags::locked(doc.file(), n))
-            continue;
         Node *node = preview.find(doc.nodePath(n));
         Node2D *n2 = node ? node->as<Node2D>() : nullptr;
         if (!n2)
@@ -1241,7 +1278,7 @@ void CanvasPanel::finishBox(SceneDocument &doc, const PreviewScene &preview, Can
 {
     const CanvasPoint mn{std::min(boxFrom_.x, to.x), std::min(boxFrom_.y, to.y)};
     const CanvasPoint mx{std::max(boxFrom_.x, to.x), std::max(boxFrom_.y, to.y)};
-    std::vector<int> chosen = boxAdds_ ? doc.selection() : std::vector<int>();
+    std::vector<Node *> touched;
     if (mx.x - mn.x < 2 && mx.y - mn.y < 2)
         return; // a click on empty space: nothing selected (done on the press)
     for (const CanvasItem &item : items_.items())
@@ -1256,7 +1293,18 @@ void CanvasPanel::finishBox(SceneDocument &doc, const PreviewScene &preview, Can
         }
         if (x1 < mn.x || x0 > mx.x || y1 < mn.y || y0 > mx.y)
             continue; // doesn't touch the box
-        const int own = ownNodeAt(doc, preview, *item.node);
+        touched.push_back(const_cast<Node *>(item.node));
+    }
+    selectBoxed(doc, preview, touched, boxAdds_);
+}
+
+void CanvasPanel::selectBoxed(SceneDocument &doc, const PreviewScene &preview, const std::vector<Node *> &nodes,
+                              bool adds)
+{
+    std::vector<int> chosen = adds ? doc.selection() : std::vector<int>();
+    for (const Node *node : nodes)
+    {
+        const int own = ownNodeAt(doc, preview, *node);
         if (own > 0 && !canvas_flags::locked(doc.file(), own) && std::find(chosen.begin(), chosen.end(), own) == chosen.end())
             chosen.push_back(own); // not the root: a box over the scene would take everything
     }
@@ -1345,6 +1393,8 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
     Node *n = doc.selected >= 0 && preview.root() && !canvas_flags::locked(doc.file(), doc.selected)
                   ? preview.find(doc.selectedPath())
                   : nullptr;
+    if (const Node3D *n3 = n && dv.mode == CanvasMode::ThreeD && !dv.throughCamera ? n->as<Node3D>() : nullptr)
+        nudge3D(doc, preview, dv.orbit, *n3);
     const Node2D *n2 = n ? n->as<Node2D>() : nullptr;
     if (!n2)
         return;
@@ -1365,16 +1415,37 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         auto group = std::make_unique<CommandGroup>(label);
         group->add(std::make_unique<SetPropertiesCommand>(
             doc.selected, doc.selectedInner, OrderedJson{{"position", TransformTool::nudge(*n2, dx, dy)}}, label));
-        const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
-        for (int other : outer)
-            if (other != doc.selected && doc.selectedInner.empty() && !canvas_flags::locked(doc.file(), other) &&
-                std::find(outer.begin(), outer.end(), doc.selected) != outer.end())
-                if (Node *o = preview.find(doc.nodePath(other)))
-                    if (const Node2D *o2 = o->as<Node2D>())
-                        group->add(std::make_unique<SetPropertiesCommand>(
-                            other, "", OrderedJson{{"position", TransformTool::nudge(*o2, dx, dy)}}, label));
+        for (int other : nodesAlongWithMain(doc))
+            if (Node *o = preview.find(doc.nodePath(other)))
+                if (const Node2D *o2 = o->as<Node2D>())
+                    group->add(std::make_unique<SetPropertiesCommand>(
+                        other, "", OrderedJson{{"position", TransformTool::nudge(*o2, dx, dy)}}, label));
         doc.execute(std::move(group));
     }
+}
+
+void CanvasPanel::nudge3D(SceneDocument &doc, PreviewScene &preview, const OrbitCamera &camera, const Node3D &main)
+{
+    auto pressed = [](ImGuiKey key) {
+        return ImGui::Shortcut(key, ImGuiInputFlags_Repeat) || ImGui::Shortcut(ImGuiMod_Shift | key, ImGuiInputFlags_Repeat);
+    };
+    const int right = int(pressed(ImGuiKey_RightArrow)) - int(pressed(ImGuiKey_LeftArrow));
+    const int forward = int(pressed(ImGuiKey_UpArrow)) - int(pressed(ImGuiKey_DownArrow));
+    const int up = int(pressed(ImGuiKey_PageUp)) - int(pressed(ImGuiKey_PageDown));
+    if (!right && !forward && !up)
+        return;
+    const float metres = ImGui::GetIO().KeyShift ? snap3D_.metres : 0.1f;
+    const Vec3f step = (groundStep(camera, right, forward) + Vec3f{0, float(up), 0}) * metres;
+    const std::string label = doc.alsoSelected.empty() ? "Nudge " + std::string(main.name()) : "Nudge";
+    auto group = std::make_unique<CommandGroup>(label);
+    group->add(std::make_unique<SetPropertiesCommand>(
+        doc.selected, doc.selectedInner, OrderedJson{{"position", Viewport3D::movedPosition(main, step)}}, label));
+    for (int other : nodesAlongWithMain(doc))
+        if (const Node *o = preview.find(doc.nodePath(other)))
+            if (const Node3D *o3 = o->as<Node3D>())
+                group->add(std::make_unique<SetPropertiesCommand>(
+                    other, "", OrderedJson{{"position", Viewport3D::movedPosition(*o3, step)}}, label));
+    doc.execute(std::move(group));
 }
 
 void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,

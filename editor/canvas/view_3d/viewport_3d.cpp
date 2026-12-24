@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <vector>
 
 namespace {
@@ -245,8 +246,16 @@ std::optional<OrbitView> Viewport3D::drawCompass(const OrbitCamera &camera, Canv
     return hovered->view;
 }
 
-void Viewport3D::drawMarkers(const OrbitCamera &camera, const Node &node, const Node *selected, CanvasPoint origin,
-                             CanvasPoint size, CanvasPoint mouse, Node *&under, float &underDistance)
+void Viewport3D::boxCorners(CanvasPoint mouse, CanvasPoint origin, CanvasPoint &mn, CanvasPoint &mx) const
+{
+    const CanvasPoint to{mouse.x - origin.x, mouse.y - origin.y};
+    mn = {std::min(boxFrom_.x, to.x), std::min(boxFrom_.y, to.y)};
+    mx = {std::max(boxFrom_.x, to.x), std::max(boxFrom_.y, to.y)};
+}
+
+void Viewport3D::drawMarkers(const OrbitCamera &camera, const Node &node, const std::vector<const Node *> &selected,
+                             CanvasPoint origin, CanvasPoint size, CanvasPoint mouse, Node *&under,
+                             float &underDistance, std::vector<Node *> *boxed)
 {
     const Node3D *n3 = node.as<Node3D>();
     if (n3 && !n3->isVisibleInTree())
@@ -259,7 +268,7 @@ void Viewport3D::drawMarkers(const OrbitCamera &camera, const Node &node, const 
         {
             ImDrawList *draw = ImGui::GetWindowDrawList();
             const ImVec2 p = at(origin, x, y);
-            const bool chosen = &node == selected;
+            const bool chosen = std::find(selected.begin(), selected.end(), &node) != selected.end();
             const char *letter = node.as<Camera3D>() ? "C" : node.as<DirectionalLight3D>() ? "L" : nullptr;
             const float r = letter ? MARKER_RADIUS + 2 : MARKER_RADIUS - 1;
             draw->AddCircleFilled(p, r, chosen ? THREE_D : withAlpha(monitor_style::PANEL, 220));
@@ -275,10 +284,17 @@ void Viewport3D::drawMarkers(const OrbitCamera &camera, const Node &node, const 
                 under = const_cast<Node *>(&node);
                 underDistance = d;
             }
+            if (boxed)
+            {
+                CanvasPoint mn, mx;
+                boxCorners(mouse, origin, mn, mx);
+                if (x >= mn.x && x <= mx.x && y >= mn.y && y <= mx.y)
+                    boxed->push_back(const_cast<Node *>(&node));
+            }
         }
     }
     for (const Node &child : node.children())
-        drawMarkers(camera, child, selected, origin, size, mouse, under, underDistance);
+        drawMarkers(camera, child, selected, origin, size, mouse, under, underDistance, boxed);
 }
 
 void Viewport3D::drawSelectedGizmo(const OrbitCamera &camera, const Node &selected, CanvasPoint origin,
@@ -388,7 +404,7 @@ View3DResult Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewS
     if (throughCamera)
     {
         flying_ = false;
-        if (gizmo_.dragging())
+        if (dragging())
             cancelDrag(preview);
         result.picked = drawThroughCamera(preview, textures, screens, origin, size);
     }
@@ -433,12 +449,22 @@ const char *handleVerb(Gizmo3DHandle h)
 
 } // namespace
 
+OrderedJson Viewport3D::movedPosition(const Node3D &node, Vec3f step)
+{
+    return TransformGizmo3D::positionValue(toVec(node.position) +
+                                           affineOf(node.parentTransform()).linear.inverse() * step);
+}
+
 void Viewport3D::cancelDrag(PreviewScene &preview)
 {
+    boxing_ = false;
     if (!gizmo_.dragging())
         return;
     if (gizmoNode_)
         setValues(*gizmoNode_, gizmo_.startValues());
+    for (const Follower &f : followers_)
+        setValues(*f.node, f.start);
+    followers_.clear();
     gizmo_.end();
     gizmoNode_ = nullptr;
     preview.update();
@@ -532,6 +558,9 @@ bool Viewport3D::handleGizmo(const OrbitCamera &camera, PreviewScene &preview, N
         gizmoValues_ = gizmo_.startValues();
         gizmoFrom_ = mouse;
         gizmoMoved_ = false;
+        followers_.clear();
+        for (Node3D *f : tools.followers)
+            followers_.push_back({f, affineOf(f->parentTransform()), valuesOf(*f)});
     }
     if (gizmo_.dragging())
     {
@@ -542,12 +571,29 @@ bool Viewport3D::handleGizmo(const OrbitCamera &camera, PreviewScene &preview, N
         {
             gizmoValues_ = gizmo_.drag(camera, size.x, size.y, mouse, tools.snap);
             setValues(node, gizmoValues_);
+            for (const Follower &f : followers_)
+                setValues(*f.node, gizmo_.follow(f.parent, f.start, gizmoValues_));
             preview.update();
         }
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
         {
             result.gizmoFinished = true;
             result.changes = gizmo_.changes(gizmoValues_, node.name(), result.label);
+            // Only what the drag changes: a follower's other values may not be rounded as the file's are.
+            if (!result.changes.empty())
+                for (const Follower &f : followers_)
+                {
+                    const Transform3DValues now = gizmo_.follow(f.parent, f.start, gizmoValues_);
+                    OrderedJson changes = OrderedJson::object();
+                    if (result.changes.contains("position"))
+                        changes["position"] = TransformGizmo3D::positionValue(now.position);
+                    if (result.changes.contains("rotation"))
+                        changes["rotation"] = TransformGizmo3D::rotationValue(now.rotation);
+                    if (result.changes.contains("scale"))
+                        changes["scale"] = TransformGizmo3D::scaleValue(now.scale);
+                    result.followerChanges.push_back(std::move(changes));
+                }
+            followers_.clear();
             gizmo_.end();
             gizmoNode_ = nullptr;
         }
@@ -590,7 +636,8 @@ Vec3f Viewport3D::dropPoint(const OrbitCamera &camera, CanvasPoint origin, Canva
 bool Viewport3D::DrawnFrom::sameAs(const DrawnFrom &o) const
 {
     // The view point's transform and projection are fixed-point numbers only (no padding).
-    return root == o.root && changes == o.changes && selected == o.selected && width == o.width &&
+    return root == o.root && changes == o.changes && selected == o.selected && alsoSelected == o.alsoSelected &&
+           width == o.width &&
            height == o.height && textures == o.textures &&
            std::memcmp(&view.transform, &o.view.transform, sizeof view.transform) == 0 &&
            std::memcmp(&view.projection, &o.view.projection, sizeof view.projection) == 0 &&
@@ -619,7 +666,7 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
         // Nothing the picture is made from changed (the camera, the preview's nodes, the selection, the
         // size)? Then the list, the lines and the outline needn't be made again to find that out. A
         // selected region or path draws lines that follow the mouse: always made then.
-        const DrawnFrom now{root, preview.changes(), selected, w, h, emu.textureMemory().data(), camera.viewPoint(w, h)};
+        const DrawnFrom now{root, preview.changes(), selected, tools.alsoSelected, w, h, emu.textureMemory().data(), camera.viewPoint(w, h)};
         const bool toolLines = selected && (selected->as<NavigationRegion3D>() || selected->as<Path3D>());
         const bool same = drawnFrom_ && !toolLines && drawnFrom_->sameAs(now);
         drawnFrom_ = now;
@@ -632,6 +679,8 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
                 std::vector<const Node *> outlined;
                 if (selected)
                     meshesUnder(*selected, outlined);
+                for (const Node *n : tools.alsoSelected)
+                    meshesUnder(*n, outlined);
                 std::vector<ViewLine> lines = viewGridLines(camera, float(w), float(h));
                 const std::vector<ViewLine> shapes = collisionShapeLines(*root, selected, camera, float(w), float(h));
                 lines.insert(lines.end(), shapes.begin(), shapes.end());
@@ -661,30 +710,59 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
     if (gizmo_.dragging() && gizmoNode_ != handled)
         cancelDrag(preview); // the selection went away under the drag
     bool gizmoBusy = false;
+    // The box ends when the button goes up; its markers are found as they are drawn.
+    const bool boxDone = boxing_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    std::vector<Node *> boxed;
+    std::vector<const Node *> chosen = tools.alsoSelected;
+    if (selected)
+        chosen.push_back(selected);
     if (const Node *root = preview.root())
     {
         if (selected)
             drawSelectedGizmo(camera, *selected, origin, size, !handled);
-        drawMarkers(camera, *root, selected, origin, size, {m.x, m.y}, marker, markerDistance);
+        drawMarkers(camera, *root, chosen, origin, size, {m.x, m.y}, marker, markerDistance, boxDone ? &boxed : nullptr);
         // A path's points and handles take the mouse before the transform gizmo (they sit on the curve).
-        if (Path3D *path = selected ? selected->as<Path3D>() : nullptr)
+        if (Path3D *path = selected && !boxing_ ? selected->as<Path3D>() : nullptr)
         {
             const auto pointAt = [&](CanvasPoint p) { return dropPoint(camera, origin, size, p, Snap3D{}); };
             gizmoBusy = paths_.handleMouse(*path, camera, origin, size, ImGui::IsItemHovered(), tools.editable, pointAt,
                                            result.changes, result.label);
             result.gizmoFinished = result.gizmoFinished || !result.changes.empty();
         }
-        if (handled && !gizmoBusy)
+        if (handled && !gizmoBusy && !boxing_)
             gizmoBusy = handleGizmo(camera, preview, *handled, tools, origin, size, result);
         // A region's brush (the bar's Paint, when it may be changed) and path preview (Ctrl+click).
         NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr;
-        if (region && !gizmoBusy)
+        if (region && !gizmoBusy && !boxing_)
         {
             const auto pointAt = [&](CanvasPoint p) { return dropPoint(camera, origin, size, p, Snap3D{}); };
             gizmoBusy = navigation_.handleMouse(*region, ImGui::IsItemHovered(), tools.editable, pointAt,
                                                 result.changes, result.label);
             result.gizmoFinished = result.gizmoFinished || !result.changes.empty();
         }
+    }
+    if (boxing_)
+    {
+        CanvasPoint mn, mx;
+        boxCorners({m.x, m.y}, origin, mn, mx);
+        const ImVec2 a = at(origin, mn.x, mn.y), b = at(origin, mx.x, mx.y);
+        draw->AddRectFilled(a, b, withAlpha(monitor_style::BOTTOM, 40));
+        draw->AddRect(a, b, monitor_style::BOTTOM);
+        if (!boxDone)
+            return result;
+        boxing_ = false;
+        if (mx.x - mn.x < 3 && mx.y - mn.y < 3)
+            return result; // a click on empty space, handled on the press
+        const int x0 = std::max(int(mn.x) / scale, 0), x1 = std::min(int(mx.x) / scale, w - 1);
+        const int y0 = std::max(int(mn.y) / scale, 0), y1 = std::min(int(mx.y) / scale, h - 1);
+        std::set<const Node *> seen;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+                if (const Node *owner = renderer_.ownerAt(x, y); owner && seen.insert(owner).second)
+                    boxed.push_back(const_cast<Node *>(owner));
+        result.boxed = std::move(boxed);
+        result.adds = boxAdds_;
+        return result;
     }
     const std::optional<OrbitView> compassView = drawCompass(camera, origin, size, {m.x, m.y});
 
@@ -700,6 +778,13 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
         result.picked = marker;
     else
         result.picked = const_cast<Node *>(renderer_.ownerAt(int(m.x - origin.x) / scale, int(m.y - origin.y) / scale));
+    result.adds = ImGui::GetIO().KeyShift;
+    if (!*result.picked && (!tools.gizmo || result.adds))
+    {
+        boxing_ = true;
+        boxAdds_ = result.adds;
+        boxFrom_ = {m.x - origin.x, m.y - origin.y};
+    }
     return result;
 }
 
