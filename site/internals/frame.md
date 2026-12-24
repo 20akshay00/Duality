@@ -113,7 +113,9 @@ was dropped. Every second with a drop writes one line to the log with the slowes
 stage times, and `app::showFrameTimes(true)` shows the second's averages on the debug text layer.
 The PC host presents once per frame by construction and never drops one, so frame times only mean
 something on the DS or in melonDS. A replay build (`build REPLAY=SCRIPT`) plays a script on the DS
-and shows the worst second's times at the end.
+and shows the worst second's times at the end. Below them the overlay shows the slowest single frame
+since the start, with its frame number and its two longest stages: a scene change's one-off hitch
+lands there even when the second around it averages out well.
 
 ## Idle frames
 
