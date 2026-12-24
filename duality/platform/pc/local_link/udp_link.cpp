@@ -1,6 +1,7 @@
 #include "duality/platform/pc/local_link/udp_link.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #ifdef _WIN32
@@ -17,6 +18,7 @@ namespace {
 
 constexpr uint16_t FIRST_HOST_PORT = 47810;
 constexpr int HOST_PORTS = 16; // games hosting at once on this PC
+constexpr int FORGET_UPDATES = 60; // a host silent this long has closed
 constexpr int REPEAT_UPDATES = 15; // a search or a join is asked again every quarter of a second
 
 // A message: "DLOC", the game's id (4, little-endian), kind, player, then the kind's payload.
@@ -34,6 +36,8 @@ enum Kind : uint8_t
     Leave,
     Data
 };
+
+int openLinks = 0;
 
 bool startSockets()
 {
@@ -90,6 +94,8 @@ sockaddr_in loopback(uint16_t port)
 
 } // namespace
 
+bool UdpLink::anyOpen() { return openLinks > 0; }
+
 bool UdpLink::open(uint16_t port)
 {
     if (!startSockets())
@@ -110,10 +116,11 @@ bool UdpLink::open(uint16_t port)
         return false;
     }
     socket_ = intptr_t(id);
+    openLinks++;
     return true;
 }
 
-bool UdpLink::host(const std::string &name, int maxPlayers, uint32_t gameId)
+bool UdpLink::host(const char *name, int maxPlayers, uint32_t gameId)
 {
     close();
     for (int i = 0; i < HOST_PORTS && socket_ == -1; i++)
@@ -122,7 +129,7 @@ bool UdpLink::host(const std::string &name, int maxPlayers, uint32_t gameId)
         return false;
     state_ = State::Hosting;
     gameId_ = gameId;
-    name_ = name.substr(0, MAX_NAME_BYTES);
+    std::snprintf(name_, sizeof name_, "%s", name);
     maxPlayers_ = std::clamp(maxPlayers, 1, MAX_PLAYERS);
     connected_ = 1;
     return true;
@@ -143,7 +150,7 @@ bool UdpLink::join(const FoundHost &found)
     if (state_ != State::Searching && state_ != State::Refused)
         return false;
     state_ = State::Joining;
-    ports_[0] = found.port;
+    ports_[0] = found.address;
     updatesUntilRepeat_ = 0;
     return true;
 }
@@ -161,18 +168,59 @@ void UdpLink::close()
         else if (state_ == State::Joined || state_ == State::Joining)
             sendMessage(ports_[0], Leave, uint8_t(localPlayer_), nullptr, 0);
         closeSocket(socket_);
+        openLinks--;
     }
     socket_ = -1;
     state_ = State::Closed;
     joiningAllowed_ = true;
     localPlayer_ = 0;
     connected_ = 0;
-    found_.clear();
+    foundCount_ = 0;
     updatesUntilRepeat_ = 0;
+}
+
+void UdpLink::disconnect(int player)
+{
+    if (state_ != State::Hosting || player <= 0 || player >= MAX_PLAYERS || !(connected_ >> player & 1))
+        return;
+    sendMessage(ports_[player], Leave, 0, nullptr, 0);
+    connected_ &= uint16_t(~(1u << player));
+}
+
+void UdpLink::forgetSilentHosts()
+{
+    for (int i = foundCount_ - 1; i >= 0; i--)
+        if (++foundSilence_[i] > FORGET_UPDATES)
+        {
+            foundCount_--;
+            found_[i] = found_[foundCount_];
+            foundSilence_[i] = foundSilence_[foundCount_];
+        }
+}
+
+void UdpLink::addFound(uint16_t port, const uint8_t *payload, int size)
+{
+    int at = 0;
+    while (at < foundCount_ && found_[at].address != port)
+        at++;
+    if (at == MAX_FOUND_HOSTS)
+        return;
+    if (at == foundCount_)
+        foundCount_++;
+    FoundHost &host = found_[at];
+    host.address = port;
+    host.players = payload[0];
+    host.maxPlayers = payload[1];
+    const int nameBytes = std::min(size - 2, MAX_NAME_BYTES);
+    std::memcpy(host.name, payload + 2, size_t(nameBytes));
+    host.name[nameBytes] = 0;
+    foundSilence_[at] = 0;
 }
 
 void UdpLink::update()
 {
+    if (state_ == State::Searching)
+        forgetSilentHosts();
     if ((state_ != State::Searching && state_ != State::Joining) || updatesUntilRepeat_-- > 0)
         return;
     updatesUntilRepeat_ = REPEAT_UPDATES - 1;
@@ -287,24 +335,14 @@ bool UdpLink::handle(uint16_t fromPort, const uint8_t *message, int size, Packet
             uint8_t answer[2 + MAX_NAME_BYTES];
             answer[0] = uint8_t(__builtin_popcount(connected_));
             answer[1] = uint8_t(maxPlayers_);
-            std::memcpy(answer + 2, name_.data(), name_.size());
-            sendMessage(fromPort, HostHere, 0, answer, 2 + int(name_.size()));
+            const int nameBytes = int(std::strlen(name_));
+            std::memcpy(answer + 2, name_, size_t(nameBytes));
+            sendMessage(fromPort, HostHere, 0, answer, 2 + nameBytes);
         }
         return false;
     case HostHere:
         if (state_ == State::Searching && payloadSize >= 2)
-        {
-            FoundHost host;
-            host.port = fromPort;
-            host.players = payload[0];
-            host.maxPlayers = payload[1];
-            host.name.assign(reinterpret_cast<const char *>(payload + 2), size_t(payloadSize - 2));
-            auto known = std::find_if(found_.begin(), found_.end(), [&](const FoundHost &f) { return f.port == fromPort; });
-            if (known != found_.end())
-                *known = host;
-            else
-                found_.push_back(host);
-        }
+            addFound(fromPort, payload, payloadSize);
         return false;
     case Join:
         if (state_ == State::Hosting)

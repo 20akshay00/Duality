@@ -40,8 +40,8 @@ bool runUntil(std::initializer_list<UdpLink *> links, Done done)
 
 bool findAndJoin(UdpLink &host, UdpLink &client, uint32_t gameId)
 {
-    return client.search(gameId) && runUntil({&host, &client}, [&] { return !client.foundHosts().empty(); }) &&
-           client.join(client.foundHosts()[0]) &&
+    return client.search(gameId) && runUntil({&host, &client}, [&] { return client.foundHostCount() > 0; }) &&
+           client.join(client.foundHost(0)) &&
            runUntil({&host, &client}, [&] { return client.state() != UdpLink::State::Joining; });
 }
 
@@ -65,8 +65,8 @@ TEST(udp_link_finds_a_host_joins_and_carries_packets_both_ways)
     CHECK(host.host("Akko", 4, game));
     CHECK(findAndJoin(host, first, game));
     CHECK(findAndJoin(host, second, game));
-    CHECK(second.foundHosts().size() == 1 && second.foundHosts()[0].name == "Akko");
-    CHECK(second.foundHosts()[0].players == 2 && second.foundHosts()[0].maxPlayers == 4);
+    CHECK(second.foundHostCount() == 1 && std::strcmp(second.foundHost(0).name, "Akko") == 0);
+    CHECK(second.foundHost(0).players == 2 && second.foundHost(0).maxPlayers == 4);
     CHECK(first.state() == UdpLink::State::Joined && first.localPlayer() == 1);
     CHECK(second.state() == UdpLink::State::Joined && second.localPlayer() == 2);
     CHECK(host.connectedPlayers() == 0b111);
@@ -101,7 +101,7 @@ TEST(udp_link_refuses_when_full_and_hides_a_closed_lobby)
     CHECK(second.search(game));
     for (int i = 0; i < 40; i++)
         runUntil({&host, &second}, [] { return true; });
-    CHECK(second.foundHosts().empty());
+    CHECK(second.foundHostCount() == 0);
 }
 
 TEST(udp_link_keeps_games_apart)
@@ -111,7 +111,7 @@ TEST(udp_link_keeps_games_apart)
     CHECK(client.search(freshGameId()));
     for (int i = 0; i < 40; i++)
         runUntil({&host, &client}, [] { return true; });
-    CHECK(client.foundHosts().empty());
+    CHECK(client.foundHostCount() == 0);
 }
 
 TEST(udp_link_tells_the_others_when_one_closes)

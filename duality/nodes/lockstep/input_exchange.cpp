@@ -79,7 +79,7 @@ void InputExchange::start(const ExchangeSettings &settings)
 const FrameInputs *InputExchange::beginFrame(const PlayerInput &localInput)
 {
     DL_ASSERT(!inFrame_, "lockstep: beginFrame twice without endFrame");
-    if (state_ != ExchangeState::Running || frame_ == completeUntil_)
+    if (!frameReady())
         return nullptr;
     inFrame_ = true;
     const int local = settings_.localPlayer;
@@ -163,6 +163,7 @@ void InputExchange::receiveFromClient(int player, const uint8_t *data, int size)
     if (size != CLIENT_HEADER_BYTES + count * INPUT_BYTES || count > settings_.inputDelay || first > completeUntil_)
         return;
     silentTicks_[player] = 0;
+    heard_ |= uint16_t(1u << player);
     if (first > clientHasUntil_[player]) // packets may arrive out of order
         clientHasUntil_[player] = first;
     for (int i = 0; i < count; i++)
@@ -189,6 +190,7 @@ void InputExchange::receiveFromHost(const uint8_t *data, int size)
     if (size < HOST_HEADER_BYTES || data[0] != HOST_PACKET || state_ != ExchangeState::Running)
         return;
     silentTicks_[0] = 0;
+    heard_ |= 1;
     if (const uint32_t frame = get32(data + 8); frame != NO_FRAME)
     {
         state_ = ExchangeState::OutOfStep;
@@ -300,12 +302,12 @@ void InputExchange::endTick()
         return;
     if (!hosting())
     {
-        if (++silentTicks_[0] > settings_.silenceLimit)
+        if (++silentTicks_[0] > silenceAllowed(0))
             state_ = ExchangeState::HostLost;
         return;
     }
     for (int player = 1; player < settings_.playerCount; player++)
-        if (!hasLeft(player) && ++silentTicks_[player] > settings_.silenceLimit)
+        if (!hasLeft(player) && ++silentTicks_[player] > silenceAllowed(player))
             dropPlayer(player);
 }
 

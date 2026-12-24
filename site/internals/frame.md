@@ -117,6 +117,20 @@ and shows the worst second's times at the end. Below them the overlay shows the 
 since the start, with its frame number and its two longest stages: a scene change's one-off hitch
 lands there even when the second around it averages out well.
 
+## Games on several consoles
+
+While a `LocalSession` is in use (`duality/nodes/lockstep/local_play.h`), the loop has a few more
+steps. After `pollInput` it reads the packets that came. In a game, if another console's input for
+this frame is still missing, the frame doesn't run: the picture stays, the packets go out again and
+the loop tries at the next VBlank. `input::update` waits with it, so a button pressed meanwhile is
+still seen as pressed. When the inputs are complete, they become `input::player(n)`'s, and the frame
+runs as any other. After it, on every 16th frame, a checksum of both screens' trees goes to the host,
+which stops every console if one differs.
+
+When the host starts the game, every console empties both screens and loads the scene at the end of
+the frame, with `Random::game()` seeded alike just before. During the game the lid is ignored and
+every frame runs, idle frames or not, because the consoles must run the same frames.
+
 ## Idle frames
 
 A game can turn on idle frames with project.json's `lowProcessorMode`, or at run time with

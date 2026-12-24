@@ -150,6 +150,46 @@ void bind(Action a, uint32_t buttonBits)
 uint32_t buttons(Action a) { return actionBits(a); }
 bool hasAction(Action a) { return findAction(a.id) != nullptr; }
 
+int actionIndex(Action a)
+{
+    actionBits(a); // panics if there is none
+    return int(findAction(a.id) - actions_.entries);
+}
+
+uint32_t heldActions()
+{
+    DL_ASSERT(actions_.count <= 32, "input: %d actions; a game consoles play together can share 32", actions_.count);
+    uint32_t bits = 0;
+    for (int i = 0; i < actions_.count; i++)
+        if (held_ & actions_.entries[i].buttons)
+            bits |= 1u << i;
+    return bits;
+}
+
+uint32_t actionTableHash()
+{
+    uint32_t hash = 2166136261u; // FNV-1a's step, a word at a time
+    for (int i = 0; i < actions_.count; i++)
+        hash = (hash ^ actions_.entries[i].id) * 16777619u;
+    return hash;
+}
+
+void Touch::moveTo(bool touching, int toX, int toY)
+{
+    pressed = touching && !held;
+    released = !touching && held;
+    held = touching;
+    if (!touching)
+        return; // the position stays
+    x = toX;
+    y = toY;
+    if (pressed)
+    {
+        startX = x;
+        startY = y;
+    }
+}
+
 void resetActions()
 {
     actions_ = builtinTable();
@@ -219,21 +259,7 @@ void update(const RawInput &raw)
     powerBefore_ = power_;
     power_ = raw.powerPressed;
 
-    bool wasTouching = touch_.held;
-    touch_.held = raw.touching;
-    touch_.pressed = raw.touching && !wasTouching;
-    touch_.released = !raw.touching && wasTouching;
-
-    if (raw.touching)
-    {
-        touch_.x = raw.touchX;
-        touch_.y = raw.touchY;
-        if (touch_.pressed)
-        {
-            touch_.startX = touch_.x;
-            touch_.startY = touch_.y;
-        }
-    }
+    touch_.moveTo(raw.touching, raw.touchX, raw.touchY);
 
     if (muted_)
         gestures_.cancel();

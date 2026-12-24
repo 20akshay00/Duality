@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; next: step 3b |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; next: step 3c |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -245,8 +245,21 @@ A new example game uses it.
      consoles report the same frame and player.
      For 3b: the silence limit counts from the exchange's start, so consoles must all have loaded the
      scene before it starts.
-   - **3b.** `LocalSession` and its place in the frame loop, how a script reads each player's input,
-     the lobby template, the editor's "Play 2 instances".
+   - **3b, done 2026-12-24.** `input::player(n)` (duality/core/input/player_input.h), `LocalPlay`, the
+     console's session from the lobby to the end (duality/nodes/lockstep/local_play.h), the
+     `LocalSession` node over it, and their place in the frame loop (site/internals/frame.md).
+     **Decided 2026-12-24:** a script reads a player's input as `input::player(n).held("jump")`. Alone,
+     player 0 is this console, so the same script works without a session. Godot has no such call: its
+     `Input` knows only the local machine, which is enough there because it sends state, not inputs.
+     The session is the console's, not the node's, because the lobby's scene is unloaded when the game's
+     starts. The signals are named after players, as `input::player` is (`playerLeft`, not
+     `peer_disconnected`). The lid does nothing during a game: `onPaused()` on one console would make
+     its game differ.
+     Checked with two PC programs playing input scripts: same positions, dice and button presses at the
+     end; a scene that reads `input::held` stops both, at the same frame.
+     Cost in every DS game, used or not (examples/bricks, 2026-12-24): 8 KB of code and 6 KB of data.
+     Step 4 should see whether a game without a `LocalSession` can leave it out.
+   - **3c.** The lobby template and the editor's "Play 2 instances".
 4. The dswifi back end. The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure
    the ROM and RAM it adds.
 5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.

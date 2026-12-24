@@ -375,8 +375,8 @@ TEST(input_exchange_plays_over_the_udp_link)
             links[player].update();
             links[0].receive(packet);
             links[player].receive(packet);
-            if (links[player].state() == UdpLink::State::Searching && !links[player].foundHosts().empty())
-                links[player].join(links[player].foundHosts()[0]);
+            if (links[player].state() == UdpLink::State::Searching && links[player].foundHostCount() > 0)
+                links[player].join(links[player].foundHost(0));
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK(links[player].state() == UdpLink::State::Joined);

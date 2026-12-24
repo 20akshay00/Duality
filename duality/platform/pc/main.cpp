@@ -15,10 +15,13 @@
 // (pc_tools/node_values.h).
 
 #include "duality/app.h"
+#include "duality/nodes/lockstep/local_play.h"
 #include "duality/nodes/tree/idle_frames.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/host_options.h"
+#include "duality/platform/pc/local_link/udp_link.h"
+#include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h> // lets SDL adapt main() where a platform needs it
@@ -131,6 +134,9 @@ int main(int argc, char **argv)
             fail("--record writes your own play: it can't be used in a replay");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // frames run faster than sound plays
     }
+
+    static UdpLink link; // local wireless between games on this PC
+    LocalPlay::console().useLink(&link, platform::gameName);
 
     pc_tools::install(); // the resource monitor, scene-file reloading, overlays
 

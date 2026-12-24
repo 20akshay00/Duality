@@ -26,11 +26,14 @@
 
 #pragma once
 
+#include "duality/core/input/player_input.h"
+
 #include <cstdint>
 
 namespace lockstep {
 
-constexpr int MAX_PLAYERS = 16; // dswifi's limit: a host and 15 clients
+using input::MAX_PLAYERS;
+using input::PlayerInput;
 constexpr int MAX_INPUT_DELAY = 8;
 // Checksums are compared on every 16th frame, the first included. More than MAX_INPUT_DELAY, so a
 // client's checksum is repeated in several packets before the next replaces it.
@@ -39,16 +42,6 @@ constexpr uint32_t NO_FRAME = 0xffffffffu;
 
 // Enough for either packet: one frame of 16 players from the host, or a client's MAX_INPUT_DELAY inputs.
 constexpr int MIN_PACKET_CAPACITY = 128;
-
-// What one player holds on one frame.
-struct PlayerInput
-{
-    uint32_t actions = 0; // one bit per input action
-    bool touching = false;
-    uint8_t touchX = 0, touchY = 0; // bottom-screen pixels; 0 when not touching
-
-    bool operator==(const PlayerInput &) const = default;
-};
 
 // Every player's input for one frame. A player who left holds nothing.
 struct FrameInputs
@@ -73,6 +66,7 @@ struct ExchangeSettings
     int localPlayer = 0; // 0 is the host
     int inputDelay = 3;  // frames, 1 to MAX_INPUT_DELAY; the same on every console
     int silenceLimit = 120; // ticks without a packet before a console counts as gone
+    int firstPacketLimit = 600; // the same before its first packet: it may still be loading the scene
 };
 
 class InputExchange
@@ -83,6 +77,7 @@ public:
     // This frame's inputs, or null while one is missing (or the exchange has stopped). `localInput`
     // is taken only when the frame runs. Each non-null result needs one endFrame().
     const FrameInputs *beginFrame(const PlayerInput &localInput);
+    bool frameReady() const { return state_ == ExchangeState::Running && frame_ != completeUntil_; }
     bool checksumDue() const { return frame_ % CHECKSUM_INTERVAL == 0; }
     void reportChecksum(uint32_t checksum); // the state after this frame ran, before endFrame()
     void endFrame();
@@ -98,6 +93,8 @@ public:
     void dropPlayer(int player);
 
     ExchangeState state() const { return state_; }
+    bool hasHeard(int player) const { return heard_ >> player & 1; } // a packet came from it
+    bool hasLeft(int player) const { return left_ >> player & 1; }   // on the host only
     uint32_t frame() const { return frame_; } // the next frame to run, or the one running
     uint32_t outOfStepFrame() const { return outOfStepFrame_; }
     int outOfStepPlayer() const { return outOfStepPlayer_; } // whose state differs from the host's
@@ -117,7 +114,10 @@ private:
     bool hosting() const { return settings_.localPlayer == 0; }
     FrameInputs &kept(uint32_t frame) { return frames_[frame % KEPT_FRAMES]; }
     const FrameInputs &kept(uint32_t frame) const { return frames_[frame % KEPT_FRAMES]; }
-    bool hasLeft(int player) const { return left_ >> player & 1; }
+    int silenceAllowed(int player) const
+    {
+        return heard_ >> player & 1 ? settings_.silenceLimit : settings_.firstPacketLimit;
+    }
     void completeFrames();
     void compareChecksum(int player);
     void receiveFromClient(int player, const uint8_t *data, int size);
@@ -134,6 +134,7 @@ private:
     FrameInputs frames_[KEPT_FRAMES];
     uint32_t inputUntil_[MAX_PLAYERS] = {}; // the player's inputs before this frame are here (a client: its own only)
     int silentTicks_[MAX_PLAYERS] = {};     // a client counts the host's only, at 0
+    uint16_t heard_ = 0;                    // bit p: a packet came from player p
 
     // The host's.
     uint16_t left_ = 0;

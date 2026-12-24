@@ -19,6 +19,14 @@ The microphone is a button too. `Mic` is held while the level stays above a thre
 such as `"blow": ["Mic", "X"]` also works for a player without a microphone. `input::micLevel()`
 gives the loudness from 0 to 1. The [sound](sound.md) page covers recording.
 
+## Players
+
+In a game on several consoles, `input::player(n)` gives one player's actions and stylus
+(`duality/core/input/player_input.h`). Every console runs every player's script, so a script must be
+able to ask about a player whose buttons are on another console; `input::held` and the rest stay this
+console's own. What travels is one bit per action, in the action table's order, so each player keeps
+their own button bindings. Consoles whose tables hold different actions don't find each other.
+
 ## Gestures
 
 `input::gestures()` gives what the stylus did this frame: a tap, a double tap, a long press, a drag

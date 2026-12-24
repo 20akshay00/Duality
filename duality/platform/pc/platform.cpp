@@ -25,6 +25,7 @@
 #include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/input_script/input_recorder.h"
+#include "duality/platform/pc/local_link/udp_link.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
@@ -649,7 +650,8 @@ void finishFrame()
             h.replayDone = true;
         }
     }
-    if (hostOptions().headless())
+    // A game played with another program on this PC keeps the DS's speed: they wait for each other.
+    if (hostOptions().headless() && !UdpLink::anyOpen())
     {
         h.frameStart = h.nextFrame = SDL_GetTicksNS(); // nobody watching: no waiting for the next frame
         return;
