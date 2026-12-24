@@ -1,5 +1,6 @@
 #include "duality/nodes/2d/text/label.h"
 
+#include "duality/core/debug.h"
 #include "duality/render/text/font.h"
 #include "duality/render/text/label_text.h"
 #include "duality/translation/string_table.h"
@@ -9,9 +10,10 @@
 #include <cstring>
 
 DL_TYPE(Label,
-        DL_ACCESSOR(text, text, setText),
+        DL_ACCESSOR(text, text, pointAtText),
         DL_ACCESSOR(autoTranslate, autoTranslate, setAutoTranslate),
         DL_FIELD(align),
+        DL_FIELD(width),
         DL_ACCESSOR(font, font, setFont),
         DL_ACCESSOR(color, color, setColor),
         DL_ACCESSOR(outlineColor, outlineColor, setOutlineColor));
@@ -23,9 +25,9 @@ void Label::engineExitTree() { label_text::release(strip); }
 bool Label::lookUp() const
 {
     translatedAt_ = translation::revision();
-    const char *found = autoTranslate_ ? translation::find(buffer_) : nullptr;
+    const char *found = autoTranslate_ ? translation::find(source_) : nullptr;
     const char *before = shown_;
-    shown_ = found ? found : buffer_;
+    shown_ = found ? found : source_;
     // A new language's text may sit where the old one did: found text always counts as changed.
     return found || shown_ != before;
 }
@@ -77,6 +79,7 @@ label_text::TextBox Label::textBox() const
     box.ink = Color(tint.tint(color_.value));
     box.edge = Color(tint.tint(outlineColor_.value));
     box.align = align;
+    box.wrapWidth = width;
     box.x = origin.x.toInt();
     box.y = origin.y.toInt();
     box.visible = isVisibleInTree();
@@ -88,16 +91,52 @@ void Label::setText(const char *text)
 {
     if (!text)
         text = "";
-    if (std::strncmp(text, buffer_, size_t(capacity_)) == 0)
+    const size_t length = std::strlen(text);
+    if (std::strcmp(text, source_) == 0 ||
+        (source_ == buffer_ && std::strncmp(text, buffer_, size_t(capacity_)) == 0 && length > size_t(capacity_)))
     {
         textChanged(); // nothing to redraw; a RichTextLabel reveals it again
         return;
     }
+    if (length > size_t(capacity_))
+        reportCut();
     std::strncpy(buffer_, text, size_t(capacity_));
     buffer_[capacity_] = '\0';
+    source_ = buffer_;
     lookUp();
     changed();
     textChanged();
+}
+
+void Label::pointAtText(const char *text)
+{
+    source_ = text ? text : "";
+    lookUp();
+    changed();
+    textChanged();
+}
+
+void Label::reportCut()
+{
+    if (cutReported_)
+        return;
+    cutReported_ = true;
+    debug::log("label '%s': a text set by a script was cut at %d characters (Project Settings > Engine limits > %s)",
+               name(), capacity_, buffer_ == text_ ? "Label length" : "Rich text length");
+}
+
+Vector2 Label::textSize() const
+{
+    // Laid out apart from what the renderer keeps: it lays the text out when it next draws it.
+    const label_text::TextBox box = textBox();
+    const Font *f = box.font ? box.font : Font::find(Font::DEFAULT_NAME);
+    if (!f)
+        return {};
+    text_lines::TextLines lines;
+    text_lines::layOut(box.text, *f, box.wrapWidth, box.align, box.lineSpacing, text_lines::IGNORE_INKS, lines, name());
+    if (lines.width == 0) // no ink: an empty text, or only spaces
+        return {};
+    return Vector2{lines.width, lines.count * lines.lineHeight - box.lineSpacing};
 }
 
 void Label::format(const char *fmt, ...)
@@ -105,7 +144,8 @@ void Label::format(const char *fmt, ...)
     char text[(MAX_LENGTH > DL_RICH_TEXT_LENGTH ? MAX_LENGTH : DL_RICH_TEXT_LENGTH) + 1];
     va_list args;
     va_start(args, fmt);
-    std::vsnprintf(text, size_t(capacity_ + 1), fmt, args); // cuts at the capacity
+    if (std::vsnprintf(text, size_t(capacity_ + 1), fmt, args) > capacity_) // cuts at the capacity
+        reportCut();
     va_end(args);
     setText(text);
 }

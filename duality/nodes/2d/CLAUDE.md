@@ -10,7 +10,8 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   screen (sprites, backgrounds, tile map layers) and what places the view (`Camera2D`,
   `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `canvas/sprite2d.h`.
   Walkthroughs: docs/learning/art.html, docs/learning/tilemaps.html, docs/learning/text.html.
-- `text/`: `Label` (a line of text on the text layer) and `RichTextLabel` (wrapped lines, baked
+- `text/`: `Label` (a line, or lines wrapped at a `width`, on the text layer), `WorldLabel2D` (a Label drawn as a
+  sprite, `render/2d/sprite_text.h`) and `RichTextLabel` (wrapped lines, baked
   markup, a reveal; docs/dialogue-plan.md, D2). Both draw through `render/text/label_text.h`. A text
   that is a key of the game's strings.csv shows its translation (`autoTranslate`) and is looked up again
   on `engineLanguageChanged`. `text()` is the key as written; code that draws or measures the text

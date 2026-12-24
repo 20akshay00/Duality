@@ -76,7 +76,8 @@ Controls are drawn by the 2D hardware and work with the buttons and the stylus a
 
 Text is drawn from fonts the build converts, and conversations are written in ink.
 
-- [Label](tutorial/score.md#labels-on-a-canvaslayer) and [RichTextLabel](reference/richtextlabel.md) show text, with markup and one character at a time.
+- [Label](tutorial/score.md#labels-on-a-canvaslayer) and [RichTextLabel](reference/richtextlabel.md) show text that wraps at a width, with markup and one character at a time.
+- [WorldLabel2D](reference/worldlabel2d.md) shows damage numbers, name tags and signs that scroll with the camera.
 - [Conversations](guides/conversations.md) play an ink story through a dialogue box or speech bubbles you copy in and restyle.
 - [ScreenAnchor2D](reference/screenanchor2d.md) keeps a bubble or name tag over a character as it moves.
 - [MessageLog](reference/messagelog.md) shows lines posted one after another, as in a battle.

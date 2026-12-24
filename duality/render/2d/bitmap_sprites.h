@@ -36,6 +36,7 @@ private:
     struct Copy
     {
         const Texture *texture = nullptr; // nullptr: free
+        uint32_t version = 0; // Texture::pixelsVersion it was made from
         int16_t frame = 0;
         uint16_t tint = 0x7FFF;
         TileHandle tiles;

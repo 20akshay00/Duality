@@ -665,7 +665,7 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
         case CanvasItemKind::Label:
         {
             int w, h;
-            texture = textures.text(*item.font, item.text, item.ink, item.edge, w, h);
+            texture = textures.text(*item.font, item.text.c_str(), item.ink, item.edge, w, h);
             break;
         }
         case CanvasItemKind::Marker:

@@ -383,6 +383,94 @@ TEST(label_text_is_cut_and_unchanged_text_is_not_redrawn)
     CHECK(label.strip.changed);
 }
 
+// --- Several lines (E8a) ------------------------------------------------------------------
+
+TEST(label_wraps_at_its_width_and_breaks_at_newlines)
+{
+    Scene s;
+    Label label;
+    const int word = 2 * testFont.glyph('A').advance, space = testFont.glyph(' ').advance;
+    addLabel(s.root, label, "AA AA AA", Vector2{16, 8});
+    s.frame();
+    CHECK(label.strip.rows == 1 && label.strip.lineCount == 1); // no width: one line, as ever
+
+    label.width = 2 * word + space; // set as a field: the next frame lays the text out again
+    s.frame();
+    CHECK(label.strip.lineCount == 2 && label.strip.rows == 2 && s.cell(Engine::Main, 2, 2) != 0);
+    const BgTileUpload &u = s.uploads(Engine::Main);
+    // The second line's "AA": ink at the bitmap's (1, 0), its outline 1 px left and above the pen.
+    CHECK(stripPixel(u, label.strip.firstTile, label.strip.cols, label.strip.offsetX - label.strip.minX + 1,
+                     testFont.lineHeight() + 1) == Font::INK);
+    CHECK(label.textSize().y == 2 * testFont.lineHeight());
+
+    s.frame();
+    CHECK(s.uploads(Engine::Main).count == 0); // unchanged: not redrawn, though its lines aren't kept
+
+    label.position.x = 17; // redrawn without new text: laid out again for the drawing alone
+    s.frame();
+    CHECK(s.uploads(Engine::Main).count > 0 && label.strip.lineCount == 2);
+    CHECK(stripPixel(s.uploads(Engine::Main), label.strip.firstTile, label.strip.cols,
+                     label.strip.offsetX - label.strip.minX + 1, testFont.lineHeight() + 1) == Font::INK);
+
+    label.position = Vector2{16, 256 + 8}; // to the other screen: its measurements hold
+    s.frame();
+    CHECK(label.strip.lineCount == 2 && s.cell(Engine::Sub, 2, 2) != 0);
+
+    label.width = 0;
+    label.setText("A\nA");
+    s.frame();
+    CHECK(label.strip.lineCount == 2);
+    label.setText("A");
+    s.frame();
+    CHECK(label.strip.lineCount == 1 && label.strip.rows == 1);
+}
+
+TEST(label_aligns_each_line_within_its_width)
+{
+    Scene s;
+    Label label;
+    addLabel(s.root, label, "A", Vector2{0, 0});
+    label.width = 64;
+    s.frame();
+    CHECK(s.cell(Engine::Main, 0, 0) != 0);
+    label.align = Align::Right; // changed as a field: laid out again
+    s.frame();
+    CHECK(s.cell(Engine::Main, 0, 0) == 0 && s.cell(Engine::Main, 0, 7) != 0);
+}
+
+TEST(label_lines_past_the_limit_are_left_out)
+{
+    std::string text;
+    for (int i = 0; i < text_lines::MAX_LINES + 4; i++)
+        text += "A\n";
+    text_lines::TextLines lines;
+    text_lines::layOut(text.c_str(), testFont, 0, Align::Left, 0, 3, lines, "t");
+    CHECK(lines.count == text_lines::MAX_LINES && lines.cut && lines.end == 2 * text_lines::MAX_LINES);
+}
+
+TEST(label_points_at_a_scene_files_text_of_any_length)
+{
+    const std::string longText(300, 'A');
+    ConvertResult r = convertScene(R"({ "nodes": [ { "name": "Sign", "type": "Label", "props": {
+        "width": 100, "text": ")" + longText + R"(" } } ] })");
+    CHECK(r.ok());
+    SceneData data{"signs", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    Label *sign = tree.root()->as<Label>();
+    CHECK(sign && longText == sign->text() && longText == sign->displayedText() && sign->width == 100);
+    const char *bytes = reinterpret_cast<const char *>(r.bytes.data());
+    CHECK(sign->text() >= bytes && sign->text() < bytes + r.bytes.size()); // pointed at, not copied
+
+    sign->strip.changed = false;
+    sign->setText(longText.c_str()); // the same text: neither cut nor redrawn
+    CHECK(!sign->strip.changed && longText == sign->text());
+    sign->setText(longText.substr(0, 60).c_str()); // a script's: copied, and cut
+    CHECK(std::strlen(sign->text()) == Label::MAX_LENGTH);
+    CHECK(sign->text() < bytes || sign->text() >= bytes + r.bytes.size());
+    tree.unload();
+}
+
 // --- Properties: String, Color, Font ---------------------------------------------------
 
 TEST(color_text_round_trip)
