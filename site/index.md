@@ -2,7 +2,8 @@
 
 duality is an engine and editor for making Nintendo DS games. You build a game from scenes in the
 editor, write its scripts in C++, and press Play to run it on an emulator, on a real console, or on
-your PC. If you have used [Godot](https://godotengine.org), its nodes, scenes and signals will be familiar.
+your PC. If you know Godot, start with
+[what's the same and what isn't](getting-started/from-godot.md).
 
 :::{container} home-games
 ![Falling Catch: fruit falls from a tree on the top screen towards a basket on the bottom one](tutorial/images/playing.png)
@@ -13,7 +14,8 @@ These are the games you make in the two tutorials, Falling Catch and Lantern Cou
 
 ## Where to start
 
-**Make a game.** [Set up duality and make a first scene](getting-started/index.md), then build
+**Make a game.** [Install duality](getting-started/install.md), read the [key concepts](getting-started/key-concepts.md) and
+make [your first scene](getting-started/index.md). Then build
 [Falling Catch](tutorial/index.md), a whole 2D game in four short chapters.
 
 **Learn how the DS works.** [The DS course](onboarding/index.md) explains the two screens, video memory,
@@ -29,7 +31,10 @@ To work on the engine itself, read the [internals](internals/index.md).
 :caption: Get started
 
 features
+getting-started/install
+getting-started/key-concepts
 getting-started/index
+getting-started/from-godot
 ```
 
 ```{toctree}

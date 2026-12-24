@@ -13,7 +13,7 @@ build-and-run loop. Each chapter ends with something that runs, and each step li
 reference page of the node it uses.
 
 You should have the editor running and have made the first project in
-[Getting started](../getting-started/index.md). The art and the sounds are ready-made, so we can
+[Your first scene](../getting-started/index.md). The art and the sounds are ready-made, so we can
 spend the time on the game.
 
 ## The starter project

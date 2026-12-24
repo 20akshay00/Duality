@@ -293,3 +293,23 @@ table.docutils td {
   border: 1px solid var(--color-background-border);
   border-radius: 4px;
 }
+
+/* Get started ------------------------------------------------------------------------------ */
+
+/* A DS screenshot: whole pixels, never smoothed. */
+article img.pixel-art {
+  image-rendering: pixelated;
+  border: 1px solid var(--color-background-border);
+  border-radius: 4px;
+}
+/* A scene's tree as the editor's Scene panel draws it: node icons, a line down each parent. */
+article div.scene-tree.container {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-background-border);
+  border-radius: 4px;
+}
+article .scene-tree ul { list-style: none; margin: 0; padding: 0; }
+article .scene-tree ul ul { margin-left: 0.5rem; padding-left: 1.1rem; border-left: 1px solid var(--color-foreground-border); }
+.scene-tree li, .scene-tree li > p { margin: 0.15rem 0; }

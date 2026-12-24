@@ -86,7 +86,7 @@ public:
 `input::held` is true on every frame the action's button is down; `input::pressed` would be true only
 on the first. The stylus works only on the bottom screen, so `touch.x` is a pixel on it, and the
 basket's x in the world is the same number because both screens start at x 0. Speed is an `fx12`,
-the fixed point type from [Getting started](../getting-started/index.md), so a speed of 2.5 pixels a
+the fixed point type from [Your first scene](../getting-started/index.md), so a speed of 2.5 pixels a
 frame would work too.
 
 Press F5 and move the basket with the arrow keys (the PC host's D-pad) or drag it with the mouse on

@@ -1,95 +1,66 @@
-# Getting started
+# Your first scene
 
-If you have used Godot, most of duality will look familiar. A game is a tree of nodes saved as
-scene files, nodes talk through signals, and an editor shows the tree, the screens and an
-inspector. The differences come from the machine: scripts are C++ classes compiled into the ROM,
-the DS has two screens, and every number in a game is an integer or fixed point. Before any of
-that, you need the tools that turn C++ into a DS program.
+We'll put a line of text on the DS's top screen and then make it move. You need duality
+[installed](install.md), and it helps to have read the [key concepts](key-concepts.md).
 
-## Installing the tools
+## Make a game
 
-A DS ROM is built by [BlocksDS](https://blocksds.skylyrac.net), a C++ toolchain for the DS's two
-ARM processors. The editor and the PC host (the same game running on your desktop, through a model
-of the DS hardware) are built by an ordinary C++20 compiler with [SDL3](https://libsdl.org).
+Start the editor. If it opens a game you had open before, choose File > Project list. Then:
 
-On Windows, install [MSYS2](https://www.msys2.org) at `C:\msys64`, then, inside it, the
-[Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/) and BlocksDS with
-`wf-pacman -S blocksds-toolchain`. From the UCRT64 shell add the packages `gcc`, `sdl3`,
-`pkgconf` and `clang` (`pacman -S mingw-w64-ucrt-x86_64-gcc` and so on; clang builds the
-editor's reference docs). The scripts in duality's `tools/` folder start MSYS2 for you, so you
-never open its shell again.
+1. Press New game.
+2. Type a name, such as `Hello DS`, and choose the folder your games go in.
+3. Press Create.
 
-On Linux and macOS, install Wonderful and BlocksDS the same way, under `/opt/wonderful`, plus a
-C++20 compiler and GNU make from your package manager. Linux builds SDL3 from duality's own copy,
-which needs CMake and the X11, Wayland and sound headers; macOS needs `pkg-config` and SDL3. You call
-`make` yourself there, where Windows has `build` and `run`; the repository's README lists the commands.
+The editor makes a folder called `hello_ds` and opens it with an empty scene.
 
-You also want an emulator to run the ROMs. The editor knows [melonDS](https://melonds.kuribo64.net)
-and [DeSmuME](https://desmume.org); tell it where they are under Edit > Editor settings. The list
-beside the editor's Play button chooses where Play runs the game.
+![The editor: the scene tree on the left with the project's files below it, the scene in the middle, and the Inspector on the right](../../docs/media/editor.png)
 
-## Opening the editor
+The picture shows a larger game, but the panels are the same:
 
-From the duality folder, build the editor and open it on the showcase:
+- the **Scene** panel, top left, has the open scene's tree;
+- the **FileSystem** panel, below it, has the game's files;
+- the middle shows the scene, drawn by the engine as the DS will draw it;
+- the **Inspector**, on the right, has the properties of the node you've selected;
+- the **Output** panel, at the bottom, has messages from the build and from your game.
 
-```sh
-tools\editor.cmd examples\showcase
-```
+## Add some text
 
-The first build takes a few minutes. When the window opens, press F5. The editor builds the ROM
-and starts it in melonDS, and you should see a neon floor flying towards you on the top screen and
-a menu on the bottom one.
+1. In the Scene panel, press 2D scene. That makes the scene's first node.
+2. Press Ctrl+A to add a child, and choose {doc}`Label <../reference/label>`.
+3. In the Inspector, set the label's `text` to `Hello, DS!` and its `position` to 80, 90.
+4. Press F5 to play. The editor first asks for the scene's name, so call it `hello`, and then whether the
+   game starts in it. Say yes with Use hello.
 
-The window has four panels around the canvas:
+If this is your first build, it compiles the whole engine and can take ten minutes or more. Later ones are
+much quicker. Then the game opens in a window with both
+screens:
 
-- **Scene** (left) is the node tree of the open scene. Ctrl+A adds a child node, right-click shows
-  the rest.
-- **Inspector** (right) edits the selected node's properties. Hovering a property name shows what
-  it does and its units.
-- **FileSystem** lists the project's scenes, scripts, art and sounds; double-click a scene to open it.
-- **Output** shows the build's messages and the game's `debug::log` lines.
+![The two screens, with the text Hello, DS! on the top one](images/hello.png){.pixel-art}
 
-The canvas in the middle draws the scene with the real engine, both screens of it, so what you see
-there is what the DS will show. F1 opens the class reference, the same text as the
-[reference pages](../reference/index.md), and Ctrl+Shift+P finds any command by name.
+Close the window, or press F8 in the editor, to stop the game.
 
-## A first project
+## Make it move
 
-There is no "new project" command yet, so start from a copy of a small example.
-`examples/course/01-machine` is the smallest. Copy the folder anywhere you like, give it a new
-`"name"` in `project.json` (the ROM's file name), and open it with File > Open project.
+1. Right-click the label in the Scene panel and choose Attach script.
+2. Type `Drift` as the class name and press Create.
 
-A project folder holds:
+The editor writes `source/drift.h`, with an empty class, and opens it in your
+[code editor](install.md#a-code-editor). Change the class to this, and leave the
+lines above it as they are:
 
-| File | What it is |
-|---|---|
-| `project.json` | the game's name, title and start scene |
-| `scenes/*.scene.json` | the scenes |
-| `source/*.h` | the scripts, one class per header |
-| `input.json` | the input actions and the buttons that trigger them |
-| `Makefile` | two lines that include `duality.mk`; the editor finds duality without it |
+```{code-block} cpp
+:caption: source/drift.h
 
-A new game opens with an empty scene. Click 2D scene in the Scene panel for its root, add a Label
-as a child of it (Ctrl+A), and type some text into its `text` property in the inspector. Press F5:
-the editor asks the scene's name, then whether the game starts in it. Your text is on the DS's top
-screen. File > New scene (Ctrl+N) makes another.
-
-## A first script
-
-Select the Label, right-click it in the Scene panel and choose Attach script. Name the class
-`Wobble`. The editor writes `source/wobble.h`, a class derived from `Label` with an empty
-`ready()` and `process()`, and opens it beside the canvas. Fill in `process()`:
-
-```cpp
-/// A label that drifts right and wraps around.
-class Wobble : public Label
+/// A label that drifts to the right and comes back in on the left.
+class Drift : public Label
 {
-    DL_NODE(Wobble, Label)
+    DL_NODE(Drift, Label)
 
 public:
-    /// Pixels per frame.
-    fx12 speed = 1;
+    /// How fast it moves, in pixels per frame.
+    fx12 speed = 0.5;
 
+    // Every frame.
     void process() override
     {
         position.x += speed;
@@ -99,19 +70,35 @@ public:
 };
 ```
 
-Press F5 again. Three things here differ from Godot. `process()` takes no `delta`, because the DS
-runs at a fixed 59.83 frames a second and a frame is the unit of time. `speed` is an `fx12`, a
-fixed point number, because the DS has no hardware for `float` (the course's
-[first chapter](../onboarding/machine.md) shows the cost). And `speed` shows up in the inspector, because every public field with a `///` comment is a
-property the editor can set.
+Save the file and press F5. The text drifts across the screen and starts again from the left when it has
+gone.
 
-To run the game on the PC instead, pick PC host in the list beside the Play button. It runs the same
-code at the same frame rate, with a debugger and a resource monitor (F4) that shows what the game
-uses of each of the DS's limits.
+`process()` runs once a frame, and a frame on the DS always takes the same time, so half a pixel per
+frame is about 30 pixels a second. The screen is 256 pixels wide, which is why the text goes back to 0 after
+that. The line `DL_NODE(Drift, Label)` tells duality the class's name and what it's based on, and every script
+starts with one.
 
-## Where next
+Select the label again and look at the Inspector. Your `speed` is there with the other properties, and its
+comment is the tooltip. Set it to 2 and press F5 to see the text hurry.
 
-The showcase and the other projects in `examples/` show most node types in use; open their scenes
-and scripts in the editor. To learn what the DS's hardware allows and what each feature costs,
-read the [DS onboarding course](../onboarding/index.md), starting with
-[the machine at a glance](../onboarding/machine.md).
+## Look around
+
+- While the game runs on the PC, F4 shows how much of the DS's memory and time it uses.
+- F1 in the editor opens the class reference, the same text as this site's [reference](../reference/index.md).
+- Ctrl+Shift+P finds any command by name.
+- To see a finished game, open one of the folders in `examples/`. `examples/showcase` uses most of what duality
+  can do.
+
+These are the files in your game's folder:
+
+| File | What it is |
+|---|---|
+| `project.json` | the game's name, title and start scene |
+| `scenes/` | the scenes |
+| `source/` | the scripts |
+| `input.json` | names for what the buttons do |
+| `icon.bmp` | the picture the DS shows beside the game's title |
+| `Makefile`, `build.cmd`, `run.cmd` | for building without the editor |
+
+Next, a whole game: [Falling Catch](../tutorial/index.md) takes four short chapters, and you've already done the
+first few steps.

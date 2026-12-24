@@ -15,9 +15,9 @@ wait for the owner's approval to commit.
 | Piece | State |
 |---|---|
 | V-1 menu, home page, writing rules, VRAM chapter as the sample | done 2026-12-24, 36f95b14; owner approved the direction. The other pages still open with Godot (V-3) |
-| V-1b widget audit (added by the owner) | written 2026-12-24, not committed: 32 widgets, 20 kept, 10 removed, 2 turned into drawings |
-| V-2 Install, Key concepts, Your first scene, Coming from Godot | next |
-| V-3a course chapters | |
+| V-1b widget audit (added by the owner) | done 2026-12-24, 39b496f5: 32 widgets, 20 kept, 10 removed, 2 turned into drawings |
+| V-2 Install, Key concepts, Your first scene, Coming from Godot | written 2026-12-24, not committed. Install links to the GitHub releases page, unchecked: before publishing, see that a full zip is there. Owner to follow Your first scene in the editor |
+| V-3a course chapters | next |
 | V-3b tutorials and existing guides | |
 | V-3c feature list and internals | |
 | V-4 styling and pictures | |
