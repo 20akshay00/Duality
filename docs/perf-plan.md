@@ -89,3 +89,86 @@ was written three times. Listing the one-screen scenes over 23 scenes went from 
 - **`writeSceneFile` takes 1.7 to 4.5 ms for a 17 KB scene**, slow for its size.
 - The asset reload after an outside change still converts every asset, on the UI thread.
 - The project folder scans (every 0.5 s and 1 s) still run on the UI thread.
+
+## Pass 2: DS (2026-12-24)
+
+Branch `perf-ds-2`, four commits, not in main. Measured in melonDS (DS mode, JIT off) with replay
+ROMs, worst second unless named.
+
+### Replays
+
+- `examples/platformer/replays/crowd_run.txt`, scene `crowd` (`build START_SCENE=crowd REPLAY=...`):
+  12 moths round the walker, each an Area2D with a sprite that detects the walker and the other moths,
+  a label changing every frame, the map scrolling, coins bursting, dust. Twelve, not more: the level
+  already takes most of the 64 KB of scene memory on the PC host.
+- `examples/showcase/replays/hub_tour.txt`: the hub into Lantern, Mirror, Drift and Paint and back.
+  Swarm is left out: from the hub it needs 59410 bytes of scene memory on the PC host, 56640 are free.
+- The overlay and the log now also give the slowest single frame of the run (f50bf384).
+
+### Measured
+
+| | wizard before | after | crowd before | after | hub tour before | after |
+|---|---|---|---|---|---|---|
+| process | 997 µs | 993 | 631 | 619 | 61 | 62 |
+| propagate | 537 µs | 534 | 1478 | 471 | 266 | 96 |
+| physics | 26 µs | 26 | 915 | 744 | 6 | 6 |
+| render | 4440 µs | 4258 | 3470 | 2876 | 3515 | 3276 |
+| slowest frame | 6.5 ms | 6.4 | 10.2 | 8.4 | 34.1 | 23.8 |
+| busy | 364 ms/s | 352 | 393 | 286 | 256 | 233 |
+
+The hub tour's slowest frame is the return to the hub from Paint: scene change 30.9 ms before, 20.7
+after. Frames dropped stay at 0, 0 and 3. Its audio stage rose from 40 to 191 µs a frame in the worst
+second: the stream's top-ups after a start, spread over the frames that follow it.
+
+### What changed
+
+- 7dfbd560: a `Color` product divided by 31 and 255 in software for every Node2D every frame. It now
+  passes plain white through and divides by multiply and shift (exact, checked at compile time).
+  `Node2D::transformUnder` skips the product for unturned, unscaled nodes. `Node2D::propagate` and the
+  tree walk run from ITCM with their helpers inlined: without `DL_HOT_HELPER` they stayed Thumb calls
+  out to main RAM (seen in the disassembly). `Renderer::collect` reads a node's type once.
+- 008b8ac8: `clearVram` writes words, four a turn.
+- 5b6eafb1: a streamed song's start read the whole 32 KB ring (13.5 ms); it now reads 4 blocks, and each
+  update at most 4 more.
+
+ITCM holds 17.2 KB of 32 KB in the wizard ROM (14 KB before).
+
+Where the crowd's time goes after the changes, per frame (scratch ticks, not committed): the tree walk
+about 440 µs for 84 nodes, `moveAndSlide` 210, the world shapes 340 and the pair loop 320, the
+renderer's collect 650, sprites 680, text 270.
+
+### Tried and dropped
+
+- `physics_server.cpp` as ARM: no change (the pair loop 321 -> 364 µs, within its noise).
+- `renderer.cpp` as ARM: its `DL_HOT` declarations clash with the file's ARM pragma. Not pursued.
+
+### Open
+
+- **The wizard's propagate (534 µs) and process (993 µs)** were not reached; the 3D suspects from pass 1
+  stand. Recommendation: the same scratch probes round `SpringArm3D`, `BoneAttachment3D` and
+  `updateCameras` first.
+- **Scene loads check the scene twice.** `loadScene` runs `checkScene` (a full pass over every record)
+  before building; title and menu take about 7.8 ms in `::loadScene`. Scene data is constant, so the
+  check's result could be kept per scene after its first load. Recommended: small and contained.
+- **The showcase stops its tune at every vignette.** `SceneTree::changeScene` stops the music unless the
+  transition keeps it, and the menu's transitions don't, though the README says the tune plays on. Each
+  return to the hub starts the stream again. A one-line game fix (`keepsMusic`), left to the owner since
+  the hub tour then no longer measures a stream's start.
+- **The 2D overlap pass tests every detector against every object** (about 30 x 33 in the crowd, 320
+  µs). Sorting by x and sweeping would cut it; a general algorithm, so the owner's decision.
+- **The crowd's slowest frame is frame 48**, render 6.4 ms once. Not traced.
+- **The wizard's "3d send" read 9 ms** in every run of this pass but the first (1.5 ms, the unchanged
+  ROM), against 1.5 ms in pass 1. The CPU's stages don't change with it. Unexplained.
+- **`clearVram` by DMA fill** would be faster still. It needs a DMA channel the sprite and 3D sends
+  use, so a DSi check: not done.
+- **Typed node lists** (above) are still the way to cut the walks' per-node cost (collect and propagate
+  each about 5 to 8 µs a node).
+
+### Owner checks
+
+- On the DSi: the three replay ROMs (`build REPLAY=...` in examples/wizard, examples/platformer with
+  `START_SCENE=crowd`, examples/showcase); read the overlay's worst second and worst frame.
+- On the DSi, the showcase: the hub's tune starting at boot and again after a vignette, with no gap.
+  Reads from an SD card may be slower than melonDS's, and the first eighth of a second is all that is
+  read before the music starts.
+- No DMA or cache code changed; `clearVram` still uses CPU stores.
