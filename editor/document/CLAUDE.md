@@ -32,4 +32,5 @@ all of it (`tests/editor/document/`). Design: docs/editor-plan.md, sections 2.3 
 - `revert()` restores exactly what `apply()` changed, order and comments included, because the saved file
   must read the same after an undo. Tree edits snapshot the node and connection lists (scenes are small).
 - A command that moves or renames nodes must rewrite every "parent" path and connection that names them
-  (`scene_paths.h`). NodeRef properties (relative paths like "../sun") are not rewritten yet.
+  (`scene_paths.h`), and say so with `movesNodes()` and `pathAfter()`: `SceneDocument::execute` then wraps
+  it in `FollowNodeRefsCommand`, which rewrites the NodeRef values (relative paths like "../sun").

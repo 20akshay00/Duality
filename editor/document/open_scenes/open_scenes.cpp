@@ -12,6 +12,7 @@ SceneDocument *OpenScenes::open(const std::string &path, std::string &error)
     auto doc = std::make_unique<SceneDocument>();
     if (!doc->load(path, error))
         return nullptr;
+    doc->setNodeRefSource(nodeRefs_);
     docs_.push_back(std::move(doc));
     active_ = docs_.back().get();
     return active_;
@@ -21,6 +22,7 @@ SceneDocument &OpenScenes::openUntitled()
 {
     docs_.push_back(std::make_unique<SceneDocument>());
     active_ = docs_.back().get();
+    active_->setNodeRefSource(nodeRefs_);
     return *active_;
 }
 

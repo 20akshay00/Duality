@@ -194,6 +194,10 @@ bool EditorApp::init()
     }
     if (crashTest_)
         crash_handler::crashTestNullWrite();
+    scenes_.setNodeRefSource({[this](const std::string &type, const std::string &property) {
+                                  return assets_.catalog().isNodeRef(type, property);
+                              },
+                              [this](const std::string &name) { return sceneText(name); }});
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         log_.error(std::string("SDL_Init failed: ") + SDL_GetError());

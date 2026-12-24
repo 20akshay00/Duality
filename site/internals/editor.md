@@ -135,6 +135,13 @@ turning, a drag, a text cursor), the main loop waits for an event, waking four t
 while the DSi is watched) for what it polls. The cost is that something new that animates without
 input must be added to that list, or it moves at four frames a second.
 
+**NodeRefs follow at the document.** A command that moves or renames nodes reports where each path
+went (`SceneCommand::pathAfter`), and `SceneDocument::execute` wraps it in `FollowNodeRefsCommand`,
+which rewrites the `NodeRef` values that no longer lead to their node. Undo takes back both as one
+step. A new tree command only has to report its paths. The document layer doesn't know the game's
+types, so the app tells it which properties are `NodeRef`s. The cost is a pass over the scene's
+properties for each move or rename, and paths in other files are left as they are.
+
 **Pipes, not sockets.** The editor always launches the game, so the child process's standard input
 and output are already there. Pipes need no ports and raise no firewall prompts, and the PC host
 works on its own when no editor reads them.

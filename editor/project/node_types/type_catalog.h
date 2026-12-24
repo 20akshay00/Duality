@@ -97,6 +97,8 @@ public:
     const std::vector<CatalogPage> &pages() const { return pages_; } // sorted by name
     const CatalogPage *findPage(const std::string &name) const;
     bool isA(const std::string &type, const std::string &base) const; // itself or a descendant
+    // Whether `property` of `type` (its own or inherited) is a NodeRef: a path to another node.
+    bool isNodeRef(const std::string &type, const std::string &property) const;
     // The chain from Node down to `type` (base first), for grouping properties as Godot does.
     std::vector<const CatalogType *> chain(const std::string &type) const;
     std::vector<const CatalogType *> childrenOf(const std::string &base) const; // direct, sorted

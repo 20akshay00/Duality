@@ -15,6 +15,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/scenes/scene_file.h"
+#include "editor/document/tree_edits/follow_node_refs_command.h"
 #include "editor/document/undo/undo_history.h"
 
 #include <cstdint>
@@ -54,6 +55,8 @@ public:
 
     // --- Changes -------------------------------------------------------------------------
     void execute(std::unique_ptr<SceneCommand> command);
+    // What NodeRef values are, so they follow the nodes a command moves or renames. OpenScenes sets it.
+    void setNodeRefSource(NodeRefSource source) { nodeRefs_ = std::move(source); }
     bool undo();
     bool redo();
     const UndoHistory &history() const { return history_; }
@@ -123,6 +126,7 @@ private:
     void keepSelectionValid(); // after a change: a selection past the end goes to the root
     int countAtSelection_ = 0; // a change in the node count drops alsoSelected (indices moved)
     UndoHistory history_;
+    NodeRefSource nodeRefs_;
     uint64_t revision_ = 0;
     // What parentOf, innerParentOf and childrenOf answer, for every node at once. Found from
     // the paths, each answer costs a scan of the nodes. The scene tree asks for every row on

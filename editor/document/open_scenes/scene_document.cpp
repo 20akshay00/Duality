@@ -123,6 +123,8 @@ void SceneDocument::execute(std::unique_ptr<SceneCommand> command)
     // undo step and doesn't mark the scene changed. The text before is usually kept already
     // (text()), so a command costs one writing of the scene, not two.
     text();
+    if (nodeRefs_.isNodeRef && command->movesNodes())
+        command = std::make_unique<FollowNodeRefsCommand>(std::move(command), nodeRefs_);
     command->apply(file_);
     std::string after = writeSceneFile(file_);
     if (after == text_)

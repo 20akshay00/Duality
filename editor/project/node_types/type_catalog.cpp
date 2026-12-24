@@ -218,6 +218,15 @@ bool TypeCatalog::isA(const std::string &type, const std::string &base) const
     return false;
 }
 
+bool TypeCatalog::isNodeRef(const std::string &type, const std::string &property) const
+{
+    for (const CatalogType *t : chain(type))
+        for (const CatalogMember &p : t->properties)
+            if (p.name == property)
+                return p.type == "NodePath";
+    return false;
+}
+
 std::vector<const CatalogType *> TypeCatalog::chain(const std::string &type) const
 {
     std::vector<const CatalogType *> out;

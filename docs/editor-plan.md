@@ -657,8 +657,9 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
     active or the layout or choice changes: edits to it in another tab show after switching
     back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
-  - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
-    of the node they name. The converter reports a broken one when the game builds.
+  - NodeRef values follow a rename or a move of the node they name within their own scene file. The
+    tracks of a keyframe animation file don't, nor do paths in other scenes that reach into this one
+    through an instance, nor NodeRefs of a script class the types update hasn't compiled yet.
   - Nodes added inside an instance (3D-14 part 2): Paste and the canvas's drops put a node under
     the instance itself, not under the selected node inside it (Add Node, Instance Scene and the
     tree's drops do place it there). Only a node of the instance's own scene can take added
