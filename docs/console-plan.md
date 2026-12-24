@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; step 4a, `LocalLink` fitted to the radio, done 2026-12-24; next: step 4b (plan under Steps) |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; step 4a, `LocalLink` fitted to the radio, done 2026-12-24; steps 4b (the build), 4c (the radio) and 4d (5 minutes in melonDS) done 2026-12-24; next: step 4e, on the DSi and the 3DS, which needs the owner. Open: what a session does in a debug build (4b) |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -280,21 +280,40 @@ A new example game uses it.
      number, and the start message, now without names, counts only for a client that holds every name of
      its version (a scene may show the names, and the checksum covers a `Label`'s text). Tested with 13
      players, one of whose links loses two packets in three.
-   - **4b. The build.** Which games get Wi-Fi: recommended, one with a `LocalSession` in a scene, found by
-     the converter, so nobody sets a switch ("convention over wiring"); ask the owner first. Those link
-     dswifi9 and the ARM7 program with dswifi: `ARM7ELF` in duality.mk for DS builds, duality's own
-     ARM7 with `ARM7_DSWIFI` for DSi builds (it now follows `-DDL_LINK`). The others should also lose the 14 KB
-     measured in 3b. A debug build already starts dswifi for the PC link (`DL_LINK`), and the two can't
-     run together: decide what a session does there.
-   - **4c. The back end.** `WIFI_LOCAL_ONLY`. Packet handlers run in an interrupt: they copy into a fixed ring
-     and nothing else. State changes take frames (`Wifi_LibraryModeReady`): `host()` and `search()` return
-     at once and `update()` moves on. Player numbers are association IDs; host name, player counts
-     and game ID come from the beacon. nds/main.cpp hands the link to `LocalPlay::useLink`, as pc/main.cpp does.
-     dswifi takes timer 3; `platform::ticks` uses 1 and 2, Maxmod's stream 0.
-   - **4d. Check in melonDS**, two instances in one process, with a small game made from `templates/lobby`:
-     lobby, start, 5 minutes in step, a client leaving, the host leaving. Report over `debug::log`, not
-     by reading the screens. Then measure what a frame costs (the checksum every 16th frame too) and the
-     ROM and RAM added.
+   - **4b, done 2026-12-24.** The build. **Decided 2026-12-24:** a game with a `LocalSession` in a scene gets Wi-Fi
+     by itself, and the others get none of it. The converter finds the node (scripts derived from
+     it too) and the generated scenes.cpp then calls `dlStartLocalPlay()`. nodes/lockstep/ and the radio are
+     linked as a library, which the linker takes only for that call. A game without a session is
+     about 15 KB smaller than before (examples/bricks).
+     The ARM7 program is duality's own, `arm7_local_play.elf`, because of the radio's sleep (4c).
+     **Open:** a debug build. Its radio is the PC link's, so for now a session there ends at once as
+     `Unavailable`, with a line in the log. Handing the radio over for the session and taking it back
+     afterwards isn't possible with dswifi 0.4.2 in melonDS, which never starts twice (4c).
+   - **4c, done 2026-12-24.** `RadioLink` (duality/platform/nds/local_link/). Two bytes in front of each
+     packet, a mark and the size, tell a cut-short or foreign packet from ours. What dswifi 0.4.2 turned out to do,
+     in melonDS:
+     - Its work runs in a thread, not an interrupt, and `swiWaitForVBlank` stops that thread. So the frame's
+       wait yields while the radio is in use (duality/platform/nds/vblank_wait.h).
+     - After `Wifi_DisableWifi` the radio never comes on again, and after `Wifi_Deinit` a second
+       `Wifi_InitDefault` never returns. So dswifi starts with the first session and stays on, idle
+       between sessions.
+     - The host's radio could go to sleep for good as a player joined, in about 1 try of 4. dswifi leaves
+       the hardware's sleep after a beacon switched on, and a frame sent just after a beacon triggers it.
+       Our ARM7 program switches it off (duality/platform/nds/arm7/radio_awake_arm7.c). With that, 20 joins of 20
+       worked.
+     - The inputs must leave before the frame runs, not after it: sent after, the game ran at 40 fps with
+       `inputDelay` 3, and sent before, at 60.
+   - **4d, done 2026-12-24** (melonDS, two consoles, a throwaway game from `templates/lobby` with 80 moving
+     nodes, scripted buttons on both, `inputDelay` 3). 18,000 frames
+     took 18,022 VBlanks, and the checksums of the two consoles, printed every 600 frames, were equal each time.
+     The host saw the client leave 4 frames later and played on; the client was told the game had
+     ended about 2 seconds after the host left. Both could then play again without restarting.
+     On a PC too busy to run both emulators at full speed, frames were dropped (about 5 % while the
+     tests ran beside them), and the game stayed in step.
+     Costs on the ARM9: sending and receiving 0.08 ms a frame (at most 0.27), the end of a frame 3 us, and
+     with the checksum, every 16th frame, 1.3 ms (about 82 nodes). dswifi's own thread isn't in these
+     numbers. A game with a session is about 125 KB larger in the ROM (90 KB on the ARM9, 33 KB on the
+     ARM7), and takes about 140 KB of main RAM, of which 45 KB is heap taken by the first session.
    - **4e. The DSi and the 3DS** (needs the owner): the probe first, which sets the default `inputDelay` and the
      packet sizes, then 4d's game.
 5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.
