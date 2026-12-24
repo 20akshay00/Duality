@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
 #include "duality/core/random.h"
+#include "duality/nodes/lockstep/state_checksum.h"
 
 #include <cstdio>
 #include <cstring>
@@ -30,8 +31,6 @@ static_assert(lockstep::MIN_PACKET_CAPACITY <= LocalLink::MAX_PACKET_BYTES);
 
 constexpr uint16_t allPlayers(int count) { return uint16_t((1u << count) - 1); }
 
-LocalPlay *active_ = nullptr;
-
 void copyName(char (&to)[NAME_BYTES], const char *from) { std::snprintf(to, sizeof to, "%.*s", NAME_BYTES - 1, from); }
 
 } // namespace
@@ -41,8 +40,6 @@ LocalPlay &LocalPlay::console()
     static LocalPlay play;
     return play;
 }
-
-LocalPlay *LocalPlay::active() { return active_; }
 
 void LocalPlay::useLink(LocalLink *link, const char *gameName)
 {
@@ -305,6 +302,19 @@ void LocalPlay::beginFrame(const input::PlayerInput &own)
     DL_ASSERT(inputs, "local play: beginFrame while waiting()");
     present_ = inputs->present;
     input::setPlayers(inputs->players, inputs->present);
+}
+
+void LocalPlay::endFrame(const Node *mainRoot, const Node *subRoot)
+{
+    if (checksumDue())
+    {
+        uint32_t checksum = 0;
+        for (const Node *root : {mainRoot, subRoot})
+            if (root)
+                checksum = checksum * 31 + lockstep::stateChecksum(*root, Random::game());
+        reportChecksum(checksum);
+    }
+    endFrame();
 }
 
 void LocalPlay::send()

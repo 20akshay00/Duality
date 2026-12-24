@@ -9,8 +9,8 @@
 #include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/lockstep/local_play.h"
-#include "duality/nodes/lockstep/state_checksum.h"
+#include "duality/nodes/lockstep/input_exchange.h" // NO_FRAME
+#include "duality/nodes/lockstep/lockstep_loop.h"
 #include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/idle_frames.h"
@@ -89,26 +89,12 @@ bool inputActive(const input::RawInput &raw, const input::RawInput &last)
            raw.powerPressed != last.powerPressed || input::micWanted() || audio::recording();
 }
 
-// Lockstep's checksum of the whole game: both screens' trees.
-uint32_t gameChecksum()
-{
-    uint32_t checksum = 0;
-    for (Engine engine : {Engine::Main, Engine::Sub})
-        if (const Node *root = stage_.tree(engine).root())
-            checksum = checksum * 31 + lockstep::stateChecksum(*root, Random::game());
-    return checksum;
-}
-
-// The end of a frame in a game several consoles play (nodes/lockstep/local_play.h): its checksum, when
-// one is due, and the scene the host started. Before the stage's scene changes, which load it.
-void finishLocalPlayFrame(LocalPlay &play, bool inLockstep)
+// The end of a frame in a game several consoles play (nodes/lockstep/local_play.h), and the scene the
+// host started. Before the stage's scene changes, which load it.
+void finishLocalPlayFrame(LockstepLoop &play, bool inLockstep)
 {
     if (inLockstep && play.playing()) // a script may have left during the frame
-    {
-        if (play.checksumDue())
-            play.reportChecksum(gameChecksum());
-        play.endFrame();
-    }
+        play.endFrame(stage_.tree(Engine::Main).root(), stage_.tree(Engine::Sub).root());
     if (const char *name = play.sceneToLoad())
     {
         const SceneData *scene = scenes::find(name);
@@ -178,7 +164,7 @@ void start()
             replay_.apply(replayFrame_++, raw);
         // A game several consoles play: another console's input may still be on its way. Then the picture
         // stays, and input::update waits too, so what was pressed meanwhile isn't lost.
-        if (LocalPlay *play = LocalPlay::active())
+        if (LockstepLoop *play = LockstepLoop::active())
         {
             play->receive();
             DL_ASSERT(play->outOfStepFrame() == lockstep::NO_FRAME,
@@ -194,9 +180,11 @@ void start()
             idle_frames::requestFrame(); // every console runs the same frames
         }
         input::update(raw);
-        const bool inLockstep = LocalPlay::active() && LocalPlay::active()->playing();
+        const bool inLockstep = LockstepLoop::active() && LockstepLoop::active()->playing();
         if (inLockstep)
-            LocalPlay::active()->beginFrame(input::thisConsolesInput());
+            LockstepLoop::active()->beginFrame(input::thisConsolesInput());
+        if (LockstepLoop *play = LockstepLoop::active())
+            play->send(); // before the frame runs: after it, each console's input would reach the others a frame later
         const bool active = inputActive(raw, lastRaw);
         lastRaw = raw;
         if (platform::needsEveryFrame())
@@ -275,15 +263,11 @@ void start()
         platform::present(display_);
         const uint32_t vblanks = platform::vblankCount();
         clock.skip();
-        if (LocalPlay *play = LocalPlay::active())
+        if (LockstepLoop *play = LockstepLoop::active())
             finishLocalPlayFrame(*play, inLockstep);
         stage_.applyChanges(); // end of the frame: scene changes, moves and swaps
-        if (LocalPlay *play = LocalPlay::active())
-        {
-            if (play->sceneToLoad())
-                play->sceneLoaded();
-            play->send();
-        }
+        if (LockstepLoop *play = LockstepLoop::active(); play && play->sceneToLoad())
+            play->sceneLoaded();
         clock.lap(FrameStage::SceneChange);
         frameTimes_ = times;
         frames_++;

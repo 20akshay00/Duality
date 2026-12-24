@@ -67,6 +67,24 @@ void checkLibraries(const std::string &where, const std::string &text, const std
     }
 }
 
+// Whether one of the file's own nodes is of type `typeName` or a type derived from it.
+bool hasNodeOfType(const std::string &text, const char *typeName)
+{
+    const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false, true);
+    const TypeInfo *wanted = registry::find(typeName);
+    if (!wanted || !doc.is_object() || !doc.contains("nodes") || !doc["nodes"].is_array())
+        return false;
+    for (const nlohmann::json &n : doc["nodes"])
+    {
+        if (!n.is_object() || !n.contains("type") || !n["type"].is_string())
+            continue;
+        const TypeInfo *type = registry::find(n["type"].get<std::string>().c_str());
+        if (type && type->inherits(*wanted))
+            return true;
+    }
+    return false;
+}
+
 // The scene's binary as a C array and its DL_SCENE line.
 std::string sceneToCpp(const std::string &source, const std::string &name, const std::vector<uint8_t> &bytes)
 {
@@ -282,6 +300,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     std::unique_ptr<RuntimeModels> collisionModels; // loaded for the first scene with a region
     std::string navigationCpp;
     int bakes = 0;
+    bool localPlay = false;
     for (const auto &[where, name] : toConvert)
     {
         if (!isIdentifier(name))
@@ -303,7 +322,10 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
         converted.push_back(name);
         out.cpp += sceneToCpp(where, name, r.bytes);
         if (sourceFiles.count(name))
+        {
             checkLibraries(where, *text, libraries, errors);
+            localPlay = localPlay || hasNodeOfType(*text, "LocalSession");
+        }
         if (sourceFiles.count(name)) // a map's or a model's scene: counted where a scene file instances it
         {
             if (!budgetBook)
@@ -354,5 +376,12 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     out.cpp += "extern const char *const dlStartSceneOther = \"" + in.startOther + "\";\n";
     out.cpp += "// Idle frames from the start (project.json's lowProcessorMode; nodes/tree/idle_frames.h).\n";
     out.cpp += std::string("extern const bool dlLowProcessorMode = ") + (in.lowProcessorMode ? "true" : "false") + ";\n";
+    // Only these lines name the wireless code, so the linker leaves it out of every other game.
+    if (localPlay)
+        out.cpp += "// A scene has a LocalSession: this game plays over local wireless.\n"
+                   "#include \"duality/nodes/lockstep/local_session.h\"\n#include \"duality/platform/platform.h\"\n"
+                   "void dlStartLocalPlay() { LocalSession::useLink(consoleLocalLink(), platform::gameName); }\n";
+    else
+        out.cpp += "// No scene has a LocalSession: no local wireless.\nvoid dlStartLocalPlay() {}\n";
     return out;
 }

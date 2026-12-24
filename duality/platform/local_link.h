@@ -7,8 +7,8 @@
 // the host reaches every client, and each client's own goes back as the answer to it. A message goes
 // to one player, for what isn't the same for all or isn't sent every frame.
 //
-// The back ends: platform/pc/local_link/udp_link.h, games on one PC; the DS's radio (step 4, not
-// written). The program's entry point hands the console's own to LocalPlay::useLink.
+// The back ends: platform/pc/local_link/udp_link.h, games on one PC, which the PC host always has; and
+// the DS's radio, platform/nds/local_link/radio_link.h, only in games with a LocalSession in a scene.
 //
 // Nothing waits: call update() once per display frame, then receive() until it returns false.
 
@@ -72,11 +72,15 @@ public:
     virtual bool sendMessage(int toPlayer, const uint8_t *data, int size) = 0;
 
     virtual State state() const = 0;
-    virtual int localPlayer() const = 0; // 0 for the host; a client's once it has joined
-    // The host: bit p is set while player p is connected (its own bit too). A client knows only of the
-    // host and itself.
+    // 0 for the host; a client's once it has joined, or -1 where the back end can't tell (the DS's radio).
+    virtual int localPlayer() const = 0;
+    // The host: bit p is set while player p is connected (its own bit too). A client knows of the
+    // host, and of itself if localPlayer() does.
     virtual uint16_t connectedPlayers() const = 0;
     // The hosts that answered lately, in no fixed order.
     virtual int foundHostCount() const = 0;
     virtual const FoundHost &foundHost(int index) const = 0;
 };
+
+// The DS's radio (platform/nds). Naming it links dswifi: only the generated scenes.cpp does.
+LocalLink &consoleLocalLink();

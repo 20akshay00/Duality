@@ -34,12 +34,17 @@
 /// every console changes scenes by itself, at the same moment, as in any game. While playing, closing
 /// the lid does nothing.
 ///
-/// On the PC, games running side by side find each other. On the DS it isn't available yet.
+/// On the PC, games running side by side find each other. On the DS, a game gets its wireless code by
+/// having a LocalSession in one of its scenes; one made only by a script finds nobody.
 class LocalSession : public Node
 {
     DL_NODE(LocalSession, Node)
 
 public:
+    // The console's radio and the game's name, from the DS program's start. The converter writes the
+    // call into scenes.cpp when a scene has a LocalSession; it is what links the DS's wireless code.
+    static void useLink(LocalLink &link, const char *gameName);
+
     /// The scene `startGame()` loads on every console, in place of what is on both screens.
     const char *gameScene = "";
     /// The most players a hosted game takes, the host included.

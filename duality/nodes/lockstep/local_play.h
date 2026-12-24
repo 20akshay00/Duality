@@ -3,16 +3,16 @@
 // lockstep exchange (input_exchange.h). There is one per console, and it outlives scenes: the lobby's
 // scene is unloaded when the game's starts. Games use it through the LocalSession node.
 //
-// The frame loop (app.cpp), once per display frame while active():
+// The frame loop (app.cpp, through lockstep_loop.h), once per display frame while active():
 //
 //     play->receive();
 //     if (play->waiting()) { show the same picture; play->send(); continue; }   // an input is missing
 //     ... input::update ...
 //     if (play->playing()) play->beginFrame(input::thisConsolesInput());        // fills input::player(n)
+//     play->send();                                                             // may end the session
 //     ... the frame ...
-//     if (play->playing()) { if (play->checksumDue()) play->reportChecksum(...); play->endFrame(); }
+//     if (play->playing()) play->endFrame(the screens' roots);                  // the checksum, when due
 //     if (play->sceneToLoad()) { play->beginLoading(); ... load it ...; play->sceneLoaded(); }
-//     play->send();
 //
 // The start: the host sends every client the players' names, the scene and a seed, again and again
 // until the client's first input packet shows that it has loaded the scene. Every console seeds
@@ -22,6 +22,7 @@
 #pragma once
 
 #include "duality/nodes/lockstep/input_exchange.h"
+#include "duality/nodes/lockstep/lockstep_loop.h"
 #include "duality/platform/local_link.h"
 
 #include <cstdint>
@@ -50,7 +51,8 @@ enum class LocalSessionEnd : uint8_t
 {
     /// It hasn't.
     None,
-    /// The console can't play over local wireless (on the DS: not yet built into the engine).
+    /// The console can't play over local wireless: on the DS, a debug build, or a game with no
+    /// `LocalSession` in any scene.
     Unavailable,
     /// The host is full or has started its game.
     Refused,
@@ -60,7 +62,7 @@ enum class LocalSessionEnd : uint8_t
     Dropped
 };
 
-class LocalPlay
+class LocalPlay : public LockstepLoop
 {
 public:
     static constexpr int MAX_PLAYER_NAME = 10; // the length of a name in the console's settings
@@ -74,8 +76,6 @@ public:
     LocalPlay &operator=(const LocalPlay &) = delete;
 
     static LocalPlay &console(); // this console's
-    // The console's while it is in use, or nullptr: what the loop asks each frame.
-    static LocalPlay *active();
 
     // The console's link, from the program's entry point (tests: each LocalPlay its own), and the game's
     // name, which keeps different games apart. Without a link, host() and search() end as Unavailable.
@@ -88,21 +88,23 @@ public:
     // The host's, with at least one client in the lobby. Every console then loads the scene.
     bool start(const char *scene);
 
-    void receive();
-    bool waiting() const { return state_ == State::Playing && !exchange_.frameReady(); }
-    void beginFrame(const input::PlayerInput &own);
+    void receive() override;
+    bool waiting() const override { return state_ == State::Playing && !exchange_.frameReady(); }
+    void beginFrame(const input::PlayerInput &own) override;
+    void endFrame(const Node *mainRoot, const Node *subRoot) override;
+    // endFrame's two parts, for tests whose game is not a tree.
     bool checksumDue() const { return exchange_.checksumDue(); }
     void reportChecksum(uint32_t checksum) { exchange_.reportChecksum(checksum); }
     void endFrame() { exchange_.endFrame(); }
-    void send();
+    void send() override;
 
-    const char *sceneToLoad() const { return state_ == State::Starting ? scene_ : nullptr; }
-    void beginLoading();
-    void sceneLoaded();
+    const char *sceneToLoad() const override { return state_ == State::Starting ? scene_ : nullptr; }
+    void beginLoading() override;
+    void sceneLoaded() override;
 
     State state() const { return state_; }
     End end() const { return end_; }
-    bool playing() const { return state_ == State::Playing; }
+    bool playing() const override { return state_ == State::Playing; }
     bool hosting() const { return hosting_; }
     int hostCount() const { return state_ == State::Searching ? link_->foundHostCount() : 0; }
     const LocalLink::FoundHost &foundHost(int index) const { return link_->foundHost(index); }
@@ -116,11 +118,11 @@ public:
 
     // The consoles' games differ (a checksum didn't match), and every console has been told: the game
     // must stop. The frame, or lockstep::NO_FRAME.
-    uint32_t outOfStepFrame() const
+    uint32_t outOfStepFrame() const override
     {
         return outOfStepTicks_ >= OUT_OF_STEP_NOTICE_TICKS ? exchange_.outOfStepFrame() : lockstep::NO_FRAME;
     }
-    int outOfStepPlayer() const { return exchange_.outOfStepPlayer(); }
+    int outOfStepPlayer() const override { return exchange_.outOfStepPlayer(); }
 
 private:
     static constexpr int OUT_OF_STEP_NOTICE_TICKS = 30; // the host tells the others before it stops

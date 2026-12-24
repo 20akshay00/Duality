@@ -28,6 +28,8 @@ uint32_t mixed(uint32_t hash, uint32_t value) { return (hash ^ value) * 16777619
 
 } // namespace
 
+void LocalSession::useLink(LocalLink &link, const char *gameName) { play().useLink(&link, gameName); }
+
 void LocalSession::hostGame() { play().host(os::userName(), maxPlayers, inputDelay); }
 void LocalSession::searchGames() { play().search(os::userName()); }
 void LocalSession::joinGame(int index) { play().join(index); }

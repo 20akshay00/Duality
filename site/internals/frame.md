@@ -123,8 +123,10 @@ While a `LocalSession` is in use (`duality/nodes/lockstep/local_play.h`), the lo
 steps. After `pollInput` it reads the packets that came. In a game, if another console's input for
 this frame is still missing, the frame doesn't run: the picture stays, the packets go out again and
 the loop tries at the next VBlank. `input::update` waits with it, so a button pressed meanwhile is
-still seen as pressed. When the inputs are complete, they become `input::player(n)`'s, and the frame
-runs as any other. After it, on every 16th frame, a checksum of both screens' trees goes to the host,
+still seen as pressed. When the inputs are complete, they become `input::player(n)`'s, this console's
+own input goes out, and the frame runs as any other. Sending before the frame rather than after it
+matters: each console's input reaches the others a frame sooner, and the input delay has to cover the
+whole trip. After the frame, on every 16th one, a checksum of both screens' trees goes to the host,
 which stops every console if one differs.
 
 When the host starts the game, every console empties both screens and loads the scene at the end of

@@ -48,6 +48,7 @@ struct Station
             input::PlayerInput own;
             own.actions = uint32_t(play.localPlayer() + 1) << (frames % 3);
             play.beginFrame(own);
+            play.send();
             for (int player = 0; player < input::MAX_PLAYERS; player++)
                 if (input::player(player).held("ui_accept"))
                     state = state * 31 + uint32_t(player);
@@ -55,10 +56,13 @@ struct Station
             for (int player = 0; player < play.playerCount(); player++)
                 lastPresent |= uint16_t(uint16_t(input::player(player).isPresent()) << player);
             frames++;
-            if (play.checksumDue())
+            if (play.playing() && play.checksumDue())
                 play.reportChecksum(state);
-            play.endFrame();
+            if (play.playing()) // send() may end the session
+                play.endFrame();
         }
+        else
+            play.send();
         if (play.sceneToLoad())
         {
             loaded = play.sceneToLoad();
@@ -66,7 +70,6 @@ struct Station
             randomAtLoad = Random::game().state();
             play.sceneLoaded();
         }
-        play.send();
     }
 };
 
