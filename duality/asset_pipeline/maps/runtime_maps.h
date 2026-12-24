@@ -30,9 +30,18 @@ public:
     RuntimeMaps &operator=(const RuntimeMaps &) = delete;
     ~RuntimeMaps();
 
+    // What convertMapFile made from a folder's maps, before anything is registered (the editor
+    // converts on a worker thread and registers on its own).
+    struct Converted
+    {
+        std::vector<MapTileSet> tileSets;
+        std::vector<ConvertedMap> maps;
+    };
     // Every .tmj under `root`. Maps with errors are skipped, their messages added to
     // `errors`. Call once.
     void load(const std::string &root, std::vector<std::string> &errors, std::vector<std::string> &warnings);
+    // Registers maps converted earlier, as load() does. Call once.
+    void adopt(Converted converted);
 
     // (scene name, scene JSON) of every map that converted.
     const std::vector<std::pair<std::string, std::string>> &scenes() const { return scenes_; }

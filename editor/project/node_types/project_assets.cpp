@@ -9,6 +9,7 @@
 
 #include "third_party/nlohmann/json.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -25,7 +26,7 @@ bool readText(const std::string &path, std::string &out)
 
 } // namespace
 
-void ProjectAssets::clear()
+void ProjectAssets::clearConverted()
 {
     models_.reset(); // its materials name its textures
     maps_.reset(); // before the art and fonts: nothing else refers to them, but keep the order tidy
@@ -35,20 +36,27 @@ void ProjectAssets::clear()
     artMessages_.clear();
     fonts_.clear();
     soundNames_.clear();
+    hasAssets_ = false;
+}
+
+void ProjectAssets::clear()
+{
+    clearConverted();
     gameTypes_ = GameTypeTable();
+    gameTextures_.clear();
     catalog_ = TypeCatalog();
     hasGameTypes_ = false;
 }
 
-std::vector<std::pair<std::string, std::pair<int, int>>>
-ProjectAssets::readTypes(const std::string &projectFolder, const std::string &engineFolder,
-                         std::vector<std::string> &messages)
+void ProjectAssets::readTypes(const std::string &projectFolder, const std::string &engineFolder,
+                              std::vector<std::string> &messages)
 {
     gameTypes_ = GameTypeTable();
     catalog_ = TypeCatalog();
     hasGameTypes_ = false;
     std::string registry;
-    std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures;
+    std::vector<std::pair<std::string, std::pair<int, int>>> &gameTextures = gameTextures_;
+    gameTextures.clear();
     if (readText(projectFolder + "/build/registry.json", registry))
     {
         std::string error;
@@ -78,8 +86,6 @@ ProjectAssets::readTypes(const std::string &projectFolder, const std::string &en
     if (!catalog_.load(hasGameTypes_ ? registry : registryJson(), docs, catalogError))
         messages.push_back("build/registry.json: " + catalogError);
     catalog_.markGameTypes([](const std::string &name) { return registry::find(name.c_str()) != nullptr; });
-
-    return gameTextures;
 }
 
 void ProjectAssets::loadTypes(const std::string &projectFolder, const std::string &engineFolder,
@@ -92,27 +98,101 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
                          std::vector<std::string> &messages)
 {
     clear();
-    std::vector<std::string> warnings;
+    beforeConvert({projectFolder, engineFolder});
+    readTypes(projectFolder, engineFolder, messages);
+    adopt(convert(projectFolder, engineFolder, nullptr), messages);
+}
+
+void ProjectAssets::beforeConvert(const AssetLoadRequest &request)
+{
     // The build's cache of 3D texture encodings (duality.mk's TEXTURE_CACHE): without it the models'
     // Compressed4x4 textures are encoded again on every open, about 36 s for examples/wizard.
-    setTexture3DCacheFolder(projectFolder + "/build/texture_cache");
+    setTexture3DCacheFolder(request.projectFolder + "/build/texture_cache");
+}
 
-    // The game's node types, and the textures its code draws (for placeholders).
-    const std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures =
-        readTypes(projectFolder, engineFolder, messages);
+ConvertedAssets ProjectAssets::convert(const std::string &projectFolder, const std::string &engineFolder,
+                                       AssetLoadProgress *progress)
+{
+    // Only the asset pipeline's converters and files here: no registry, no Texture::find.
+    ConvertedAssets c;
+    std::vector<std::string> warnings;
+    c.fonts = convertFontFolders({engineFolder + "/fonts", projectFolder + "/fonts"}, c.messages);
 
-    fonts_ = loadFontFolders({engineFolder + "/fonts", projectFolder + "/fonts"}, messages);
-    const size_t messagesBefore = messages.size(), warningsBefore = warnings.size();
-    art_ = loadArtFolder(projectFolder + "/art", messages, warnings);
-    artMessages_.assign(messages.begin() + long(messagesBefore), messages.end());
-    artMessages_.insert(artMessages_.end(), warnings.begin() + long(warningsBefore), warnings.end());
+    const std::string artRoot = projectFolder + "/art", mapRoot = projectFolder + "/maps",
+                      materialRoot = projectFolder + "/materials", modelRoot = projectFolder + "/models";
+    const std::vector<std::string> artFiles = findArtFiles(artRoot), mapFiles = findMapFiles(mapRoot),
+                                   materialFiles = findMaterialFiles(materialRoot), modelFiles = findModelFiles(modelRoot);
+    const int total = int(artFiles.size() + mapFiles.size() + materialFiles.size() + modelFiles.size());
+    int done = 0;
+    // Before each file: report it, and stop if cancelled (what is converted so far is thrown away).
+    auto next = [&](const std::string &path) {
+        if (progress)
+            progress->set(path.substr(std::min(path.size(), projectFolder.size() + 1)), done++, total);
+        return !progress || !progress->cancelled();
+    };
+
+    for (const std::string &path : artFiles)
+    {
+        if (!next(path))
+            return c;
+        BakedArt art;
+        std::vector<std::string> errors, artWarnings;
+        if (convertArtFile(artRoot, path, art, errors, artWarnings))
+            c.art.push_back(std::move(art));
+        c.messages.insert(c.messages.end(), errors.begin(), errors.end());
+        c.artMessages.insert(c.artMessages.end(), errors.begin(), errors.end());
+        c.artMessages.insert(c.artMessages.end(), artWarnings.begin(), artWarnings.end());
+    }
+    for (const std::string &path : mapFiles)
+    {
+        if (!next(path))
+            return c;
+        ConvertedMap map;
+        if (convertMapFile(mapRoot, path, map, c.maps.tileSets, c.messages, warnings))
+            c.maps.maps.push_back(std::move(map));
+    }
+    for (const std::string &path : materialFiles)
+    {
+        if (!next(path))
+            return c;
+        ConvertedMaterial material; // texture names checked by the build
+        if (convertMaterialFile(materialRoot, path, {}, material, c.messages))
+            c.materials.push_back(std::move(material));
+    }
+    for (const std::string &path : modelFiles)
+    {
+        if (!next(path))
+            return c;
+        ConvertedModel model;
+        if (convertModelFile(modelRoot, path, ModelParts::All, model, c.messages, warnings))
+            c.models.push_back(std::move(model));
+    }
+    if (progress)
+        progress->set("", done, total);
+
+    for (const SoundFile &s : findSoundFiles(projectFolder + "/sounds"))
+        c.soundNames.push_back(s.name);
+    return c;
+}
+
+void ProjectAssets::adopt(ConvertedAssets c, std::vector<std::string> &messages)
+{
+    clearConverted();
+    messages.insert(messages.end(), c.messages.begin(), c.messages.end());
+    for (BakedFont &baked : c.fonts)
+        if (!Font::find(baked.name.c_str())) // compiled in (an engine font), or an earlier folder's
+            fonts_.push_back(std::make_unique<RuntimeFont>(std::move(baked)));
+    for (BakedArt &art : c.art)
+        art_.push_back(std::make_unique<RuntimeTexture>(std::move(art)));
+    artMessages_ = std::move(c.artMessages);
     maps_ = std::make_unique<RuntimeMaps>();
-    maps_->load(projectFolder + "/maps", messages, warnings);
-    materials_.load(projectFolder + "/materials", {}, messages); // texture names checked by the build
+    maps_->adopt(std::move(c.maps));
+    for (const ConvertedMaterial &m : c.materials)
+        materials_.add(m);
     models_ = std::make_unique<RuntimeModels>();
-    models_->load(projectFolder + "/models", ModelParts::All, messages, warnings);
+    models_->adopt(std::move(c.models), ModelParts::All);
 
-    for (const auto &[name, size] : gameTextures)
+    for (const auto &[name, size] : gameTextures_)
     {
         if (Texture::find(name.c_str()))
             continue; // compiled into the editor (an engine texture) or made above
@@ -123,9 +203,8 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
             messages.push_back("texture '" + name + "' (" + std::to_string(size.first) + "x" +
                                std::to_string(size.second) + ", drawn by game code) can't be shown in the editor");
     }
-
-    for (const SoundFile &s : findSoundFiles(projectFolder + "/sounds"))
-        soundNames_.push_back(s.name);
+    soundNames_ = std::move(c.soundNames);
+    hasAssets_ = true;
 }
 
 const BakedArt *ProjectAssets::art(const std::string &name) const

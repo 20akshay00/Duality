@@ -155,4 +155,4 @@ inline Texture markerTexture = Texture::procedural("marker", 8, 8, drawMarker);
 inline Texture dotTexture = Texture::procedural("dot", 8, 8, drawDot);
 
 // Back to the hub: the title on top, the menu below.
-inline void backToHub() { app::stage().changeScenes("title", "menu", Transition::fade(16)); }
+inline void backToHub() { app::stage().changeScenes("title", "menu", Transition::fade(16).keepMusic()); }

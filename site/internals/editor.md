@@ -54,6 +54,19 @@ engine base types, and loaded with the engine's own loader. No game code runs: n
 `process()`, and no sound. Textures, fonts and maps come from the game's files, converted in memory
 by the same converters the build uses.
 
+The conversion runs on a worker thread (`AssetLoader`, `editor/project/node_types/asset_loader.h`).
+A game never built in its folder has no cache of its 3D textures, and encoding them takes 26 s for
+examples/looktest and 44 s for examples/wizard; the editor stays usable meanwhile. The worker
+(`ProjectAssets::convert`) only makes data and registers nothing, since the engine's lists
+(`Texture::find` and the others) are read by the preview on the user interface thread without locks.
+The finished data is registered there in one step (`ProjectAssets::adopt`), after the previews are
+unloaded, and the preview is rebuilt from the documents as they are then, so edits made during the
+load are kept. Until then the canvas shows what is converting in place of the preview on a game's
+first load, and keeps the old preview with a line over it on a reload. A reload asked for during a
+load cancels it and starts once the worker has stopped at its next file, so two workers never share
+the converters' settings. Registering everything under a lock was the alternative; every lookup in
+the engine would then have to take it, on the DS too.
+
 The tree is rebuilt whenever the document changes. During a drag, the canvas moves the live node
 and rebuilds once the drag ends. The screens view draws the tree with the engine's `Renderer` into a
 `DisplayEmulator`, so it shows the DS's two screens with the hardware's limits. 3D nodes go into

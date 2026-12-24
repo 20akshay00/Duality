@@ -45,3 +45,15 @@ TEST(minkowski_sum_of_a_slope_and_a_box)
     Vector2 dot[1] = {{100, 50}};
     CHECK(minkowskiSum(s, 3, dot, 1, sum) == 3 && sum[0] == (Vector2{100, 66}));
 }
+
+TEST(polygon_contains_beyond_a_capsule_end)
+{
+    // A capsule from (0, -10) to (0, 10), radius 12. Beyond its end, diagonally, the end
+    // cap's flat face is the deepest of the four, but the point is 14.2 px from the end:
+    // outside. 11.4 px from the end: inside.
+    Vector2 capsule[2] = {{0, -10}, {0, 10}};
+    CHECK(!polygonContains({9, 21}, capsule, 2, 12));
+    CHECK(polygonContains({3, 21}, capsule, 2, 12));
+    CHECK(!polygonContains({0, 22}, capsule, 2, 12));
+    CHECK(polygonContains({0, 21}, capsule, 2, 12));
+}

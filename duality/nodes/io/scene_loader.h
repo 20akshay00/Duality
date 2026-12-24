@@ -41,6 +41,7 @@ SceneInfo checkScene(const SceneData &scene);
 
 // `checked`: this scene's checkScene() result from earlier, to skip pass 1
 // (ScenePool checks once in init; scene data never changes while in use).
+// Without it, a registered scene (scenes::Registrar) is checked at its first load only.
 LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const SceneInfo *checked = nullptr);
 
 // Runs every node's destructor, last constructed first. The nodes must already

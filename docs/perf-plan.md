@@ -7,6 +7,9 @@ The owner reviews the branch before merging.
 
 ## Status
 
+Pass 3 (branch `perf-3`, 2026-12-24, not in main): pieces A to D below, under "Pass 3". The
+table is pass 1's.
+
 | Piece | State |
 |---|---|
 | 1 editor build flags | ba701fc3. Main already built the 3D rasterizer at -O2 without UBSan; `display_emulator.cpp` (the 2D compositor) was the one model file still at -O1 with UBSan. Every `ds_display/` file now builds at -O2 in every editor profile but debug; the tests keep UBSan |
@@ -66,8 +69,10 @@ was written three times. Listing the one-screen scenes over 23 scenes went from 
 
 - The editor's default profile stays development (UBSan while working on duality); only the DS display
   models are always optimised.
-- Lower resolution while orbiting: not done. About 10 ms for 1.5 million pixels fits a 60 Hz frame.
-  Revisit if a heavy real scene still lags.
+- Lower resolution while orbiting: rejected by the owner (2026-12-24; "looks very weird", the editor
+  had it before). The 3D view keeps its fixed scale.
+- Approved by the owner (2026-12-24) and done in pass 3: the asset load on a worker thread, the 2D
+  sort-and-sweep broadphase, keeping the scene check's result, and the showcase's `keepsMusic`.
 - Node3D compares its fields with the ones it last built from, instead of a dirty flag set by writers:
   scripts, tweens, keyframes and the editor write the public fields directly.
 - 2D transforms keep rebuilding every frame: a Node2D product is about a third of the 3D one.
@@ -87,7 +92,8 @@ was written three times. Listing the one-screen scenes over 23 scenes went from 
 - **Propagate is still 539 µs for about 40 nodes** and process 990 µs. Suspects: SpringArm3D's ray cast,
   BoneAttachment3D's `getEuler`, `updateCameras`. Not profiled.
 - **`writeSceneFile` takes 1.7 to 4.5 ms for a 17 KB scene**, slow for its size.
-- The asset reload after an outside change still converts every asset, on the UI thread.
+- The asset reload after an outside change still converts every asset (now on a worker thread,
+  pass 3).
 - The project folder scans (every 0.5 s and 1 s) still run on the UI thread.
 
 ## Pass 2: DS (2026-12-24)
@@ -147,14 +153,14 @@ renderer's collect 650, sprites 680, text 270.
 - **The wizard's propagate (534 µs) and process (993 µs)** were not reached; the 3D suspects from pass 1
   stand. Recommendation: the same scratch probes round `SpringArm3D`, `BoneAttachment3D` and
   `updateCameras` first.
-- **Scene loads check the scene twice.** `loadScene` runs `checkScene` (a full pass over every record)
+- (Done in pass 3.) **Scene loads check the scene twice.** `loadScene` runs `checkScene` (a full pass over every record)
   before building; title and menu take about 7.8 ms in `::loadScene`. Scene data is constant, so the
   check's result could be kept per scene after its first load. Recommended: small and contained.
-- **The showcase stops its tune at every vignette.** `SceneTree::changeScene` stops the music unless the
+- (Done in pass 3.) **The showcase stops its tune at every vignette.** `SceneTree::changeScene` stops the music unless the
   transition keeps it, and the menu's transitions don't, though the README says the tune plays on. Each
   return to the hub starts the stream again. A one-line game fix (`keepsMusic`), left to the owner since
   the hub tour then no longer measures a stream's start.
-- **The 2D overlap pass tests every detector against every object** (about 30 x 33 in the crowd, 320
+- (Done in pass 3.) **The 2D overlap pass tests every detector against every object** (about 30 x 33 in the crowd, 320
   µs). Sorting by x and sweeping would cut it; a general algorithm, so the owner's decision.
 - **The crowd's slowest frame is frame 48**, render 6.4 ms once. Not traced.
 - **The wizard's "3d send" read 9 ms** in every run of this pass but the first (1.5 ms, the unchanged
@@ -214,15 +220,61 @@ Other measurements, wizard and looktest:
 
 ### Open after pass 2
 
-- Lower resolution while the camera moves (owner's decision). Even after pass 2 a heavy scene takes
-  12 to 20 ms a picture at the pixel budget, too much for a 60 Hz frame. Drawing at half size while
-  orbiting or dragging (a quarter of the pixels, about 4 ms) and at full size about 150 ms after the
-  camera stops would keep the view at 60 Hz. Recommended. The cost is a softer picture while it moves.
 - The per-pixel divisions remain most of one thread's time. An exact incremental form (the linear
   weight stepped by its quotient and remainder) could remove one of the two. Not tried.
-- The first open of a game whose build has no texture cache takes 26 to 44 s with no progress shown.
-  Recommended: run `ProjectAssets::load` on a worker thread into a new `ProjectAssets` and swap it in
-  when done (the engine's registries, `Texture::find` and the others, would need to change at the
-  swap only). The same would take the 0.2 to 0.9 s reload off the user interface thread.
+- (Done in pass 3.) The first open of a game whose build has no texture cache took 26 to 44 s with
+  no progress shown, on the user interface thread.
 - `writeSceneFile` no longer looks slow on these scenes (under 1.5 ms). The 17 KB showcase case was
   not measured again.
+
+## Pass 3 (2026-12-24)
+
+Branch `perf-3`, the four pieces the owner approved on 2026-12-24. Not in main. DS figures are from
+melonDS (DS mode), worst second unless named, each read off the replay ROM's overlay.
+
+| Piece | Commits | Result |
+|---|---|---|
+| D showcase tune | c06f5d5e | The menu's five transitions and `backToHub` keep the music. Hub tour: slowest frame 23.8 -> 23.3 ms, its scene change 20.7 -> 18.4 ms |
+| B scene check kept | e42956b4 | A registered scene is checked at its first load only (the figure kept in its `scenes::Registrar`, with the bytes it came from). Hub tour: 7 checks cost 8.7 ms in all, 8 later loads skip theirs; the slowest frame stays within noise (18.4 -> 18.2 to 18.5 ms) |
+| C 2D sort and sweep | 876128aa, d03bed1b | Crowd replay: physics 711 -> 522 µs, busy 283 -> 273 ms a second, 0 frames dropped |
+| A assets on a worker | e6511618 | The user interface thread does the types (254 to 348 ms on a first load, no `docs.json`) and the registration (under 1 ms); the conversion runs beside it |
+
+### Notes
+
+- **D:** with the tune kept, the hub tour starts its stream once, at boot. No replay measures a
+  stream's start after a scene change any more; the tour's worst second (Drift, audio 198 µs) shows
+  the stream's ordinary top-ups. A replay that starts a second song would be needed for that.
+- **B:** the check costs about 1.2 ms a scene on average, less than pass 2's estimate. The PC host's
+  reload gives a scene new bytes (the old ones stay alive), so a reloaded scene is checked again.
+- **C:** a second list by the bounding box's left edge lives in the objects, re-sorted by insertion
+  each frame; the pairs are sorted back into registration order, so signals keep their order. Both
+  lists are singly linked: two pointers would have pushed the crowd scene past its 64 KB of scene
+  memory on the PC host (65822 bytes). A test compares 40 frames of 24 mixed shapes against the
+  brute-force walk.
+- **C, found on the way, fixed:** `CollisionObject2D::overlaps()` (the exact test alone) reported a
+  capsule and a circle as overlapping 14.6 px apart when their radii add up to 12 (the circle beyond the
+  capsule's end, diagonally). A capsule's end cap is a face whose two corners are one point; when it was
+  the deepest face, `positionAlongEdge` called the point "beside the edge" and the end's circle was never
+  tested. Shape casts entering past a capsule's end had the same fault. An end cap now always sends
+  callers to its circle; tests in `test_convex_polygon.cpp` and `test_point_cast.cpp` fail without it.
+- **A:** `ProjectAssets::convert` makes plain data on the worker (no `Texture::find`, no registry);
+  `adopt` registers it on the user interface thread after the previews unload. The editor was not
+  run (it would take the owner's screen); the parts were timed in the test build (-O1, UBSan): the
+  conversion took 73 s (looktest) and 91 s (wizard) there without a texture cache, against pass 2's
+  26 and 44 s in the editor's own build. It is the same sequence of converter calls as before, now on
+  one worker thread, so the total is unchanged; the user interface thread no longer waits for it.
+- Owner decision kept: no splash screen. The notice is in place on the canvas
+  (`editor/widgets/asset_load_notice.cpp`, alone so it can be restyled).
+
+### Owner checks (pass 3)
+
+- In the editor: open a game never built in its folder (delete `build/texture_cache` in a copy of
+  examples/wizard). The panels should open at once, the canvas show "Converting the game's assets: n
+  of m" with the file, and the scene appear when it ends; Output says how long it took.
+- During that load: edit the scene (the edit should show after the swap), save an art file (the load
+  restarts), close the game, open another, and quit the editor (it waits for the current file).
+- A reload after saving an art file: the old preview stays with one line over it, then updates.
+- Select a model in FileSystem during a load (it converts on the user interface thread beside the
+  worker; nothing should break).
+- On the DSi, the showcase: the hub's tune playing on through every vignette.
+
