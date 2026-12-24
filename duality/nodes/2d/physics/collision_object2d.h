@@ -188,9 +188,10 @@ private:
     Vector2 polygon_[MAX_POLYGON_POINTS];
     uint8_t polygonCount_ = 0;
     PhysicsServer *registeredIn_ = nullptr;
-    CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
-    uint32_t serial_ = 0;                                  // registration order
-    CollisionObject2D *xPrev_ = nullptr, *xNext_ = nullptr; // the same objects by left edge (the overlap pass)
+    // Two singly linked lists of the world's objects (one pointer each: scene memory is tight).
+    CollisionObject2D *next_ = nullptr;  // in registration order
+    CollisionObject2D *xNext_ = nullptr; // by the bounding box's left edge (the overlap pass's sweep)
+    uint32_t serial_ = 0;                // registration order
     WorldShape world_{};
     Vector2 worldHalf_; // boundsHalf(world_), for the overlap pass's box test
 };

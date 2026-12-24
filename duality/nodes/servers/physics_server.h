@@ -6,7 +6,7 @@
 // The overlap pass, once per frame after propagate(): every detecting object
 // (Area2D) against every other whose bounding box reaches it on x (sort and sweep:
 // the objects stay in a second list by left edge, re-sorted each frame by insertion,
-// nearly linear since things move little between frames); it keeps the overlapping pairs and emits the
+// cheap since things move little between frames); it keeps the overlapping pairs and emits the
 // difference to last frame: pairs that ended (areaExited / bodyExited), then pairs
 // that began (areaEntered / bodyEntered). When an object leaves the tree, the
 // objects that detected it are told at once. Order is deterministic (by when

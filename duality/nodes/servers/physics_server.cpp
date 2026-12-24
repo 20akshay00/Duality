@@ -16,17 +16,31 @@ void PhysicsServer::add(CollisionObject2D &o)
     DL_ASSERT(!o.registeredIn_, "PhysicsServer: '%s' is already registered", o.name());
     o.registeredIn_ = this;
     o.serial_ = nextSerial_++;
-    o.prev_ = last_;
     o.next_ = nullptr;
     (last_ ? last_->next_ : first_) = &o;
     last_ = &o;
-    o.xPrev_ = nullptr; // first in the x list; the next pass sorts it into place
-    o.xNext_ = xFirst_;
-    if (xFirst_)
-        xFirst_->xPrev_ = &o;
+    o.xNext_ = xFirst_; // first in the x list; the next pass sorts it into place
     xFirst_ = &o;
     o.world_ = o.computeWorldShape();
 }
+
+namespace {
+
+// Takes `o` out of a singly linked list: a walk from its head, as objects leave the tree seldom
+// (and in a scene's unload mostly in registration order, so near the head).
+void unlink(CollisionObject2D *&head, CollisionObject2D &o, CollisionObject2D *CollisionObject2D::*link,
+            CollisionObject2D **last = nullptr)
+{
+    CollisionObject2D *before = nullptr;
+    for (CollisionObject2D *p = head; p != &o; p = p->*link)
+        before = p;
+    (before ? before->*link : head) = o.*link;
+    if (last && *last == &o)
+        *last = before;
+    o.*link = nullptr;
+}
+
+} // namespace
 
 void PhysicsServer::remove(CollisionObject2D &o, bool notify)
 {
@@ -45,13 +59,8 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
             emit(p, false);
         i = 0;
     }
-    (o.prev_ ? o.prev_->next_ : first_) = o.next_;
-    (o.next_ ? o.next_->prev_ : last_) = o.prev_;
-    o.prev_ = o.next_ = nullptr;
-    (o.xPrev_ ? o.xPrev_->xNext_ : xFirst_) = o.xNext_;
-    if (o.xNext_)
-        o.xNext_->xPrev_ = o.xPrev_;
-    o.xPrev_ = o.xNext_ = nullptr;
+    unlink(first_, o, &CollisionObject2D::next_, &last_);
+    unlink(xFirst_, o, &CollisionObject2D::xNext_);
     o.registeredIn_ = nullptr;
 }
 
@@ -121,25 +130,29 @@ fx12 PhysicsServer::rightEdge(const CollisionObject2D &o)
 
 void PhysicsServer::sortByLeftEdge()
 {
-    CollisionObject2D *o = xFirst_ ? xFirst_->xNext_ : nullptr;
-    while (o)
+    // Insertion sort: `sorted` ends the part already in order. An object out of place goes back in
+    // after the last one whose edge isn't beyond its own (stable), found from the head.
+    CollisionObject2D *sorted = xFirst_;
+    while (CollisionObject2D *o = sorted ? sorted->xNext_ : nullptr)
     {
-        CollisionObject2D *next = o->xNext_;
         const fx12 key = leftEdge(*o);
-        CollisionObject2D *p = o->xPrev_;
-        if (key < leftEdge(*p)) // out of place: it goes before p, or further back
+        if (!(key < leftEdge(*sorted)))
         {
-            while (p->xPrev_ && key < leftEdge(*p->xPrev_))
-                p = p->xPrev_;
-            o->xPrev_->xNext_ = o->xNext_;
-            if (o->xNext_)
-                o->xNext_->xPrev_ = o->xPrev_;
-            o->xPrev_ = p->xPrev_;
-            o->xNext_ = p;
-            (p->xPrev_ ? p->xPrev_->xNext_ : xFirst_) = o;
-            p->xPrev_ = o;
+            sorted = o;
+            continue;
         }
-        o = next;
+        sorted->xNext_ = o->xNext_;
+        if (key < leftEdge(*xFirst_))
+        {
+            o->xNext_ = xFirst_;
+            xFirst_ = o;
+            continue;
+        }
+        CollisionObject2D *p = xFirst_; // stops before `sorted` at the latest: its edge is beyond
+        while (!(key < leftEdge(*p->xNext_)))
+            p = p->xNext_;
+        o->xNext_ = p->xNext_;
+        p->xNext_ = o;
     }
 }
 

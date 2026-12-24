@@ -24,12 +24,14 @@ tells the objects that detected it at once.
 
 In 2D the pass finds its candidates by sort and sweep on x. The server keeps the objects in a
 second list ordered by their bounding box's left edge and re-sorts it by insertion each frame, which
-costs about one comparison an object since things move little between frames. Each object is then
+is cheap since things move little between frames (an object out of place is put back with a walk
+from the list's head). Each object is then
 paired only with the objects after it whose left edge lies within its right edge. The pairs found are
 sorted back into registration order, so the signals come in the same order as when every detector was
-tested against every object. The list lives in the objects (two pointers each), so it needs no
-capacity of its own. In the platformer's crowd replay (12 detecting moths) the physics stage fell from
-711 to 504 µs in the worst second (melonDS). A grid of cells was the alternative; it needs a cell
+tested against every object. The list lives in the objects, so it needs no capacity of its own. Both lists
+are singly linked, one pointer each, because a busy scene already fills its 64 KB of scene memory on
+the PC host (pointers of 8 bytes); taking an object out walks from a list's head, which is rare. In the platformer's crowd replay (12 detecting moths) the physics stage fell from
+711 to 522 µs in the worst second (melonDS). A grid of cells was the alternative; it needs a cell
 size to tune and storage per cell, and the scenes the DS holds have tens of objects, not thousands.
 
 A pair whose bounding boxes are apart on an axis skips the exact test. In 3D a mesh's triangles whose
