@@ -342,3 +342,30 @@ TEST(scene_too_big_for_what_the_other_screen_left_is_rejected_up_front)
     CHECK(contains(message, "scene 'small': needs"));
     CHECK(top.used() == 0); // nothing was built
 }
+
+// A registered scene's bytes never change, so the loader checks them at the first load only. A
+// byte past the end, counted in only after that load, would fail the check: the second load skips
+// it. New bytes (a PC host reload) are checked again.
+TEST(registered_scene_is_checked_at_its_first_load_only)
+{
+    std::vector<uint8_t> raw = demoScene().bytes();
+    const uint32_t size = uint32_t(raw.size());
+    raw.push_back(0); // the stray byte
+    static TestScene scene("checked_once", raw);
+    scene.data.size = size;
+    static scenes::Registrar registered(scene.data);
+
+    SceneTree tree;
+    tree.loadScene(scene.data);
+    scene.data.size = size + 1;
+    tree.loadScene(scene.data); // the stray byte isn't seen
+    CHECK(tree.root() != nullptr);
+
+    TestScene unlisted("unlisted", raw); // the same bytes outside the list: checked
+    CHECK_PANICS(tree.loadScene(unlisted.data));
+
+    static std::vector<uint8_t> reloaded = raw; // new bytes for the listed scene
+    scene.data.bytes = reloaded.data();
+    CHECK_PANICS(tree.loadScene(scene.data));
+    scene.data.size = size; // valid again: other tests walk the list
+}

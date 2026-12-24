@@ -50,6 +50,7 @@
 #include "editor/panels/scene/scene_tree_panel.h"
 #include "editor/panels/project_list_view.h"
 #include "editor/project/game_folder/editor_project.h"
+#include "editor/project/node_types/asset_loader.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
 #include "editor/project/game_folder/view_templates.h"
@@ -98,7 +99,9 @@ private:
     void drawProjectWindows(); // the open game's panels and canvas
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
-    void loadAssets();  // the project's art, fonts, maps and game types, for the preview
+    void loadAssets();  // starts converting the project's art, fonts, maps and models (assetLoader_)
+    void swapAssets(ConvertedAssets converted); // a finished conversion registered, the preview rebuilt
+    void unloadPreviews(); // the previews' nodes use the assets: before the assets change
     void reloadTypes();      // after a `build registry`: the catalog and the game types, the preview rebuilt
     void pollRegistry();     // the source watcher's news, every frame
     void refreshChoices(); // the names the inspector offers (after assets load, a scene is made)
@@ -281,6 +284,14 @@ private:
     std::string engineFolder_;
     std::vector<ViewTemplateFolder> viewTemplates_; // templates/*/template.json, read at start
     ProjectAssets assets_;
+    // Converts on a worker thread; the preview keeps the old assets (or shows the notice) until
+    // swapAssets registers the new ones.
+    AssetLoader assetLoader_{[](const AssetLoadRequest &r, AssetLoadProgress &p) {
+                                 return ProjectAssets::convert(r.projectFolder, r.engineFolder, &p);
+                             },
+                             &ProjectAssets::beforeConvert};
+    uint64_t assetLoadStartedAt_ = 0; // SDL ticks
+    bool typesReadAtLoadStart_ = false;
     std::unique_ptr<PreviewScene> preview_; // large (scene memory): on the heap
     std::unique_ptr<CanvasTextures> canvasTextures_;
     CanvasPanel canvas_;

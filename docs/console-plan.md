@@ -54,7 +54,7 @@ Each has a recommendation; a piece starts only when its decisions are made.
    This is Godot's quit request. Rejected: a flag on `DL_SAVE` that writes the store automatically,
    because the engine can't tell whether the game's copy is in a state worth keeping (mid-move, mid-menu).
    **Decided 2026-12-22: the game saves itself, through a node callback, `onPowerButton()`, on every
-   node, as the lid's `onPaused()`** (a signal on `os::` can't be: signals live in the node layer, above
+   node, as the lid's `onLidClosed()`** (a signal on `os::` can't be: signals live in the node layer, above
    `os::`). It takes the lid's path: a raw input bit, app.cpp, SceneStage. Both presses are caught: the
    long one too, so our ARM7 replaces libnds' I2C handler.
 

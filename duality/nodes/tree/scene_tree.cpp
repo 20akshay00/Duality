@@ -1,4 +1,6 @@
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/core/input/input.h"
+#include "duality/nodes/tree/pausing.h"
 #include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
@@ -291,14 +293,14 @@ void SceneTree::process()
     nodeCount_ = countNodes(*root_);
     Node **list = frameMemory_->allocArray<Node *>(nodeCount_);
     size_t next = 0;
-    listNodes(*root_, list, next);
 
     // A language change at the start of this frame (translation::applyLanguageChange): every node
-    // hears of it before any node's process().
+    // hears of it before any node's process(), paused or not (an options menu over the paused game).
     if (languageRevision_ != translation::revision())
     {
         languageRevision_ = translation::revision();
-        for (size_t i = 0; i < nodeCount_; i++)
+        listNodes(*root_, list, next);
+        for (size_t i = 0; i < next; i++)
             if (list[i]->tree_ == this)
             {
                 list[i]->engineLanguageChanged();
@@ -307,12 +309,28 @@ void SceneTree::process()
             }
     }
 
-    for (size_t i = 0; i < nodeCount_; i++)
+    // The handlers above may have added nodes: the list has room for those counted at the start, so
+    // count again (frame memory was reset for this pass, and the first list is done with).
+    if (next > 0)
+    {
+        frameMemory_->reset();
+        nodeCount_ = countNodes(*root_);
+        list = frameMemory_->allocArray<Node *>(nodeCount_);
+        next = 0;
+    }
+    listRunning(*root_, ProcessMode::Pausable, pausing::runningModes(), list, next);
+    // Asked once: the switch per node cost more than the rest of this loop, and it is needed only while
+    // the game is held or slowed.
+    const bool heldOver = input::hasHeldOver();
+    for (size_t i = 0; i < next; i++)
     {
         // Removed from the tree earlier this frame? Skip it.
         // (Nodes added this frame aren't in the list; they start next frame.)
         if (list[i]->tree_ != this)
             continue;
+        std::optional<pausing::InputOf> input;
+        if (heldOver)
+            input.emplace(list[i]);
         list[i]->engineProcess(); // the engine class's part first (AnimatedSprite2D: next frame)
         if (list[i]->tree_ == this)
             list[i]->process();
@@ -321,7 +339,7 @@ void SceneTree::process()
 
 void SceneTree::notifyLid(bool closed)
 {
-    callOnEveryNode(closed ? &Node::onPaused : &Node::onResumed);
+    callOnEveryNode(closed ? &Node::onLidClosed : &Node::onLidOpened);
 }
 
 void SceneTree::notifyPowerButton()
@@ -358,6 +376,15 @@ void SceneTree::listNodes(Node &node, Node **list, size_t &next)
     list[next++] = &node;
     for (Node &child : node.children())
         listNodes(child, list, next);
+}
+
+void SceneTree::listRunning(Node &node, ProcessMode inherited, uint32_t running, Node **list, size_t &next)
+{
+    const ProcessMode mode = node.processMode_ == ProcessMode::Inherit ? inherited : node.processMode_;
+    if (running >> int(mode) & 1u)
+        list[next++] = &node;
+    for (Node &child : node.children())
+        listRunning(child, mode, running, list, next);
 }
 
 // --- Propagation pass ------------------------------------------------------------

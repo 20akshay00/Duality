@@ -8,6 +8,7 @@
 #include "duality/nodes/2d/physics/ray_cast2d.h"
 #include "duality/nodes/2d/physics/shape_cast2d.h"
 #include "duality/nodes/2d/physics/static_body2d.h"
+#include "duality/nodes/tree/pausing.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/2d/map_chunk_cache.h"
 #include "tests/check.h"
@@ -212,6 +213,18 @@ TEST(a_layer_leaving_the_tree_tells_its_areas)
     level.at({8, 8});
     level.probe.removeOnEnter = &last;
     CHECK(level.at({72, 40}) == "+Ground ");
+}
+
+TEST(a_paused_area_hears_of_tiles_when_it_runs_again)
+{
+    Level level;
+    CHECK(level.at({72, 40}) == "+Ground ");
+    pausing::setPaused(true);
+    pausing::beginFrame();
+    CHECK(level.at({8, 8}).empty());
+    pausing::setPaused(false);
+    pausing::beginFrame();
+    CHECK(level.frame() == "-Ground ");
 }
 
 TEST(area_tiles_block_nothing)

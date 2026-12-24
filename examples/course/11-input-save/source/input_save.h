@@ -4,7 +4,7 @@
 // The game loads its save once, in ready(). Start (or OK) on the Keyboard keeps the typed name and
 // stores; the "save" action (R, from input.json) stores too, and Select moves "save" between R and Y
 // with input::bind. The binding is saved with the name, so it comes back on the next start. Closing
-// the lid stores in onPaused(), which runs before the console sleeps. Each store is timed with
+// the lid stores in onLidClosed(), which runs before the console sleeps. Each store is timed with
 // platform::ticks() and the time shown on the top screen.
 
 #pragma once
@@ -94,7 +94,7 @@ public:
     }
 
     // The lid is closing: store now, before the console sleeps.
-    void onPaused() override
+    void onLidClosed() override
     {
         courseSave.lidCloses++;
         store();

@@ -1,6 +1,7 @@
 #include "editor/panels/scene/scene_tree_panel.h"
 
 #include "editor/document/scene_queries/canvas_flags.h"
+#include "editor/document/scene_queries/process_modes.h"
 #include "editor/document/value_edits/set_canvas_flag_command.h"
 
 #include "editor/document/scene_queries/scene_paths.h"
@@ -85,6 +86,7 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     if (doc != insidesDoc_ || doc->revision() != insidesRevision_)
     {
         insides_.clear();
+        sceneModes_.clear();
         insidesDoc_ = doc;
         insidesRevision_ = doc->revision();
     }
@@ -344,6 +346,9 @@ TreeRowLook SceneTreePanel::treeLook(const RowLook &look) const
     t.showOpen = filtered();
     t.selected = look.selected;
     t.renaming = look.renaming;
+    if (!look.processMode.empty())
+        t.buttons.push_back({"##processMode", &editorIcons().ui("pause"), monitor_style::MUTED,
+                             "processMode: " + look.processMode + ". Click to select it"});
     if (look.locked)
         t.buttons.push_back({"##locked", &editorIcons().ui("lock"), monitor_style::MUTED,
                              "Locked: the canvas can't select or move it, nor what's under it. Click to unlock"});
@@ -374,9 +379,9 @@ SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &, const std::fun
     const TreeRowEvents t = row_.end(rowLook_, nameField);
     RowEvents ev;
     ev.open = t.open;
-    ev.select = t.select;
     ev.doubleClicked = t.doubleClicked;
     const std::string button = t.button >= 0 ? rowLook_.buttons[size_t(t.button)].id : "";
+    ev.select = t.select || button == "##processMode"; // the Inspector then shows it
     ev.toggleVisible = button == "##visible";
     ev.openScript = button == "##script";
     ev.openScene = button == "##openScene";
@@ -485,6 +490,12 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     look.forceOpen = revealing_ && above(path, reveal_);
     look.selected = doc.isSelected(index);
     look.renaming = renaming_ == index;
+    look.processMode = process_modes::differingFromParent(doc.file(), index, [this](const std::string &scene) {
+        auto it = sceneModes_.find(scene);
+        if (it == sceneModes_.end())
+            it = sceneModes_.emplace(scene, process_modes::ofSceneRoot(scene, *sources_)).first;
+        return it->second;
+    });
     look.locked = canvas_flags::has(doc.file(), index, CanvasFlag::Locked);
     look.grouped = canvas_flags::has(doc.file(), index, CanvasFlag::Grouped);
     if (const CatalogType *t = catalog_->find(look.type))

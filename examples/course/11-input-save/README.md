@@ -16,7 +16,7 @@ What to try:
   part of the save, so after a restart Y still saves.
 - Touch the bottom screen outside the keyboard and drag. The top screen shows the stylus in
   bottom-screen pixels and how far it moved since it touched down.
-- Close the lid (F3 in the PC host). The game stores in `onPaused()`, before the console sleeps; the
+- Close the lid (F3 in the PC host). The game stores in `onLidClosed()`, before the console sleeps; the
   count shows when the lid opens again.
 - Restart the game (F5 in the PC host). The name, the count and the binding come back.
 

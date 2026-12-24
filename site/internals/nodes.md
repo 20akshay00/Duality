@@ -35,7 +35,7 @@ The game overrides four calls, with the same meaning as Godot's:
 | `process()` | every frame while in the tree | parents before children |
 | `onExitTree()` | each time it leaves | children before parents |
 
-`onPaused()` and `onResumed()` run on every node when the lid closes and opens. A node gets its
+`onLidClosed()` and `onLidOpened()` run on every node when the lid closes and opens. A node gets its
 global transform as it enters the tree, so `onEnterTree()` and `ready()` read the right position.
 
 Engine classes do their own work in a second set of calls, `engineEnterTree()`, `engineProcess()`
@@ -43,10 +43,11 @@ and `engineExitTree()`, which run next to the game's (`engineProcess()` just bef
 `Sprite2D` acquires its texture in `engineEnterTree()`, so a script that overrides `onEnterTree()`
 and forgets to call the base class still gets a drawn sprite.
 
-Before calling `process()`, `SceneTree` lists every node in pre-order into frame memory, then walks
+Before calling `process()`, `SceneTree` lists the nodes that run this frame (`processMode`,
+[Pausing](frame.md#pausing)) in pre-order into frame memory, then walks
 the list. A node added during the frame is not in the list and starts on the next frame, and a node
 removed during the frame is skipped, so `addChild()` and `removeChild()` are safe anywhere in game
-code. The lid notifications use the same list.
+code. The lid notifications walk a list of every node, paused or not.
 
 A base class destructor cannot call a subclass's override, because the subclass part is destroyed
 first. A node destroyed while still in the tree therefore runs only `Node`'s empty `onExitTree()`,

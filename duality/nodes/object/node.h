@@ -37,6 +37,24 @@
 #include "duality/nodes/object/registry.h"
 #include "duality/translation/string_table.h"
 
+/// What a pause does to a node (`processMode`).
+enum class ProcessMode : uint8_t
+{
+    /// As its parent; Pausable for a scene's root.
+    Inherit,
+    /// Stops while the game is paused, during a hit-stop, and on the frames slow motion skips.
+    Pausable,
+    /// Runs only while the game is paused: a pause menu.
+    WhenPaused,
+    /// Always runs: the node that opens and closes the pause menu.
+    Always,
+    /// Never runs.
+    Disabled,
+};
+DL_ENUM(ProcessMode, DL_ENUM_VALUE(ProcessMode, Inherit), DL_ENUM_VALUE(ProcessMode, Pausable),
+        DL_ENUM_VALUE(ProcessMode, WhenPaused), DL_ENUM_VALUE(ProcessMode, Always),
+        DL_ENUM_VALUE(ProcessMode, Disabled))
+
 class SceneTree; // forward declaration: we only need the name here, not the definition
 class Tween;
 struct Connection;
@@ -95,8 +113,8 @@ struct InheritedState
 /// Scene nodes live in the scene memory, 64 KB shared by both screens' trees (raise it in
 /// Project Settings > Engine limits); a scene that doesn't fit stops with a message as it loads. `queueFree()`
 /// removes a node at the end of the frame. Signal connections and tweens come from fixed pools (by
-/// default 256 connections and 32 tweens). When the lid closes, every node gets `onPaused()`, and
-/// `onResumed()` when it opens; on a DSi's power button, `onPowerButton()`.
+/// default 256 connections and 32 tweens). When the lid closes, every node gets `onLidClosed()`, and
+/// `onLidOpened()` when it opens; on a DSi's power button, `onPowerButton()`.
 class Node
 {
     friend struct DlTypeDef_Node; // Node's registry entry (node.cpp); subclasses use DL_NODE
@@ -127,10 +145,10 @@ public:
     virtual void onExitTree() {}
     /// Runs when the lid is closed, on that frame before process(); the console then sleeps until it opens.
     ///
-    /// Every node in the tree gets it, parents first. Save or mute here.
-    virtual void onPaused() {}
+    /// Every node in the tree gets it, parents first, paused or not. Save or mute here.
+    virtual void onLidClosed() {}
     /// Runs on the frame after the lid opens again, on every node in the tree, parents first.
-    virtual void onResumed() {}
+    virtual void onLidOpened() {}
     /// Runs when the DSi's power button is pressed, on that frame before process(), on every node in
     /// the tree, parents first. Save here: after this frame the console goes back to the menu it
     /// was started from (a short press) or turns off (held), within about 3 seconds.
@@ -196,6 +214,19 @@ public:
     {
         return static_cast<T *>(getNodeChecked(path, T::TYPE));
     }
+
+    // --- Pausing (nodes/tree/pausing.h) -------------------------------------------
+
+    /// What a pause does to this node and, unless they set their own, to the nodes below it.
+    ///
+    /// The game pauses with `app::stage().setPaused(true)`. A node that doesn't run keeps its place and
+    /// its picture; its process(), animation, Timers, tweens and coroutines wait. A change counts from the
+    /// next frame. See the Pausing page.
+    ProcessMode processMode() const { return processMode_; }
+    /// Sets what a pause does to this node and the nodes below it.
+    void setProcessMode(ProcessMode mode) { processMode_ = mode; }
+    /// The mode in force: this node's, or with Inherit the nearest one set above it (never Inherit).
+    ProcessMode effectiveProcessMode() const;
 
     // --- Tree structure ---------------------------------------------------------
 
@@ -325,11 +356,12 @@ private:
     Node *nextSibling_ = nullptr;
 
     SceneTree *tree_ = nullptr; // set while the node is inside a scene tree
-    // Bit-fields: the two flags and the group count share 2 bytes beside tweenRefs_, so Node
+    // Bit-fields: the flags, the process mode and the group count share 2 bytes beside tweenRefs_, so Node
     // stays the size it was before groups.
     bool readyDone_ : 1 = false;
     bool queuedFree_ : 1 = false;
     bool ownsCoroutines_ : 1 = false; // a coroutine of its own started (0: leaving skips the scan)
+    ProcessMode processMode_ : 3 = ProcessMode::Inherit;
     uint8_t groupCount_ = 0; // its pairs in GroupMemberships (0: ~Node skips the scan)
     uint16_t tweenRefs_ = 0; // tweens this node owns + tween steps aimed at it (0: nothing to tell)
     Connection *incoming_ = nullptr; // signal connections whose handler is on this node

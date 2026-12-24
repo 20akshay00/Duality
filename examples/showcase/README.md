@@ -31,6 +31,12 @@ rows (a `GridContainer`, `pageSnap`). Only items that fit whole in a box are dra
 focus onto hidden ones and the list scrolls to them; a drag or flick scrolls; A or a tap presses.
 `replays/shelf_scroll.txt` walks, drags, taps and flicks.
 
+Nightwalk (`nightwalk`, bottom screen) is not in the hub: `run pc nightwalk` or `build START_SCENE=nightwalk`.
+X pauses: the root's `processMode` is `Always`, the world's `Pausable`, the menu's `WhenPaused`. The menu's
+Speed button runs the world at a half or a quarter speed, and B outside the menu is a hit-stop of 20 frames.
+`replays/nightwalk_pause.txt` pauses for 60 frames; the world then ends as it does without the pause, 60
+frames later.
+
 Satchel (`satchel`, bottom screen) is not in the hub: `run pc satchel` or `build START_SCENE=satchel`.
 An `ItemBag` filled from the kinds in `data/items.json`: A picks up a potion (at most 9), X the old key (at
 most 1), Y a pebble, B drinks a potion. L saves the bag in its own slot, R loads it back.

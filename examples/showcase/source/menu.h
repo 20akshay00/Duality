@@ -37,16 +37,25 @@ public:
     }
 
     /// Lantern: one cave across both screens, opened with an iris.
-    void onLantern() { audio::play("ui/select"); app::stage().changeScene("lantern", Transition::iris(30)); }
+    void onLantern() { open("lantern", nullptr, Transition::iris(30)); }
     /// Mirror: the lake, sliding in from the top.
-    void onMirror() { audio::play("ui/select"); app::stage().changeScene("mirror", Transition::slide(24, Side::Top)); }
+    void onMirror() { open("mirror", nullptr, Transition::slide(24, Side::Top)); }
     /// Drift: the track on top and the radar below, sliding in from the right.
-    void onDrift() { audio::play("ui/select"); app::stage().changeScenes("drift", "radar", Transition::slide(20, Side::Right)); }
+    void onDrift() { open("drift", "radar", Transition::slide(20, Side::Right)); }
     /// Paint: one canvas on both screens, fading in.
-    void onPaint() { audio::play("ui/select"); app::stage().changeScene("paint", Transition::fade(16)); }
+    void onPaint() { open("paint", nullptr, Transition::fade(16)); }
     /// Swarm: 300 sprites drawn through the 3D engine on top; the menu stays below.
-    void onSwarm() { audio::play("ui/select"); app::stage().changeScene("swarm", Transition::fade(16)); }
+    void onSwarm() { open("swarm", nullptr, Transition::fade(16)); }
 
 private:
+    // The hub's tune plays on through the vignette (keepMusic), as backToHub keeps it coming back.
+    void open(const char *scene, const char *secondScene, Transition transition)
+    {
+        audio::play("ui/select");
+        if (secondScene)
+            app::stage().changeScenes(scene, secondScene, transition.keepMusic());
+        else
+            app::stage().changeScene(scene, transition.keepMusic());
+    }
     uint32_t readyFrame_ = 0;
 };

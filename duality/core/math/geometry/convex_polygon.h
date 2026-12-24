@@ -50,5 +50,6 @@ int grownFaces(const Vector2 *points, int count, GrownFace *out);
 // outside (raw fx12; the radius not subtracted).
 int64_t edgeDistanceRaw(const GrownFace &face, Vector2 p);
 
-// Where `p` falls along a face's edge: -1 before a, 0 beside the edge, 1 past b.
+// Where `p` falls along a face's edge: -1 before a, 0 beside the edge, 1 past b. An end
+// cap (a == b) is always -1: callers then test the circle around a.
 int positionAlongEdge(const GrownFace &face, Vector2 p);

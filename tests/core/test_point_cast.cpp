@@ -183,6 +183,9 @@ TEST(cast_capsule)
     CHECK(castPointPolygon({22, -20}, {0, 40}, c, 2, 4, hit));
     CHECK(near(hit.t, fx12::fromRaw(int32_t(4096 * (20 - 3.464) / 40)), 8));
     CHECK(!castPointPolygon({25, -20}, {0, 40}, c, 2, 4, hit));
+    // Past the end, diagonally: the point enters the end cap's flat face last, at (24, 3),
+    // 5 px from the end, and passes it 4.9 px away: a miss.
+    CHECK(!castPointPolygon({37, -10}, {-20, 20}, c, 2, 4, hit));
 }
 
 TEST(cast_box_slides_along_a_row_of_boxes)

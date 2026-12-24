@@ -17,10 +17,22 @@ position, rotation and scale apply. `layer` and `mask` are bit sets, and A is to
 
 Each `SceneTree` owns a `PhysicsServer` (`nodes/servers/physics_server.h`) and a `PhysicsServer3D`.
 The overlap pass runs once a frame after propagation. Every `Area2D` is tested against every other
-object, the server keeps the overlapping pairs, and it emits the difference from the last frame:
+object it may touch, the server keeps the overlapping pairs, and it emits the difference from the last frame:
 first the pairs that ended (`areaExited`, `bodyExited`), then the pairs that began. The order follows
 when objects entered the tree, so it is the same on the DS and the PC. An object that leaves the tree
 tells the objects that detected it at once.
+
+In 2D the pass finds its candidates by sort and sweep on x. The server keeps the objects in a
+second list ordered by their bounding box's left edge and re-sorts it by insertion each frame, which
+is cheap since things move little between frames (an object out of place is put back with a walk
+from the list's head). Each object is then
+paired only with the objects after it whose left edge lies within its right edge. The pairs found are
+sorted back into registration order, so the signals come in the same order as when every detector was
+tested against every object. The list lives in the objects, so it needs no capacity of its own. Both lists
+are singly linked, one pointer each, because a busy scene already fills its 64 KB of scene memory on
+the PC host (pointers of 8 bytes); taking an object out walks from a list's head, which is rare. In the platformer's crowd replay (12 detecting moths) the physics stage fell from
+711 to 522 µs in the worst second (melonDS). A grid of cells was the alternative; it needs a cell
+size to tune and storage per cell, and the scenes the DS holds have tens of objects, not thousands.
 
 A pair whose bounding boxes are apart on an axis skips the exact test. In 3D a mesh's triangles whose
 stored planes both ends of a capsule are farther from than its radius are skipped as well, before the
@@ -51,7 +63,8 @@ change of that bit. `tilesTouched` walks the cells again when a script asks whic
 
 Only areas with a connection to one of the two signals are looked at. On a streamed map the pass reads
 no chunk that isn't loaded. Where part of an area lies over missing chunks and the rest touches
-nothing, the last answer stands.
+nothing, the last answer stands. An area that a pause holds hears nothing, as for bodies, and is told of
+any difference when it runs again.
 
 In melonDS, 8 listening areas of 16x16 pixels add about 0.1 ms to the pass. Eight areas as large as the
 screen over 192 solid tiles, the worst case since none of them stops early, add 0.9 ms. The scan compares a

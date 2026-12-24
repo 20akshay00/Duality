@@ -56,4 +56,7 @@ int insertionIndex(const SceneFile &file, int parent, int position = -1);
 // The same at a parent path (childrenAt); inside an instance the first goes after the instance.
 int insertionIndexAt(const SceneFile &file, const std::string &parentPath, int position = -1);
 
+// The node, then its ancestors up to the root (empty for an index outside the file).
+std::vector<int> selfAndAncestors(const SceneFile &file, int node);
+
 } // namespace scene_paths

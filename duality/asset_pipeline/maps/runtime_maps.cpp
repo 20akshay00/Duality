@@ -8,14 +8,20 @@ RuntimeMaps::~RuntimeMaps()
 
 void RuntimeMaps::load(const std::string &root, std::vector<std::string> &errors, std::vector<std::string> &warnings)
 {
-    std::vector<MapTileSet> sets;
-    std::vector<ConvertedMap> converted;
+    Converted c;
     for (const std::string &path : findMapFiles(root))
     {
         ConvertedMap map;
-        if (convertMapFile(root, path, map, sets, errors, warnings))
-            converted.push_back(std::move(map));
+        if (convertMapFile(root, path, map, c.tileSets, errors, warnings))
+            c.maps.push_back(std::move(map));
     }
+    adopt(std::move(c));
+}
+
+void RuntimeMaps::adopt(Converted c)
+{
+    std::vector<MapTileSet> &sets = c.tileSets;
+    std::vector<ConvertedMap> &converted = c.maps;
 
     // The tile sets, as mapsToCpp writes them: image, tables, TileSet.
     std::vector<const TileSet *> setOf(sets.size(), nullptr);

@@ -12,8 +12,17 @@ RuntimeFont::RuntimeFont(BakedFont baked) : baked_(std::move(baked))
 std::vector<std::unique_ptr<RuntimeFont>> loadFontFolders(const std::vector<std::string> &folders,
                                                           std::vector<std::string> &errors)
 {
-    namespace fs = std::filesystem;
     std::vector<std::unique_ptr<RuntimeFont>> out;
+    for (BakedFont &baked : convertFontFolders(folders, errors))
+        if (!Font::find(baked.name.c_str())) // compiled in (an engine font), or an earlier folder's
+            out.push_back(std::make_unique<RuntimeFont>(std::move(baked)));
+    return out;
+}
+
+std::vector<BakedFont> convertFontFolders(const std::vector<std::string> &folders, std::vector<std::string> &errors)
+{
+    namespace fs = std::filesystem;
+    std::vector<BakedFont> out;
     for (const std::string &folder : folders)
     {
         std::error_code ec;
@@ -30,8 +39,8 @@ std::vector<std::unique_ptr<RuntimeFont>> loadFontFolders(const std::vector<std:
         for (const std::string &path : paths)
         {
             BakedFont baked;
-            if (convertFontFile(path, baked, errors) && !Font::find(baked.name.c_str()))
-                out.push_back(std::make_unique<RuntimeFont>(std::move(baked)));
+            if (convertFontFile(path, baked, errors))
+                out.push_back(std::move(baked));
         }
     }
     return out;

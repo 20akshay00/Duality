@@ -80,7 +80,7 @@ private:
     void applyScopeChanges();
     void openScope(Control &scope);
     void closeScope(Control &scope);
-    Control *topScope() const { return scopeCount_ ? scopes_[scopeCount_ - 1].scope : nullptr; }
+    Control *topScope() const; // the last opened that takes input now, or nullptr
     // Whether `c` may take the focus by the d-pad or a tap now: inside the top scope, if any.
     bool insideTopScope(const Control &c) const;
 

@@ -4,7 +4,9 @@
 // docs/learning/spawning-signals-collision.html, section 4; docs/learning/physics.html.
 //
 // The overlap pass, once per frame after propagate(): every detecting object
-// (Area2D) against every other; it keeps the overlapping pairs and emits the
+// (Area2D) against every other whose bounding box reaches it on x (sort and sweep:
+// the objects stay in a second list by left edge, re-sorted each frame by insertion,
+// cheap since things move little between frames); it keeps the overlapping pairs and emits the
 // difference to last frame: pairs that ended (areaExited / bodyExited), then pairs
 // that began (areaEntered / bodyEntered). When an object leaves the tree, the
 // objects that detected it are told at once. Order is deterministic (by when
@@ -178,6 +180,9 @@ private:
     void insert(const OverlapPair &p);
     void erase(int index);
     static void emit(const OverlapPair &p, bool entered);
+    void sortByLeftEdge(); // insertion sort of the x list
+    static fx12 leftEdge(const CollisionObject2D &o);  // its bounding box's, on x
+    static fx12 rightEdge(const CollisionObject2D &o);
 
     // Does the pass look at `layer`'s area shapes for `area`?
     static bool detectsTiles(const Area2D &area, const TileMapLayer &layer);
@@ -193,6 +198,7 @@ private:
     template <class T> int atPoint(Vector2 point, int mask, T **out, int capacity) const;
 
     CollisionObject2D *first_ = nullptr, *last_ = nullptr;
+    CollisionObject2D *xFirst_ = nullptr; // the objects by their bounding box's left edge
     uint32_t nextSerial_ = 0;
     OverlapPair pairs_[DL_OVERLAPS]; // current overlaps, sorted by (a, b) registration order
     int count_ = 0;
