@@ -38,6 +38,7 @@ If you meet a word you don't know, it's in the
 
 ```{toctree}
 :hidden:
+:numbered: 1
 
 machine
 screens
@@ -50,6 +51,4 @@ layers
 sound
 budget
 input
-numbers
-glossary
 ```

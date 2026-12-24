@@ -1,20 +1,17 @@
 # VRAM
 
-In Godot, a texture is something you load and then stop thinking about. Behind the scenes the
-engine copies it to your graphics card's memory, where the card can draw it without asking the
-processor, and a graphics card has gigabytes of that memory. You'd have to try quite hard to fill it.
+*Example project: `examples/course/03-vram`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS works the same way, with a much smaller card. The memory its display hardware draws from
-is called {term}`VRAM`, short for video RAM, and the whole console has this much of it:
+Every background, every sprite and every 3D texture your game is showing sits in one small memory. It's
+called {term}`VRAM`, short for video RAM, and the whole console has this much of it:
 
 **656 KB.**
 
-That's for both screens and for 3D together. To get a feel for the size, a full-screen picture
-(256 by 192 pixels, two bytes a pixel) takes 96 KB, so VRAM would hold fewer than seven of them.
-Real games fit far more than that, because most of what's on a DS screen is built from small
-reusable pieces, which is what the next few chapters are about. First, though, it's worth knowing
-why the display has a memory of its own at all, and then how that memory is laid out, because it
-isn't one block.
+A single photo from a phone is several times bigger. A picture that fills one DS screen (256 by 192
+pixels, two bytes a pixel) takes 96 KB, so VRAM would hold fewer than seven of them, for both screens and
+3D together. Real games fit far more than that, because most of what's on a DS screen is built from small
+reusable pieces, which is what the next few chapters are about. Before those, we need to know why the
+display has a memory of its own at all, and how that memory is divided up.
 
 The two 2D engines from the last chapter build their picture as the screen is drawn, one
 {term}`scanline` at a time. For every line they fetch the pixels of each layer and each sprite on
@@ -22,25 +19,21 @@ it, sixty times a second, and they can't wait. If the processor were using the s
 moment, the line would come out wrong. So the engines get their own memory, wired straight to them.
 
 The processor can write into VRAM too, and that's how pictures get there. Your game's images are
-stored in {term}`main RAM` with the rest of the game, and duality copies each one into VRAM when a node first
-needs it (a `Sprite2D` entering the tree, say). From then on the hardware draws it on every frame
-with no work from the processor at all.
-
-One small detail matters only if you ever write engine code. VRAM ignores writes of a single byte,
-so it has to be written 16 or 32 bits at a time. Game code never touches VRAM directly, so you
-won't meet this.
+stored in {term}`main RAM` with the rest of the game, and duality copies each one into VRAM when something
+first needs it, for example when a `Sprite2D` (the node that shows a picture) joins the running scene. From
+then on the hardware draws it on every frame with no work from the processor.
 
 ## Nine banks
 
-Here's where the DS gets unusual. VRAM isn't one 656 KB memory. It's nine separate pieces, called
-{term}`banks <bank>`, named A to I, and they come in five sizes:
+Here's where the DS gets unusual. Those 656 KB are nine separate pieces, called {term}`banks <bank>`,
+named A to I, and they come in four sizes:
 
 - A, B, C and D are 128 KB each;
 - E is 64 KB;
 - H is 32 KB;
 - F, G and I are 16 KB each.
 
-A bank isn't anybody's until the program gives it a job. One register per bank says who it
+A bank does nothing until the program gives it a job. One register per bank says who it
 belongs to: the main engine's backgrounds, the main engine's sprites, the sub engine's backgrounds
 or sprites, the 3D engine's textures, and a few more. A bank has exactly one job at a time, and
 while it's the main engine's sprite memory, nothing else can see it.
@@ -57,8 +50,8 @@ banks hold {term}`extended palettes <extended palette>`, which we'll come back t
 E is left over (one of duality's screen effects borrows it).
 
 Try changing a few. Give bank C to the main engine's backgrounds, and the sub engine has no
-backgrounds left, because C was the only big bank wired to them. Give bank G to textures and the
-menu won't even offer it, because G can't hold textures. Set bank A to 3D textures and the widget
+backgrounds left, because C was the only big bank wired to them. Look for textures in bank G's menu
+and they aren't offered, because G can't hold them. Set bank A to 3D textures and the widget
 refuses until another bank holds texture palettes (give E that job first), because the 3D engine
 can't use one without the other. These are the hardware's own rules, and duality checks the same ones.
 
@@ -99,16 +92,19 @@ the texture palettes (the 3D engine can't use a texture without one), its backgr
 sprites, extended palettes for backgrounds and extended palettes for sprites. That's six jobs for
 five banks, and a bank does one job at a time. Something has to give.
 
-Go back up to the widget and pick **3D** from the Recipe menu. Bank A now holds textures and bank
-B the main engine's backgrounds. The sprites have moved to E, which is 64 KB, so the main engine
-has half the sprite memory it had. G holds texture palettes, and nothing is left for extended
-background palettes, so the top screen can't have Image layers. The sub engine doesn't notice
-any of this.
+Here are the banks again, set up for 3D:
 
-Now try **3DBigTextures**, which gives textures two banks. Two banks let the 3D engine use its most
-compact texture format (it needs one bank for the pictures and one for an index into them), but
-the main engine is down to 64 KB of backgrounds and 16 KB of sprites. **3DAllVram** gives all four
-big banks to textures, 512 KB, and leaves the main engine 16 KB of each. It also takes C and D from
+<div data-widget="vram-banks" data-recipe="3D">This demonstration needs JavaScript.</div>
+
+Bank A now holds textures and bank B the main engine's backgrounds. The sprites have moved to E, which is
+64 KB, so the main engine has half the sprite memory it had. G holds texture palettes, and nothing is
+left for extended background palettes, so the top screen can't have Image layers. The sub engine
+doesn't notice any of this.
+
+Now pick **3DBigTextures** from the Recipe menu, which gives textures two banks. Two banks let the 3D
+engine use its most compact texture format (it needs one bank for the pictures and one for an index into
+them), but the main engine is down to 64 KB of backgrounds and 16 KB of sprites. **3DAllVram** gives all
+four big banks to textures and leaves the main engine 16 KB of each. It also takes C and D from
 the sub engine, which falls back to its small banks, H and I.
 
 Every 3D setup gives 2D something up. Which trade is right depends on the game. A racing game
@@ -117,20 +113,27 @@ wants texture memory and barely draws any 2D on its 3D screen; a mostly-2D game 
 
 ## Recipes
 
-A setting of all nine banks is what duality calls a {term}`VRAM recipe`. There are four built in,
-the four in the widget's menu:
+A setting of all nine banks is what duality calls a {term}`VRAM recipe`. The four in the widget's menu
+are built in, and **2D** is the one a game gets if it doesn't ask. This is what each one leaves you, with
+the 3D on the main engine's screen:
 
-- **2D**, the default and the one you saw first, with no 3D, 128 KB each of backgrounds and
-  sprites for both engines, and all the extended palettes;
-- **3D**, one texture bank, at the cost of half the main engine's sprite memory and its Image layers;
-- **3DBigTextures**, two texture banks, leaving the main engine 64 KB of backgrounds and 16 KB of
-  sprites;
-- **3DAllVram**, all four big banks for textures, and very little 2D left on either screen.
+| Recipe | Textures | Main engine: backgrounds, sprites | Sub engine: backgrounds, sprites | Image layers on |
+|---|---|---|---|---|
+| `2D` | none | 128 KB, 128 KB | 128 KB, 128 KB | both screens |
+| `3D` | 128 KB | 128 KB, 64 KB | 128 KB, 128 KB | the sub engine's screen |
+| `3DBigTextures` | 256 KB | 64 KB, 16 KB | 128 KB, 128 KB | the sub engine's screen |
+| `3DAllVram` | 512 KB | 16 KB, 16 KB | 32 KB, 16 KB | neither |
+
+Four more recipes are for special 3D techniques, and each of them gives a bank or two to pictures the
+hardware captures while it draws. `3DDual` puts 3D on both screens, `3DViewport` draws a 3D scene into a
+texture, `3DEcho` keeps a trail of earlier frames, and `3DMultipass` draws one 3D picture in two halves.
 
 You choose one in the editor's **Project settings** under **VRAM recipe**, which writes it into
 `project.json`:
 
-```json
+```{code-block} json
+:caption: project.json
+
 "vramRecipe": "3D"
 ```
 
@@ -140,13 +143,17 @@ that decides. A game can also switch for a while from code with
 `app::stage().setVramRecipe(&recipe, transition)`, and the switch happens under the transition,
 because everything in VRAM has to be laid out and copied in again.
 
-If none of the four fits, you can write your own, one entry per bank, which is exactly what the
+If none of them fits, you can write your own, one entry per bank, which is exactly what the
 widget shows under "The setting" when you change a bank by hand:
 
-```json
-"vramRecipe": { "A": "Textures 0", "B": "MainBg", "C": "SubBg", "D": "SubSprites", "E": "MainSprites",
-                "F": "MainSpriteExtPalettes", "G": "TexturePalettes", "H": "SubBgExtPalettes",
-                "I": "SubSpriteExtPalettes" }
+```{code-block} json
+:caption: project.json
+
+"vramRecipe": {
+  "A": "Textures 0", "B": "MainBg", "C": "SubBg", "D": "SubSprites",
+  "E": "MainSprites", "F": "MainSpriteExtPalettes", "G": "TexturePalettes",
+  "H": "SubBgExtPalettes", "I": "SubSpriteExtPalettes"
+}
 ```
 
 duality checks a recipe of your own against the same rules the widget follows, and refuses it with
@@ -171,8 +178,8 @@ and carries on.
 
 ## Try it
 
-Open `examples/course/03-vram` and run it. The top screen is one scene per built-in recipe, and
-Left and Right step through them. With 2D you get sprites and text; with the three 3D recipes a box
+Open `examples/course/03-vram` and run it. The top screen has a scene for each of the four
+recipes in the table, and Left and Right step through them. With 2D you get sprites and text; with the three 3D recipes a box
 turns on the 3D layer, and with 3DAllVram the top screen has no text at all, because 16 KB of
 background memory is too little for labels. The bottom screen reports what the recipe in force gave
 each engine and the 3D engine, read from the engine itself.

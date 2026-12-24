@@ -14,7 +14,7 @@ wait for the owner's approval to commit.
 
 | Piece | State |
 |---|---|
-| V-1 menu, home page, writing rules, VRAM chapter as the sample | next; the owner judges the direction on it before V-2 |
+| V-1 menu, home page, writing rules, VRAM chapter as the sample | written 2026-12-24, not committed: the owner judges the direction on the home page and the VRAM chapter before V-2. Builds without warnings; links and menu checked. The other pages still open with Godot (V-3) |
 | V-2 Install, Key concepts, Your first scene, Coming from Godot | |
 | V-3a course chapters | |
 | V-3b tutorials and existing guides | |
@@ -72,7 +72,7 @@ Made while writing the plan (the owner can overrule them):
 | | Conversations | guides/conversations.md |
 | | 3D art that looks good on a DS | guides/baked-3d-art.md |
 | | the new guides, as V-5 writes them | guides/ |
-| How the DS works | the 11 chapters, numbered, then Numbers and sources and the Glossary | onboarding/ |
+| How the DS works | The DS course, an entry that opens to the 11 numbered chapters; then Numbers and sources and the Glossary | onboarding/ |
 | Reference | generated, unchanged | reference/ |
 | Contributing | Internals, The widget kit | internals/, widget-kit.md |
 
@@ -139,7 +139,9 @@ two sections), site/internals/nodes.md.
 
 ### V-3 Rewriting the existing pages
 
-- **V-3a, the course:** the other 10 chapters and site/onboarding/index.md, a few chapters a session. The
+- **V-3a, the course:** the other 10 chapters and site/onboarding/index.md, a few chapters a session. Check
+  each chapter's facts about duality against the engine: vram.md knew four of its eight recipes, and 3d.md
+  still says 3D on both screens isn't built (the `3DDual` recipe is). The
   `translucency` widget offers "the DS" or "Godot"; its second choice becomes "true transparency" or
   similar, and layers.md follows.
 - **V-3b, tutorials and the 4 guides:** openings, asides, and a file name on every code block.

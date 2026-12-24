@@ -206,7 +206,8 @@ Output: `build/site/` (beside the other build output, not committed).
 
 ## Writing rules (onboarding and guides)
 
-- The reader knows Godot and general programming, and nothing about the DS or graphics hardware.
+- The reader has programmed a little and knows neither Godot nor the DS. Where Godot may be named, how pages
+  open and how code is shown: docs-overhaul-plan.md, *Rules for every page*.
 - Every hardware term is defined where it first appears and is in the glossary (O-0 starts it):
   VRAM, bank, OAM, tile, palette, scanline, H-blank, V-blank, DMA, affine, fixed point, ...
   Acronyms are spelled out on first use.
@@ -218,7 +219,7 @@ Output: `build/site/` (beside the other build output, not committed).
   prose, never headings.
 - **How O-1 does it** (owner approved the flow, 2026-12-03; `site/onboarding/machine.md` is the
   model to reread before writing a chapter):
-  - Open from what the reader already knows (Godot) and where the DS differs; never announce
+  - Open from the game or the problem the chapter is about; never announce
     what the page contains.
   - Sentence rhythm: mostly medium sentences, a long one rarely; no runs of same-length sentences.
     Paragraphs of 2-5 sentences, one idea each. **Very short sentences ("Either one.", "They
@@ -231,8 +232,8 @@ Output: `build/site/` (beside the other build output, not committed).
   - A widget is introduced by an action ("Drag the work past the end of the frame and watch:"),
     and the paragraph after it says what the reader just saw.
   - What duality does follows from the hardware in the same paragraph ("That's also why duality
-    has no `delta`"), not in a section of its own; Godot habits that break are named head on
-    (`delta`, `float`, allocating freely).
+    has no `delta`"), not in a section of its own; habits from PC programming that break are named
+    head on (`delta`, `float`, allocating freely).
   - Caveats short and in brackets (a model, not a measurement). Contractions, "you" and "we".
   - **Recall, don't reintroduce** (owner, 2026-12-03): before writing, grep the earlier chapters
     for the chapter's terms, numbers and settings. What an earlier chapter already named, showed or
