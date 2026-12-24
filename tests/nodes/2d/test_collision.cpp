@@ -8,6 +8,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -296,5 +297,108 @@ TEST(area_signal_connected_in_a_scene_file)
     fruit->position = {20, 24}; // reaches the paddle's top edge (y 26) with its radius 7
     frame(tree);
     CHECK(events == "fruit+paddle ");
+    tree.unload();
+}
+
+// The pass sweeps along x instead of testing every pair: it must find exactly the pairs the
+// brute-force walk finds (every detector against every object: layer and mask, box, overlaps()),
+// and report them in the same order. Shapes on a 4 px grid, so many touch; some turned; one world
+// boundary; 40 frames of moves, with objects leaving and coming back.
+TEST(overlap_pass_matches_every_pair_tested)
+{
+    constexpr int N = 24;
+    events.clear();
+    SceneTree tree;
+    Node2D root;
+    Probe probes[N];
+    char names[N][4];
+    uint32_t seed = 12345;
+    auto next = [&](int n) {
+        seed = seed * 1103515245u + 12345u;
+        return int((seed >> 16) % uint32_t(n));
+    };
+    auto place = [&](Probe &p) {
+        p.position = {next(24) * 4, next(16) * 4};
+        p.rotation = next(4) == 0 ? next(32768) : 0; // binary radians
+    };
+    for (int i = 0; i < N; i++)
+    {
+        names[i][0] = char('a' + i), names[i][1] = 0;
+        Probe &p = probe(probes[i], names[i], {0, 0}, 1 << next(3), next(8));
+        switch (i == 5 ? 5 : next(4))
+        {
+        case 0: p.shape = CollisionShape::Circle; p.radius = 2 + next(4) * 2; break;
+        case 1: p.shape = CollisionShape::Rect; p.halfSize = {2 + next(4) * 2, 2 + next(4) * 2}; break;
+        case 2: p.shape = CollisionShape::Capsule; p.radius = 4; p.height = 16; break;
+        case 3: p.shape = CollisionShape::Rect; p.halfSize = {4, 12}; break;
+        default: p.shape = CollisionShape::WorldBoundary; break; // a floor
+        }
+        place(p);
+        root.addChild(p);
+    }
+    tree.setRoot(root);
+
+    int rank[N]; // registration order: a probe added again comes last
+    for (int i = 0; i < N; i++)
+        rank[i] = i;
+    int nextRank = N;
+    auto before = [&](const std::pair<int, int> &x, const std::pair<int, int> &y) {
+        return rank[x.first] != rank[y.first] ? rank[x.first] < rank[y.first] : rank[x.second] < rank[y.second];
+    };
+    // The pass's box test before the exact one (overlaps() alone reports some shapes grown by a
+    // radius as overlapping a little past a corner; docs/perf-plan.md, pass 3).
+    auto boxesApart = [](const Probe &a, const Probe &b) {
+        if (a.shape == CollisionShape::WorldBoundary || b.shape == CollisionShape::WorldBoundary)
+            return false;
+        const Vector2 d = a.worldShape().centre - b.worldShape().centre;
+        const Vector2 reach = CollisionObject2D::boundsHalf(a.worldShape(), a.shape) +
+                              CollisionObject2D::boundsHalf(b.worldShape(), b.shape);
+        return abs(d.x) > reach.x || abs(d.y) > reach.y;
+    };
+    std::vector<std::pair<int, int>> current; // the expected pairs, by registration order
+    for (int f = 0; f < 40; f++)
+    {
+        frame(tree);
+        std::vector<std::pair<int, int>> now;
+        for (int a = 0; a < N; a++)
+            for (int b = 0; b < N; b++)
+                if (a != b && probes[a].isInsideTree() && probes[b].isInsideTree() &&
+                    (probes[a].mask & probes[b].layer) && !boxesApart(probes[a], probes[b]) &&
+                    probes[a].overlaps(probes[b]))
+                    now.push_back({a, b});
+        std::sort(now.begin(), now.end(), before);
+        // Ended pairs, then began ones, each in registration order.
+        std::string expected;
+        for (const auto &p : current)
+            if (std::find(now.begin(), now.end(), p) == now.end())
+                expected += std::string(names[p.first]) + "-" + names[p.second] + " ";
+        for (const auto &p : now)
+            if (std::find(current.begin(), current.end(), p) == current.end())
+                expected += std::string(names[p.first]) + "+" + names[p.second] + " ";
+        CHECK(events == expected);
+        if (events != expected)
+            break;
+        CHECK(tree.physics().overlapCount() == int(now.size()));
+        current = now;
+        events.clear();
+
+        for (int k = 0; k < 6; k++)
+            place(probes[next(N)]);
+        const int changed = next(N);
+        Probe &leaving = probes[changed];
+        if (leaving.isInsideTree() && &leaving != &probes[5])
+        {
+            leaving.removeFromParent(); // its pairs end now, told at once
+            for (auto it = current.begin(); it != current.end();)
+                it = (&probes[it->first] == &leaving || &probes[it->second] == &leaving) ? current.erase(it) : it + 1;
+            events.clear();
+        }
+        else if (!leaving.isInsideTree())
+        {
+            root.addChild(leaving);
+            rank[changed] = nextRank++;
+        }
+    }
+    CHECK(current.size() > 10); // the scene keeps plenty of pairs
     tree.unload();
 }

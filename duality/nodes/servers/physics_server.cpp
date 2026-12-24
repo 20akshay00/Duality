@@ -6,6 +6,7 @@
 #include "duality/nodes/2d/physics/physics_body2d.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 
 // --- The overlap pass ------------------------------------------------------------------
@@ -19,6 +20,11 @@ void PhysicsServer::add(CollisionObject2D &o)
     o.next_ = nullptr;
     (last_ ? last_->next_ : first_) = &o;
     last_ = &o;
+    o.xPrev_ = nullptr; // first in the x list; the next pass sorts it into place
+    o.xNext_ = xFirst_;
+    if (xFirst_)
+        xFirst_->xPrev_ = &o;
+    xFirst_ = &o;
     o.world_ = o.computeWorldShape();
 }
 
@@ -42,6 +48,10 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
     (o.prev_ ? o.prev_->next_ : first_) = o.next_;
     (o.next_ ? o.next_->prev_ : last_) = o.prev_;
     o.prev_ = o.next_ = nullptr;
+    (o.xPrev_ ? o.xPrev_->xNext_ : xFirst_) = o.xNext_;
+    if (o.xNext_)
+        o.xNext_->xPrev_ = o.xPrev_;
+    o.xPrev_ = o.xNext_ = nullptr;
     o.registeredIn_ = nullptr;
 }
 
@@ -98,6 +108,41 @@ bool PhysicsServer::isOverlapping(const CollisionObject2D &o) const
     return false;
 }
 
+// The bounding box's edges on x, for the sweep. A world boundary is endless.
+fx12 PhysicsServer::leftEdge(const CollisionObject2D &o)
+{
+    return o.shape == CollisionShape::WorldBoundary ? fx12::fromRaw(INT32_MIN) : o.world_.centre.x - o.worldHalf_.x;
+}
+
+fx12 PhysicsServer::rightEdge(const CollisionObject2D &o)
+{
+    return o.shape == CollisionShape::WorldBoundary ? fx12::fromRaw(INT32_MAX) : o.world_.centre.x + o.worldHalf_.x;
+}
+
+void PhysicsServer::sortByLeftEdge()
+{
+    CollisionObject2D *o = xFirst_ ? xFirst_->xNext_ : nullptr;
+    while (o)
+    {
+        CollisionObject2D *next = o->xNext_;
+        const fx12 key = leftEdge(*o);
+        CollisionObject2D *p = o->xPrev_;
+        if (key < leftEdge(*p)) // out of place: it goes before p, or further back
+        {
+            while (p->xPrev_ && key < leftEdge(*p->xPrev_))
+                p = p->xPrev_;
+            o->xPrev_->xNext_ = o->xNext_;
+            if (o->xNext_)
+                o->xNext_->xPrev_ = o->xPrev_;
+            o->xPrev_ = p->xPrev_;
+            o->xNext_ = p;
+            (p->xPrev_ ? p->xPrev_->xNext_ : xFirst_) = o;
+            p->xPrev_ = o;
+        }
+        o = next;
+    }
+}
+
 void PhysicsServer::update()
 {
     step_++;
@@ -115,22 +160,30 @@ void PhysicsServer::update()
         return abs(d.x) > reach.x || abs(d.y) > reach.y;
     };
 
-    // 1. This frame's pairs. Walking the list in registration order produces
-    //    them already sorted.
+    // 1. This frame's pairs: each object against those after it in the x list whose left edge is
+    //    within its right edge (touching counts here, as boxesApart lets it through), both ways.
+    //    Sorted by registration afterwards, as the brute-force walk produced them.
+    sortByLeftEdge();
     int now = 0;
-    for (CollisionObject2D *a = first_; a; a = a->next_)
+    auto consider = [&](CollisionObject2D &a, CollisionObject2D &b) {
+        if (a.detects_ && (a.mask & b.layer) && !boxesApart(a, b) &&
+            CollisionObject2D::test(a.world_, a.shape, b.world_, b.shape))
+        {
+            DL_ASSERT(now < DL_OVERLAPS, "collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
+                      DL_OVERLAPS);
+            scratch_[now++] = {&a, &b};
+        }
+    };
+    for (CollisionObject2D *a = xFirst_; a; a = a->xNext_)
     {
-        if (!a->detects_ || !a->mask)
-            continue;
-        for (CollisionObject2D *b = first_; b; b = b->next_)
-            if (b != a && (a->mask & b->layer) && !boxesApart(*a, *b) &&
-                CollisionObject2D::test(a->world_, a->shape, b->world_, b->shape))
-            {
-                DL_ASSERT(now < DL_OVERLAPS, "collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
-                          DL_OVERLAPS);
-                scratch_[now++] = {a, b};
-            }
+        const fx12 right = rightEdge(*a);
+        for (CollisionObject2D *b = a->xNext_; b && leftEdge(*b) <= right; b = b->xNext_)
+        {
+            consider(*a, *b);
+            consider(*b, *a);
+        }
     }
+    std::sort(scratch_, scratch_ + now, before);
 
     // 2. Compare with last frame's (both sorted): what ended, what began.
     int ended = 0, began = 0;

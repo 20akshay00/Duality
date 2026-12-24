@@ -17,10 +17,20 @@ position, rotation and scale apply. `layer` and `mask` are bit sets, and A is to
 
 Each `SceneTree` owns a `PhysicsServer` (`nodes/servers/physics_server.h`) and a `PhysicsServer3D`.
 The overlap pass runs once a frame after propagation. Every `Area2D` is tested against every other
-object, the server keeps the overlapping pairs, and it emits the difference from the last frame:
+object it may touch, the server keeps the overlapping pairs, and it emits the difference from the last frame:
 first the pairs that ended (`areaExited`, `bodyExited`), then the pairs that began. The order follows
 when objects entered the tree, so it is the same on the DS and the PC. An object that leaves the tree
 tells the objects that detected it at once.
+
+In 2D the pass finds its candidates by sort and sweep on x. The server keeps the objects in a
+second list ordered by their bounding box's left edge and re-sorts it by insertion each frame, which
+costs about one comparison an object since things move little between frames. Each object is then
+paired only with the objects after it whose left edge lies within its right edge. The pairs found are
+sorted back into registration order, so the signals come in the same order as when every detector was
+tested against every object. The list lives in the objects (two pointers each), so it needs no
+capacity of its own. In the platformer's crowd replay (12 detecting moths) the physics stage fell from
+711 to 504 µs in the worst second (melonDS). A grid of cells was the alternative; it needs a cell
+size to tune and storage per cell, and the scenes the DS holds have tens of objects, not thousands.
 
 A pair whose bounding boxes are apart on an axis skips the exact test. In 3D a mesh's triangles whose
 stored planes both ends of a capsule are farther from than its radius are skipped as well, before the

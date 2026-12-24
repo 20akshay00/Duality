@@ -190,6 +190,7 @@ private:
     PhysicsServer *registeredIn_ = nullptr;
     CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
     uint32_t serial_ = 0;                                  // registration order
+    CollisionObject2D *xPrev_ = nullptr, *xNext_ = nullptr; // the same objects by left edge (the overlap pass)
     WorldShape world_{};
     Vector2 worldHalf_; // boundsHalf(world_), for the overlap pass's box test
 };
