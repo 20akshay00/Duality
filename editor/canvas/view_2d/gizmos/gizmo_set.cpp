@@ -10,6 +10,7 @@
 #include "editor/canvas/view_2d/gizmos/path_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/ray_cast_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/screen_anchor_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/sound_range_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/tile_map_gizmo.h"
 
 #include <functional>
@@ -26,6 +27,7 @@ GizmoSet::GizmoSet()
     byType_["ScreenAnchor2D"] = std::make_unique<ScreenAnchorGizmo>();
     byType_["Path2D"] = std::make_unique<PathGizmo>();
     byType_["Particles2D"] = std::make_unique<ParticlesGizmo>();
+    byType_["AudioStreamPlayer2D"] = std::make_unique<SoundRangeGizmo>();
 }
 
 Gizmo *GizmoSet::find(const Node &node) const

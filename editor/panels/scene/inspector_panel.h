@@ -27,6 +27,8 @@
 
 class AnimationPreview;
 class ParticlesPreview;
+class SoundPreview;
+struct NodeValues;
 
 class InspectorPanel
 {
@@ -39,6 +41,8 @@ public:
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
     AnimationPreview *animationPreview = nullptr; // an AnimationPlayer's Play buttons play in the canvas
     ParticlesPreview *particlesPreview = nullptr; // a Particles2D's Play button plays it in the canvas
+    SoundPreview *soundPreview = nullptr; // an AudioStreamPlayer's Play button plays its sound
+    std::string soundsFolder;             // the game's sounds/
     // The Animation panel has an animation open: each property a track can animate gets a key button,
     // which asks for a key at the panel's playhead (the app hands it on, then clears it).
     bool keying = false;
@@ -54,6 +58,8 @@ private:
     void animationSection(const std::string &playerPath, const std::string &library);
     // A Particles2D's Play / Stop (particles_preview.h).
     void particlesSection(const std::string &path);
+    // An AudioStreamPlayer's Play / Stop (sound_preview.h).
+    void soundSection(const NodeValues &values, const TypeCatalog &catalog);
     void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
              const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);

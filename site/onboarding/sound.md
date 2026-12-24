@@ -134,10 +134,15 @@ buffer it owns (8 KB a second), and play the recording back as an effect with
 - The files under `sounds/`. A module is music, a recording over 10 seconds is streamed music, a
   shorter one is an effect, and a `.sfx.json` is a chip sound, edited in the Inspector.
 - A recording's `sounds/NAME.import.json`: `"stream"`, `"loopStart"`, `"rate"`, `"mono"`.
-- `audio::play(name, volume, pitch)` for effects that may be cut; `audio::playMusic`,
+- `audio::play(name, volume, pitch, pan)` for effects that may be cut, with the pan from -1 (left) to 1
+  (right); `audio::playMusic`,
   `audio::stopMusic` and `audio::playJingle` for music, with fades in frames.
 - {doc}`AudioStreamPlayer <../reference/audiostreamplayer>` for sounds the game controls: music
   that carries across scenes, a jingle whose end it waits for (`finished`), effects never cut short.
+- {doc}`AudioStreamPlayer2D <../reference/audiostreamplayer2d>` and
+  {doc}`AudioStreamPlayer3D <../reference/audiostreamplayer3d>` for effects that come from a place in the
+  world, panned and faded as the camera moves.
+- `audio::setMusicVolume` and `audio::setEffectsVolume`, for an options menu.
 - `input::micLevel()`, the `Mic` button in `input.json`, and `audio::startRecording` /
   `audio::playRecording`.
 

@@ -45,7 +45,8 @@
 #include "editor/project/builds/dsi_watch.h"
 #include "editor/project/builds/game_runner.h"
 #include "editor/project/game_folder/project_watcher.h"
-#include "editor/panels/assets/asset_audio.h"
+#include "editor/canvas/preview/asset_audio.h"
+#include "editor/canvas/preview/sound_preview.h"
 #include "editor/panels/scene/scene_tree_panel.h"
 #include "editor/panels/project_list_view.h"
 #include "editor/project/game_folder/editor_project.h"
@@ -236,6 +237,7 @@ private:
     void drawBuildRefusedDialog();
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
+    SoundPreview soundPreview_{assetAudio_}; // an AudioStreamPlayer's sound, played from the Inspector
     // The inspector shows the file selected in the FileSystem panel, until a node is selected
     // (any select() on the active scene: SceneDocument::selections).
     bool inspectFile_ = false;

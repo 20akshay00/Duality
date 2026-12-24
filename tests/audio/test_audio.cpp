@@ -225,7 +225,7 @@ TEST(audio_jingles_duck_the_music)
         audio::playJingle(*audio::find("music/boss"));
         frames(8); // the music goes down to a quarter in 8 frames
     });
-    CHECK(log.size() > 3 && log[3] == "jingle 1");
+    CHECK(log.size() > 4 && log[3] == "jingle volume 1024" && log[4] == "jingle 1");
     CHECK(log.back() == "volume 256");
     CHECK(audio::jingle() == audio::find("music/boss"));
 

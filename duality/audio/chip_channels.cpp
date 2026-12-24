@@ -2,7 +2,7 @@
 
 #include "duality/platform/platform.h"
 
-int ChipChannels::play(const ChipSound &sound, fx12 volume, fx12 pitch)
+int ChipChannels::play(const ChipSound &sound, fx12 volume, fx12 pitch, int pan)
 {
     // Slots 0-1 are the square channels, 2-3 the noise channels.
     const int first = sound.wave == ChipWave::Noise ? 2 : 0;
@@ -25,8 +25,18 @@ int ChipChannels::play(const ChipSound &sound, fx12 volume, fx12 pitch)
     s.serial = serial_;
     s.handle = HANDLE_BIT | int((serial_ & 0xFFFFFF) << 2) | slot;
     s.fresh = true;
-    platform::startChipChannel(CHANNELS[slot], sound.wave == ChipWave::Noise, f.rate, f.volume, f.duty);
+    s.pan = pan;
+    platform::startChipChannel(CHANNELS[slot], sound.wave == ChipWave::Noise, f.rate, f.volume, pan, f.duty);
     return s.handle;
+}
+
+void ChipChannels::setLevels(int handle, fx12 volume, int pan)
+{
+    if (!playing(handle))
+        return;
+    Slot &s = slots_[handle & 3];
+    s.voice.setVolume(volume);
+    s.pan = pan;
 }
 
 void ChipChannels::end(int slot)
@@ -67,6 +77,6 @@ void ChipChannels::update()
         if (!f.playing)
             end(i);
         else
-            platform::setChipChannel(CHANNELS[i], f.rate, f.volume, f.duty);
+            platform::setChipChannel(CHANNELS[i], f.rate, f.volume, s.pan, f.duty);
     }
 }

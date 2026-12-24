@@ -88,7 +88,7 @@ void stopPcmStream()
     pcmFill = nullptr;
 }
 
-int playEffect(int id, int volume, int rate, bool interruptible)
+int playEffect(int id, int volume, int pan, int rate, bool interruptible)
 {
     DL_ASSERT(id >= 0 && id < MAX_IDS, "playEffect: sample ID %d out of range", id);
     if (!effectLoaded[id])
@@ -101,7 +101,7 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     sound.rate = mm_hword(rate);
     sound.handle = 0; // a new handle
     sound.volume = mm_byte(volume);
-    sound.panning = 128; // centre
+    sound.panning = mm_byte(pan);
     const mm_sfxhand handle = mmEffectEx(&sound);
     if (handle && interruptible)
         mmEffectRelease(handle); // may be cut short when all channels are busy
@@ -109,6 +109,12 @@ int playEffect(int id, int volume, int rate, bool interruptible)
 }
 
 void stopEffect(int handle) { mmEffectCancel(mm_sfxhand(handle)); }
+
+void setEffectLevels(int handle, int volume, int pan)
+{
+    mmEffectVolume(mm_sfxhand(handle), mm_word(volume));
+    mmEffectPanning(mm_sfxhand(handle), mm_byte(pan));
+}
 
 // A recording: this Maxmod (BlocksDS 1.25) plays a sample from outside the soundbank only as a MAS
 // file of that one sample, the waveform inline right after its header (effect.c: mmEffectEx). The
@@ -125,7 +131,7 @@ static_assert(MAS_SAMPLE_AT + sizeof(mm_mas_ds_sample) == SAMPLES_HEADER_BYTES,
               "platform::SAMPLES_HEADER_BYTES must be Maxmod's MAS header for one sample");
 } // namespace
 
-int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int pan, int rate)
 {
     if (count < 4)
         return 0;
@@ -152,7 +158,7 @@ int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate
     sound.rate = mm_hword(rate);
     sound.handle = 0;
     sound.volume = mm_byte(volume);
-    sound.panning = 128;
+    sound.panning = mm_byte(pan);
     sound.sample = mas;
     return mmEffectEx(&sound);
 }
@@ -195,6 +201,8 @@ void stopJingle()
         mmJingleStop();
 }
 
+void setJingleVolume(int volume) { mmSetJingleVolume(mm_word(volume)); }
+
 bool jinglePlaying() { return mmJingleActive(); }
 
 // Chip sounds: libnds's sound commands, which BlocksDS' ARM7 program (with Maxmod) also
@@ -204,7 +212,7 @@ namespace {
 
 struct ChipChannelState
 {
-    int rate = -1, volume = -1, duty = -1;
+    int rate = -1, volume = -1, pan = -1, duty = -1;
 };
 ChipChannelState chipState[16];
 
@@ -212,25 +220,27 @@ ChipChannelState chipState[16];
 
 void reserveChipChannels(uint16_t channels) { mmLockChannels(channels); }
 
-void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+void startChipChannel(int channel, bool noise, int rate, int volume, int pan, int duty)
 {
     if (noise)
-        soundPlayNoiseChannel(channel, u16(rate), u8(volume), 64);
+        soundPlayNoiseChannel(channel, u16(rate), u8(volume), u8(pan));
     else
-        soundPlayPSGChannel(channel, DutyCycle(duty), u16(rate), u8(volume), 64);
-    chipState[channel] = {rate, volume, duty};
+        soundPlayPSGChannel(channel, DutyCycle(duty), u16(rate), u8(volume), u8(pan));
+    chipState[channel] = {rate, volume, pan, duty};
 }
 
-void setChipChannel(int channel, int rate, int volume, int duty)
+void setChipChannel(int channel, int rate, int volume, int pan, int duty)
 {
     ChipChannelState &s = chipState[channel];
     if (rate != s.rate)
         soundSetFreq(channel, u16(rate));
     if (volume != s.volume)
         soundSetVolume(channel, u8(volume));
+    if (pan != s.pan)
+        soundSetPan(channel, u8(pan));
     if (duty != s.duty)
         soundSetWaveDuty(channel, DutyCycle(duty));
-    s = {rate, volume, duty};
+    s = {rate, volume, pan, duty};
 }
 
 void stopChipChannel(int channel)

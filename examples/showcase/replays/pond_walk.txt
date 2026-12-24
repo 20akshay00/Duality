@@ -1,0 +1,21 @@
+# The pond scene (E2): the wanderer stands between the frog (160 px to the left) and the bell (160 px
+# to the right), walks to the bell, then past it to the world's right edge; a gust crosses from left to
+# right on the way; at the end the effects' volume goes down to 0. Expected at the end:
+# Wanderer:position [640, 120], effectsTenths 0, rings 5.
+# PC: build\pc\showcase.exe --scene pond --input replays/pond_walk.txt --frames 520
+#     --print Wanderer:position --print .:effectsTenths --print .:rings
+# The sound itself: tools/sound_levels.py reads the file DUALITY_AUDIO_DUMP names, frame by frame.
+# On the DS: build START_SCENE=pond START_SCENE_OTHER=title REPLAY=replays/pond_walk.txt
+100-179   Right                       # to the bell: it ends in the middle
+300-379   Right                       # past it: the bell on the left
+390       A                           # the gust
+460       Down                           # the effects' volume, one tenth at a time
+464       Down
+468       Down
+472       Down
+476       Down
+480       Down
+484       Down
+488       Down
+492       Down
+496       Down

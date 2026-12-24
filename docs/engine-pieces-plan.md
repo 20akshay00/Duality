@@ -18,7 +18,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | Piece | Size | Depends on | State |
 |---|---|---|---|
 | E1 pausing, hit-stop, and slow motion | medium | | not started |
-| E2 sound panning and volumes | medium | | not started |
+| E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
 | E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
 | E4 shape queries, and areas that detect tiles | medium | | not started |
 | E5 moving platforms | medium | | not started |
@@ -96,8 +96,8 @@ modules pan their own notes. The speakers sit close together, so panning is clea
 - `audio::play(name, volume, pitch, pan)` and `AudioStreamPlayer::pan`, from -1 (left) to 1 (right).
   `volume` and `pan` follow a tween while the effect plays: Maxmod can change both on a playing sound.
   Chip sounds set their own channel's pan. Music ignores `pan`.
-- `AudioStreamPlayer2D`: pan from the node's place on the screen, volume from its distance to the view,
-  with `maxDistance`. It reads the camera of the screen it is on. A 3D version uses `Camera3D`'s right axis.
+- `AudioStreamPlayer2D`: pan from the node's place on the screen, volume from its distance to the middle
+  of the view, with `maxDistance`. It reads the camera of the screen it is on. A 3D version uses `Camera3D`'s right axis.
 - `audio::setMusicVolume` and `audio::setEffectsVolume`, for an options menu. They multiply each sound's own
   volume and the fades, and jingles follow the music's. The names say what they set, and named mixing
   buses are left out because the hardware has no bus to put effects on.

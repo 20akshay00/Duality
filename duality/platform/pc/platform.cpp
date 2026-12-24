@@ -637,6 +637,7 @@ namespace {
 void finishFrame()
 {
     HostState &h = host();
+    pc_audio::frameShown();
     if (hostOptions().replaying())
     {
         const int shown = h.frame - 1;

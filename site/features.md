@@ -93,6 +93,8 @@ A game's data lives in tables the build checks, and its progress in a save file.
 The DS mixes 16 channels in hardware.
 
 - [Sound effects](tutorial/score.md#a-sound-and-a-squash) and music, played by [AudioStreamPlayer](reference/audiostreamplayer.md) nodes.
+- Sounds from a place in the world, panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
+- Separate music and effects volumes for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
 - [Streamed music](onboarding/sound.md) from recordings longer than ten seconds.
 - [Chip sounds](onboarding/sound.md), tones and noise described by a few numbers and made by the DS's own channels.
 - [The microphone](reference/input.md) is input, so blowing can be an action.

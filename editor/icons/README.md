@@ -18,5 +18,5 @@ The families (docs/editor-identity.html, section 3), dark theme:
 | 3D | `#ff8f5c` | Node3D, Camera3D, MeshInstance3D, DirectionalLight3D, Skeleton3D, BoneAttachment3D, Sky3D, Sprite3D, AnimatedSprite3D, AnimationPlayer (it poses 3D skeletons) |
 | Physics | `#a7e06a` | bodies, areas, raycasts |
 | GUI | `#f2c55c` | Control, Button, Label, CanvasLayer |
-| Audio | `#b99cff` | AudioStreamPlayer |
+| Audio | `#b99cff` | AudioStreamPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D (copies of the first, so all three read as sound) |
 | Plain | `#a29dae` | Node, instances |
