@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; next: step 4a (plan under Steps) |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; step 4a, `LocalLink` fitted to the radio, done 2026-12-24; next: step 4b (plan under Steps) |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -272,15 +272,14 @@ A new example game uses it.
    scanning and joining; start from it. Before relying on the facts under *What exists*, compare them with
    the installed library: they were read from GitHub's source, and the installed header
    (`dswifi_version.h`) says 0.4.2.
-   - **4a. Fit `LocalLink` to the radio.** On the PC first, with the tests:
-     - A CMD goes to every client at once, and one exchange a frame is what the probe ran. `LocalPlay::send`
-       sends the exchange's packet once per player; it needs a `sendToAll` that the radio does once.
-     - The roster and the start message differ per client (`yourNumber`), so they can't be a CMD. They
-       are one-off packets (`Wifi_MultiplayerHostToClientDataTxFrame`, `...ClientToHostDataTxFrame`). So
-       the interface has two kinds of packet: the frame's (CMD and REPLY) and a message.
-     - Sizes are fixed when the host starts. Ask for 128 and 128 (clean in melonDS) for the frame's
-       packets; `LocalPlay` now writes up to 276. Check whether messages share that limit: a start
-       message for 16 players is up to 235 bytes, and may need splitting or shorter names.
+   - **4a, done 2026-12-24.** `LocalLink` has two ways to send, as the radio does: `sendFrame`, once a display
+     frame (the host's reaches every client in one call; on the DS a CMD, and a client's a REPLY), and
+     `sendMessage`, to one player (dswifi's `...DataTxFrame`). Both take 128 bytes at most. dswifi doesn't
+     check a message's size and doesn't document a limit, so messages stay at the size that ran clean.
+     The names of 16 players don't fit in that: the roster goes in packets of 11 names with a version
+     number, and the start message, now without names, counts only for a client that holds every name of
+     its version (a scene may show the names, and the checksum covers a `Label`'s text). Tested with 13
+     players, one of whose links loses two packets in three.
    - **4b. The build.** Which games get Wi-Fi: recommended, one with a `LocalSession` in a scene, found by
      the converter, so nobody sets a switch ("convention over wiring"); ask the owner first. Those link
      dswifi9 and the ARM7 program with dswifi: `ARM7ELF` in duality.mk for DS builds, duality's own

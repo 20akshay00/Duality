@@ -31,7 +31,8 @@ public:
     void disconnect(int player) override;
     void update() override; // repeats a question that may have been lost
     bool receive(Packet &packet) override;
-    bool send(int toPlayer, const uint8_t *data, int size) override;
+    bool sendFrame(const uint8_t *data, int size) override;
+    bool sendMessage(int toPlayer, const uint8_t *data, int size) override;
 
     State state() const override { return state_; }
     int localPlayer() const override { return localPlayer_; }
@@ -41,7 +42,7 @@ public:
 
 private:
     bool open(uint16_t port); // 0: any free port
-    void sendMessage(uint16_t toPort, uint8_t kind, uint8_t player, const uint8_t *payload, int size);
+    void sendDatagram(uint16_t toPort, uint8_t kind, uint8_t player, const uint8_t *payload, int size);
     bool handle(uint16_t fromPort, const uint8_t *message, int size, Packet &packet);
     void answerJoin(uint16_t fromPort);
     void addFound(uint16_t port, const uint8_t *payload, int size);

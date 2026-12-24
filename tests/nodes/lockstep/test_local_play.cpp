@@ -11,9 +11,11 @@
 #include <chrono>
 #include <cstring>
 #include <initializer_list>
+#include <memory>
 #include <random>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -160,6 +162,65 @@ TEST(local_play_goes_on_when_a_client_leaves_and_ends_when_the_host_does)
     host.play.leave();
     CHECK(runUntil({&second}, [&] { return second.play.state() == LocalSessionState::Ended; }));
     CHECK(second.play.end() == LocalSessionEnd::HostLost);
+}
+
+// Its console loses two packets in three, at random: a pattern could always lose the same one of a repeat.
+struct LossyLink : UdpLink
+{
+    std::minstd_rand random{1};
+    bool receive(Packet &packet) override
+    {
+        while (UdpLink::receive(packet))
+            if (random() % 3 == 0)
+                return true;
+        return false;
+    }
+};
+
+TEST(local_play_starts_with_every_name_though_packets_are_lost)
+{
+    // 13 names take two packets, and the start must wait for both.
+    const std::string game = freshGame();
+    Station host(game);
+    host.play.host("Player 0", 16, 3);
+    LossyLink lossy;
+    std::vector<std::unique_ptr<Station>> clients;
+    for (int player = 1; player < 13; player++)
+    {
+        clients.push_back(std::make_unique<Station>(game));
+        const std::string name = "Player " + std::to_string(player);
+        if (player == 12)
+            clients.back()->play.useLink(&lossy, game.c_str());
+        clients.back()->play.search(name.c_str());
+    }
+    const auto everyone = [&](auto done) {
+        for (int i = 0; i < 6000; i++)
+        {
+            host.tick();
+            for (auto &client : clients)
+                client->tick();
+            if (done())
+                return true;
+            if (i % 32 == 31)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return false;
+    };
+    for (size_t i = 0; i < clients.size(); i++)
+    {
+        Station &client = *clients[i];
+        CHECK(everyone([&] { return client.play.hostCount() > 0; }) && client.play.join(0));
+        CHECK(everyone([&] { return host.play.playerCount() == int(i) + 2; }));
+    }
+    CHECK(host.play.start("level"));
+    CHECK(everyone([&] { return clients.back()->frames >= 40 && clients.front()->frames >= 40; }));
+    for (auto &client : clients)
+    {
+        CHECK(client->play.playerCount() == 13);
+        for (int player = 0; player < 13; player++)
+            CHECK(std::string(client->play.playerName(player)) == "Player " + std::to_string(player));
+    }
+    CHECK(host.play.outOfStepFrame() == lockstep::NO_FRAME);
 }
 
 TEST(local_play_notices_silence_in_the_lobby)

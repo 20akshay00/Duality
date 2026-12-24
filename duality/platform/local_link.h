@@ -3,6 +3,10 @@
 // the host and a client. A packet may be lost, arrive late or overtake another; the layers above
 // (nodes/lockstep) allow for that.
 //
+// Two ways to send, because the radio has two. A frame's packet is its fast exchange: one packet from
+// the host reaches every client, and each client's own goes back as the answer to it. A message goes
+// to one player, for what isn't the same for all or isn't sent every frame.
+//
 // The back ends: platform/pc/local_link/udp_link.h, games on one PC; the DS's radio (step 4, not
 // written). The program's entry point hands the console's own to LocalPlay::useLink.
 //
@@ -16,7 +20,9 @@ class LocalLink
 {
 public:
     static constexpr int MAX_PLAYERS = 16;       // the host and 15 clients
-    static constexpr int MAX_PACKET_BYTES = 276; // dswifi's largest host packet
+    // Of either kind. dswifi takes 276 from the host and 227 from a client, but in melonDS those arrived
+    // damaged and 128 didn't (hardware_probes/local_wireless).
+    static constexpr int MAX_PACKET_BYTES = 128;
     static constexpr int MAX_NAME_BYTES = 31;
     static constexpr int MAX_FOUND_HOSTS = 16;
 
@@ -59,8 +65,11 @@ public:
 
     virtual void update() = 0;
     virtual bool receive(Packet &packet) = 0;
+    // Once per display frame: the host's goes to every client, a client's to the host. One that hasn't
+    // gone out yet may be replaced by the next. False if the link isn't connected.
+    virtual bool sendFrame(const uint8_t *data, int size) = 0;
     // To a player: a client can send to the host (0) only. False if that player isn't connected.
-    virtual bool send(int toPlayer, const uint8_t *data, int size) = 0;
+    virtual bool sendMessage(int toPlayer, const uint8_t *data, int size) = 0;
 
     virtual State state() const = 0;
     virtual int localPlayer() const = 0; // 0 for the host; a client's once it has joined

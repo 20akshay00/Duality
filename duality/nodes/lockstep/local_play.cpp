@@ -9,20 +9,26 @@
 
 namespace {
 
-// The lobby's packets; the exchange's start with other letters (input_exchange.cpp).
-//   hello   kind, 0, 0, 0, the player's name                      client to host
-//   roster  kind, player count, your number, input delay, names   host to client
-//   start   as a roster, then the seed (8) and the scene's name   host to client
+// The lobby's packets, all messages; the exchange's start with other letters (input_exchange.cpp).
+//   hello   kind, 0, 0, 0, the player's name                                         client to host
+//   roster  kind, player count, your number, roster version, first player, names     host to client
+//   start   kind, player count, your number, roster version, input delay, seed (8),
+//           the scene's name                                                         host to client
 constexpr uint8_t HELLO = 'h';
 constexpr uint8_t ROSTER = 'r';
 constexpr uint8_t START = 's';
 constexpr int LOBBY_HEADER_BYTES = 4;
 constexpr int NAME_BYTES = LocalPlay::MAX_PLAYER_NAME + 1;
+constexpr int ROSTER_HEADER_BYTES = LOBBY_HEADER_BYTES + 1;
+constexpr int START_HEADER_BYTES = LOBBY_HEADER_BYTES + 1 + 8;
+constexpr int NAMES_PER_PACKET = (LocalLink::MAX_PACKET_BYTES - ROSTER_HEADER_BYTES) / NAME_BYTES;
 constexpr int REPEAT_TICKS = 15; // hello, roster and start are sent this often
 constexpr int LOBBY_SILENCE_TICKS = 180;
 
-constexpr int rosterBytes(int players) { return LOBBY_HEADER_BYTES + players * NAME_BYTES; }
-static_assert(rosterBytes(input::MAX_PLAYERS) + 8 + LocalPlay::MAX_SCENE_NAME + 1 <= LocalLink::MAX_PACKET_BYTES);
+static_assert(START_HEADER_BYTES + LocalPlay::MAX_SCENE_NAME <= LocalLink::MAX_PACKET_BYTES);
+static_assert(lockstep::MIN_PACKET_CAPACITY <= LocalLink::MAX_PACKET_BYTES);
+
+constexpr uint16_t allPlayers(int count) { return uint16_t((1u << count) - 1); }
 
 LocalPlay *active_ = nullptr;
 
@@ -93,7 +99,7 @@ void LocalPlay::leave()
     hosting_ = false;
     ticks_ = outOfStepTicks_ = 0;
     playerCount_ = localPlayer_ = 0;
-    present_ = 0;
+    present_ = namesHeld_ = 0;
     std::memset(linkNames_, 0, sizeof linkNames_);
     std::memset(silentTicks_, 0, sizeof silentTicks_);
     if (active_ == this)
@@ -136,6 +142,8 @@ int LocalPlay::playerOnLink(int linkPlayer) const
 // The host's roster from the link: every connected client whose name has come, in the link's order.
 void LocalPlay::updateRoster()
 {
+    const int countBefore = playerCount_;
+    bool changed = false;
     playerCount_ = 0;
     const uint16_t connected = link_->connectedPlayers();
     for (int linkPlayer = 0; linkPlayer < input::MAX_PLAYERS; linkPlayer++)
@@ -145,10 +153,16 @@ void LocalPlay::updateRoster()
         if (!linkNames_[linkPlayer][0])
             continue;
         linkPlayers_[playerCount_] = uint8_t(linkPlayer);
-        std::memcpy(names_[playerCount_], linkNames_[linkPlayer], NAME_BYTES);
+        if (std::strcmp(names_[playerCount_], linkNames_[linkPlayer]) != 0)
+        {
+            std::memcpy(names_[playerCount_], linkNames_[linkPlayer], NAME_BYTES);
+            changed = true;
+        }
         playerCount_++;
     }
-    present_ = uint16_t((1u << playerCount_) - 1);
+    if (changed || playerCount_ != countBefore)
+        rosterVersion_++;
+    present_ = allPlayers(playerCount_);
 }
 
 void LocalPlay::receive()
@@ -199,46 +213,71 @@ void LocalPlay::takeLobbyPacket(const LocalLink::Packet &packet)
     // The link may report the answer to a join after the first roster: Joining takes it too.
     if (data[0] == HELLO || (state_ != State::Lobby && state_ != State::Joining))
         return;
-    const int count = data[1];
-    const int roster = rosterBytes(count);
-    if (count < 1 || count > input::MAX_PLAYERS || data[2] >= count || packet.size < roster)
+    if (data[1] < 1 || data[1] > input::MAX_PLAYERS || data[2] >= data[1])
         return;
     silentTicks_[0] = 0;
     if (data[0] == ROSTER)
-        return readRoster(data);
-    const int sceneBytes = packet.size - roster - 8;
-    if (sceneBytes < 1 || sceneBytes > MAX_SCENE_NAME || data[3] < 1 || data[3] > lockstep::MAX_INPUT_DELAY)
+        readRoster(data, packet.size);
+    else
+        readStart(data, packet.size);
+}
+
+// One packet's names. The players change only once every name of the version is here.
+void LocalPlay::readRoster(const uint8_t *data, int size)
+{
+    const int count = data[1];
+    const int nameBytes = size - ROSTER_HEADER_BYTES;
+    if (nameBytes < NAME_BYTES || nameBytes % NAME_BYTES != 0 || data[4] + nameBytes / NAME_BYTES > count)
         return;
-    readRoster(data);
+    if (data[3] != rosterVersion_)
+    {
+        rosterVersion_ = data[3];
+        namesHeld_ = 0;
+    }
+    for (int i = 0; i < nameBytes / NAME_BYTES; i++)
+    {
+        const int player = data[4] + i;
+        std::memcpy(names_[player], data + ROSTER_HEADER_BYTES + i * NAME_BYTES, NAME_BYTES);
+        names_[player][NAME_BYTES - 1] = 0;
+        namesHeld_ |= uint16_t(1u << player);
+    }
+    if (namesHeld_ != allPlayers(count))
+        return;
+    playerCount_ = count;
+    localPlayer_ = data[2];
+    present_ = namesHeld_;
+}
+
+void LocalPlay::readStart(const uint8_t *data, int size)
+{
+    const int count = data[1];
+    const int sceneBytes = size - START_HEADER_BYTES;
+    if (sceneBytes < 1 || sceneBytes > MAX_SCENE_NAME || data[4] < 1 || data[4] > lockstep::MAX_INPUT_DELAY)
+        return;
+    if (data[3] != rosterVersion_ || namesHeld_ != allPlayers(count))
+        return; // a name was lost: the host sends them again before the next start
+    playerCount_ = count;
+    localPlayer_ = data[2];
+    present_ = namesHeld_;
+    inputDelay_ = data[4];
     seed_ = 0;
     for (int i = 0; i < 8; i++)
-        seed_ |= uint64_t(data[roster + i]) << (8 * i);
-    std::memcpy(scene_, data + roster + 8, size_t(sceneBytes));
+        seed_ |= uint64_t(data[5 + i]) << (8 * i);
+    std::memcpy(scene_, data + START_HEADER_BYTES, size_t(sceneBytes));
     scene_[sceneBytes] = 0;
     state_ = State::Starting;
 }
 
-void LocalPlay::readRoster(const uint8_t *from)
+void LocalPlay::sendRoster(int player)
 {
-    playerCount_ = from[1];
-    localPlayer_ = from[2];
-    inputDelay_ = from[3];
-    for (int player = 0; player < playerCount_; player++)
+    uint8_t packet[LocalLink::MAX_PACKET_BYTES] = {ROSTER, uint8_t(playerCount_), uint8_t(player), rosterVersion_};
+    for (int first = 0; first < playerCount_; first += NAMES_PER_PACKET)
     {
-        std::memcpy(names_[player], from + rosterBytes(player), NAME_BYTES);
-        names_[player][NAME_BYTES - 1] = 0;
+        const int names = playerCount_ - first < NAMES_PER_PACKET ? playerCount_ - first : NAMES_PER_PACKET;
+        packet[4] = uint8_t(first);
+        std::memcpy(packet + ROSTER_HEADER_BYTES, names_[first], size_t(names * NAME_BYTES));
+        link_->sendMessage(linkPlayers_[player], packet, ROSTER_HEADER_BYTES + names * NAME_BYTES);
     }
-    present_ = uint16_t((1u << playerCount_) - 1);
-}
-
-int LocalPlay::writeRoster(uint8_t *out, uint8_t kind, int forPlayer) const
-{
-    out[0] = kind;
-    out[1] = uint8_t(playerCount_);
-    out[2] = uint8_t(forPlayer);
-    out[3] = uint8_t(inputDelay_);
-    std::memcpy(out + LOBBY_HEADER_BYTES, names_, size_t(playerCount_ * NAME_BYTES));
-    return rosterBytes(playerCount_);
 }
 
 void LocalPlay::beginLoading()
@@ -276,17 +315,11 @@ void LocalPlay::send()
         return;
     uint8_t packet[LocalLink::MAX_PACKET_BYTES];
     const int size = exchange_.writePacket(packet, sizeof packet);
-    if (!hosting_)
-        link_->send(0, packet, size);
-    else
+    if (hosting_ && ticks_ % REPEAT_TICKS == 0)
         for (int player = 1; player < playerCount_; player++)
-        {
-            if (exchange_.hasLeft(player))
-                continue;
-            if (!exchange_.hasHeard(player) && ticks_ % REPEAT_TICKS == 0)
+            if (!exchange_.hasLeft(player) && !exchange_.hasHeard(player))
                 sendStart(player);
-            link_->send(linkPlayers_[player], packet, size);
-        }
+    link_->sendFrame(packet, size);
     ticks_++;
     exchange_.endTick();
     switch (exchange_.state())
@@ -318,7 +351,7 @@ void LocalPlay::sendLobby()
         std::memset(packet, 0, LOBBY_HEADER_BYTES);
         packet[0] = HELLO;
         std::memcpy(packet + LOBBY_HEADER_BYTES, linkNames_[0], NAME_BYTES);
-        link_->send(0, packet, LOBBY_HEADER_BYTES + NAME_BYTES);
+        link_->sendMessage(0, packet, LOBBY_HEADER_BYTES + NAME_BYTES);
         return;
     }
     const uint16_t connected = link_->connectedPlayers();
@@ -331,16 +364,17 @@ void LocalPlay::sendLobby()
     }
     if (repeat)
         for (int player = 1; player < playerCount_; player++)
-            link_->send(linkPlayers_[player], packet, writeRoster(packet, ROSTER, player));
+            sendRoster(player);
 }
 
 void LocalPlay::sendStart(int player)
 {
-    uint8_t packet[LocalLink::MAX_PACKET_BYTES];
-    int size = writeRoster(packet, START, player);
+    sendRoster(player);
+    uint8_t packet[LocalLink::MAX_PACKET_BYTES] = {START, uint8_t(playerCount_), uint8_t(player), rosterVersion_,
+                                                   uint8_t(inputDelay_)};
     for (int i = 0; i < 8; i++)
-        packet[size++] = uint8_t(seed_ >> (8 * i));
+        packet[5 + i] = uint8_t(seed_ >> (8 * i));
     const size_t sceneBytes = std::strlen(scene_);
-    std::memcpy(packet + size, scene_, sceneBytes);
-    link_->send(linkPlayers_[player], packet, size + int(sceneBytes));
+    std::memcpy(packet + START_HEADER_BYTES, scene_, sceneBytes);
+    link_->sendMessage(linkPlayers_[player], packet, START_HEADER_BYTES + int(sceneBytes));
 }

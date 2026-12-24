@@ -75,17 +75,23 @@ TEST(udp_link_finds_a_host_joins_and_carries_packets_both_ways)
     for (int i = 0; i < UdpLink::MAX_PACKET_BYTES; i++)
         largest[i] = uint8_t(i * 7);
     UdpLink::Packet packet;
-    CHECK(host.send(2, largest, sizeof largest));
+    CHECK(host.sendMessage(2, largest, sizeof largest));
     CHECK(receiveSoon(second, packet));
     CHECK(packet.fromPlayer == 0 && packet.size == int(sizeof largest));
     CHECK(std::memcmp(packet.data, largest, sizeof largest) == 0);
 
-    CHECK(first.send(0, largest, 5));
+    CHECK(first.sendMessage(0, largest, 5));
     CHECK(receiveSoon(host, packet));
     CHECK(packet.fromPlayer == 1 && packet.size == 5);
 
-    CHECK(!first.send(2, largest, 5)); // clients reach the host only, as on the radio
-    CHECK(!host.send(3, largest, 5));  // nobody there
+    CHECK(!first.sendMessage(2, largest, 5)); // clients reach the host only, as on the radio
+    CHECK(!host.sendMessage(3, largest, 5));  // nobody there
+
+    CHECK(host.sendFrame(largest, 7)); // one call, every client
+    CHECK(receiveSoon(first, packet) && packet.fromPlayer == 0 && packet.size == 7);
+    CHECK(receiveSoon(second, packet) && packet.fromPlayer == 0 && packet.size == 7);
+    CHECK(second.sendFrame(largest, 9));
+    CHECK(receiveSoon(host, packet) && packet.fromPlayer == 2 && packet.size == 9);
 }
 
 TEST(udp_link_refuses_when_full_and_hides_a_closed_lobby)

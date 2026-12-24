@@ -393,9 +393,7 @@ TEST(input_exchange_plays_over_the_udp_link)
             consoles[i].runFrame();
             uint8_t out[UdpLink::MAX_PACKET_BYTES];
             const int size = consoles[i].exchange.writePacket(out, sizeof out);
-            for (int to = 0; to < PLAYERS; to++)
-                if (to != i)
-                    links[i].send(to, out, size); // refused between clients
+            links[i].sendFrame(out, size);
         }
         if (tick % 16 == 0)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));

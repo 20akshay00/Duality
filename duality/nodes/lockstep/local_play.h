@@ -14,9 +14,10 @@
 //     if (play->sceneToLoad()) { play->beginLoading(); ... load it ...; play->sceneLoaded(); }
 //     play->send();
 //
-// The start: the host sends every client the scene, a seed and the players' names, again and again
+// The start: the host sends every client the players' names, the scene and a seed, again and again
 // until the client's first input packet shows that it has loaded the scene. Every console seeds
-// Random::game() alike just before it loads.
+// Random::game() alike just before it loads. The names may take two packets, and a client starts only
+// once it holds them all: a scene that shows them must be the same everywhere.
 
 #pragma once
 
@@ -126,9 +127,10 @@ private:
 
     void finish(End why);
     void takeLobbyPacket(const LocalLink::Packet &packet);
-    void readRoster(const uint8_t *from);
+    void readRoster(const uint8_t *data, int size);
+    void readStart(const uint8_t *data, int size);
     void updateRoster();
-    int writeRoster(uint8_t *out, uint8_t kind, int forPlayer) const;
+    void sendRoster(int player);
     void sendLobby();
     void sendStart(int player);
     int playerOnLink(int linkPlayer) const; // -1 if none
@@ -147,6 +149,8 @@ private:
     int localPlayer_ = 0;
     uint16_t present_ = 0;
     char names_[input::MAX_PLAYERS][MAX_PLAYER_NAME + 1] = {};
+    uint8_t rosterVersion_ = 0; // the host's changes with the names; a client's is the one it reads
+    uint16_t namesHeld_ = 0;    // a client's: bit p, player p's name of that version has come
 
     // The host's: players are numbered without gaps, link numbers may have some.
     uint8_t linkPlayers_[input::MAX_PLAYERS] = {}; // each player's number on the link

@@ -163,10 +163,10 @@ void UdpLink::close()
         {
             for (int player = 1; player < MAX_PLAYERS; player++)
                 if (connected_ >> player & 1)
-                    sendMessage(ports_[player], Leave, 0, nullptr, 0);
+                    sendDatagram(ports_[player], Leave, 0, nullptr, 0);
         }
         else if (state_ == State::Joined || state_ == State::Joining)
-            sendMessage(ports_[0], Leave, uint8_t(localPlayer_), nullptr, 0);
+            sendDatagram(ports_[0], Leave, uint8_t(localPlayer_), nullptr, 0);
         closeSocket(socket_);
         openLinks--;
     }
@@ -183,7 +183,7 @@ void UdpLink::disconnect(int player)
 {
     if (state_ != State::Hosting || player <= 0 || player >= MAX_PLAYERS || !(connected_ >> player & 1))
         return;
-    sendMessage(ports_[player], Leave, 0, nullptr, 0);
+    sendDatagram(ports_[player], Leave, 0, nullptr, 0);
     connected_ &= uint16_t(~(1u << player));
 }
 
@@ -225,13 +225,13 @@ void UdpLink::update()
         return;
     updatesUntilRepeat_ = REPEAT_UPDATES - 1;
     if (state_ == State::Joining)
-        sendMessage(ports_[0], Join, 0, nullptr, 0);
+        sendDatagram(ports_[0], Join, 0, nullptr, 0);
     else
         for (int i = 0; i < HOST_PORTS; i++)
-            sendMessage(uint16_t(FIRST_HOST_PORT + i), FindHosts, 0, nullptr, 0);
+            sendDatagram(uint16_t(FIRST_HOST_PORT + i), FindHosts, 0, nullptr, 0);
 }
 
-void UdpLink::sendMessage(uint16_t toPort, uint8_t kind, uint8_t player, const uint8_t *payload, int size)
+void UdpLink::sendDatagram(uint16_t toPort, uint8_t kind, uint8_t player, const uint8_t *payload, int size)
 {
     uint8_t message[MAX_MESSAGE_BYTES];
     std::memcpy(message, MAGIC, sizeof MAGIC);
@@ -252,13 +252,23 @@ void UdpLink::sendMessage(uint16_t toPort, uint8_t kind, uint8_t player, const u
 #endif
 }
 
-bool UdpLink::send(int toPlayer, const uint8_t *data, int size)
+bool UdpLink::sendFrame(const uint8_t *data, int size)
+{
+    if (state_ != State::Hosting)
+        return sendMessage(0, data, size);
+    for (int player = 1; player < MAX_PLAYERS; player++)
+        if (connected_ >> player & 1)
+            sendMessage(player, data, size);
+    return true;
+}
+
+bool UdpLink::sendMessage(int toPlayer, const uint8_t *data, int size)
 {
     const bool reachable = state_ == State::Hosting ? toPlayer > 0 && toPlayer < MAX_PLAYERS
                                                     : state_ == State::Joined && toPlayer == 0;
     if (!reachable || !(connected_ >> toPlayer & 1) || size < 0 || size > MAX_PACKET_BYTES)
         return false;
-    sendMessage(ports_[toPlayer], Data, uint8_t(localPlayer_), data, size);
+    sendDatagram(ports_[toPlayer], Data, uint8_t(localPlayer_), data, size);
     return true;
 }
 
@@ -305,12 +315,12 @@ void UdpLink::answerJoin(uint16_t fromPort)
             player = free;
     if (player < 0)
     {
-        sendMessage(fromPort, Refused, 0, nullptr, 0);
+        sendDatagram(fromPort, Refused, 0, nullptr, 0);
         return;
     }
     connected_ |= uint16_t(1u << player);
     ports_[player] = fromPort;
-    sendMessage(fromPort, Accepted, uint8_t(player), nullptr, 0);
+    sendDatagram(fromPort, Accepted, uint8_t(player), nullptr, 0);
 }
 
 // Acts on one message; true if it was data, now in `packet`.
@@ -337,7 +347,7 @@ bool UdpLink::handle(uint16_t fromPort, const uint8_t *message, int size, Packet
             answer[1] = uint8_t(maxPlayers_);
             const int nameBytes = int(std::strlen(name_));
             std::memcpy(answer + 2, name_, size_t(nameBytes));
-            sendMessage(fromPort, HostHere, 0, answer, 2 + nameBytes);
+            sendDatagram(fromPort, HostHere, 0, answer, 2 + nameBytes);
         }
         return false;
     case HostHere:
