@@ -86,6 +86,15 @@ a script. A replay's window is hidden, its frames run as fast as the PC can go, 
 a panic exits with code 2 instead of waiting at a message box. The same script format plays on the
 DS in a replay build (`build REPLAY=`).
 
+## Two games side by side
+
+Games running on one PC find each other as consoles do over local wireless
+(`duality/platform/pc/local_link/udp_link.h`). `--player 1` and `--player 2` make them two consoles:
+the owner's name becomes "Player N", the windows sit left and right of the screen's middle, and
+player 2 has a save folder of its own. The editor's Play passes them when "Two players" is ticked. A
+replay that is connected runs at the DS's speed, not as fast as it can, because each program waits for
+the other's input.
+
 ## Decisions
 
 **A model of the hardware.** The host draws by imitating the DS's hardware from the same
