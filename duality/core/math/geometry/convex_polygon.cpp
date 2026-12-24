@@ -53,6 +53,10 @@ int64_t edgeDistanceRaw(const GrownFace &f, Vector2 p)
 int positionAlongEdge(const GrownFace &f, Vector2 p)
 {
     const int64_t ex = int64_t(f.b.x.raw()) - f.a.x.raw(), ey = int64_t(f.b.y.raw()) - f.a.y.raw();
+    // A capsule's end cap has no edge to be beside: the point's own circle decides. Reporting
+    // "beside" here took a point diagonally past the end, 14 px out with a 12 px radius, as inside.
+    if (ex == 0 && ey == 0)
+        return -1;
     const int64_t s = ex * (int64_t(p.x.raw()) - f.a.x.raw()) + ey * (int64_t(p.y.raw()) - f.a.y.raw());
     if (s < 0)
         return -1;

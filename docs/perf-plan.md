@@ -251,11 +251,12 @@ melonDS (DS mode), worst second unless named, each read off the replay ROM's ove
   lists are singly linked: two pointers would have pushed the crowd scene past its 64 KB of scene
   memory on the PC host (65822 bytes). A test compares 40 frames of 24 mixed shapes against the
   brute-force walk.
-- **C, found on the way:** `CollisionObject2D::overlaps()` (the exact test alone) reports a capsule
-  and a circle as overlapping 14.6 px apart when their radii add up to 12 (a capsule turned half a
-  turn, the circle beyond its end). The pass's box test rejects that pair first, so the pass and
-  `overlaps()` disagree. Likely the grown-face corner case in `polygonContains` with a two-point
-  outline. Not fixed: it touches every 2D shape query, so it needs its own piece.
+- **C, found on the way, fixed:** `CollisionObject2D::overlaps()` (the exact test alone) reported a
+  capsule and a circle as overlapping 14.6 px apart when their radii add up to 12 (the circle beyond the
+  capsule's end, diagonally). A capsule's end cap is a face whose two corners are one point; when it was
+  the deepest face, `positionAlongEdge` called the point "beside the edge" and the end's circle was never
+  tested. Shape casts entering past a capsule's end had the same fault. An end cap now always sends
+  callers to its circle; tests in `test_convex_polygon.cpp` and `test_point_cast.cpp` fail without it.
 - **A:** `ProjectAssets::convert` makes plain data on the worker (no `Texture::find`, no registry);
   `adopt` registers it on the user interface thread after the previews unload. The editor was not
   run (it would take the owner's screen); the parts were timed in the test build (-O1, UBSan): the
