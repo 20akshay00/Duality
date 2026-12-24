@@ -21,3 +21,15 @@ const Transform2D &Node2D::parentTransform() const
             return n2->globalTransform_;
     return IDENTITY;
 }
+
+InheritedState Node2D::propagate(InheritedState fromParent)
+{
+    globalTransform_ = transformUnder(*fromParent.transform);
+    visibleInTree_ = fromParent.visible && visible;
+    modulateInTree_ = fromParent.modulate * modulate;
+    const int own = mosaic < 1 ? 1 : mosaic > 16 ? 16 : mosaic;
+    mosaicInTree_ = uint8_t(own > fromParent.mosaic ? own : fromParent.mosaic);
+    clippedInTree_ = fromParent.clipped;
+    return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, fromParent.clip,
+            fromParent.node3d};
+}

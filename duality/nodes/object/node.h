@@ -151,10 +151,12 @@ public:
     // Type checks without RTTI (which the DS build disables): one entry of the type's chain of
     // registered bases (TypeInfo::ancestors), at T's depth, known when compiling.
     /// Whether this node is a T or a type derived from it (`node.is<Sprite2D>()`).
-    template <class T> bool is() const
+    template <class T> bool is() const { return typeIs<T>(type()); }
+    // is<T>() on a type already read: a walk that asks a node several questions reads type(), a virtual
+    // call, once.
+    template <class T> static bool typeIs(const TypeInfo &t)
     {
         constexpr int depth = registry::detail::typeDepth<T>();
-        const TypeInfo &t = type();
         return t.depth >= depth && t.ancestors[depth] == &T::TYPE;
     }
     /// This node as a T, or nullptr if it isn't one (`if (auto *s = node.as<Sprite2D>()) ...`).
@@ -309,7 +311,7 @@ private:
 
     void enterTree(SceneTree &tree);
     void exitTree();
-    void propagateTree(InheritedState fromParent); // propagate() over this subtree, parents first
+    DL_HOT void propagateTree(InheritedState fromParent); // propagate() over this subtree, parents first
     Node *getNodeChecked(const char *path, const TypeInfo &type) const;
     void tweensOnExit();    // tween.cpp: stop the tweens this node owns
     void tweensOnDestroy(); // ... and drop the steps aimed at it

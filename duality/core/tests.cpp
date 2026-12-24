@@ -5,6 +5,7 @@
 // Only code that can run at compile time (constexpr, no hardware calls) can be
 // tested this way. Run-time tests come with the PC host.
 
+#include "duality/core/color.h"
 #include "duality/core/hash.h"
 #include "duality/core/math/geometry/frustum.h"
 #include "duality/core/math/linalg/basis.h"
@@ -21,6 +22,23 @@
 static_assert(floorDiv(15, 8) == 1 && floorDiv(-1, 8) == -1 && floorDiv(-8, 8) == -1 && floorDiv(-9, 8) == -2);
 static_assert(squared(-7) == 49);
 static_assert(pow2Fx(0_fx) == 1_fx && pow2Fx(-1_fx) == 0.5_fx && pow2Fx(-10_fx) == fx12::fromRaw(4));
+
+// --- Colour divisions (core/color.h) --------------------------------------------
+
+constexpr bool divisionsExact()
+{
+    for (int n = 0; n <= 62 * 62 + 15; n++)
+        if (div31(n) != n / 31)
+            return false;
+    for (int n = 0; n <= 255 * 255 + 127; n++)
+        if (div255(n) != n / 255)
+            return false;
+    return true;
+}
+static_assert(divisionsExact());
+// White leaves a plain colour as it is, on either side; a boosted one is evened out as before.
+static_assert(Color::white() * Color(0x1234, 40) == Color(0x1234, 40) && Color(0x1234, 40) * Color::white() == Color(0x1234, 40));
+static_assert(Color(rgb15(10, 10, 10), 255, rgb15(5, 0, 0)) * Color::white() == Color(rgb15(15, 10, 10)));
 
 // --- Trig --------------------------------------------------------------------
 

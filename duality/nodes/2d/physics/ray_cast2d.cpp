@@ -20,7 +20,7 @@ void RayCast2D::forceRaycastUpdate()
     hit_ = {};
     if (!enabled)
         return;
-    const Transform2D t = parentTransform() * localTransform(); // where it is now
+    const Transform2D t = transformUnder(parentTransform()); // where it is now
     RayQuery q;
     q.from = t.origin;
     q.to = t * targetPosition;
