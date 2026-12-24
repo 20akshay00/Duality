@@ -1,11 +1,12 @@
 # The machine at a glance
 
-When you press Play in Godot, your game runs on a computer that, for most purposes, is infinitely
-fast. You multiply by `delta`, use floats for everything, create objects whenever you like, and the
-frame is finished long before the screen asks for it.
+*Example project: `examples/course/01-machine`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS isn't like that. Its main processor ticks 67 million times a second where a laptop's ticks
-a few billion, the whole machine has 4 MB of memory, and it can't do arithmetic on `float` at all.
+A DS game puts a new picture on the screen 60 times a second. For each one it reads the buttons, moves
+everything that moves and works out what to draw, on a processor that ticks 67 million times a second. A
+laptop's ticks a few billion times. The whole machine has 4 MB of memory, about the size of one photo from a
+phone, and it has no hardware for numbers like 0.5.
+
 Thousands of games fit inside those limits, and yours will too, but it's much easier when you
 know where the walls are before you walk into them.
 
@@ -13,8 +14,8 @@ So let's look inside. Here's everything a game has to deal with, roughly where i
 
 <div data-widget="ds-schematic">This demonstration needs JavaScript.</div>
 
-We'll go through it piece by piece, starting with the fact that there
-are two processors, and only one of them is yours.
+We'll go through it piece by piece, starting with the fact that there are two processors, and only one of
+them is yours.
 
 ## Two processors
 
@@ -49,7 +50,8 @@ keeps coming back to:
 **1,120,380 cycles per frame.**
 
 That's your budget. Reading the buttons, running every node's `process()`, physics, animation and
-getting the next picture ready all have to fit in there, 60 times a second.
+getting the next picture ready all have to fit in there, 60 times a second. (`process()` is the function of a
+[script](../getting-started/key-concepts.md#scripts) that duality calls on every frame.)
 
 duality starts a frame's work the moment the V-blank begins, and hands the finished picture to the
 hardware at the next V-blank. So what happens when the work isn't done in time? Drag the work past
@@ -60,10 +62,10 @@ the end of the frame and watch:
 The new picture isn't ready, so the screen simply shows the old one again. Nothing tears and
 nothing crashes; the game runs at half speed, or a third. It slows down instead of skipping ahead.
 
-That's also why duality has no `delta`. In Godot, `delta` keeps motion steady when frames take
-different amounts of time, because on a PC they do. On the DS every frame is the same length, so
-speeds are just pixels per frame. A game that doesn't fit its frame shows up as slow motion right
-away, and the fix is to do less work, not to stretch time.
+That's also why speeds in duality are in pixels per frame. PC games measure how long each frame took and
+move things by that much, often through a number called `delta`, because on a PC no two frames take the
+same time. On the DS every frame is the same length, so there's nothing to measure and duality has no
+`delta`. A game that doesn't fit its frame shows up as slow motion right away, and the fix is to do less work.
 
 ## Where the cycles go
 
@@ -103,9 +105,8 @@ GBATEK, the reference that DS programmers and emulator authors work from, says t
 67 MHz ARM9 runs from main RAM and keeps missing the cache, it manages "barely about 8..16 MHz".
 duality takes that seriously in the few places that run hundreds of times a frame. The code that
 runs once for every line of the screen, for example, lives in the fast code memory, where it
-never waits. Your game
-code runs from main RAM through the cache, and for game logic that's fine. Just remember that a
-loop over a thousand scattered objects is a very different thing from a loop over a thousand
+never waits. Your game code runs from main RAM through the cache, and for game logic that's fine. Remember,
+though, that a loop over a thousand scattered objects is a very different thing from a loop over a thousand
 numbers in a row.
 
 There's also only 4 MB of main RAM, and nothing to fall back on when it runs out. So
@@ -117,7 +118,7 @@ message saying which one, instead of failing somewhere strange ten minutes later
 
 ## No floats
 
-Most people don't expect this one. Neither processor has a {term}`floating-point unit <FPU>`,
+A speed of one and a half pixels per frame sounds harmless, but the DS has trouble with the half. Neither processor has a {term}`floating-point unit <FPU>`,
 the hardware that does arithmetic on `float` and `double`. You *can* still write `float` in C++,
 and the compiler turns each operation into a call to library code that does it with many integer
 instructions. Use floats freely and your frame is gone.
@@ -160,8 +161,8 @@ MHz, but it only starts on a DSi or a 3DS. On an original DS it stops at once wi
 a Nintendo DSi (or a 3DS)." You'd be giving up everyone who owns an original DS, and most games
 don't need to.
 
-Whichever you choose, time your game on the console it's meant for. The PC host runs the same game
-thousands of times faster, so it can't tell you whether a frame fits; melonDS in DS mode, or a
+Whichever you choose, time your game on the console it's meant for. The PC host (the window Play opens on
+your PC) runs the same game many times faster, so it can't tell you whether a frame fits; melonDS in DS mode, or a
 real DS, can. When frames repeat on the DS, duality writes a line to the log once a second saying
 which parts of the frame took the time.
 

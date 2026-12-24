@@ -1,10 +1,11 @@
 # Backgrounds and tile maps
 
-In Godot, a background is a big texture, or a `TileMapLayer` the engine draws for you, and nobody
-asks how many different tiles it has. The graphics card redraws every pixel of the screen on every
-frame and has power to spare.
+*Example project: `examples/course/04-backgrounds`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS's 2D engines don't draw pictures like that. As we saw in the last chapter, they build the screen one
+A level in a DS platformer can be ten screens wide and still take less video memory than one painted title
+screen. The size of a picture hardly matters here. What matters is how often it repeats itself.
+
+That follows from how the picture is made. As we saw in chapter 2, the 2D engines build the screen one
 {term}`scanline` at a time while it's being sent to the display. For a background, that means
 looking up, every 8 pixels along the line, which small square of pixels belongs there. That square
 is a {term}`tile`, 8 by 8 pixels, and the table that says which tile goes in which place is the
@@ -18,8 +19,7 @@ third of the 128 KB an engine usually has for all its backgrounds. Stored as til
 tile costs 64 bytes and each cell of the map costs 2 bytes more. A tile used in a hundred cells is
 stored once.
 
-So what a background costs isn't its size. It's how many different tiles it has. Pick a picture
-and click around:
+So what a background costs is the number of different tiles in it. Pick a picture and click around:
 
 <div data-widget="tile-map">This demonstration needs JavaScript.</div>
 
@@ -89,8 +89,8 @@ BG2 and BG3 are extended layers. duality calls them image layers, and by default
 Front and Back. Every `Background2D` and every `TileMapLayer` goes on one of them, which is why any
 of them can turn and scale.
 
-That's a big change from Godot, where you stack as many `TileMapLayer`s and backgrounds as you like.
-Here a screen has two layers for pictures, and the classic tricks work around that. To walk behind
+So a screen has two layers for pictures, however many backgrounds you'd like to stack, and the classic
+tricks work around that. To walk behind
 a tree, put the ground and the trunk on Back, the treetop on Front, and the player sprite between
 the two (sprites are chapter 5).
 
@@ -118,11 +118,12 @@ duality turns a `Background2D` about its top-left corner, and to turn one about 
 it under another node and turn that, as the example below does.
 
 There's one catch. duality gives each image layer a map of 512 by 512 pixels in video memory, and a
-level is often bigger. So duality keeps the whole map in {term}`main RAM` and copies into the
-layer's map only the part the screen can see, 33 by 25 cells. Whenever the view moves into a new
+level is often bigger. So duality copies into the layer's map only the part the screen can see, 33 by 25
+cells. Whenever the view moves into a new
 row or column of cells, that part is copied again, about 1.6 KB of map entries (more when the layer
-is turned or zoomed out) and never any tile pixels. A wider level costs main RAM, not video memory,
-and hardly any time.
+is turned or zoomed out) and never any tile pixels. The rest of the map waits elsewhere. A small one is
+in {term}`main RAM`. One wider or taller than 64 tiles (the map editor's tiles, often 16 pixels each) stays
+on the card and is read in pieces as the camera comes near them. A wider level takes no more video memory and hardly any more time.
 
 (The "Wrap around" switch shows something else the hardware can do, repeat the map past its edges.
 duality's layers show one copy, unless you turn on a node's `repeat`.)
@@ -151,8 +152,8 @@ whole 128 KB.
 
 The pool never grows past 1024 tiles, because a map can't name more than that. Make BG3 a Bitmap and it
 drops to 256 tiles, since the bitmap takes half the memory and the text keeps its share. Two bitmaps need
-all 128 KB, so the text layers have to go. Some 3D recipes leave an engine less to share. At 64 KB, Labels and two image layers no longer fit together. Below 48 KB there are
-no Labels at all, which is why chapter 3's example writes its report in debug text.
+all 128 KB, so the text layers have to go. Some 3D recipes leave an engine less to share. At 64 KB,
+Labels and two image layers no longer fit together. Below 48 KB there are no Labels at all, which is why chapter 3's example writes its report in debug text.
 
 ## Choosing the plan
 
@@ -160,7 +161,9 @@ You've already edited one plan, in a scene file in chapter 3's example. Most gam
 When yours needs to, the game's own plan is in the editor under **Project settings**, **Screen
 plan**, which writes it into `project.json`:
 
-```json
+```{code-block} json
+:caption: project.json
+
 "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Image Sky", "BG3": "Image Ground" }
 ```
 

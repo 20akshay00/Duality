@@ -1,8 +1,10 @@
 # Two screens, two 2D engines
 
-In Godot, a game has one window. If you want a second view, a minimap say, you add a viewport,
-point a second camera at the same world, and the engine draws the world twice. It's one picture
-made by one renderer, and the second view costs you some drawing time and nothing else.
+*Example project: `examples/course/02-screens`. [Try it](#try-it), at the end, says what to do with it.*
+
+Put a spaceship on the DS's top screen, let it fly down past the hinge, and it should come out on the
+bottom one. The first time you try it, the ship often disappears instead. Nothing is wrong with the ship.
+Its picture was never given to the bottom screen.
 
 The DS has two screens, each 256 by 192 pixels, one above the other, and only the bottom one
 responds to touch. It's tempting to think of them as one tall window with a hinge in the middle,
@@ -11,9 +13,8 @@ common on screen. That one fact explains most of what's odd about two-screen gam
 
 ## Two engines
 
-A picture on the DS isn't drawn the way Godot draws one, by going through the scene and painting
-each thing in turn into a buffer; the 2D hardware has no buffer to paint into. Instead, a circuit
-called a {term}`2D engine` builds the picture as the screen is being lit, one {term}`scanline` at a
+A PC draws a game by painting one thing after another into a picture in memory, and then shows the finished
+picture. The DS's 2D hardware has no such picture to paint into. A circuit called a {term}`2D engine` builds the picture as the screen is being lit, one {term}`scanline` at a
 time, from a few ingredients it's been given:
 
 - four {term}`background layers <background layer>`, BG0 to BG3, each a full-screen picture made of
@@ -40,10 +41,10 @@ memory, so to show the same picture on the other screen, its image has to be cop
 engine's memory as well. A picture on both screens is in memory twice, and a sprite on one screen
 says nothing about the other.
 
-That's the first Godot habit to drop: a world shown on both screens isn't one world drawn twice,
-but two pictures, each assembled from its own engine's copy of the art. duality does the copying
-for you: a {doc}`Sprite2D <../reference/sprite2d>` whose `screens` is Both gets its image uploaded
-to each engine, and one on a single screen uploads it once. But the memory is spent twice, and in
+So a world that covers both screens is really two pictures, each put together from its own engine's copy of
+the art. duality does the copying for you. A {doc}`Sprite2D <../reference/sprite2d>` whose `screens` is Both gets its image uploaded
+to each engine, and one on a single screen uploads it once. That setting is what the lost ship was missing.
+The memory is spent twice, though, and in
 chapter 3 you'll see how little of it there is.
 
 ## Not quite twins
@@ -70,8 +71,8 @@ the console's registers (bit 15 of POWCNT1, if you want to look it up). Flip it 
 appears on the bottom screen and the sub engine's on the top, from the next frame on.
 
 Nothing in memory moves when you do: each engine keeps its layers, its sprites and its memory
-exactly as they were, and only the wires to the screens cross. Go back to the demonstration above and swap the screens:
-the 3D goes with the main engine, because it's part of the main engine's picture. Swapping is free,
+exactly as they were, and only the two wires in the drawing above cross over. The 3D goes with the main
+engine, because it's part of the main engine's picture. Swapping is free,
 and it's the simple way to get 3D onto the touch screen. (The other is display capture, which
 chapter 8 comes back to; it costs VRAM and half the frame rate.)
 
@@ -83,8 +84,8 @@ screen and an engine aren't the same thing, the engine has a word for each. `Eng
 
 ## A scene per screen
 
-How do scenes fit onto two screens? A duality scene's file says how much of the DS it takes, in its
-`"layout"`.
+How do [scenes](../getting-started/key-concepts.md#scenes) fit onto two screens? Each scene says how much of
+the DS it takes, in its `"layout"`.
 
 A **Dual** scene, the default, takes both screens and makes them one world. The top screen shows
 world y 0 to 192 and the bottom one 256 to 448; the 64 pixels between stand for the gap at the
