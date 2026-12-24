@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe ROM run in melonDS 2026-12-22 (branch c3a-plan; results under Steps); next: the DSi and 3DS runs |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); next: step 3 |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -218,6 +218,17 @@ A new example game uses it.
    Still to run: DSi and 3DS (the probe now starts with 128 / 128; SELECT reaches 276 / 227).
 2. A test: two scene trees in one process, fed recorded inputs with a delay, comparing checksums. No
    radio.
+   **Done 2026-12-24** (tests/nodes/lockstep/test_state_checksum.cpp). The checksum
+   (duality/nodes/lockstep/state_checksum.h) covers every node's type and child count, every registered
+   property, own and inherited, and `Random::game()`'s position; pointer-valued properties are left out.
+   **Decided 2026-12-24:** every registered property is covered (a script's `DL_FIELD`s with no list
+   of their own; a plain member is not), except nodes in the group `local_view` and everything under
+   them: each console's own camera and HUD, which differ by design. Rejected: covering only fields a
+   script tags `@sync`, because a forgotten tag drifts silently, while a forgotten `local_view` stops
+   the game on its first frame. The test finds an extra `Random::game()` draw and a position 1/4096 off on the
+   frame they happen. In one process, each console swaps its own `Random::game()` in while it steps;
+   tweens and coroutines are global, so the test's scene uses neither. Its frame cost on the DS is
+   measured in step 4.
 3. Transport over UDP, the lockstep layer, `LocalSession`, the lobby template, the editor's "Play 2
    instances".
 4. The dswifi back end. The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure
