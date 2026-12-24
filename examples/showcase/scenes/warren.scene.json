@@ -1,0 +1,35 @@
+{
+  // Warren (the top screen; not in the hub): rooms and tunnels dug from a seed into an empty map, and rock
+  // broken and put back while two moles look for the way to the digger. The moles are on physics layer 2.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Warren", "type": "Warren",
+      "props": { "ground": "Level/Rock", "digger": "Digger", "mole1": "Mole1", "mole2": "Mole2",
+                 "report": "Report" } },
+    { "name": "Level", "instance": "warren_map", "parent": "." },
+    { "name": "Navigation", "type": "NavigationRegion2D", "parent": ".", "props": { "tileMap": "../Level/Rock" } },
+    { "name": "Mark", "type": "Sprite2D", "parent": ".", "props": { "texture": "warren_mark", "zIndex": 1 } },
+    { "name": "Digger", "type": "WarrenDigger", "parent": ".",
+      "props": { "shape": "Circle", "radius": 6, "upDirection": [0, 0], "mask": 1, "warren": "..",
+                 "picture": "Sprite", "mark": "../Mark" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Digger", "props": { "texture": "wanderer", "zIndex": 2 } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Digger",
+      "props": { "screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 768, "limitBottom": 768 } },
+    { "name": "Mole1", "type": "CharacterBody2D", "parent": ".",
+      "props": { "shape": "Circle", "radius": 6, "upDirection": [0, 0], "layer": 2, "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Mole1", "props": { "texture": "warren_mole", "zIndex": 1 } },
+    { "name": "Agent", "type": "NavigationAgent2D", "parent": "Mole1",
+      "props": { "targetNode": "../../Digger", "speed": 50, "stoppingDistance": 16 } },
+    { "name": "Mole2", "type": "CharacterBody2D", "parent": ".",
+      "props": { "shape": "Circle", "radius": 6, "upDirection": [0, 0], "layer": 2, "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Mole2", "props": { "texture": "warren_mole", "zIndex": 1 } },
+    { "name": "Agent", "type": "NavigationAgent2D", "parent": "Mole2",
+      "props": { "targetNode": "../../Digger", "speed": 40, "stoppingDistance": 28 } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "A break  B place  X another warren", "font": "ark10", "position": [128, 4],
+                 "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 20], "align": "Center", "color": "#ffe070" } }
+  ]
+}

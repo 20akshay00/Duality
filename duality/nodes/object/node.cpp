@@ -7,7 +7,9 @@
 
 #include <cstring>
 
-DL_TYPE(Node); // no properties; every node's name is stored with it, not as a property
+DL_TYPE(Node, DL_ACCESSOR(processMode, processMode, setProcessMode)); // the name is stored with the node, not a property
+
+static_assert(sizeof(void *) != 4 || sizeof(Node) == 40, "Node has grown: every node in every scene pays for it");
 
 // --- Name and lookup -------------------------------------------------------------
 
@@ -81,6 +83,14 @@ Node *Node::getNodeChecked(const char *path, const TypeInfo &type) const
         DL_PANIC("node '%s': getNode<%s>(\"%s\"): '%s' is a %s, not a %s", name(), type.name, path,
                  node->name(), node->type().name, type.name);
     return node;
+}
+
+ProcessMode Node::effectiveProcessMode() const
+{
+    for (const Node *n = this; n; n = n->parent_)
+        if (n->processMode_ != ProcessMode::Inherit)
+            return n->processMode_;
+    return ProcessMode::Pausable;
 }
 
 // --- Tree structure ----------------------------------------------------------------

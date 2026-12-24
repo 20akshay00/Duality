@@ -39,7 +39,8 @@
 /// shown, so a dialogue view knows when to wait for the player. Setting the same text again starts its
 /// reveal again.
 ///
-/// A text holds up to 255 bytes (Engine limits > Rich text length) and up to 16 lines; each markup colour
+/// Text in the scene file may be of any length; text set by a script or a story holds up to 255 bytes
+/// (Engine limits > Rich text length). Up to 16 lines show. Each markup colour
 /// in it takes one of a few palette places (Engine limits > Markup colours, 3 by default).
 class RichTextLabel : public Label
 {
@@ -50,10 +51,6 @@ public:
 
     RichTextLabel() : Label(bytes_, MAX_BYTES) {}
 
-    /// The width lines wrap at, in pixels, from the position; 0: lines break only at newlines, and
-    /// `align` places them about the position.
-    /// @range 0 256 1
-    int width = 0;
     /// Pixels added between lines (negative: closer).
     /// @range -8 16 1
     int lineSpacing = 0;
@@ -70,9 +67,6 @@ public:
     void skipReveal();
     /// Whether the text is still appearing.
     bool isRevealing() const { return revealing_; }
-    /// The whole text's size in pixels once laid out, revealed or not: the widest line's ink, and the
-    /// lines' height. A speech bubble sizes its frame from it.
-    Vector2 textSize() const;
 
     /// Emitted for each character as it appears (not for spaces, nor when the text shows at once): a
     /// typing sound's cue.

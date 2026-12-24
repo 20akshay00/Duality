@@ -1,0 +1,9 @@
+# The letters scene (E9): to the last letter, once past it, and back one. Expected at the end: count 3, the
+# lighthouse letter, and the same bytes and checksum on the PC and the DS.
+# PC: build\pc\showcase.exe --scene letters --input replays/letters_read.txt --frames 100
+#     --print .:count --print .:bytes --print .:checksum
+# On the DS: build START_SCENE=letters START_SCENE_OTHER= REPLAY=replays/letters_read.txt
+20    Right
+40    Right
+60    Right
+80    Left

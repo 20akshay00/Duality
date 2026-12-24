@@ -24,31 +24,39 @@ DL_TYPE(CollisionObject2D,
 
 // --- Shapes -----------------------------------------------------------------------------
 
+int CollisionObject2D::storePolygon(const Node2D &node, const Vector2 *points, int count,
+                                    Vector2 (&out)[MAX_POLYGON_POINTS])
+{
+    DL_ASSERT(count >= 0 && count <= MAX_POLYGON_POINTS, "'%s': a polygon of %d points (at most %d)", node.name(),
+              count, MAX_POLYGON_POINTS);
+    for (int i = 0; i < count; i++)
+        out[i] = points[i];
+    DL_ASSERT(count == 0 || orientPolygon(out, count), "'%s': the polygon isn't convex (or repeats a point)",
+              node.name());
+    return count;
+}
+
 void CollisionObject2D::setPolygon(const Vector2 *points, int count)
 {
-    DL_ASSERT(count >= 0 && count <= MAX_POLYGON_POINTS, "'%s': a polygon of %d points (at most %d)", name(), count,
-              MAX_POLYGON_POINTS);
-    if (count == 0)
-    {
-        polygonCount_ = 0;
-        return;
-    }
-    for (int i = 0; i < count; i++)
-        polygon_[i] = points[i];
-    DL_ASSERT(orientPolygon(polygon_, count), "'%s': the polygon isn't convex (or repeats a point)", name());
-    polygonCount_ = uint8_t(count);
+    polygonCount_ = uint8_t(storePolygon(*this, points, count, polygon_));
 }
 
 CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
 {
+    return worldShapeOf(*this, {shape, radius, halfSize, height, polygon_, polygonCount_, oneWay});
+}
+
+CollisionObject2D::WorldShape CollisionObject2D::worldShapeOf(const Node2D &node, const ShapeSettings &settings)
+{
+    const auto &[shape, radius, halfSize, height, polygon, polygonCount, oneWay] = settings;
     // Scale: this node's and its Node2D ancestors'.
-    Vector2 s = scale;
-    for (const Node *n = parent(); n; n = n->parent())
+    Vector2 s = node.scale;
+    for (const Node *n = node.parent(); n; n = n->parent())
         if (const Node2D *n2 = n->as<Node2D>(); n2 && n2->scale != Vector2{1, 1}) // (times 1: no change)
             s = {s.x * n2->scale.x, s.y * n2->scale.y};
     s = {abs(s.x), abs(s.y)};
 
-    const Transform2D global = transformUnder(parentTransform());
+    const Transform2D global = node.transformUnder(node.parentTransform());
     const bool turned = global.b != 0 || global.c != 0;
     WorldShape w;
     w.centre = global.origin; // (= globalPosition() after propagate())
@@ -76,9 +84,9 @@ CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
     }
     else if (shape == CollisionShape::Polygon)
     {
-        DL_ASSERT(polygonCount_ > 0, "'%s': a Polygon shape with no points (setPolygon)", name());
-        for (int i = 0; i < polygonCount_; i++)
-            put(polygon_[i]);
+        DL_ASSERT(polygonCount > 0, "'%s': a Polygon shape with no points (setPolygon)", node.name());
+        for (int i = 0; i < polygonCount; i++)
+            put(polygon[i]);
         w.radius = 0;
     }
     if (w.pointCount)

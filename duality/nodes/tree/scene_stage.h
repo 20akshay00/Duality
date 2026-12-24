@@ -46,6 +46,7 @@
 
 #include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/servers/renderer_3d.h"
+#include "duality/nodes/tree/pausing.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/3d/particles/particle_pool.h"
 
@@ -53,6 +54,41 @@
 
 // DL_GEOMETRY_WORDS, DL_GEOMETRY_CALLS and DL_PARTICLES (a layer that finds no room thins out):
 // core/memory/engine_limits.h.
+
+/// @page Pausing
+/// Stopping the world while a menu stays alive, a hit-stop, and slow motion.
+///
+///     app::stage().setPaused(true);     // from the next frame on, only the menu runs
+///     app::stage().freezeFor(6);        // a hit lands: the world holds still for 6 frames
+///     app::stage().setSlowMotion(3);    // the world runs on one frame in 3; 1 is normal speed
+///
+/// Each node's `processMode` says what a pause does to it. Left alone, every node stops. Set the pause
+/// menu's root to `WhenPaused`, and the node that opens it to `Always`; the nodes below follow their
+/// parent. Make the menu a focus scope (`focusScope`), so that it takes the d-pad when it is shown:
+///
+///     void process() override                        // on a node whose processMode is Always
+///     {
+///         if (input::pressed("pause"))
+///         {
+///             menu->visible = !app::stage().paused();
+///             app::stage().setPaused(menu->visible);
+///         }
+///     }
+///
+/// A node that stops keeps its place and its picture. Its `process()` doesn't run; its animation,
+/// Timers, particles, tweens and coroutines wait with it, and an area's signals wait too. Music and
+/// sounds that have started play on, transitions run, and a signal still calls the node, so a coroutine
+/// waiting for the menu's signal goes on. The calls for the lid, the power button and the language reach every node.
+///
+/// Buttons pressed during a hit-stop, or on a frame that slow motion skips, are kept for the next frame
+/// the node runs. Buttons pressed during a pause are not: the press that closes the menu doesn't also
+/// make the player jump. Buttons and other controls answer during a hit-stop and in slow motion.
+///
+/// The pause, a hit-stop and slow motion belong to the game, not to the scene: they last through a scene
+/// change. A menu that leaves for the title screen calls `setPaused(false)` as well.
+///
+/// In a wireless game the consoles run in step, so pause on input that all of them have received,
+/// never on one console's own button.
 
 class SceneStage
 {
@@ -120,6 +156,24 @@ public:
     void loadScene(const SceneData &scene, Screen screen);
     // Unload both scenes.
     void unload();
+
+    // --- Pausing (nodes/tree/pausing.h: what each node does) ----------------------------------
+
+    /// Stops the pausable nodes on both screens, from the next frame until setPaused(false).
+    void setPaused(bool paused) { pausing::setPaused(paused); }
+    /// Whether the game is paused, as last set.
+    bool paused() const { return pausing::paused(); }
+    /// A hit-stop: the pausable nodes hold still for the next `frames` frames.
+    ///
+    /// During another one, the longer of the two counts. It leaves paused() alone, and it waits while the
+    /// game is paused.
+    void freezeFor(int frames) { pausing::freezeFor(frames); }
+    /// Slow motion: the pausable nodes run on one frame in `everyNthFrame`; 1 is normal speed.
+    ///
+    /// At 2 the world moves 30 times a second, at 4 only 15.
+    void setSlowMotion(int everyNthFrame) { pausing::setSlowMotion(everyNthFrame); }
+    /// The slow motion in force: 1 at normal speed.
+    int slowMotion() const { return pausing::slowMotion(); }
 
     // --- The frame's passes over both trees (the app loop, in this order) -------------------
 

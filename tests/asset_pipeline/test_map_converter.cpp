@@ -102,6 +102,8 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(set.firstShape[0] == 0 && set.firstShape[4] == 4 && set.firstShape[9] == 4 && set.firstShape[10] == 5);
     const MapTileCollisionShape &plank = set.collision[3], &slope = set.collision[4];
     CHECK(set.collision[0].box && !set.collision[0].oneWay && set.collision[0].points.size() == 4);
+    // Tile 2's box has the shape property "area": it blocks nothing.
+    CHECK(set.collision[2].area && !set.collision[1].area && !plank.area);
     CHECK(plank.box && plank.oneWay && plank.points[2] == (std::array<int, 2>{256, 96}));
     CHECK(!slope.box && slope.points.size() == 3 && slope.points[0] == (std::array<int, 2>{0, 256}));
     CHECK(sets[0].image.name == "tiles/image");
@@ -165,7 +167,7 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(cpp.find("static TileSet dlTileSet0(\"tiles\", dlArt0, 16, 4, 12, TileSetTables{.animations = "
                    "dlTileAnimations0, .animationCount = 1, .customData = dlTileData0, .customDataCount = 3, "
                    ".shapes = dlTileShapes0, .firstShape = dlTileFirstShape0});") != std::string::npos);
-    CHECK(cpp.find("{3, false, false, 0, {{0, 256}, {256, 0}, {256, 256}, }}") != std::string::npos); // the slope
+    CHECK(cpp.find("{3, false, false, false, 0, {{0, 256}, {256, 0}, {256, 256}, }}") != std::string::npos); // the slope
     CHECK(cpp.find("{6, 2, 48, dlTileFrames0_0}") != std::string::npos);
     CHECK(cpp.find("{\"kind\", core::hashName(\"kind\"), CustomDataType::String, nullptr, dlTileStrings0_0}") !=
           std::string::npos);
@@ -257,4 +259,19 @@ TEST(map_streams_large_layers_in_chunks)
     CHECK(!convertMapFile("build/tests/maps", path, bad, sets, errors, warnings));
     CHECK(hasError(errors, "'streamed' isn't a map import setting"));
     std::filesystem::remove("build/tests/maps/wide.import.json");
+}
+
+TEST(map_layer_property_makes_its_cells_changeable)
+{
+    const std::string cells = R"("type": "tilelayer", "width": 2, "height": 1, "data": [1, 0])";
+    const std::string path = writeMap("changeable", mapJson(
+        R"({ "name": "walls", )" + cells + R"(, "properties": [
+             { "name": "changeableCells", "type": "bool", "value": true } ] }, { "name": "sky", )" + cells + " }"));
+    std::vector<MapTileSet> sets;
+    std::vector<std::string> errors, warnings;
+    ConvertedMap m;
+    CHECK(convertMapFile("build/tests/maps", path, m, sets, errors, warnings, false) && errors.empty());
+    const nlohmann::json nodes = nlohmann::json::parse(m.sceneJson)["nodes"];
+    CHECK(nodes[1]["props"].value("changeableCells", false));
+    CHECK(!nodes[2]["props"].contains("changeableCells"));
 }

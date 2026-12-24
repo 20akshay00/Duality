@@ -14,6 +14,7 @@ them and call them in the frame's order. The node types themselves live in `node
   swaps, the VRAM recipe, input muting, and the order in which 3D and 2D are drawn.
 - Frame-counted helpers: `tween.h` (one pool for the whole game), `timer.h`, `keyframe_animation.h`
   (played by `nodes/3d/skeleton/animation_player.h`), `transition.h` (docs/learning/transitions.html).
+- `pausing.h`: which nodes run this frame: the pause, hit-stops, slow motion (site/internals/frame.md, "Pausing").
 - `scene_pool.h`: scene instances spawned in fixed slots.
 - `idle_frames.h`: idle frames (site/internals/frame.md): which frames run when the
   game turns the mode on.
@@ -33,6 +34,9 @@ them and call them in the frame's order. The node types themselves live in `node
 - A part that changes the picture over time asks for its frames (`idle_frames::requestFrame` or
   `requestFrameIn`), and a frame-counted part advances by `idle_frames::step()`, not by 1. A new
   node type with an `engineProcess` that animates must do both, or it freezes with idle frames on.
+- **A pass that moves things outside `engineProcess()` asks `pausing::runs(node)`** (tweens, coroutines,
+  camera smoothing and overlap signals do), or they go on while the game is paused. One that calls game
+  code for a node also holds a `pausing::InputOf`.
 - No heap during gameplay. Nodes live in scene memory (the two trees share one block); tweens and
   scene pools use fixed slots and panic with names when full.
 - Below `SceneStage` everything speaks of `Engine` (Main, Sub). Only the stage's API maps to physical

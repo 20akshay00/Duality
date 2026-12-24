@@ -1,0 +1,12 @@
+{
+  // The lobby a game played on several consoles starts from (the editor: Templates > Local play). Each
+  // view lists its files, relative to this folder and to the game's; the editor never copies over a
+  // file that exists. make_art.py draws the art and is not copied.
+  "menu": "Local play",
+  "views": [
+    { "name": "Lobby",
+      "description": "Host or join a game on the bottom screen, see who is in it, and start it on every console.",
+      "scene": "scenes/lobby.scene.json",
+      "files": ["source/lobby.h", "scenes/lobby.scene.json", "art/lobby/window.png", "art/lobby/cursor.png"] }
+  ]
+}

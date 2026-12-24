@@ -20,7 +20,7 @@
 // section 1). Each layer uses tiles of one tile set. Flipped tiles keep their
 // flips; rotated ones (Tiled's diagonal flip) are an error: the hardware can't
 // rotate a tile. Layer properties (Tiled's custom properties): "zIndex" (int),
-// "screens" ("Top", "Bottom" or "Both", the default). Fixed-size maps only (not
+// "screens" ("Top", "Bottom" or "Both", the default), "changeableCells" (bool). Fixed-size maps only (not
 // Tiled's "infinite" ones), with layer data as CSV (Tiled's default for JSON).
 //
 // Tile sets: tile animations (frame durations rounded to 1/60 s) and tile
@@ -28,7 +28,8 @@
 // render/2d/tile_set.h) are kept. So are tile collision shapes (13d; Tiled's tile
 // collision editor): rectangles, convex polygons of up to 8 points, and circles
 // (ellipses as wide as high); unrotated. A shape is one-way when it has a bool
-// property "oneWay", or its tile has one (a platform to jump through).
+// property "oneWay", or its tile has one (a platform to jump through). In the same way
+// "area" makes a shape that blocks nothing and that Area2Ds detect (spikes, water).
 //
 // Object layers (13c part 3) become a Node2D each, named after the layer, with a node
 // per object: an object whose class (Tiled's "Class", "type" in the file) names a
@@ -76,7 +77,7 @@ struct MapTileCollisionShape
 {
     std::vector<std::array<int, 2>> points; // (x, y) in 1/16 px from the tile's corner, positive sense
     int radius = 0;                         // 1/16 px
-    bool oneWay = false, box = false;
+    bool oneWay = false, box = false, area = false;
 };
 
 struct MapTileSet
@@ -101,6 +102,7 @@ struct MapLayer
     bool front = false;          // the Front image layer (else Back)
     int zIndex = 0;
     std::string screens = "Both";
+    bool changeableCells = false; // TileMapLayer::changeableCells
 };
 
 struct ConvertedMap

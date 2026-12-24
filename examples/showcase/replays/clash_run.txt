@@ -1,0 +1,13 @@
+# The clash scene's hero running in all eight directions while numbers rise off them: text in the world over a
+# scrolling map (E8b's cost).
+# PC: build\pc\showcase.exe --scene clash --input replays/clash_run.txt --frames 1020
+# On the DS: build START_SCENE=clash REPLAY=replays/clash_run.txt, then run build\ds-replay\showcase.nds;
+# at the end the frame-time overlay keeps the worst second.
+30-149    Right
+150-269   Down
+270-389   Left Up
+390-509   Left Down
+510-629   Up
+630-749   Right Up
+750-869   Right Down
+870-989   Left

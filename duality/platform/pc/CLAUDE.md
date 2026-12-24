@@ -14,6 +14,8 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
 - `input_script/`: recordings (`--record`), written in the input-script format whose reader is
   `core/input/input_script.h` (shared with the DS's `build REPLAY=`). SDL-free (tested). `platform.cpp`
   plays a script (`--input`) in `pollInput`, captures in `present`.
+- `local_link/`: `UdpLink`, local wireless between games on this PC, over UDP on 127.0.0.1 (C3a,
+  docs/console-plan.md). SDL-free (tested).
 - `crash_report/`: the crash handler of the PC host and the editor (`crash_handler.h`), and the report's
   text, built without the C library (`crash_report.h`, tested). SDL-free. Code in the handler may make
   system calls only: no heap, stdio or SDL.
@@ -21,7 +23,7 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
 
 ## Invariants
 
-- `ds_display/`, `ds_sound/`, `input_script/` and `crash_report/` stay SDL-free: the tests, the editor and (for `ds_sound/`) the converter
+- `ds_display/`, `ds_sound/`, `input_script/`, `local_link/` and `crash_report/` stay SDL-free: the tests, the editor and (for `ds_sound/`) the converter
   compile them on their own (`tools/test.mk`, `editor.mk`, `duality.mk`). The rest of this folder is
   only in `build pc`.
 - The platform never includes the layers above it. The PC's tooling (resource monitor, scene-file

@@ -109,6 +109,13 @@
       "height": 16,
       "id": 1,
       "name": "",
+      "properties": [
+       {
+        "name": "area",
+        "type": "bool",
+        "value": true
+       }
+      ],
       "rotation": 0,
       "type": "",
       "visible": true

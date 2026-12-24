@@ -51,6 +51,7 @@ Your first 3D game: Lantern Courtyard <tutorial-3d/index>
 
 guides/navigation
 guides/game-data
+guides/menus
 guides/conversations
 guides/baked-3d-art
 ```

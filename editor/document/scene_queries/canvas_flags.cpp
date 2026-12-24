@@ -2,30 +2,6 @@
 
 #include "editor/document/scene_queries/scene_paths.h"
 
-namespace {
-
-// The node, then its ancestors up to the root.
-std::vector<int> selfAndAncestors(const SceneFile &file, int node)
-{
-    std::vector<int> chain;
-    if (node < 0 || node >= int(file.nodes.size()))
-        return chain;
-    chain.push_back(node);
-    std::string path = scene_paths::pathOf(file, node);
-    while (!path.empty())
-    {
-        const size_t slash = path.rfind('/');
-        path = slash == std::string::npos ? "" : path.substr(0, slash);
-        const int up = scene_paths::find(file, path);
-        if (up < 0)
-            break;
-        chain.push_back(up);
-    }
-    return chain;
-}
-
-} // namespace
-
 namespace canvas_flags {
 
 const char *key(CanvasFlag flag) { return flag == CanvasFlag::Locked ? "locked" : "grouped"; }
@@ -41,7 +17,7 @@ bool has(const SceneFile &file, int node, CanvasFlag flag)
 
 bool locked(const SceneFile &file, int node)
 {
-    for (int n : selfAndAncestors(file, node))
+    for (int n : scene_paths::selfAndAncestors(file, node))
         if (has(file, n, CanvasFlag::Locked))
             return true;
     return false;
@@ -50,7 +26,7 @@ bool locked(const SceneFile &file, int node)
 int groupOf(const SceneFile &file, int node)
 {
     int group = node;
-    for (int n : selfAndAncestors(file, node)) // inner to outer: the last grouped one is the outermost
+    for (int n : scene_paths::selfAndAncestors(file, node)) // inner to outer: the last grouped one is the outermost
         if (has(file, n, CanvasFlag::Grouped))
             group = n;
     return group;

@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/nodes/3d/physics/area3d.h"
 #include "duality/nodes/3d/physics/physics_body3d.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include <algorithm>
 
@@ -140,9 +141,19 @@ void PhysicsServer3D::update()
     while (i < count_ || j < now)
     {
         if (j == now || (i < count_ && before(pairs_[i], scratch_[j])))
-            ended_[ended++] = pairs_[i++];
+        {
+            // A detector that doesn't run hears nothing now: its pair stays as it was, and is compared again
+            // on every frame until it runs.
+            if (pausing::runs(*pairs_[i].detector))
+                ended_[ended++] = pairs_[i];
+            i++;
+        }
         else if (i == count_ || before(scratch_[j], pairs_[i]))
-            began_[began++] = scratch_[j++];
+        {
+            if (pausing::runs(*scratch_[j].detector))
+                began_[began++] = scratch_[j];
+            j++;
+        }
         else
             i++, j++; // in both: still overlapping
     }
@@ -284,4 +295,38 @@ int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const Collisio
         out[count++] = {o, -1};
     }
     return count;
+}
+
+template <class T>
+int PhysicsServer3D::inSphere(Vector3 centre, fx12 radius, int mask, T **out, int capacity) const
+{
+    if (radius <= 0)
+        return 0; // no size: touching doesn't count, so it overlaps nothing
+    int count = 0;
+    WorldShape ball;
+    ball.centre = ball.corners[0] = centre;
+    ball.radius = radius;
+    ball.cornerCount = 1;
+    for (CollisionObject3D *o = first_; o; o = o->next_)
+    {
+        if (!(mask & o->layer) || !mayReach(centre, {}, {radius, radius, radius}, o->world_, o->shape))
+            continue;
+        T *found = o->as<T>();
+        if (!found || !CollisionObject3D::test(ball, CollisionShape3D::Sphere, o->world_, o->shape))
+            continue;
+        if (count < capacity)
+            out[count] = found;
+        count++;
+    }
+    return count;
+}
+
+int PhysicsServer3D::bodiesInSphere(Vector3 centre, fx12 radius, int mask, PhysicsBody3D **out, int capacity) const
+{
+    return inSphere(centre, radius, mask, out, capacity);
+}
+
+int PhysicsServer3D::areasInSphere(Vector3 centre, fx12 radius, int mask, Area3D **out, int capacity) const
+{
+    return inSphere(centre, radius, mask, out, capacity);
 }

@@ -52,15 +52,17 @@ std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &
         out.push_back("Has no child control to scroll: give it a VBoxContainer or GridContainer holding the items.");
     if (isA(n.type, "ScrollContainer") && !isSet(p, "size"))
         out.push_back("Has no size: every item is outside its box, so none is drawn.");
-    if (isA(n.type, "CollisionObject2D") && text(p, "shape", "Circle") == "Polygon")
+    if ((isA(n.type, "CollisionObject2D") || isA(n.type, "ShapeCast2D")) && text(p, "shape", "Circle") == "Polygon")
     {
         const size_t points = p.contains("polygon") && p["polygon"].is_array() ? p["polygon"].size() : 0;
         if (points < 3)
             out.push_back("Its polygon has " + std::to_string(points) + " points: it collides with nothing.");
     }
-    if (isA(n.type, "RayCast2D") && p.contains("targetPosition") && p["targetPosition"].is_array() &&
+    if ((isA(n.type, "RayCast2D") || isA(n.type, "ShapeCast2D")) && p.contains("targetPosition") && p["targetPosition"].is_array() &&
         p["targetPosition"].size() == 2 && p["targetPosition"][0] == 0 && p["targetPosition"][1] == 0)
         out.push_back("Its target is (0, 0): it hits nothing.");
+    if (isA(n.type, "ShapeCast2D") && text(p, "shape", "Circle") == "WorldBoundary")
+        out.push_back("Its shape is a world boundary, which can't move: it hits nothing.");
     if (isA(n.type, "BoneAttachment3D"))
     {
         if (!n.parentType.empty() && !isA(n.parentType, "Skeleton3D"))

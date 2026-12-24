@@ -1,0 +1,20 @@
+# harbour_buttons.txt's steps with the stylus alone, but for the Start that opens the pause menu. Run it the
+# same way, from an empty save folder; the same saves are left.
+20-22     touch 128 92     # Start: the slots
+30-32     touch 128 56     # slot 1, empty: a new voyage
+140       Start            # the pause menu
+160-162   touch 128 112    # Options
+170-172   touch 173 48     # music 9
+210-212   touch 128 120    # Language: French
+220-222   touch 128 160    # Back
+240-242   touch 128 136    # Quit to title: the miles are saved
+320-322   touch 128 92     # Continue
+370-372   touch 56 160     # Copy
+380-382   touch 128 56     # slot 1
+400-402   touch 128 88     # to slot 2: asks
+410-412   touch 128 56     # a tap on a slot while it asks does nothing
+420-422   touch 88 160     # Yes
+450-452   touch 128 160    # Erase
+460-462   touch 128 56     # slot 1: asks
+480-482   touch 88 160     # Yes
+500-502   touch 128 88     # slot 2: the voyage goes on

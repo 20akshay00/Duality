@@ -89,6 +89,10 @@ bool homeHasSubfolders(ProjectFileKind kind)
     return kind != ProjectFileKind::Scene && kind != ProjectFileKind::Font;
 }
 
+// files/ and the folders in it: packed into the ROM as they are, so a file dropped there keeps its name
+// and any format will do.
+bool isPackedFolder(const std::string &folder) { return folder == "files" || folder.rfind("files/", 0) == 0; }
+
 // Formats the build can't read, and what to do instead; "" for any other.
 std::string refusal(const std::string &lowerName)
 {
@@ -182,23 +186,24 @@ public:
     {
         const std::string original = fromPath(source.filename());
         const std::string lowerName = lower(original);
-        if (const std::string why = refusal(lowerName); !why.empty())
+        const bool packed = isPackedFolder(dropFolder);
+        if (const std::string why = packed ? "" : refusal(lowerName); !why.empty())
         {
             result_.errors.push_back(original + " not imported: " + why);
             return;
         }
-        std::string name = importFileName(original);
+        std::string name = packed ? original : importFileName(original);
         if (name.empty() || name[0] == '.')
         {
             result_.errors.push_back(original + " not imported: no letters or digits in its name");
             return;
         }
-        const ProjectFileKind kind = projectFileKind(name);
+        const ProjectFileKind kind = packed ? ProjectFileKind::Packed : projectFileKind(name);
         std::string folder = importFolder(kind, dropFolder);
         if (!subfolder.empty() && (homeFolder(kind).empty() || homeHasSubfolders(kind)))
             folder = joinPath(folder, subfolder);
 
-        const std::string ext = fullExtension(name);
+        const std::string ext = name.substr(name.size() - fullExtension(lower(name)).size());
         const std::string stem = name.substr(0, name.size() - ext.size());
         std::string path = joinPath(folder, name);
         for (int n = 2; fs::exists(root_ / toPath(path)) || taken_.count(lower(path)); ++n)
@@ -216,14 +221,17 @@ public:
         result_.copied.push_back(path);
         if (fromPath(toPath(path).filename()) != original)
             result_.notes.push_back(original + " imported as " + path);
-        for (const std::string &ref : references(source, lowerName))
-            bringAlong(source, ref, folder, original);
+        if (!packed)
+            for (const std::string &ref : references(source, lowerName))
+                bringAlong(source, ref, folder, original);
     }
 
     // A folder from outside: its files, each by its kind, under a subfolder of its name.
     void importFolderTree(const fs::path &source, const std::string &dropFolder)
     {
-        const std::string top = safeStem(fromPath(source.filename()));
+        const bool packed = isPackedFolder(dropFolder);
+        auto folderName = [&](const fs::path &p) { return packed ? fromPath(p) : safeStem(fromPath(p)); };
+        const std::string top = folderName(source.filename());
         std::error_code ec;
         std::vector<fs::path> files;
         for (fs::recursive_directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec))
@@ -235,7 +243,7 @@ public:
             std::string subfolder = top;
             for (const fs::path &part : fs::relative(file.parent_path(), source, ec))
                 if (part != ".")
-                    subfolder = joinPath(subfolder, safeStem(fromPath(part)));
+                    subfolder = joinPath(subfolder, folderName(part));
             importFile(file, subfolder, dropFolder);
         }
     }

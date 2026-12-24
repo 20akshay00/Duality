@@ -13,12 +13,15 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
   `storage.cpp` (save files on the SD card or a flashcart), `rom_files.cpp` (NitroFS), `os.cpp`,
   `programs.cpp` (`os::startProgram`), `panic.cpp` (the crash screen), `main.cpp` (the entry point).
 - `arm7/`: the ARM7's half of the DSi's system controls (Wi-Fi switch, warm reset, the power
-  button), linked into duality's own ARM7 program only with `DSI_SYSTEM := 1` (`CONSOLE := DSi` sets
-  it). Plain C; the FIFO channels are in its header. Its I2C handler replaces libnds' one only when the
+  button), linked into duality's own ARM7 program with `DSI_SYSTEM := 1` (`CONSOLE := DSi` sets
+  it). A game with local wireless play has that program too, with `radio_awake_arm7.c`: without it the
+  host's radio can sleep for good. Plain C; the FIFO channels are in its header. Its I2C handler replaces libnds' one only when the
   ARM9 asks (`programs.cpp`): installed at start-up it kept Wi-Fi from joining.
 - `remote/`: the DSi's end of the Wi-Fi link (docs/learning/remote-run.html), built only with `DL_LINK`
   (`build DEBUG=1`, and dlrun, which adds `DL_RECEIVER`). `debug_link.h` is what the platform calls;
   `resident_loader.h` also serves `DL_START_PROGRAMS`. The PC's end and the messages are in `remote_run/`.
+- `local_link/`: `RadioLink`, local wireless play over dswifi, behind `platform/local_link.h`. Linked
+  only into a game with a `LocalSession` in a scene (duality.mk, `LOCAL_PLAY_LIB`).
 
 ## Invariants
 
@@ -35,7 +38,8 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
   read DTCM (the stack) or ITCM, so the CPU copies a local buffer. melonDS emulates neither.
 - VRAM ignores 8-bit writes, and `memset` may use them: write 16 bits at a time (`clearVram`).
 - The ARM7 writes main RAM behind the ARM9's cache (the microphone's buffer): invalidate before reading.
-- Timers: 0 is Maxmod's stream, 1 and 2 the `platform::ticks` cascade, 3 dswifi's in link builds.
+- Timers: 0 is Maxmod's stream, 1 and 2 the `platform::ticks` cascade, 3 dswifi's in link
+  builds and during local wireless play.
 
 ## Gotchas
 
@@ -43,4 +47,7 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
   between frames.
 - In `DL_LINK` builds the VBlank wait is `debug_link::waitForVBlank`; `swiWaitForVBlank` halts the
   CPU and starves dswifi's thread. A panic keeps the link running so the next build still arrives.
+- Local wireless play needs the same: it sets `platform::waitForVBlank` (`vblank_wait.h`) to a wait that
+  yields. dswifi 0.4.2 can't be stopped and started again (in melonDS, `Wifi_DisableWifi` or
+  `Wifi_Deinit` is final), so once used it stays on, idle between sessions, and keeps about 45 KB of heap.
 - A `DL_CONSOLE_DSI` game panics on a DS before any constructor touches the DSi's extra RAM.

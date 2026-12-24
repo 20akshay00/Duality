@@ -65,6 +65,9 @@
 /// (`"blow": ["Mic", "X"]`); micLevel() says how loud. It is powered only while the game asks
 /// about it. PC host: the default recording device; holding M is a blow.
 ///
+/// In a game several consoles play together (a LocalSession), a script asks for one player's input,
+/// `input::player(n).held("jump")`; the functions here stay this console's own.
+///
 /// During a scene transition's "out" half, the old scene's input is muted: nothing is held,
 /// pressed or released.
 
@@ -160,6 +163,9 @@ struct Touch
     int dragX() const { return x - startX; }
     /// How far the stylus has moved down since the touch began, in pixels.
     int dragY() const { return y - startY; }
+
+    // The next frame's stylus: works out pressed, released and where the touch began.
+    void moveTo(bool touching, int toX, int toY);
 };
 
 /// The stylus this frame.
@@ -184,11 +190,11 @@ void setMicThreshold(fx12 level);
 /// The level, 0 to 1, at which the Mic button is held.
 fx12 micThreshold();
 
-// The engine itself reacts to the lid: onPaused() / onResumed() on every node, and sleep
+// The engine itself reacts to the lid: onLidClosed() / onLidOpened() on every node, and sleep
 // (platform/os.h).
 /// True while the lid is closed. Not muted by transitions.
 ///
-/// On the frame the lid closes every node's onPaused() runs, and then the console sleeps
+/// On the frame the lid closes every node's onLidClosed() runs, and then the console sleeps
 /// until it opens (unless `os::setSleepOnLid(false)`). PC host: F3 is the lid.
 bool lidClosed();
 /// True on the frame the lid closed.
@@ -217,6 +223,17 @@ struct RawInput
 
 void update(const RawInput &raw); // called once per frame by the app loop
 
+// What a pausable node reads (nodes/tree/pausing.h). It doesn't run on every frame, and the edges above
+// last one frame, so a press on a frame it was held would be lost to it. This keeps a second state for
+// such nodes, one step per frame they run: a press while they were Held is kept for that frame; one while
+// they were Paused belonged to the menu and is dropped, though a button let go then is still released().
+enum class PausableNodes : uint8_t { Run, Held, Paused };
+void updateHeldOver(PausableNodes nodes); // once per update(), after it
+bool hasHeldOver();                       // the two states may differ now
+void useHeldOver(bool on);                // every reading function answers from the second state
+bool usingHeldOver();
+void resetHeldOver();
+
 // The generated input.cpp (dlscene, from the game's input.json) binds the game's
 // actions with globals of this type, before main() runs.
 struct ActionRegistration
@@ -230,6 +247,14 @@ struct GestureSettingsRegistration
 {
     GestureSettingsRegistration(const GestureSettings &s) { setGestureSettings(s); }
 };
+
+// An action's place in the action table, the same in every console's copy of a game. Panics if there is
+// no such action.
+int actionIndex(Action a);
+// The actions held now, bit i for the table's i-th; muted or not. Panics past 32 actions.
+uint32_t heldActions();
+// Of the actions' names in the table's order: equal when two consoles' heldActions() bits mean the same.
+uint32_t actionTableHash();
 
 void resetActions(); // back to the built-in actions alone (tests)
 

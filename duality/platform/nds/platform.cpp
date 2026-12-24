@@ -9,6 +9,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/platform/frame_safe_allocator.h"
+#include "duality/platform/nds/vblank_wait.h"
 #include "duality/platform/vram_write_queue.h"
 #if defined(DL_LINK)
 #include "duality/platform/nds/remote/debug_link.h"
@@ -1369,13 +1370,15 @@ void writeEcho(int echo)
                          DCAP_SRC_ADDR(0) | DCAP_A(16 - echo) | DCAP_B(echo);
 }
 
+void (*waitForVBlank)() = swiWaitForVBlank; // vblank_wait.h
+
 void presentIdle()
 {
 #if defined(DL_LINK)
     debug_link::beforeVBlank();
     debug_link::waitForVBlank();
 #else
-    swiWaitForVBlank();
+    waitForVBlank();
 #endif
 }
 
@@ -1487,7 +1490,7 @@ void present(const DisplayState &state)
     debug_link::beforeVBlank();
     debug_link::waitForVBlank();
 #else
-    swiWaitForVBlank();
+    waitForVBlank();
 #endif
     static bool mainOnBottom = false;
     if (state.mainOnBottom != mainOnBottom) // the engines trade screens: one register bit

@@ -121,7 +121,10 @@ bool handleEvent(const SDL_Event &event, bool paused)
         if (event.key.scancode == SDL_SCANCODE_F2)
             t.showShapes = !t.showShapes; // drawn from the next frame
         if (event.key.scancode == SDL_SCANCODE_F5 && !paused)
+        {
+            pausing::reset();             // restarted from its pause menu, it runs again
             scene_files::reloadCurrent(); // restart the running scene (re-reading its file)
+        }
     }
     return false;
 }

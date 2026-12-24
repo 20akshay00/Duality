@@ -55,7 +55,19 @@ part of the ROM, loaded above 4 MB.
 Assets that are read in pieces while the game runs go into the ROM's file system instead (NitroFS,
 written to `build/nitrofs/`): streamed music, large maps' chunks, compiled stories and the strings of
 each language. `ndstool` packs that folder after the program. On the PC host the same functions read
-`build/nitrofs/` from the game's folder. The engine reads these files itself; a game has no file API.
+`build/nitrofs/` from the game's folder.
+
+A game's own files travel the same way. The build copies the project's `files/` folder to
+`build/nitrofs/files/` without looking into it, and scripts read it with `rom::read`, `rom::size` and
+`rom::listFolder` (`duality/platform/rom.h`). The copy has its own subfolder, so a game's `sounds/` folder
+in `files/` cannot collide with the engine's. Each call opens and closes its file and takes none of the
+four files the engine may hold open (`platform::ROM_FILES`), because a scene with streamed music, a
+large map and a story could use them all and make a game's read fail. Measured in melonDS, a call that
+reads 64 bytes takes 1.3 ms and one that reads 4 KB takes 2.1 ms, of which about 1.1 ms is opening the
+file.
+
+The PC host compares every part of the path with the names on disk, capitals included. Windows and macOS
+would otherwise open `Map.txt` as `map.txt`, and the mistake would show only on the DS.
 
 ## Textures and VRAM
 

@@ -282,6 +282,8 @@ private:
     ImageWindowSource imageKeys_[ENGINE_COUNT][IMAGE_LAYERS];
     ImageMap imageMaps_[ENGINE_COUNT][IMAGE_LAYERS];         // the windows, as last built
     CellRect imageRects_[ENGINE_COUNT][IMAGE_LAYERS];        // where each window is now
+    // The last change drawn of a map whose cells change (CellChanges); 0: none.
+    uint32_t imageChanges_[ENGINE_COUNT][IMAGE_LAYERS] = {};
     // A ring scrolled further than this in a frame is refilled whole (strips that wide cost as much).
     static constexpr int RING_STEP_MAX = 8;
     // How far around its window a streamed map's chunks are read ahead, in image cells (64 px).

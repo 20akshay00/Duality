@@ -90,6 +90,9 @@ struct Card
 };
 Card &card();
 
+// The game's own files in the ROM (platform/rom.h), by path from files/.
+std::map<std::string, std::vector<uint8_t>> &gameFiles();
+
 // The fake console: the settings readSettings reports, the clock, and how often
 // the engine asked to sleep.
 struct Console

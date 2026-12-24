@@ -1,0 +1,48 @@
+{
+  // Nightwalk (the bottom screen; not in the hub): the root always runs, the World stops when the game pauses,
+  // the Menu runs only then (processMode; source/nightwalk_menu.h).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Nightwalk", "type": "NightwalkMenu",
+      "props": { "processMode": "Always", "menu": "Menu", "speed": "Menu/Speed/Name" } },
+    { "name": "Night", "type": "Background2D", "parent": ".", "props": { "texture": "night", "layer": "Back" } },
+    { "name": "World", "type": "Nightwalk", "parent": ".",
+      "props": { "processMode": "Pausable", "walker": "Walker", "firefly": "Firefly", "bell": "Bell",
+                 "report": "Report" } },
+    { "name": "Walker", "type": "Sprite2D", "parent": "World", "props": { "texture": "wanderer", "position": [48, 160] } },
+    { "name": "Sparks", "type": "Particles2D", "parent": "World/Walker",
+      "props": { "position": [0, 2], "texture": "spark", "amount": 8, "lifetime": 0.8, "spread": 60, "speed": 20,
+                 "gravity": [0, -20] } },
+    { "name": "Firefly", "type": "Sprite2D", "parent": "World", "props": { "texture": "glow", "position": [50, 104] } },
+    { "name": "Bell", "type": "Timer", "parent": "World", "props": { "waitTime": 0.75, "autostart": true } },
+    { "name": "Report", "type": "Label", "parent": "World",
+      "props": { "text": "", "font": "ark10", "position": [8, 8], "color": "#ffe070" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "X pause   B hit-stop", "font": "ark10", "position": [8, 176], "color": "#a0c8ff" } },
+    { "name": "Menu", "type": "NinePatchRect", "parent": ".",
+      "props": { "processMode": "WhenPaused", "visible": false, "texture": "dialogue_box", "position": [128, 80],
+                 "size": [112, 88], "focusScope": true } },
+    { "name": "Resume", "type": "Button", "parent": "Menu", "props": { "position": [0, -24], "size": [84, 18] } },
+    { "name": "Name", "type": "Label", "parent": "Menu/Resume",
+      "props": { "text": "Resume", "font": "ark10", "position": [-28, -6] } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Menu/Resume",
+      "props": { "texture": "dot", "position": [-36, 0], "zIndex": 5 } },
+    { "name": "Speed", "type": "Button", "parent": "Menu", "props": { "position": [0, 0], "size": [84, 18] } },
+    { "name": "Name", "type": "Label", "parent": "Menu/Speed",
+      "props": { "text": "Speed: full", "font": "ark10", "position": [-28, -6] } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Menu/Speed",
+      "props": { "texture": "dot", "position": [-36, 0], "zIndex": 5 } },
+    { "name": "Leave", "type": "Button", "parent": "Menu", "props": { "position": [0, 24], "size": [84, 18] } },
+    { "name": "Name", "type": "Label", "parent": "Menu/Leave",
+      "props": { "text": "Leave", "font": "ark10", "position": [-28, -6] } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Menu/Leave",
+      "props": { "texture": "dot", "position": [-36, 0], "zIndex": 5 } }
+  ],
+  "connections": [
+    { "from": "Menu/Resume", "signal": "pressed", "to": ".", "method": "onResume" },
+    { "from": "Menu/Speed", "signal": "pressed", "to": ".", "method": "onSpeed" },
+    { "from": "Menu/Leave", "signal": "pressed", "to": ".", "method": "onLeave" },
+    { "from": "Menu", "signal": "cancelled", "to": ".", "method": "onResume" }
+  ]
+}

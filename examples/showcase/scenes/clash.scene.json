@@ -1,0 +1,42 @@
+{
+  // Clash (the top screen): 16 damage numbers rising over a scrolling map, a name tag and a sign, all
+  // WorldLabel2Ds, and a Label that wraps (E8's check). A WorldLabel2D is drawn into a sprite once, so the
+  // scrolling and the rising cost no text drawing.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Clash", "type": "Chase" },
+    { "name": "Level", "instance": "roam_map", "parent": "." },
+    { "name": "Hero", "type": "ChaseHero", "parent": ".",
+      "props": { "position": [1032, 1032], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "mask": 1,
+                 "walkSpeed": 6 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Hero", "props": { "texture": "chase_hero", "zIndex": 1 } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Hero",
+      "props": { "screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 2048, "limitBottom": 2048 } },
+    { "name": "NameTag", "type": "WorldLabel2D", "parent": "Hero",
+      "props": { "position": [0, 16], "text": "Hero", "font": "ark10", "zIndex": 1 } },
+    { "name": "Sign", "type": "WorldLabel2D", "parent": ".",
+      "props": { "position": [1100, 1000], "text": "Mind the slimes", "font": "ark10", "width": 60 } },
+    { "name": "Info", "type": "Label", "parent": ".",
+      "props": { "position": [8, 8], "width": 120, "font": "ark10",
+                 "text": "Sixteen numbers over a scrolling map: each is drawn once, then moves as a sprite." } },
+    { "name": "Numbers", "type": "DamageNumbers", "parent": ".",
+      "props": { "target": "../Hero", "zIndex": 2 } },
+    { "name": "Number1", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ff7050" } },
+    { "name": "Number2", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number3", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number4", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number5", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ff7050" } },
+    { "name": "Number6", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number7", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number8", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number9", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ff7050" } },
+    { "name": "Number10", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number11", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number12", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number13", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ff7050" } },
+    { "name": "Number14", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number15", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } },
+    { "name": "Number16", "type": "WorldLabel2D", "parent": "Numbers", "props": { "color": "#ffe070" } }
+  ]
+}

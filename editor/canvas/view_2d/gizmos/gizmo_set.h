@@ -6,6 +6,7 @@
 //
 //   CollisionObject2D  collision_shape_gizmo.h    RayCast2D    ray_cast_gizmo.h
 //   Camera2D           camera_gizmo.h             TileMapLayer tile_map_gizmo.h
+//   ShapeCast2D        shape_cast_gizmo.h (the first two's handles together)
 
 #pragma once
 

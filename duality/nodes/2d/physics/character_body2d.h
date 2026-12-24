@@ -7,6 +7,24 @@
 
 #include "duality/nodes/2d/physics/physics_body2d.h"
 
+class StaticBody2D;
+
+/// What a character keeps of a moving platform's speed when it jumps or walks off.
+enum class PlatformOnLeave : uint8_t
+{
+    /// All of it.
+    Add,
+    /// All but a downward part, so a sinking lift doesn't shorten a jump.
+    AddUpward,
+    /// Nothing.
+    DoNothing,
+};
+
+DL_ENUM(PlatformOnLeave,
+        DL_ENUM_VALUE(PlatformOnLeave, Add),
+        DL_ENUM_VALUE(PlatformOnLeave, AddUpward),
+        DL_ENUM_VALUE(PlatformOnLeave, DoNothing))
+
 /// A body moved by its code with a velocity, sliding along what it touches (a player, an enemy).
 ///
 /// The node for anything code steers that must not pass through walls: the player, enemies, a ball. Each
@@ -30,12 +48,19 @@
 /// a second). It is blocked by bodies and tiles on its `mask` (layer 1 by default). One frame's move
 /// slides along at most 4 surfaces and must be under 512 pixels; it stops at other bodies rather than
 /// pushing them.
+///
+/// Standing on a `StaticBody2D` that moves or turns, it moves along with it, and one that moves into it
+/// pushes it, as long as moveAndSlide() is called every frame. `platformVelocity()` is the speed of what it
+/// stands on, `platformOnLeave` what a jump keeps of it, and `crushed()` tells when it was pushed
+/// against something solid.
 class CharacterBody2D : public PhysicsBody2D
 {
     DL_NODE(CharacterBody2D, PhysicsBody2D)
 
 public:
     static constexpr int MAX_SLIDES = 4;
+
+    CharacterBody2D() { rides_ = true; }
 
     /// How far moveAndSlide() moves it each frame, in pixels per frame. Sliding takes away the part
     /// into what it hits.
@@ -54,6 +79,11 @@ public:
     /// @range 0 32 0.5
     /// @group Floor
     fx12 floorSnapLength = 1;
+    /// What it keeps of a moving floor's speed when it leaves it: added to `velocity` once, at the end of the
+    /// moveAndSlide() that left the floor. A script that sets `velocity.x` every frame overwrites the
+    /// sideways part; add platformVelocity() there to keep it.
+    /// @group Floor
+    PlatformOnLeave platformOnLeave = PlatformOnLeave::Add;
 
     /// Moves the body by `velocity` (pixels per frame; call it once a frame), sliding along what it
     /// touches; true if it touched anything.
@@ -76,6 +106,13 @@ public:
     /// not on the floor.
     Vector2 floorNormal() const { return floorNormal_; }
 
+    /// How far the floor it stands on moved in the last frame, at its feet, in pixels; zero on a floor that
+    /// is still. In the air, that of the last floor it stood on.
+    Vector2 platformVelocity() const { return platformVelocity_; }
+    /// Whether a moving body pushed it against something solid in the last frame, and is now more than a
+    /// quarter of a pixel into it. What follows is up to the game.
+    bool crushed() const { return crushed_; }
+
     /// How many contacts the last moveAndSlide() had (0 to 4).
     int slideCollisionCount() const { return slideCount_; }
     /// The last moveAndSlide()'s contact `i`, from 0 to slideCollisionCount() - 1, in the order they
@@ -83,8 +120,14 @@ public:
     const KinematicCollision2D &slideCollision(int i) const;
 
 private:
+    friend class PhysicsServer; // carryCharacters
+
     bool onFloor_ = false, onWall_ = false, onCeiling_ = false;
     Vector2 floorNormal_;
     KinematicCollision2D slides_[MAX_SLIDES];
     int slideCount_ = 0;
+    bool slid_ = false; // moveAndSlide() ran since the last carryCharacters: without it, no carrying
+    bool crushed_ = false;
+    const StaticBody2D *floor_ = nullptr; // what it stands on; the server clears it when the body leaves the tree
+    Vector2 platformVelocity_;
 };

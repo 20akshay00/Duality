@@ -17,15 +17,17 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 
 | Piece | Size | Depends on | State |
 |---|---|---|---|
-| E1 pausing, hit-stop, and slow motion | medium | | not started |
+| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
-| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
-| E4 shape queries, and areas that detect tiles | medium | | not started |
-| E5 moving platforms | medium | | not started |
-| E6 pushing | medium | E5 (stacks ride on it) | not started |
-| E7 maps that change while the game runs | large | E4 for its tile signals | not started |
-| E8 label wrapping, long text, and text in the world | medium | | not started |
-| E9 a game's own files in the ROM | small | | not started |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus, and a run on a DSi |
+| E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
+| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
+| E5b moving platforms, 3D | medium | E5a | not started |
+| E6 pushing | medium | E5a (stacks ride on it) | not started |
+| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
+| E7b streamed maps that change, and saving changes | medium | E7a | not started |
+| E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
+| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
 | E11 editor conveniences | five small pieces | | not started |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
@@ -38,22 +40,23 @@ moves by itself, must follow its rules.
 
 Each has a recommendation. A piece starts once its decisions are made.
 
-1. E1: what a pause covers. Recommended: both screens at once, `stage.setPaused(true)`, because a pause
+1. E1: what a pause covers. Decided 2026-12-24 as recommended: both screens at once, `stage.setPaused(true)`, because a pause
    menu often opens on the other screen. Per-screen pausing would need a rule for signals and references
    that cross screens.
 2. E1: the lid's callbacks are named `onPaused()` and `onResumed()`, which would now read as the pause
-   menu's. Recommended: rename them to `onLidClosed()` and `onLidOpened()` before more games use them. The
+   menu's. Decided 2026-12-24 as recommended, with `input::lidJustClosed()` kept beside them: rename them to `onLidClosed()` and `onLidOpened()` before more games use them. The
    cost is an edit in the examples, the course, and any game that stores on the lid.
-3. E1: slow motion. Recommended: pausable nodes run on one frame in N. Scaling time instead would need
+3. E1: slow motion. Decided 2026-12-24 as recommended: pausable nodes run on one frame in N. Scaling time instead would need
    every script to multiply its velocities by the scale, since scripts count in pixels per frame.
-4. E5: whether a body moved by a tween or a path carries its riders without being told to. Recommended:
-   yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a separate
-   `AnimatableBody2D`.
+4. E5: whether a body moved by a tween or a path carries its riders without being told to. Decided 2026-12-24
+   as recommended: yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a
+   separate `AnimatableBody2D`. Decided with it: such a body also pushes characters in its way (doors,
+   presses), a jump keeps the platform's speed by default, and E5 is split into 2D (E5a) and 3D (E5b).
 5. E6: pushing as a new node, `PushableBody2D`, or as a setting on `CharacterBody2D`. Recommended: the new
    node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
 6. E6: whether 3D gets pushing now. Recommended: no. Only spheres and capsules move in 3D today, so a
    crate first needs moving boxes, which is its own piece of physics work.
-7. E8: text in the world as hardware sprites or on the text layer. Recommended: sprites. A sprite moves for
+7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
    free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
    cell. The cost is sprite memory and some of the 128 sprites.
 8. E10: what the first version of the cameras is for. Recommended: a live picture on a screen, a photo the
@@ -64,6 +67,14 @@ Each has a recommendation. A piece starts once its decisions are made.
 10. E12: which assets leave RAM first. Decide after E12a's numbers.
 11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
     whose letters change shape (Arabic, Hindi) stay out.
+15. E7, decided 2026-12-24 as recommended:
+    - The mark is `changeableCells`, since `editable` already means something else in scene files.
+    - `makeEmptyMap(columns, rows)` keeps the tile set of the layer's map, so no new property type is needed.
+    - On a streamed map whose table of changes is full, `setCell` returns false and logs it, because a player
+      who keeps digging reaches the limit in normal play. The default is 1024 cells (E7b).
+    - Saving is a `DL_SAVE` member, `MapChanges<256>`, 4 bytes a cell, for maps of up to 65,536 cells. A
+      generated level saves its seed (E7b).
+    - Agents plan again when a wall crosses their path, or when a wall opens and they had no path.
 
 ## E1 Pausing, hit-stop, and slow motion
 
@@ -86,6 +97,8 @@ A game has no way to stop its world while a menu stays alive, so each script has
   parent.
 - Check: a showcase scene with a walker, a tween, a Timer, particles, a coroutine, and a menu. A replay
   pauses it for 60 frames and the printed state matches an unpaused run shifted by 60.
+- Cost, melonDS, the platformer's `crowd` replay (84 nodes): process 619 -> 667 µs a frame, 0.6 µs a node;
+  busy time unchanged (273 -> 275 ms a second). A `Node` is still 40 bytes.
 
 ## E2 Sound panning and volumes
 
@@ -118,6 +131,10 @@ controls like the dialogue and item views.
 - Save slots: three slots with a line of the game's choosing, and copy and erase with a question first.
 - Check: each view is added to an empty project through the editor and works with the buttons alone and with
   the stylus alone.
+- Built 2026-12-24 (site/internals/gui-and-input.md, "Menu views"; site/guides/menus.md). `save::exists` and
+  `save::copy` joined the engine for it. The title screen and the pause menu bring the options menu along.
+  The options hold the text speed, but the dialogue and message views don't read it yet: a game sets
+  `revealSpeed` from `gameOptions`.
 
 ## E4 Shape queries, and areas that detect tiles
 
@@ -131,7 +148,8 @@ takes the server's own types and appears in no example or guide.
 - Queries see positions as of the last physics pass, and the reference must say so.
 - Areas and tiles: a tile shape with the Tiled property `area` blocks nothing and is seen by areas (spikes,
   water, ladders). `Area2D` gains the signals `tilesEntered(layer)` and `tilesExited(layer)`, once for the
-  first and the last such tile, and `tilesTouched(out, capacity)` for the cells. One signal per cell was
+  first and the last such tile, and `tilesTouched(layer, out, capacity)` for the cells (built with the layer
+  as an argument, since a cell means nothing without its layer). One signal per cell was
   rejected because a wide area over water would send dozens a frame.
 - Update the notes in `duality/nodes/2d/physics/area2d.h`, which say areas don't detect tiles and still name
   a Makefile flag for the pair limit.
@@ -144,15 +162,14 @@ A `CharacterBody2D` standing on a body that moves is left behind, or falls throu
 
 - The engine keeps how far each `StaticBody2D` moved and turned in the last frame, from its global
   transforms, so a tween, a path, a keyframe animation, or a script can all move it.
-- `moveAndSlide()` starts by moving a standing body with its floor, tested against walls, then does the
-  character's own motion. The floor is remembered by a reference that notices when the platform is freed.
-- Tweens run after `process()`, so a rider follows one frame later. The snap must hide that frame at normal
-  platform speeds. If it doesn't, the fix is to draw riders with the correction. Test this first, because
-  it decides the design.
+- E5a moves riders in a pass of its own after propagation (site/internals/physics.md, "Moving platforms"),
+  since tweens run after `process()` and a rider moved inside `moveAndSlide()` would be drawn one frame
+  behind.
 - `platformVelocity()` lets a script keep the platform's speed in a jump, and `platformOnLeave` does it
   automatically (add, add upward only, or nothing).
 - `crushed()` is true when the platform pushed the body into something solid. The game decides what happens.
-- One-way platforms work the same way. The 3D body gets the same rules.
+- One-way platforms work the same way. The 3D body gets the same rules in E5b, through its own
+  push-out (`character_body3d.cpp`).
 - Check: platformer scenes with a horizontal lift, a vertical lift, a turning bar, and a one-way lift.
   Tests cover riding for 600 frames without drift.
 
@@ -175,20 +192,21 @@ Bodies stop at each other today, and a rigid-body solver stays out (site/interna
 `TileMapLayer` can read its cells but not change them, which rules out digging, farming, breakable blocks,
 puzzle boards, and generated dungeons.
 
-- `setCell(cell, tile, flipX, flipY)`, `eraseCell(cell)`, and `fillCells(rect, tile)`. Any tile of the layer's
+- `setCell(cell, tile, flipX, flipY)`, `eraseCell(cell)`, and `fillCells(topLeft, columns, rows, tile)`. Any tile of the layer's
   tile set can be placed, since the converter keeps the whole set.
-- E7a, maps in RAM: a layer marked `editable` copies its cells into scene memory when it enters the tree, 2
+- E7a, maps in RAM: a layer marked `changeableCells` copies its cells into scene memory when it enters the tree, 2
   bytes a cell. A 64x64 map takes 8 KB of the default 64 KB. Without the mark, `setCell` stops with a
   message that names it.
 - E7a, an empty map made in code: a size and a tile set, for a generated level.
 - E7b, streamed maps: a table of changed cells, laid over each chunk as it loads. Its size is an engine limit,
   and a full table stops with a message.
-- A change in view writes that cell into the window instead of rebuilding it (a rebuild is about 200 µs).
+- A change in view writes that cell into the window instead of rebuilding it (a rebuild is about
+  2.3 ms).
 - Collision reads the same cells and follows at once. The 2D navigation region updates the cell's bit, and
   agents whose path crosses it plan again.
-- Saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
+- E7b, saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
 - Choosing edge tiles automatically (Tiled's terrains, at run time) is left for a later piece.
-- Check: showcase scenes with a digging game on a streamed map and a generated dungeon.
+- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b).
 
 ## E8 Label wrapping, long text, and text in the world
 
@@ -205,7 +223,10 @@ A `Label` is one line of 47 characters, and longer text is cut without a word.
   sprite, 1 KB at 16 colours. `ScreenAnchor2D` remains the way to hold a speech bubble over a character.
 - Editor: wrapping shown on the canvas with a handle for the width, and a warning on text that code-set
   limits would cut.
-- Check: 16 damage numbers rising over a scrolling map, measured against the same with Labels.
+- Check: 16 damage numbers rising over a scrolling map, measured against the same with Labels. Done with the
+  showcase's `clash` scene: 0.26 ms a frame less than Labels (site/internals/text-and-dialogue.md).
+- Left out: the warning on text that code-set limits would cut. Text in a scene is never cut now, so the
+  warning would mark every wrapped paragraph; the log says when a script's text is cut.
 
 ## E9 A game's own files in the ROM
 

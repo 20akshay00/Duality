@@ -160,6 +160,9 @@ void EditorApp::drawPlayButtons()
         changed |= editor_checkbox::draw("Start paused (F6 resume, F7 step)", &o.paused);
         changed |= editor_checkbox::draw("Resource monitor (F4)", &o.monitor);
         changed |= editor_checkbox::draw("Muted", &o.muted);
+        changed |= editor_checkbox::draw("Two players (two windows)", &o.twoPlayers);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("Runs the game twice, side by side, as two consoles that can find each other\n(a LocalSession). The keyboard goes to the window you click; the second is muted.");
         const char *scales[] = {"Window: default (3x)", "Window: 1x", "Window: 2x", "Window: 3x", "Window: 4x"};
         ImGui::SetNextItemWidth(ImGui::CalcTextSize(scales[0]).x + ImGui::GetFrameHeight() * 2);
         changed |= ImGui::Combo("##scale", &o.scale, scales, 5);

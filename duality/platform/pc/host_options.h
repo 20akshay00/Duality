@@ -25,6 +25,9 @@ struct HostOptions
     std::string capturePath;
     bool showReplay = false; // --show: a replay's window shows (never taking focus) at the DS's speed
     std::vector<std::string> prints; // --print NODE:PROPERTY (repeatable): printed when the host quits
+    int player = 0; // --player N: one of several games side by side on this PC, each a console of its own:
+                    // its owner is "Player N", 1 is on the left and 2 on the right, and from 2 on its
+                    // saves are its own
     bool remote = false; // --remote: the editor asks about the running tree on stdin (pc_tools/remote_messages.h)
 
     // A replay: the host runs on its own, with nobody at the window.

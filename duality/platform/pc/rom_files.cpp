@@ -2,9 +2,13 @@
 // packs into the DS's ROM, build/nitrofs/, read from the game's folder (the host's current
 // one), so both platforms read the same bytes.
 
+#include "duality/platform/file_part.h"
+#include "duality/platform/pc/exact_case_path.h"
 #include "duality/platform/platform.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <optional>
 
 namespace {
 
@@ -48,6 +52,48 @@ void closeRomFile(int file)
         std::fclose(f);
         files[file] = nullptr;
     }
+}
+
+// The game's own files (platform/rom.h).
+namespace {
+std::optional<std::filesystem::path> gamePath(const char *path) { return exactCasePath("build/nitrofs/files", path); }
+} // namespace
+
+int gameFileSize(const char *path)
+{
+    const auto full = gamePath(path);
+    std::error_code ec;
+    if (!full || !std::filesystem::is_regular_file(*full, ec))
+        return -1;
+    const auto size = std::filesystem::file_size(*full, ec);
+    return ec ? -1 : int(size);
+}
+
+int readGameFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    if (gameFileSize(path) < 0) // missing, or a folder, which Linux would open
+        return -1;
+    const auto full = gamePath(path);
+#ifdef _WIN32
+    std::FILE *f = _wfopen(full->c_str(), L"rb"); // the wide path: names beyond the ANSI code page
+#else
+    std::FILE *f = std::fopen(full->c_str(), "rb");
+#endif
+    return readPartAndClose(f, offset, out, capacity);
+}
+
+bool listGameFolder(const char *path, FolderEntryFunction each, void *context)
+{
+    const auto full = gamePath(path);
+    std::error_code ec;
+    if (!full || !std::filesystem::is_directory(*full, ec))
+        return false;
+    for (const auto &e : std::filesystem::directory_iterator(*full, ec))
+    {
+        const std::u8string name = e.path().filename().u8string();
+        each(reinterpret_cast<const char *>(name.c_str()), e.is_directory(ec), context);
+    }
+    return true;
 }
 
 } // namespace platform

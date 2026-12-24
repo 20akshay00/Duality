@@ -19,6 +19,7 @@
 
 #include "duality/asset_pipeline/scenes/scene_file.h"
 #include "duality/nodes/2d/physics/collision_object2d.h"
+#include "duality/nodes/2d/physics/shape_cast2d.h"
 #include "editor/canvas/view_2d/canvas_view.h"
 
 #include <string>
@@ -32,8 +33,12 @@ struct ShapeParams
     float height = 32;
     std::vector<CanvasPoint> polygon;
 
-    static ShapeParams of(const CollisionObject2D &object); // the node's current values
+    // The node's current values: a CollisionObject2D's or a ShapeCast2D's (hasShape).
+    static ShapeParams of(const Node2D &node);
 };
+
+// Does the node have a shape to edit (a CollisionObject2D or a ShapeCast2D)? Null if not.
+const Node2D *shapeOwner(const Node &node);
 
 struct LocalShape
 {

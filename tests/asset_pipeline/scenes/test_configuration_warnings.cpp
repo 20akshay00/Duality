@@ -60,6 +60,10 @@ TEST(configuration_warnings_check_children_and_shapes)
     CHECK(warnings("Area2D", "{}").empty()); // a circle by default
     CHECK(warnings("RayCast2D", R"({ "targetPosition": [0, 0] })").size() == 1);
     CHECK(warnings("RayCast2D", "{}").empty());
+    CHECK(warnings("ShapeCast2D", "{}").empty());
+    CHECK(warnings("ShapeCast2D", R"({ "targetPosition": [0, 0] })").size() == 1);
+    CHECK(warnings("ShapeCast2D", R"({ "shape": "WorldBoundary" })").size() == 1);
+    CHECK(warnings("ShapeCast2D", R"({ "shape": "Polygon" })").size() == 1);
 }
 
 TEST(configuration_warnings_check_skeletal_animation_nodes)

@@ -56,6 +56,8 @@ public:
     }
 
     void reset() { used_ = 0; }
+    // Gives back everything handed out since used() was `mark`: a pass's own scratch.
+    void rewind(size_t mark) { used_ = mark; }
 
     const char *name() const { return name_; }
     size_t used() const { return used_; }

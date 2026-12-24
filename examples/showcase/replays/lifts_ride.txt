@@ -1,0 +1,6 @@
+# The lifts scene (E5): the rider jumps onto the first lift, rides it, walks off, and is caught by the press.
+# PC: build\pc\showcase.exe --scene lifts --input replays/lifts_ride.txt --frames 600 --print Rider:crushes
+# On the DS: build START_SCENE=lifts START_SCENE_OTHER= REPLAY=replays/lifts_ride.txt
+10-30     Right
+14        A       # onto the lift
+260-380   Right   # off it, and along the ground to the press

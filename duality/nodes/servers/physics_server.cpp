@@ -2,8 +2,14 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/geometry/point_cast.h"
+#include "duality/core/math/scalar/scalar.h"
+#include "duality/core/memory/bump_allocator.h"
 #include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
+#include "duality/nodes/tree/pausing.h"
+#include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
 #include <climits>
@@ -22,6 +28,9 @@ void PhysicsServer::add(CollisionObject2D &o)
     o.xNext_ = xFirst_; // first in the x list; the next pass sorts it into place
     xFirst_ = &o;
     o.world_ = o.computeWorldShape();
+    characterCount_ += o.rides_;
+    if (Area2D *area = o.as<Area2D>())
+        area->touched_ = area->touching_ = {}; // bits left from a tree it was in before
 }
 
 namespace {
@@ -59,6 +68,11 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
             emit(p, false);
         i = 0;
     }
+    characterCount_ -= o.rides_;
+    if (characterCount_ > 0)
+        for (CollisionObject2D *c = first_; c; c = c->next_)
+            if (c->rides_ && c != &o && static_cast<CharacterBody2D *>(c)->floor_ == &o)
+                static_cast<CharacterBody2D *>(c)->floor_ = nullptr;
     unlink(first_, o, &CollisionObject2D::next_, &last_);
     unlink(xFirst_, o, &CollisionObject2D::xNext_);
     o.registeredIn_ = nullptr;
@@ -114,6 +128,10 @@ bool PhysicsServer::isOverlapping(const CollisionObject2D &o) const
     for (int i = 0; i < count_; i++)
         if (pairs_[i].detector == &o || pairs_[i].detected == &o)
             return true;
+    if (const Area2D *area = o.as<Area2D>())
+        for (int l = 0; l < tileLayerCount_; l++)
+            if (area->touched_.get(l))
+                return true;
     return false;
 }
 
@@ -198,15 +216,27 @@ void PhysicsServer::update()
     }
     std::sort(scratch_, scratch_ + now, before);
 
+    findTouchedTiles(); // from the same shapes, before a handler can move anything
+
     // 2. Compare with last frame's (both sorted): what ended, what began.
     int ended = 0, began = 0;
     int i = 0, j = 0;
     while (i < count_ || j < now)
     {
         if (j == now || (i < count_ && before(pairs_[i], scratch_[j])))
-            ended_[ended++] = pairs_[i++];
+        {
+            // A detector that doesn't run hears nothing now: its pair stays as it was, and is compared again
+            // on every frame until it runs.
+            if (pausing::runs(*pairs_[i].detector))
+                ended_[ended++] = pairs_[i];
+            i++;
+        }
         else if (i == count_ || before(scratch_[j], pairs_[i]))
-            began_[began++] = scratch_[j++];
+        {
+            if (pausing::runs(*scratch_[j].detector))
+                began_[began++] = scratch_[j];
+            j++;
+        }
         else
             i++, j++; // in both: still overlapping
     }
@@ -230,6 +260,8 @@ void PhysicsServer::update()
         insert(p);
         emit(p, true);
     }
+    tellTouchedTiles(false);
+    tellTouchedTiles(true);
 }
 
 // --- Queries ------------------------------------------------------------------------------
@@ -387,8 +419,6 @@ bool mayReach(Vector2 from, Vector2 motion, Vector2 e, const WorldShape &target,
            y0 <= target.centre.y + t.y;
 }
 
-int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
-
 } // namespace
 
 // --- Tile map layers -------------------------------------------------------------------------
@@ -400,16 +430,46 @@ void PhysicsServer::addTileLayer(TileMapLayer &layer)
     tileLayers_[tileLayerCount_++] = &layer;
 }
 
-void PhysicsServer::removeTileLayer(TileMapLayer &layer)
+int PhysicsServer::tileLayerIndex(const TileMapLayer &layer) const
 {
     for (int i = 0; i < tileLayerCount_; i++)
         if (tileLayers_[i] == &layer)
+            return i;
+    return -1;
+}
+
+void PhysicsServer::removeTileLayer(TileMapLayer &layer)
+{
+    // The areas on its tiles are told now. A handler may remove areas and other layers, so
+    // start over after each.
+    for (CollisionObject2D *o = first_; o;)
+    {
+        Area2D *area = o->detects_ ? o->as<Area2D>() : nullptr;
+        const int i = tileLayerIndex(layer);
+        if (!area || i < 0 || !area->touched_.get(i))
         {
-            for (int k = i; k + 1 < tileLayerCount_; k++)
-                tileLayers_[k] = tileLayers_[k + 1];
-            tileLayerCount_--;
-            return;
+            o = o->next_;
+            continue;
         }
+        area->touched_.set(i, false);
+        area->tilesExited.emit(layer);
+        o = first_;
+    }
+    const int i = tileLayerIndex(layer);
+    if (i < 0)
+        return;
+    for (int k = i; k + 1 < tileLayerCount_; k++)
+        tileLayers_[k] = tileLayers_[k + 1];
+    tileLayerCount_--;
+    // The layers after it moved down one, and so do the areas' bits.
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+        if (Area2D *area = o->detects_ ? o->as<Area2D>() : nullptr)
+            for (Area2D::TileLayerBits *bits : {&area->touched_, &area->touching_})
+            {
+                for (int k = i; k < tileLayerCount_; k++)
+                    bits->set(k, bits->get(k + 1));
+                bits->set(tileLayerCount_, false);
+            }
 }
 
 bool PhysicsServer::cellRange(const TileMapLayer &layer, Vector2 lo, Vector2 hi, int &x0, int &y0, int &x1, int &y1)
@@ -468,8 +528,171 @@ TileShapeInWorld PhysicsServer::tileShapeInWorld(const TileMapLayer &layer, MapC
     return w;
 }
 
+// --- Areas over tiles ------------------------------------------------------------------------
+
+bool PhysicsServer::detectsTiles(const Area2D &area, const TileMapLayer &layer)
+{
+    return (area.mask & layer.collisionLayer) && layer.collisionEnabled && layer.map() &&
+           layer.map()->tileSet().hasAreaShapes() && area.shape != CollisionShape::WorldBoundary;
+}
+
+bool PhysicsServer::touchesAreaTile(const Area2D &area, const TileMapLayer &layer, MapCell cell)
+{
+    const TileCollisionShape *shapes;
+    const int n = tileShapes(layer, cell, shapes);
+    for (int k = 0; k < n; k++)
+    {
+        if (!shapes[k].area)
+            continue;
+        // The tile's shape as an object's: a rectangle, a circle, or an outline with a radius
+        // (what a Capsule is).
+        const TileShapeInWorld s = tileShapeInWorld(layer, cell, shapes[k]);
+        WorldShape w;
+        CollisionShape kind = CollisionShape::Capsule;
+        w.radius = s.radius;
+        if (s.box)
+        {
+            const Vector2 a = s.points[0], c = s.points[2];
+            kind = CollisionShape::Rect;
+            w.centre = (a + c) / 2;
+            w.half = {abs(c.x - a.x) / 2, abs(c.y - a.y) / 2};
+        }
+        else if (s.count == 1)
+        {
+            kind = CollisionShape::Circle;
+            w.centre = s.points[0];
+        }
+        else
+        {
+            w.centre = s.points[0]; // any point near: test() measures the outline from it
+            w.pointCount = uint8_t(s.count);
+            for (int i = 0; i < s.count; i++)
+                w.points[i] = s.points[i];
+        }
+        if (CollisionObject2D::test(area.world_, area.shape, w, kind))
+            return true;
+    }
+    return false;
+}
+
+namespace {
+
+// Calls f(cell) for each cell of the range whose tile has an area shape, until f returns true; returns
+// whether it did. An area can cover hundreds of cells, nearly all of them empty or the same few solid
+// tiles, so those cost one comparison. `loadedOnly`: skips a streamed map's missing chunks and sets
+// `skipped`.
+template <class F>
+bool forEachAreaCell(const TileMapData &map, int x0, int y0, int x1, int y1, bool loadedOnly, bool &skipped, F f)
+{
+    const TileSet &tiles = map.tileSet();
+    int plainTile = -1; // the last tile seen without an area shape
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++)
+        {
+            if (loadedOnly && map.streamed() && !map.cellLoaded(x, y))
+            {
+                skipped = true;
+                continue;
+            }
+            const int tile = tile_cell::tile(map.cell(x, y));
+            if (tile == plainTile || tile < 0)
+                continue;
+            const TileCollisionShape *shapes;
+            const int n = tiles.collisionShapes(tile, shapes);
+            int k = 0;
+            while (k < n && !shapes[k].area)
+                k++;
+            if (k == n)
+                plainTile = tile;
+            else if (f(MapCell{x, y}))
+                return true;
+        }
+    return false;
+}
+
+} // namespace
+
+// `before`: the answer to keep where part of a streamed map isn't loaded. Reading it here would read
+// the card every frame for each area far from the camera.
+bool PhysicsServer::touchesTiles(const Area2D &area, const TileMapLayer &layer, bool before)
+{
+    int x0, y0, x1, y1;
+    const Vector2 half = CollisionObject2D::boundsHalf(area.world_, area.shape);
+    if (!cellRange(layer, area.world_.centre - half, area.world_.centre + half, x0, y0, x1, y1))
+        return false;
+    bool skipped = false;
+    if (forEachAreaCell(*layer.map(), x0, y0, x1, y1, /*loadedOnly=*/true, skipped,
+                        [&](MapCell cell) { return touchesAreaTile(area, layer, cell); }))
+        return true;
+    return skipped && before;
+}
+
+void PhysicsServer::findTouchedTiles()
+{
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        Area2D *area = o->detects_ ? o->as<Area2D>() : nullptr;
+        if (!area)
+            continue;
+        if (!pausing::runs(*area))
+        {
+            area->touching_ = area->touched_; // it hears nothing now, and is compared again once it runs
+            continue;
+        }
+        const bool listening = area->tilesEntered.connectionCount() || area->tilesExited.connectionCount();
+        for (int l = 0; l < tileLayerCount_; l++)
+            area->touching_.set(l, listening && detectsTiles(*area, *tileLayers_[l]) &&
+                                       touchesTiles(*area, *tileLayers_[l], area->touched_.get(l)));
+    }
+}
+
+void PhysicsServer::tellTouchedTiles(bool entered)
+{
+    // A handler may remove areas and layers, so start over after each. That ends: every round
+    // settles one bit, and only findTouchedTiles sets touching_.
+    for (CollisionObject2D *o = first_; o;)
+    {
+        Area2D *area = o->detects_ ? o->as<Area2D>() : nullptr;
+        int l = 0;
+        while (area && l < tileLayerCount_ &&
+               (area->touching_.get(l) != entered || area->touched_.get(l) == entered))
+            l++;
+        if (!area || l == tileLayerCount_)
+        {
+            o = o->next_;
+            continue;
+        }
+        area->touched_.set(l, entered);
+        (entered ? area->tilesEntered : area->tilesExited).emit(*tileLayers_[l]);
+        o = first_;
+    }
+}
+
+int PhysicsServer::areaTilesTouched(const Area2D &area, const TileMapLayer &layer, MapCell *out, int capacity) const
+{
+    int x0, y0, x1, y1, count = 0;
+    const Vector2 half = CollisionObject2D::boundsHalf(area.world_, area.shape);
+    if (!detectsTiles(area, layer) ||
+        !cellRange(layer, area.world_.centre - half, area.world_.centre + half, x0, y0, x1, y1))
+        return 0;
+    bool skipped = false;
+    forEachAreaCell(*layer.map(), x0, y0, x1, y1, /*loadedOnly=*/false, skipped, [&](MapCell cell) {
+        if (touchesAreaTile(area, layer, cell))
+        {
+            if (count < capacity)
+                out[count] = cell;
+            count++;
+        }
+        return false;
+    });
+    return count;
+}
+
+// --- Casts against tiles ---------------------------------------------------------------------
+
 void PhysicsServer::castAgainstTiles(Vector2 from, Vector2 motion, Vector2 extent, const WorldShape *mover,
-                               CollisionShape moverKind, int mask, StartInside start, PhysicsHit &best) const
+                               CollisionShape moverKind, int mask, bool solid, bool areas, StartInside start,
+                               PhysicsHit &best) const
 {
     const Vector2 lo{std::min(from.x, from.x + motion.x) - extent.x, std::min(from.y, from.y + motion.y) - extent.y};
     const Vector2 hi{std::max(from.x, from.x + motion.x) + extent.x, std::max(from.y, from.y + motion.y) + extent.y};
@@ -489,6 +712,8 @@ void PhysicsServer::castAgainstTiles(Vector2 from, Vector2 motion, Vector2 exten
                 const int n = tileShapes(layer, {x, y}, shapes);
                 for (int k = 0; k < n; k++)
                 {
+                    if (!(shapes[k].area ? areas : solid))
+                        continue;
                     CastHit hit;
                     if (!castAgainstTarget(from, motion, targetOf(tileShapeInWorld(layer, {x, y}, shapes[k])), mover,
                                      moverKind, hit, start))
@@ -522,20 +747,23 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
         if (!best || hit.t < best.t)
             best = {o, {}, hit.t, q.from + motion * hit.t, hit.normal};
     }
-    if (q.bodies)
-        castAgainstTiles(q.from, motion, {}, nullptr, CollisionShape::Circle, q.mask, start, best);
+    if (q.bodies || q.areas)
+        castAgainstTiles(q.from, motion, {}, nullptr, CollisionShape::Circle, q.mask, q.bodies, q.areas, start, best);
     return best;
 }
 
 PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
-                                    const CollisionObject2D *exclude) const
+                                    const CollisionObject2D *exclude, bool bodies, bool areas,
+                                    const CollisionObject2D *alsoExclude) const
 {
     DL_ASSERT(kind != CollisionShape::WorldBoundary, "castShape: a world boundary can't move");
     PhysicsHit best;
     const Vector2 e = CollisionObject2D::boundsHalf(shape, kind);
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
-        if (o == exclude || !(mask & o->layer) || !o->is<PhysicsBody2D>())
+        if (o == exclude || o == alsoExclude || !(mask & o->layer))
+            continue;
+        if (!((bodies && o->is<PhysicsBody2D>()) || (areas && o->is<Area2D>())))
             continue;
         if (!mayReach(shape.centre, motion, e, o->world_, o->shape))
             continue;
@@ -545,6 +773,324 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
         if (!best || hit.t < best.t)
             best = {o, {}, hit.t, shape.centre + motion * hit.t, hit.normal};
     }
-    castAgainstTiles(shape.centre, motion, e, &shape, kind, mask, StartInside::Block, best);
+    castAgainstTiles(shape.centre, motion, e, &shape, kind, mask, bodies, areas, StartInside::Block, best);
     return best;
+}
+
+// --- Moving platforms ------------------------------------------------------------------------
+
+namespace {
+
+constexpr fx12 CRUSH_DEPTH = 0.25; // px into what pushes it: well past the casts' rounding
+
+WorldShape shifted(WorldShape w, Vector2 by)
+{
+    w.centre += by;
+    for (int i = 0; i < w.pointCount; i++)
+        w.points[i] += by;
+    return w;
+}
+
+// Rounded towards zero, to end at a contact or short of it (as moveAndCollide does).
+Vector2 upTo(Vector2 motion, fx12 t)
+{
+    auto scale = [&](fx12 c) { return fx12::fromRaw(int32_t(int64_t(c.raw()) * t.raw() / fx12::ONE)); };
+    return {scale(motion.x), scale(motion.y)};
+}
+
+bool withinCarry(Vector2 motion)
+{
+    return abs(motion.x) <= PhysicsServer::MAX_CARRY && abs(motion.y) <= PhysicsServer::MAX_CARRY;
+}
+
+} // namespace
+
+// A static body that moved this frame: where its centre was, and its turn since as the "up" vectors of the
+// two frames. Their quotient is the turn whatever their rounded lengths, so over many frames the errors
+// cancel; a cosine and sine rounded each frame would draw a rider towards the pivot.
+struct PhysicsServer::MovedBody
+{
+    const MovedBody *next;
+    const StaticBody2D *body; // world_ is this frame's already
+    Vector2 centre, up;
+
+    bool turned() const { return up != body->world_.up; }
+
+    // How far the body's point that was at `p` moved.
+    Vector2 motionAt(Vector2 p) const
+    {
+        const Vector2 to = body->world_.centre;
+        if (!turned())
+            return to - centre;
+        const Vector2 d = p - centre;
+        const Vector2 r = turn(d);
+        return to + r - p;
+    }
+    Vector2 turn(Vector2 v) const
+    {
+        const Vector2 now = body->world_.up;
+        const int64_t ux = up.x.raw(), uy = up.y.raw(), nx = now.x.raw(), ny = now.y.raw();
+        const int64_t cosine = ux * nx + uy * ny, sine = ux * ny - uy * nx, length = ux * ux + uy * uy;
+        if (length == 0)
+            return v; // scaled to nothing
+        auto nearest = [&](int64_t a) { return fx12::fromRaw(int32_t((a + (a < 0 ? -length : length) / 2) / length)); };
+        return {nearest(v.x.raw() * cosine - v.y.raw() * sine), nearest(v.x.raw() * sine + v.y.raw() * cosine)};
+    }
+};
+
+void PhysicsServer::carryCharacters(BumpAllocator &scratch)
+{
+    if (characterCount_ == 0)
+        return;
+
+    // Every moved body first, so that the characters are tested against this frame's places only.
+    const size_t mark = scratch.used();
+    const MovedBody *moved = nullptr;
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (o->detects_ || o->rides_)
+            continue;
+        const Transform2D &global = o->globalTransform();
+        const bool upright = global.b == 0 && global.c == 0 && global.d > 0 && o->world_.up == Vector2{0, -1};
+        if (upright && global.origin == o->world_.centre)
+            continue; // most bodies
+        const StaticBody2D *body = o->as<StaticBody2D>();
+        if (!body)
+            continue;
+        const Vector2 centre = o->world_.centre, up = o->world_.up;
+        o->world_ = o->computeWorldShape();
+        if (o->world_.centre != centre || o->world_.up != up)
+            moved = scratch.make<MovedBody>(MovedBody{moved, body, centre, up});
+    }
+
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (!o->rides_ || !pausing::runs(*o))
+            continue;
+        CharacterBody2D &c = static_cast<CharacterBody2D &>(*o);
+        const bool slid = c.slid_;
+        c.slid_ = c.crushed_ = false;
+
+        // Moved since its own last move: by its parent, or put elsewhere by the game.
+        Vector2 before = c.world_.centre;
+        if (c.globalTransform().origin != before)
+            c.world_ = c.computeWorldShape();
+        const Vector2 drift = c.world_.centre - before;
+        if (!withinCarry(drift))
+            before = c.world_.centre;
+
+        const Vector2 start = c.position;
+        const MovedBody *floor = nullptr;
+        for (const MovedBody *m = moved; m && c.floor_; m = m->next)
+            if (m->body == c.floor_)
+                floor = m;
+        if (slid && c.onFloor_)
+        {
+            const Vector2 feet = before - c.floorNormal_ * CollisionObject2D::extentAlong(c.world_, c.shape, -c.floorNormal_);
+            const Vector2 motion = floor ? floor->motionAt(feet) : Vector2{};
+            c.platformVelocity_ = withinCarry(motion) ? motion : Vector2{};
+            // A character that something else moved this frame isn't carried: its parent is the platform or
+            // moves with it, or the game put it somewhere.
+            if (c.platformVelocity_ == Vector2{} || drift != Vector2{})
+                floor = nullptr;
+            else
+                carry(c, *floor);
+        }
+        else
+            floor = nullptr;
+        for (const MovedBody *m = moved; m; m = m->next)
+            if (m != floor && (c.mask & m->body->layer))
+                push(c, before, *m);
+        if (c.position != start)
+            c.tree()->propagateFrom(c);
+    }
+    scratch.rewind(mark);
+}
+
+void PhysicsServer::carry(CharacterBody2D &rider, const MovedBody &floor)
+{
+    const Vector2 motion = rider.platformVelocity_;
+    Vector2 done = shove(rider, motion, *floor.body);
+    bool blocked = done != motion;
+    if (floor.turned())
+    {
+        // The feet aren't quite the point that touches (a box's corner does): set the rider down on the
+        // surface again, or it sinks in a little every frame.
+        constexpr int REACH = 2;
+        const Vector2 normal = floor.turn(rider.floorNormal_);
+        const Vector2 down = normal * -(2 * REACH);
+        const WorldShape above = shifted(rider.world_, normal * REACH);
+        CastHit hit;
+        if (castAgainst(above.centre, down, floor.body->world_, floor.body->shape, &above, rider.shape, hit,
+                        StartInside::Block))
+        {
+            const Vector2 onto = above.centre + upTo(down, hit.t) - rider.world_.centre;
+            done = shove(rider, onto, *floor.body);
+            blocked = blocked || done != onto;
+            rider.floorNormal_ = hit.normal;
+        }
+    }
+    if (blocked && isInside(rider, *floor.body, rider.floorNormal_))
+        rider.crushed_ = true;
+}
+
+void PhysicsServer::push(CharacterBody2D &character, Vector2 before, const MovedBody &mover)
+{
+    // As the mover sees it, it stays put and the character moves: from where the mover's motion would have
+    // taken it, to where it is.
+    // Too far apart for any motion within MAX_CARRY: most pairs, before the turn's 64-bit divisions.
+    if (mover.body->shape != CollisionShape::WorldBoundary)
+    {
+        const Vector2 apart = character.world_.centre - mover.body->world_.centre;
+        const Vector2 reach = CollisionObject2D::boundsHalf(character.world_, character.shape) +
+                              CollisionObject2D::boundsHalf(mover.body->world_, mover.body->shape) +
+                              Vector2{2 * MAX_CARRY, 2 * MAX_CARRY}; // the mover's motion, and the character's since `before`
+        if (abs(apart.x) > reach.x || abs(apart.y) > reach.y)
+            return;
+    }
+    const Vector2 motion = mover.motionAt(before);
+    if (!withinCarry(motion))
+        return;
+    const WorldShape from = shifted(character.world_, before + motion - character.world_.centre);
+    const Vector2 path = character.world_.centre - from.centre;
+    const StaticBody2D &body = *mover.body;
+    if (path == Vector2{} ||
+        !mayReach(from.centre, path, CollisionObject2D::boundsHalf(from, character.shape), body.world_, body.shape))
+        return;
+    CastHit hit;
+    if (!castAgainst(from.centre, path, body.world_, body.shape, &from, character.shape, hit, StartInside::Block))
+        return;
+    const fx12 depth = (upTo(path, hit.t) - path).dot(hit.normal);
+    if (depth <= 0)
+        return;
+    const Vector2 out = hit.normal * depth;
+    if (shove(character, out, body) != out && isInside(character, body, hit.normal))
+        character.crushed_ = true;
+}
+
+// Moves `character` by `motion`, sliding along what is in the way. Returns how far it went.
+Vector2 PhysicsServer::shove(CharacterBody2D &character, Vector2 motion, const CollisionObject2D &mover)
+{
+    constexpr int MOVES = 3;
+    Vector2 done;
+    for (int i = 0; i < MOVES && motion != Vector2{}; i++)
+    {
+        const PhysicsHit hit = castShape(character.world_, character.shape, motion, character.mask, &character, true,
+                                         false, &mover);
+        const Vector2 travel = hit ? upTo(motion, hit.t) : motion;
+        if (travel != Vector2{})
+            character.moveBy(travel);
+        done += travel;
+        if (!hit)
+            break;
+        motion = (motion - travel).slide(hit.normal);
+    }
+    return done;
+}
+
+bool PhysicsServer::isInside(const CharacterBody2D &character, const CollisionObject2D &mover, Vector2 normal)
+{
+    // From outside, back to where it is: the part not reached is the depth.
+    constexpr int REACH = MAX_CARRY;
+    const WorldShape from = shifted(character.world_, normal * REACH);
+    const Vector2 back = normal * -REACH;
+    CastHit hit;
+    return castAgainst(from.centre, back, mover.world_, mover.shape, &from, character.shape, hit, StartInside::Block) &&
+           (fx12(1) - hit.t) * REACH > CRUSH_DEPTH;
+}
+
+// --- What overlaps a circle, a box or a point ------------------------------------------------
+
+template <class T>
+int PhysicsServer::overlapping(const WorldShape &shape, CollisionShape kind, int mask, T **out, int capacity) const
+{
+    int count = 0;
+    const Vector2 half = CollisionObject2D::boundsHalf(shape, kind);
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (!(mask & o->layer) || !mayReach(shape.centre, {}, half, o->world_, o->shape))
+            continue;
+        T *found = o->as<T>();
+        if (!found || !CollisionObject2D::test(o->world_, o->shape, shape, kind))
+            continue;
+        if (count < capacity)
+            out[count] = found;
+        count++;
+    }
+    return count;
+}
+
+template <class T>
+int PhysicsServer::atPoint(Vector2 point, int mask, T **out, int capacity) const
+{
+    int count = 0;
+    WorldShape w;
+    w.centre = point;
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (!(mask & o->layer) || !mayReach(point, {}, {}, o->world_, o->shape))
+            continue;
+        T *found = o->as<T>();
+        // test() with a shape of no size: against an outline a circle is one point, and against a
+        // circle or an unturned rectangle a rectangle of no size is.
+        const CollisionShape kind = o->world_.pointCount ? CollisionShape::Circle : CollisionShape::Rect;
+        if (!found || !CollisionObject2D::test(o->world_, o->shape, w, kind))
+            continue;
+        if (count < capacity)
+            out[count] = found;
+        count++;
+    }
+    return count;
+}
+
+namespace {
+
+// A shape of no size overlaps nothing, as touching doesn't count.
+bool circleShape(Vector2 centre, fx12 radius, WorldShape &w)
+{
+    w.centre = centre;
+    w.radius = radius;
+    return radius > 0;
+}
+bool boxShape(Vector2 centre, Vector2 halfSize, WorldShape &w)
+{
+    w.centre = centre;
+    w.half = halfSize;
+    return halfSize.x > 0 && halfSize.y > 0;
+}
+
+} // namespace
+
+int PhysicsServer::bodiesInCircle(Vector2 centre, fx12 radius, int mask, PhysicsBody2D **out, int capacity) const
+{
+    WorldShape w;
+    return circleShape(centre, radius, w) ? overlapping(w, CollisionShape::Circle, mask, out, capacity) : 0;
+}
+
+int PhysicsServer::areasInCircle(Vector2 centre, fx12 radius, int mask, Area2D **out, int capacity) const
+{
+    WorldShape w;
+    return circleShape(centre, radius, w) ? overlapping(w, CollisionShape::Circle, mask, out, capacity) : 0;
+}
+
+int PhysicsServer::bodiesInBox(Vector2 centre, Vector2 halfSize, int mask, PhysicsBody2D **out, int capacity) const
+{
+    WorldShape w;
+    return boxShape(centre, halfSize, w) ? overlapping(w, CollisionShape::Rect, mask, out, capacity) : 0;
+}
+
+int PhysicsServer::areasInBox(Vector2 centre, Vector2 halfSize, int mask, Area2D **out, int capacity) const
+{
+    WorldShape w;
+    return boxShape(centre, halfSize, w) ? overlapping(w, CollisionShape::Rect, mask, out, capacity) : 0;
+}
+
+int PhysicsServer::bodiesAtPoint(Vector2 point, int mask, PhysicsBody2D **out, int capacity) const
+{
+    return atPoint(point, mask, out, capacity);
+}
+
+int PhysicsServer::areasAtPoint(Vector2 point, int mask, Area2D **out, int capacity) const
+{
+    return atPoint(point, mask, out, capacity);
 }

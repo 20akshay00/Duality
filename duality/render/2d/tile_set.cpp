@@ -27,6 +27,8 @@ TileSet::TileSet(const char *name, Texture &image, int tileSize, int columns, in
         DL_ASSERT(tables.animations[i].frameCount > 0 && tables.animations[i].period > 0,
                   "tile set '%s': tile %d's animation has no frames", name, int(tables.animations[i].tile));
     DL_ASSERT(!tables.shapes || tables.firstShape, "tile set '%s': collision shapes without their index", name);
+    for (int i = 0, n = tables.shapes ? tables.firstShape[tileCount] : 0; i < n; i++)
+        hasAreaShapes_ = hasAreaShapes_ || tables.shapes[i].area;
     next_ = tileSets();
     tileSets() = this;
 }

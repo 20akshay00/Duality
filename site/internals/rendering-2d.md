@@ -55,7 +55,7 @@ Each frame the renderer goes through these steps for sprites:
 
 1. Each screen's scroll comes from its camera. A sprite moves by the scroll times its factor, which
    is 0 under a `CanvasLayer` and a `Parallax2D`'s `scrollScale` under one.
-2. It collects every visible `Sprite2D` (and `TextureButton`, `TextureProgressBar`) that has a
+2. It collects every visible `Sprite2D` (and `TextureButton`, `TextureProgressBar`, `WorldLabel2D`) that has a
    texture, with its `zIndex` added up through its ancestors. A node with `ySortEnabled` has its
    children walked in order of their y position, equal y in tree order. Each child's y is read once
    into a key that also holds its place among its siblings, and the keys are sorted in place
@@ -82,15 +82,36 @@ pixels, because the hardware gives normal sprites one alpha per screen.
 
 Per screen and image layer, the renderer shows the last `Background2D` or `TileMapLayer` in the tree
 that overlaps the screen. It keeps a window of the 33x25 cells the screen sees, plus a fine scroll of
-0 to 7 pixels and a matrix for turning and scaling. The window is rebuilt only when the image crosses
-into another cell or changes, and it carries a version number, so the platform copies it into VRAM
-only then. A rebuild measured about 200 µs in melonDS, and an unchanged frame 14 µs.
+0 to 7 pixels and a matrix for turning and scaling. An unturned image that crosses into another cell
+writes only the column or row entering the window, about 130 µs in melonDS. Another picture, a jump, or a
+turned image crossing a cell rebuilds the window, about 2.3 ms for a tile map. The window carries a version
+number, so the platform copies it into VRAM only when it changed.
 
 Art with more than 1023 distinct tiles becomes a bitmap of at most 256x256 and 224 colours. All
 bitmaps share those 224 colours, the entries of the background palette that text leaves free
 (`render/textures/bitmap_palette.h`), and only changed rows are copied. A map layer wider or taller
 than 64 cells is streamed from the ROM in chunks of 32x32 cells (`render/2d/map_chunk_cache.h`),
 which the renderer prefetches as the camera moves.
+
+### Maps that change
+
+A `TileMapLayer` with `changeableCells` copies its map's cells into scene memory as it enters the tree, 2
+bytes a cell, and `map()` returns that copy. The renderer, collision, areas, and navigation all read cells
+through `map()`, so none of them needs a second code path. The map in the ROM stays as it was made, and loading
+the scene again brings it back. `makeEmptyMap()` gives the copy another size and keeps the tile set.
+
+The copy lists its last 32 changes, as rectangles of cells (`render/2d/cell_changes.h`). Each reader keeps
+the number of the last change it saw. The renderer writes the changed cells that are in the window, and a
+navigation region updates their bits. A reader more than 32 changes behind rereads everything. The numbers
+come from one count shared by all maps, so a new scene's map at a dead one's address is never taken for it.
+
+Measured in melonDS with 16-pixel tiles: one or two changed cells take 34 to 52 µs to draw and 14 to 18 µs
+in the navigation grid. Rereading everything takes 2.3 ms for the window and 3.4 ms for the grid of a 48x48
+map. The showcase's `warren` scene digs a 48x48 map in 8 ms, and that whole frame takes 15.1 ms.
+
+A streamed map can't change yet, and a layer that asks for it stops the game with a message. A changeable
+layer inside a `ScenePool`'s scene takes new scene memory at every spawn, since that memory is given back
+only when the scene ends.
 
 Each `Label` is drawn into its own tiles on the Labels layer, and only when its text changes. The
 debug text has its own layer and font. The text pipeline is described in the text walkthrough,

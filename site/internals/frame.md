@@ -11,8 +11,8 @@ frame, and the order below is the order in that function.
 1. Input. `platform::pollInput` reads the buttons, the stylus, the lid and the microphone level,
    and a replay script, if one plays, overwrites that reading. `input::update` turns it into the
    frame's snapshot, which every node reads for the rest of the frame. A language change asked for
-   in the last frame takes effect here, and a lid that opened or closed calls `onPaused()` or
-   `onResumed()` on every node.
+   in the last frame takes effect here, and a lid that opened or closed calls `onLidClosed()` or
+   `onLidOpened()` on every node.
 2. The GUI pass. Focus moves, taps land, and `ui_accept` presses a button. A button's `pressed`
    signal therefore fires before any `process()` of the same frame.
 3. `process()` on every node, parents first. The two trees run one after the other, each with its
@@ -22,8 +22,9 @@ frame, and the order below is the order in that function.
    due.
 5. Transitions. A fade or slide advances one step, and once its "out" half covers the screen, the
    scene change it waits for is booked for the end of the frame.
-6. Propagation. Each `Node2D`'s global transform and visibility is computed from its parents, and the
-   cameras then follow their targets.
+6. Propagation. Each `Node2D`'s global transform and visibility is computed from its parents. Static
+   bodies that moved then carry and push characters ([physics](physics.md#moving-platforms)), and the
+   cameras follow their targets.
 7. The overlap pass. Areas and bodies that started or stopped overlapping send `areaEntered` and
    `areaExited`.
 8. Frees. The nodes queued with `queueFree()` leave the tree, and their pool slots are freed.
@@ -35,7 +36,7 @@ frame, and the order below is the order in that function.
 12. Scene changes, moves and swaps that code asked for during the frame are applied.
 
 If the lid closed during the frame, the console sleeps after step 12. Every node has had
-`onPaused()` and one frame to act on it, so a save in progress is never cut in half.
+`onLidClosed()` and one frame to act on it, so a save in progress is never cut in half.
 
 ## The DSi's power button
 
@@ -117,6 +118,22 @@ and shows the worst second's times at the end. Below them the overlay shows the 
 since the start, with its frame number and its two longest stages: a scene change's one-off hitch
 lands there even when the second around it averages out well.
 
+## Games on several consoles
+
+While a `LocalSession` is in use (`duality/nodes/lockstep/local_play.h`), the loop has a few more
+steps. After `pollInput` it reads the packets that came. In a game, if another console's input for
+this frame is still missing, the frame doesn't run: the picture stays, the packets go out again and
+the loop tries at the next VBlank. `input::update` waits with it, so a button pressed meanwhile is
+still seen as pressed. When the inputs are complete, they become `input::player(n)`'s, this console's
+own input goes out, and the frame runs as any other. Sending before the frame rather than after it
+matters: each console's input reaches the others a frame sooner, and the input delay has to cover the
+whole trip. After the frame, on every 16th one, a checksum of both screens' trees goes to the host,
+which stops every console if one differs.
+
+When the host starts the game, every console empties both screens and loads the scene at the end of
+the frame, with `Random::game()` seeded alike just before, and any pause, hit-stop or slow motion ended. During the game the lid is ignored and
+every frame runs, idle frames or not, because the consoles must run the same frames.
+
 ## Idle frames
 
 A game can turn on idle frames with project.json's `lowProcessorMode`, or at run time with
@@ -148,10 +165,61 @@ melonDS (2026-12-22), busy time fell from 257 ms a second to 76 ms with idle fra
 frames were idle, with the fox's animation and the follow-up frames running the rest. This counts the
 loop's stages, not `present()`'s copies in VBlank, which idle frames also skip.
 
+## Pausing
+
+`pausing::beginFrame()` (`duality/nodes/tree/pausing.h`) decides once per VBlank which nodes run. Each
+node has a `processMode`, and `Inherit`, the default, takes the parent's. The mode in force is one of
+four:
+
+| Mode | Runs |
+|---|---|
+| `Pausable` (a root's default) | unless the game is paused, in a hit-stop, or on a frame slow motion skips |
+| `WhenPaused` | only while the game is paused |
+| `Always` | every frame |
+| `Disabled` | never |
+
+`SceneStage::setPaused`, `freezeFor` and `setSlowMotion` are the three requests. One state serves both
+screens, because tweens and coroutines come from pools that the two trees share. A request takes effect
+at the next frame, so every node in a frame gets the same answer whatever its place in the tree.
+
+`SceneTree` leaves the nodes that don't run out of the list `process()` walks. The parts outside
+`process()` ask `pausing::runs()` themselves. A tween and a coroutine wait with the node that owns them,
+and a coroutine's due frame moves back by the frames it was held. A `Camera2D` stops smoothing. An
+overlap pair whose detector doesn't run keeps its old state, so an area compares again on its first
+frame after the pause. Signals are plain calls and still reach a paused node. The lid, power button and
+language calls reach every node.
+
+A button's `pressed` lasts one frame, and a held node would miss it. `input::updateHeldOver()` keeps a
+second input state for the pausable nodes, which steps once per frame they run. A press during a hit-stop
+or on a skipped frame is kept for their next frame. A press during a pause is dropped, so the button that
+closes a menu doesn't also act in the game. `SceneTree::process()`, the tweens and the coroutines switch
+to this state around the code of a pausable node, only while the two states can differ. In a game on
+several consoles, each `input::player(n)` has a second state too, stepped from the shared inputs, so
+every console keeps the same presses.
+
+The GUI pass checks the pause alone and ignores hit-stops and slow motion, so a tap on a skipped frame
+still presses its button.
+
+A held part can't ask for the idle frame it goes on in, so `beginFrame()` asks for it. During a hit-stop
+and in slow motion it asks for every frame. A paused scene asks for nothing, and a pause menu at rest
+runs on idle frames.
+
 ## Decisions
 
+**A pause covers both screens** (decided 2026-12-24). A pause menu often opens on the other screen. A
+pause per screen was rejected because tweens, signals and node references cross screens, and each would
+need a rule for one end being paused.
+
+**Slow motion skips frames** (decided 2026-12-24). Pausable nodes run on one frame in `n`, so scripts that
+count in pixels per frame slow down unchanged. Scaling time was rejected because every script would
+multiply its speeds and counters by the scale. The cost is coarser motion: 30 steps a second at `n = 2`.
+
+**The lid keeps its own callbacks** (decided 2026-12-24). `input::lidJustClosed()` says the same thing, but
+a paused node's `process()` doesn't run to read it, and a save on the lid must not depend on the pause.
+They were called `onPaused()` and `onResumed()` until pausing took that meaning.
+
 The game saves itself on the power button, in a node callback, `onPowerButton()`, like the lid's
-`onPaused()` (decided 2026-12-22, docs/console-plan.md C2). A flag that writes a `DL_SAVE` struct by
+`onLidClosed()` (decided 2026-12-22, docs/console-plan.md C2). A flag that writes a `DL_SAVE` struct by
 itself was rejected: the engine can't tell whether the game's data is worth keeping at that moment.
 A signal on `os::` was rejected too: signals live in the node layer, above `os::`.
 

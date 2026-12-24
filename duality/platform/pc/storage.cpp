@@ -2,6 +2,8 @@
 // SDL's preference folder for the game (Windows: %APPDATA%\duality\NAME\), or in
 // DUALITY_SAVE_DIR if it is set. The card (readCardFile, listCardFolder): DUALITY_CARD_DIR.
 
+#include "duality/platform/file_part.h"
+#include "duality/platform/pc/host_options.h"
 #include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
@@ -25,13 +27,16 @@ bool storageAvailable()
 {
     if (state_ == 0)
     {
+        // A second player's game beside the first (--player 2) is another console: another card.
+        const int player = hostOptions().player;
+        const std::string folder = std::string(gameName) + (player > 1 ? "-player" + std::to_string(player) : "");
         if (const char *env = std::getenv("DUALITY_SAVE_DIR"); env && env[0])
         {
             dir_ = env;
             if (dir_.back() != '/' && dir_.back() != '\\')
                 dir_ += '/';
         }
-        else if (char *pref = SDL_GetPrefPath("duality", gameName)) // created if missing
+        else if (char *pref = SDL_GetPrefPath("duality", folder.c_str())) // created if missing
         {
             dir_ = pref;
             SDL_free(pref);
@@ -116,17 +121,7 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
 #else
     std::FILE *f = std::fopen(full.c_str(), "rb");
 #endif
-    if (!f)
-        return -1;
-    size_t n = 0;
-    bool failed = std::fseek(f, long(offset), SEEK_SET) != 0;
-    if (!failed && capacity > 0)
-    {
-        n = std::fread(out, 1, size_t(capacity), f);
-        failed = std::ferror(f);
-    }
-    std::fclose(f);
-    return failed ? -1 : int(n);
+    return readPartAndClose(f, offset, out, capacity);
 }
 
 const char *cardRoot()
@@ -166,7 +161,7 @@ bool writeCardFile(const char *path, const uint8_t *data, int size)
     return !ec;
 }
 
-bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context)
 {
     std::filesystem::path full;
     std::error_code ec;

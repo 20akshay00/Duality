@@ -330,8 +330,8 @@ Facts (collected 2026-12-06 from archive/architecture.md and the code; a chapter
   compiled by dlscene, every mistake reported with file and action (archive/architecture.md, *Built in 8e*).
 - Touch isn't an action: `input::touch()`, in bottom-screen pixels, with pressed, start and drag
   (`core/input/input.h`). The microphone is the `Mic` button (O-9 covers it).
-- The lid: the engine owns sleep (`disableSleep()`); on the closing frame every node gets `onPaused()`,
-  the frame finishes, then sleep between frames, so a save is never cut; `onResumed()` after;
+- The lid: the engine owns sleep (`disableSleep()`); on the closing frame every node gets `onLidClosed()`,
+  the frame finishes, then sleep between frames, so a save is never cut; `onLidOpened()` after;
   `os::setSleepOnLid(false)`; `input::lidClosed()` / `lidJustClosed()` / `lidJustOpened()`. PC host: F3
   (archive/architecture.md, *Phase 11*). Sleep on a real DSi: not yet checked.
 - Keyboard: one image on the bottom screen's image layer, 43 keys, 3 pages, 240 tiles for the default;

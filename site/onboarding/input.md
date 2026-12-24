@@ -44,9 +44,9 @@ long press, a drag, or a flick with its speed. A Button or a Keyboard handles ta
 you read the touch yourself only for things like drawing or dragging.
 
 The lid is an input too. When the player closes it, the console should
-go to sleep, and duality owns that. On the frame the lid closes, every node's `onPaused()` runs and
-the frame finishes; only then does the console sleep, between frames. A save started in `onPaused()`
-is complete before the power drops to sleep, and when the lid opens every node gets `onResumed()`.
+go to sleep, and duality owns that. On the frame the lid closes, every node's `onLidClosed()` runs and
+the frame finishes; only then does the console sleep, between frames. A save started in `onLidClosed()`
+is complete before the power drops to sleep, and when the lid opens every node gets `onLidOpened()`.
 `input::lidJustClosed()` and `lidJustOpened()` tell `process()` about it too, and
 `os::setSleepOnLid(false)` keeps the console awake with the lid shut, for music players. (Sleep on a
 real DSi hasn't been checked yet.) In the PC host, F3 is the lid.
@@ -204,7 +204,7 @@ them, the way Catcher's title screen says "no SD card: scores aren't saved".
 - The Keyboard's `font`, `keyColor`, `textColor`, `backColor`, `maxLength` (at most 46) and `layer`
   (see {doc}`Keyboard <../reference/keyboard>`).
 - The stylus's gestures: `input::gestures()`, with their thresholds under `"gestures"` in `input.json`.
-- The lid: `os::setSleepOnLid(false)`, and `onPaused()` / `onResumed()` in any node. On a DSi,
+- The lid: `os::setSleepOnLid(false)`, and `onLidClosed()` / `onLidOpened()` in any node. On a DSi,
   `onPowerButton()`.
 - Saves: the `DL_SAVE` struct (see {doc}`Save data <../reference/save-data>`), `save::load`, `store`, `available` and `erase`, slots by name. A bigger
   file: Project Settings > Engine limits > Save file size.
@@ -218,7 +218,7 @@ name on the keyboard and press Start. The top screen shows the store's result an
 Press R to store again, then Select, which moves the `save` action from R to Y with `input::bind`;
 now R does nothing and Y saves. Touch the bottom screen above the keyboard and drag, and watch the
 pixel and the distance moved. Close the lid (F3 in the PC host) and open it again, and the count of
-lid closes goes up, because `onPaused()` stored before the console slept.
+lid closes goes up, because `onLidClosed()` stored before the console slept.
 
 Now restart the game. The name, the counts and the binding all come back, Y still saves, and the
 top screen says the load returned `Loaded`. Turn melonDS's SD card off and run it again, and the game

@@ -19,7 +19,7 @@ class PhysicsBody3D;
 /// `bodyExited` for bodies, `areaEntered` and `areaExited` for other areas. Only objects on a layer in
 /// its `mask` are reported, and `mask` starts at 0, so set it. Overlaps are checked once a frame, after
 /// `process()`: each area against every other 3D collision object. At most 128 pairs can overlap at
-/// once (raise it with `-DDL_OVERLAPS=...` in the Makefile).
+/// once (raise it in Project Settings > Engine limits > Overlapping pairs).
 class Area3D : public CollisionObject3D
 {
     DL_NODE(Area3D, CollisionObject3D)

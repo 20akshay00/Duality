@@ -1,6 +1,7 @@
 // Tests for 13d: convex shapes on bodies (rotated rectangles, polygons, capsules),
 // one-way shapes, CharacterBody2D on slopes (stop on slope, floor snap), and
-// collision with a TileMapLayer's tiles (shapes per tile, flips, one-way planks).
+// collision with a TileMapLayer's tiles (shapes per tile, flips, one-way planks). Area tiles
+// and shape casts: test_area_tiles.cpp.
 
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/2d/physics/area2d.h"
@@ -33,9 +34,9 @@ Texture tsImage = Texture::fromData("test/collision_tiles_image", TS_DATA);
 
 constexpr int16_t U = TileCollisionShape::UNIT;
 const TileCollisionShape SHAPES[] = {
-    {4, false, true, 0, {{0, 0}, {16 * U, 0}, {16 * U, 16 * U}, {0, 16 * U}}},          // tile 0
-    {4, true, true, 0, {{0, 0}, {16 * U, 0}, {16 * U, 6 * U}, {0, 6 * U}}},             // tile 1, one-way
-    {3, false, false, 0, {{0, 16 * U}, {16 * U, 0}, {16 * U, 16 * U}}},                 // tile 2
+    {4, false, true, false, 0, {{0, 0}, {16 * U, 0}, {16 * U, 16 * U}, {0, 16 * U}}},          // tile 0
+    {4, true, true, false, 0, {{0, 0}, {16 * U, 0}, {16 * U, 6 * U}, {0, 6 * U}}},             // tile 1, one-way
+    {3, false, false, false, 0, {{0, 16 * U}, {16 * U, 0}, {16 * U, 16 * U}}},                 // tile 2
 };
 const uint16_t FIRST_SHAPE[] = {0, 1, 2, 3, 3};
 TileSet collisionSet("test/collision_tiles", tsImage, 16, 4, 4,
