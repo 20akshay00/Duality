@@ -1,0 +1,34 @@
+{
+  // The title screen's menu (source/title_menu.h, which says how to connect it). Continue hides without a
+  // save and the entries below move up. Put the game's name in Page/Name.
+  // Text sits on 8-pixel rows (two Labels sharing a row of cells cut each other).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "TitleMenu", "type": "TitleMenu" },
+    { "name": "Page", "type": "Node2D", "parent": "." },
+    { "name": "Panel", "type": "NinePatchRect", "parent": "Page",
+      "props": { "position": [128, 96], "size": [160, 144], "texture": "menus/panel" } },
+    { "name": "Name", "type": "Label", "parent": "Page",
+      "props": { "text": "Game title", "font": "ark12", "position": [128, 40], "color": "#e6d296",
+                 "align": "Center" } },
+    { "name": "Entries", "type": "VBoxContainer", "parent": "Page",
+      "props": { "position": [128, 116], "size": [112, 72], "separation": 0 } },
+    { "name": "Continue", "type": "Button", "parent": "Page/Entries", "props": { "size": [112, 24] } },
+    { "name": "Text", "type": "Label", "parent": "Page/Entries/Continue",
+      "props": { "text": "Continue", "font": "ark12", "position": [0, -8], "color": "#f0f0ff", "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Page/Entries/Continue",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "Start", "type": "Button", "parent": "Page/Entries", "props": { "size": [112, 24], "autofocus": true } },
+    { "name": "Text", "type": "Label", "parent": "Page/Entries/Start",
+      "props": { "text": "Start", "font": "ark12", "position": [0, -8], "color": "#f0f0ff", "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Page/Entries/Start",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "Options", "type": "Button", "parent": "Page/Entries", "props": { "size": [112, 24] } },
+    { "name": "Text", "type": "Label", "parent": "Page/Entries/Options",
+      "props": { "text": "Options", "font": "ark12", "position": [0, -8], "color": "#f0f0ff", "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Page/Entries/Options",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "OptionsMenu", "instance": "options_menu", "parent": ".", "props": { "visible": false } }
+  ]
+}

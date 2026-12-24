@@ -70,6 +70,7 @@ Controls are drawn by the 2D hardware and work with the buttons and the stylus a
 - [Button](reference/button.md), [TextureButton](reference/texturebutton.md), [HSlider](reference/hslider.md) and [TextureProgressBar](reference/textureprogressbar.md) for menus and HUDs.
 - [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](reference/scrollcontainer.md) scrolls a list too long for its box.
 - [Focus scopes](reference/control.md) keep the buttons in the menu on top, as a command window over a party window.
+- [Menus to copy in](guides/menus.md): a title screen, a pause menu, options and save slots, yours to restyle.
 - [Gestures](reference/input.md) report taps, long presses, drags and flicks with the stylus.
 - [Keyboard](reference/keyboard.md) is text entry on the touch screen.
 

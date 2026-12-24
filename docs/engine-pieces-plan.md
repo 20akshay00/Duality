@@ -19,7 +19,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 |---|---|---|---|
 | E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
-| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus, and a run on a DSi |
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
 | E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E5b moving platforms, 3D | medium | E5a | not started |
@@ -122,6 +122,10 @@ controls like the dialogue and item views.
 - Save slots: three slots with a line of the game's choosing, and copy and erase with a question first.
 - Check: each view is added to an empty project through the editor and works with the buttons alone and with
   the stylus alone.
+- Built 2026-12-24 (site/internals/gui-and-input.md, "Menu views"; site/guides/menus.md). `save::exists` and
+  `save::copy` joined the engine for it. The title screen and the pause menu bring the options menu along.
+  The options hold the text speed, but the dialogue and message views don't read it yet: a game sets
+  `revealSpeed` from `gameOptions`.
 
 ## E4 Shape queries, and areas that detect tiles
 

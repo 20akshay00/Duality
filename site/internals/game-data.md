@@ -75,6 +75,10 @@ the card whenever the power goes. A store blocks, so a game stores at a quiet mo
 saving panics on a bad card. The results say what happened, and the struct keeps its values unless a
 load succeeds.
 
+`save::exists` and `save::copy` work on a slot without its struct, for a title screen's Continue and for
+save slots. They check the file's header, checksum and record sizes, so a damaged file doesn't count as
+a save. A copy is written with the same renames as a store.
+
 ## Decisions
 
 **Typed structs for tables.** A field read is a load the compiler checks. Named values looked up at

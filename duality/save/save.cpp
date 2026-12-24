@@ -43,12 +43,78 @@ FileName fileName(const char *slot, const char *extension)
     return f;
 }
 
-bool exists(const FileName &f) { return platform::readFile(f.text, nullptr, 0) >= 0; }
+bool fileExists(const FileName &f) { return platform::readFile(f.text, nullptr, 0) >= 0; }
 
 uint32_t checksum(const uint8_t *file, int size)
 {
     uint32_t crc = core::crc32(file, 16);
     return core::crc32(file + HEADER_BYTES, uint32_t(size - HEADER_BYTES), crc);
+}
+
+// The header, the checksum and every record's bounds, whichever struct wrote the file.
+bool isIntact(const uint8_t *in, int size)
+{
+    using detail::get;
+    if (size < HEADER_BYTES || size > DL_SAVE_BYTES || std::memcmp(in, MAGIC, 4) != 0)
+        return false;
+    if (get<uint16_t>(in + 4) != FORMAT_VERSION) // a newer format
+        return false;
+    if (get<uint32_t>(in + 12) != uint32_t(size - HEADER_BYTES) || get<uint32_t>(in + 16) != checksum(in, size))
+        return false;
+    const int count = get<uint16_t>(in + 6);
+    int at = HEADER_BYTES;
+    for (int r = 0; r < count; r++)
+    {
+        if (at + RECORD_HEADER_BYTES > size)
+            return false;
+        at += RECORD_HEADER_BYTES + get<uint16_t>(in + at + 5);
+        if (at > size)
+            return false;
+    }
+    return at == size;
+}
+
+// Tries the slot's files in the order a load does: `accept(size)` looks at each one in buffer_ and says
+// whether it will do.
+template <class Accept>
+Result readSlot(const char *slot, Accept &&accept)
+{
+    if (!available())
+        return Result::Unavailable;
+    // save.tmp before save.bak: a complete .tmp is newer (the store stopped between renames).
+    const FileName names[] = {fileName(slot, "sav"), fileName(slot, "tmp"), fileName(slot, "bak")};
+    bool damaged = false;
+    for (int i = 0; i < 3; i++)
+    {
+        const int n = platform::readFile(names[i].text, buffer_, DL_SAVE_BYTES + 1);
+        if (n < 0)
+            continue;
+        if (accept(n))
+            return i == 0 ? Result::Loaded : Result::Recovered;
+        damaged = true;
+    }
+    return damaged ? Result::Corrupt : Result::Missing;
+}
+
+// Writes the first `size` bytes of buffer_ as the slot's save.
+Result writeSlot(const char *slot, int size)
+{
+    const FileName sav = fileName(slot, "sav"), tmp = fileName(slot, "tmp"), bak = fileName(slot, "bak");
+
+    // 1. The new save, complete, beside the old one.
+    if (!platform::writeFile(tmp.text, buffer_, size))
+    {
+        platform::removeFile(tmp.text);
+        return Result::WriteFailed;
+    }
+    // 2. The old one becomes the backup (a stale backup goes first: renames don't replace).
+    if (fileExists(sav) && !(platform::removeFile(bak.text) && platform::renameFile(sav.text, bak.text)))
+        return Result::WriteFailed;
+    // 3. The new one takes its place; 4. the backup goes.
+    if (!platform::renameFile(tmp.text, sav.text))
+        return Result::WriteFailed;
+    platform::removeFile(bak.text);
+    return Result::Stored;
 }
 
 const Field *findField(const SaveType &type, uint32_t id)
@@ -100,29 +166,14 @@ int encode(const SaveType &type, const void *object, uint8_t *out)
 
 Result decode(const SaveType &type, void *object, const uint8_t *in, int size)
 {
-    // The header, the checksum, and every record's bounds, before anything is changed.
+    // The whole file is checked before anything is changed.
     using detail::get;
-    if (size < HEADER_BYTES || std::memcmp(in, MAGIC, 4) != 0)
-        return Result::Corrupt;
-    if (get<uint16_t>(in + 4) != FORMAT_VERSION || get<uint32_t>(in + 8) != type.id)
-        return Result::Corrupt; // a newer format, or another struct's file
-    if (get<uint32_t>(in + 12) != uint32_t(size - HEADER_BYTES) || get<uint32_t>(in + 16) != checksum(in, size))
-        return Result::Corrupt;
-    const int count = get<uint16_t>(in + 6);
-    int at = HEADER_BYTES;
-    for (int r = 0; r < count; r++)
-    {
-        if (at + RECORD_HEADER_BYTES > size)
-            return Result::Corrupt;
-        at += RECORD_HEADER_BYTES + get<uint16_t>(in + at + 5);
-        if (at > size)
-            return Result::Corrupt;
-    }
-    if (at != size)
+    if (!isIntact(in, size) || get<uint32_t>(in + 8) != type.id) // damaged, or another struct's file
         return Result::Corrupt;
 
     // Each record into its member, if there is one of the same type.
-    at = HEADER_BYTES;
+    const int count = get<uint16_t>(in + 6);
+    int at = HEADER_BYTES;
     for (int r = 0; r < count; r++)
     {
         const uint32_t id = get<uint32_t>(in + at);
@@ -146,44 +197,29 @@ bool available() { return platform::storageAvailable(); }
 
 Result loadType(const SaveType &type, void *object, const char *slot)
 {
-    if (!available())
-        return Result::Unavailable;
-    // save.tmp before save.bak: a complete .tmp is newer (the store stopped between renames).
-    const FileName names[] = {fileName(slot, "sav"), fileName(slot, "tmp"), fileName(slot, "bak")};
-    bool damaged = false;
-    for (int i = 0; i < 3; i++)
-    {
-        const int n = platform::readFile(names[i].text, buffer_, DL_SAVE_BYTES + 1);
-        if (n < 0)
-            continue;
-        if (n <= DL_SAVE_BYTES && decode(type, object, buffer_, n) == Result::Loaded)
-            return i == 0 ? Result::Loaded : Result::Recovered;
-        damaged = true;
-    }
-    return damaged ? Result::Corrupt : Result::Missing;
+    return readSlot(slot, [&](int size) { return decode(type, object, buffer_, size) == Result::Loaded; });
 }
 
 Result storeType(const SaveType &type, const void *object, const char *slot)
 {
     if (!available())
         return Result::Unavailable;
-    const FileName sav = fileName(slot, "sav"), tmp = fileName(slot, "tmp"), bak = fileName(slot, "bak");
-    const int size = encode(type, object, buffer_);
+    return writeSlot(slot, encode(type, object, buffer_));
+}
 
-    // 1. The new save, complete, beside the old one.
-    if (!platform::writeFile(tmp.text, buffer_, size))
-    {
-        platform::removeFile(tmp.text);
-        return Result::WriteFailed;
-    }
-    // 2. The old one becomes the backup (a stale backup goes first: renames don't replace).
-    if (exists(sav) && !(platform::removeFile(bak.text) && platform::renameFile(sav.text, bak.text)))
-        return Result::WriteFailed;
-    // 3. The new one takes its place; 4. the backup goes.
-    if (!platform::renameFile(tmp.text, sav.text))
-        return Result::WriteFailed;
-    platform::removeFile(bak.text);
-    return Result::Stored;
+bool exists(const char *slot)
+{
+    const Result found = readSlot(slot, [](int size) { return isIntact(buffer_, size); });
+    return found == Result::Loaded || found == Result::Recovered;
+}
+
+Result copy(const char *from, const char *to)
+{
+    int size = 0;
+    const Result found = readSlot(from, [&](int n) { return isIntact(buffer_, size = n); });
+    if (found != Result::Loaded && found != Result::Recovered)
+        return found;
+    return std::strcmp(from, to) == 0 ? Result::Stored : writeSlot(to, size);
 }
 
 Result erase(const char *slot)

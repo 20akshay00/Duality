@@ -1,0 +1,33 @@
+{
+  // Menu views a game copies in (the editor: Templates > Menus). Each view lists its files, relative
+  // to this folder and to the game's; the editor never copies over a file that exists, so the title
+  // screen and the pause menu share one options menu. make_art.py draws the art and is not copied.
+  "menu": "Menus",
+  "views": [
+    { "name": "Title screen",
+      "description": "Start, Continue (only with a save) and Options on the bottom screen. Brings the options menu along.",
+      "scene": "scenes/title_menu.scene.json",
+      "files": ["source/title_menu.h", "scenes/title_menu.scene.json",
+                "source/options_menu.h", "source/game_options.h", "scenes/options_menu.scene.json",
+                "art/menus/panel.png", "art/menus/panel.import.json",
+                "art/menus/cursor.png", "art/menus/track.png", "art/menus/knob.png"] },
+    { "name": "Pause menu",
+      "description": "Stops the game on Start, with Resume, Options and Quit to title. Brings the options menu along.",
+      "scene": "scenes/pause_menu.scene.json",
+      "files": ["source/pause_menu.h", "scenes/pause_menu.scene.json",
+                "source/options_menu.h", "source/game_options.h", "scenes/options_menu.scene.json",
+                "art/menus/panel.png", "art/menus/panel.import.json",
+                "art/menus/cursor.png", "art/menus/track.png", "art/menus/knob.png"] },
+    { "name": "Options",
+      "description": "Music and effects volumes, text speed, and the language of a game with a strings.csv, kept in a save slot of their own.",
+      "scene": "scenes/options_menu.scene.json",
+      "files": ["source/options_menu.h", "source/game_options.h", "scenes/options_menu.scene.json",
+                "art/menus/panel.png", "art/menus/panel.import.json",
+                "art/menus/cursor.png", "art/menus/track.png", "art/menus/knob.png"] },
+    { "name": "Save slots",
+      "description": "Three save slots, each with a line the game writes, to choose, copy and erase.",
+      "scene": "scenes/save_slots.scene.json",
+      "files": ["source/save_slots.h", "scenes/save_slots.scene.json",
+                "art/menus/panel.png", "art/menus/panel.import.json", "art/menus/cursor.png"] }
+  ]
+}

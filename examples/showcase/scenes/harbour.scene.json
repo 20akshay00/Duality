@@ -1,0 +1,12 @@
+{
+  // Harbour (the bottom screen; not in the hub): the title screen and the save slots of Templates > Menus,
+  // joined by source/harbour.h.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Harbour", "type": "Harbour", "props": { "title": "TitleMenu", "slots": "SaveSlots" } },
+    { "name": "TitleMenu", "instance": "title_menu", "parent": ".", "props": { "saveSlot": "voyage" } },
+    { "name": "SaveSlots", "instance": "save_slots", "parent": ".",
+      "props": { "slotName": "voyage", "visible": false } }
+  ]
+}

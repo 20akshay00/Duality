@@ -131,6 +131,14 @@ bool available();
 
 Result loadType(const SaveType &type, void *object, const char *slot);
 Result storeType(const SaveType &type, const void *object, const char *slot);
+/// Whether `slot` holds a save, of any struct: what a title screen asks before it offers Continue.
+///
+/// A damaged file doesn't count. It reads the whole file from the card, so ask once, when a menu opens.
+bool exists(const char *slot = "save");
+/// Copies the save in `from` over the one in `to`; returns Stored, or why it couldn't.
+///
+/// If it fails, the save in `to` is intact. It blocks while the card is read and written.
+Result copy(const char *from, const char *to);
 /// Deletes the save in `slot`; returns Erased, or why it couldn't.
 Result erase(const char *slot = "save");
 
