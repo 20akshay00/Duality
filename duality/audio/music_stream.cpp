@@ -41,11 +41,11 @@ uint8_t *slot(uint32_t n) { return ring_ + (n % SLOTS) * SLOT_BYTES; }
 
 uint16_t read16(const uint8_t *p) { return uint16_t(p[0] | p[1] << 8); }
 
-// Reads blocks into free slots until the ring is full (or the file is done).
-void refill()
+// Reads up to `blocks` blocks into free slots, stopping when the ring is full (or the file is done).
+void refill(int blocks)
 {
     const uint32_t fpb = header_.framesPerBlock;
-    while (file_ >= 0 && !readAll_.load(std::memory_order_relaxed))
+    for (; blocks > 0 && file_ >= 0 && !readAll_.load(std::memory_order_relaxed); blocks--)
     {
         const uint32_t w = written_.load(std::memory_order_relaxed);
         if (w - played_.load(std::memory_order_acquire) >= SLOTS)
@@ -143,7 +143,7 @@ bool start(const char *path, bool loop)
     ended_ = false;
     gaps_ = 0;
     slotOpen_ = false;
-    refill(); // the ring full before the first samples are asked for
+    refill(music_stream::START_BLOCKS); // a few blocks before the first samples are asked for
     platform::startPcmStream(int(h.rate), h.channels, fill);
     return true;
 }
@@ -157,7 +157,7 @@ void stop()
     ended_ = true;
 }
 
-void update() { refill(); }
+void update() { refill(BLOCKS_PER_UPDATE); }
 
 bool active() { return file_ >= 0 && !ended_.load(std::memory_order_acquire); }
 

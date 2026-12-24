@@ -161,6 +161,8 @@ TEST(a_stream_starved_of_updates_pauses_and_counts_the_gap)
     const std::vector<uint8_t> bytes = encodeStream(sweep(100000, 16000, 1), 0);
     putFile("sounds/long.dls", bytes);
     CHECK(music_stream::start("sounds/long.dls", false));
+    for (int i = 0; i < music_stream::SLOTS; i++) // the ring filled, a few blocks an update
+        music_stream::update();
     const int ringFrames = music_stream::SLOTS * stream_format::framesPerBlock(1);
     const std::vector<int16_t> heard = pull(ringFrames + 100, 1, 0); // no update(): only the ring
     const std::vector<int16_t> once = decodeFile(bytes);
@@ -170,6 +172,28 @@ TEST(a_stream_starved_of_updates_pauses_and_counts_the_gap)
     music_stream::update();
     const std::vector<int16_t> next = pull(10, 1, 0);
     CHECK(std::equal(next.begin(), next.end(), once.begin() + ringFrames));
+    music_stream::stop();
+}
+
+// Reading the whole ring when a song starts dropped a frame (about 13 ms of card reads in melonDS):
+// start() reads a few blocks, each update() a few more, until the ring is full.
+TEST(a_stream_starts_with_a_few_blocks_and_tops_up_a_few_an_update)
+{
+    host_platform::reset();
+    const std::vector<uint8_t> bytes = encodeStream(sweep(100000, 16000, 1), 0);
+    putFile("sounds/long.dls", bytes);
+    const int fpb = stream_format::framesPerBlock(1);
+    CHECK(music_stream::start("sounds/long.dls", false));
+    const std::vector<int16_t> first = pull(music_stream::START_BLOCKS * fpb + 100, 1, 0);
+    CHECK(first[size_t(music_stream::START_BLOCKS * fpb) + 50] == 0 && music_stream::gaps() == 1);
+
+    CHECK(music_stream::start("sounds/long.dls", false));
+    music_stream::update(); // one update: BLOCKS_PER_UPDATE more, no further
+    const int ahead = music_stream::START_BLOCKS + music_stream::BLOCKS_PER_UPDATE;
+    const std::vector<int16_t> second = pull(ahead * fpb + 100, 1, 0);
+    const std::vector<int16_t> once = decodeFile(bytes);
+    CHECK(std::equal(once.begin(), once.begin() + ahead * fpb, second.begin()));
+    CHECK(second[size_t(ahead * fpb) + 50] == 0 && music_stream::gaps() == 1);
     music_stream::stop();
 }
 
