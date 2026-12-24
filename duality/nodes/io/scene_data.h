@@ -48,6 +48,10 @@ struct Registrar
 {
     const SceneData *scene;
     const Registrar *next;
+    // The loader's check, kept after a scene's first load (scene_loader.cpp, checkedMemory): its
+    // memory figure, for the bytes it was made from. A PC host reload gives new bytes, so a new check.
+    mutable const uint8_t *checkedBytes = nullptr;
+    mutable uint32_t checkedMemory = 0;
     explicit Registrar(const SceneData &scene);
 };
 
