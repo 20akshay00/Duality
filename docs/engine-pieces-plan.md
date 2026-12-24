@@ -24,7 +24,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E5 moving platforms | medium | | not started |
 | E6 pushing | medium | E5 (stacks ride on it) | not started |
 | E7 maps that change while the game runs | large | E4 for its tile signals | not started |
-| E8 label wrapping, long text, and text in the world | medium | | not started |
+| E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | not started |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
 | E11 editor conveniences | five small pieces | | not started |
@@ -53,7 +53,7 @@ Each has a recommendation. A piece starts once its decisions are made.
    node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
 6. E6: whether 3D gets pushing now. Recommended: no. Only spheres and capsules move in 3D today, so a
    crate first needs moving boxes, which is its own piece of physics work.
-7. E8: text in the world as hardware sprites or on the text layer. Recommended: sprites. A sprite moves for
+7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
    free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
    cell. The cost is sprite memory and some of the 128 sprites.
 8. E10: what the first version of the cameras is for. Recommended: a live picture on a screen, a photo the
@@ -205,7 +205,10 @@ A `Label` is one line of 47 characters, and longer text is cut without a word.
   sprite, 1 KB at 16 colours. `ScreenAnchor2D` remains the way to hold a speech bubble over a character.
 - Editor: wrapping shown on the canvas with a handle for the width, and a warning on text that code-set
   limits would cut.
-- Check: 16 damage numbers rising over a scrolling map, measured against the same with Labels.
+- Check: 16 damage numbers rising over a scrolling map, measured against the same with Labels. Done with the
+  showcase's `clash` scene: 0.26 ms a frame less than Labels (site/internals/text-and-dialogue.md).
+- Left out: the warning on text that code-set limits would cut. Text in a scene is never cut now, so the
+  warning would mark every wrapped paragraph; the log says when a script's text is cut.
 
 ## E9 A game's own files in the ROM
 

@@ -1,4 +1,4 @@
-// Label text: drawing a line of text into background layer BG1 (docs/learning/text.html,
+// Label text: drawing a line or a box of text into background layer BG1 (docs/learning/text.html,
 // sections 5, 7 and 8). It knows no nodes: the renderer passes each Label's text,
 // font, colours and position as a TextBox, and the Label keeps the TileStrip (how it
 // is drawn now) for it.
@@ -39,10 +39,10 @@ struct TextBox
     int x = 0, y = 0;       // world pixels: the left / centre / right end (align), top
     bool visible = true;
     const char *name = "";  // for messages
-    // A RichTextLabel's (nullptr for a Label): where its layout is kept, worked out again when the
-    // strip is `changed`. The text then has markup codes (markup_codes.h) and may break into lines.
-    text_lines::TextLines *lines = nullptr;
     int wrapWidth = 0;          // pixels; 0: lines break only at '\n'
+    // A RichTextLabel's (nullptr for a Label): where its layout is kept, worked out again when the
+    // strip is `changed`. The text then has markup codes (markup_codes.h) and may be revealed.
+    text_lines::TextLines *lines = nullptr;
     int lineSpacing = 0;        // pixels added between lines
     int visibleCount = -1;      // the characters shown (markup_codes.h's isShownCharacter); -1: all
     Color markupTint = Color::white(); // the node's modulate, for the markup colours
@@ -63,6 +63,11 @@ struct TileStrip
     // bottom (accented capitals, cedillas): the strip makes room for them. 0 for ASCII text.
     int8_t rise = 0, drop = 0;
     bool changed = true;                  // text or font changed since drawn (colours are the palette's)
+    uint8_t lineCount = 1;                // lines the text was laid out in
+    bool breaks = false;                  // the text has a '\n'
+    int16_t laidWidth = 0;                // the wrap width and alignment it was laid out with
+    Align laidAlign = Align::Left;
+    bool cutLogged = false;               // said once that lines were left out
     uint16_t drawnCount = 0;              // rich text: the characters drawn so far (a reveal adds the rest)
 };
 
@@ -77,6 +82,19 @@ void takeUploads(DisplayState &out, Screens screens = Screens::Both);
 
 // Frees the strip's tiles and palette (its label left the tree, or is being destroyed).
 void release(TileStrip &strip);
+
+// The shown characters numbered [from, to) of a laid-out text into 4bpp tiles, `cols` x `rows` of them row
+// by row (a strip's, or a sprite's: the same order), ORed over what is there. The first line's pen starts
+// at penX + lines.penX[0], its top at `top`. The tile rows drawn into: [firstRow, endRow), empty if none.
+struct DrawnRows
+{
+    int first, end;
+};
+DrawnRows drawLines(const char *text, const Font &font, const text_lines::TextLines &lines, uint32_t *tiles, int cols,
+                    int rows, int penX, int top, int from, int to);
+
+// How far the text's glyphs reach above a line's top and below its bottom (TileStrip's rise and drop).
+void measureOverhang(const char *text, const Font &font, int8_t &rise, int8_t &drop);
 
 // The screen's tint (ScreenEnvironment::tint): the label palettes are uploaded through it;
 // a new one uploads them again.

@@ -205,6 +205,15 @@ public:
     // are written again in place and its palette slot uploaded again (its quad form too).
     void imageChanged();
 
+    // For a fromData texture whose `data` its owner changes (SpriteText, render/2d/sprite_text.h). Its tiles
+    // changed: they are written again wherever it's in use, its palette left alone. Its size changed
+    // (a hardware sprite size; `data` already has it): only while nothing uses it.
+    void tilesChanged();
+    void setSize(int width, int height);
+    // Changes with the pixels, and is never the same for two textures: what a copy of the pixels was
+    // made from (render/2d/bitmap_sprites.h), also when a texture takes a freed one's address.
+    uint32_t pixelsVersion() const { return pixelsVersion_; }
+
     // The quad form (2D drawn through 3D, docs/learning/3d.html section 5g): the texture's frames in 3D
     // texture memory, for the main engine's sprites drawn as quads. A sprite texture acquired on the
     // main engine holds it too (made from its 2D tiles); acquireQuad alone is for images that have
@@ -299,5 +308,6 @@ private:
     UploadedTexture3D quad_;
     int32_t quadFrameBytes_ = 0;
     uint16_t quadUsers_ = 0;
+    uint32_t pixelsVersion_ = 0;
     void uploadQuad();
 };

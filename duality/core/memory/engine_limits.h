@@ -102,6 +102,11 @@
 #ifndef DL_LABEL_LENGTH
 #define DL_LABEL_LENGTH DL_LABEL_LENGTH_DEFAULT
 #endif
+// Main RAM for the pictures of every WorldLabel2D (render/2d/sprite_text.h), in KB: half a byte a pixel.
+#define DL_WORLD_LABEL_KB_DEFAULT 16
+#ifndef DL_WORLD_LABEL_KB
+#define DL_WORLD_LABEL_KB DL_WORLD_LABEL_KB_DEFAULT
+#endif
 // Bytes one RichTextLabel holds (markup takes a few each: render/text/markup_codes.h).
 #define DL_RICH_TEXT_LENGTH_DEFAULT 255
 #ifndef DL_RICH_TEXT_LENGTH

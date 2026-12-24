@@ -40,7 +40,7 @@
 ///
 /// Without a camera each screen shows a fixed part of the world. Use one to scroll a level larger than the
 /// screens. What must stay put goes under a `CanvasLayer` (a HUD, menus), far scenery under a
-/// `Parallax2D`, and `Label`s never scroll. There is no zoom.
+/// `Parallax2D`, and `Label`s never scroll (a `WorldLabel2D` does). There is no zoom.
 ///
 /// Put the camera under the player and set `limitLeft`, `limitTop`, `limitRight` and `limitBottom` to the
 /// level's edges. Each frame it takes its global position, then applies the drag margins (the player

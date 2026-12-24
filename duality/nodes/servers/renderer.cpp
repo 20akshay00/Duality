@@ -10,6 +10,7 @@
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/canvas/canvas_layer.h"
 #include "duality/nodes/2d/text/label.h"
+#include "duality/nodes/2d/text/world_label2d.h"
 #include "duality/nodes/2d/canvas/parallax2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
@@ -625,7 +626,9 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         factor = {factor.x * p->scrollScale.x, factor.y * p->scrollScale.y};
     if (const Node2D *n2 = asType<Node2D>(node, type))
         z = std::clamp(n2->zAsRelative ? parentZ + n2->zIndex : n2->zIndex, -32768, 32767);
-    if (const Label *label = asType<Label>(node, type))
+    const Label *label = asType<Label>(node, type);
+    const WorldLabel2D *worldLabel = label ? asType<WorldLabel2D>(node, type) : nullptr;
+    if (label && !worldLabel)
     {
         DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d Labels in the tree "
                   "(Project Settings > Engine limits > Labels)", MAX_LABELS);
@@ -719,7 +722,18 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             items_[count_++] = item;
         }
     };
-    if (const Particles2D *particles = asType<Particles2D>(node, type))
+    if (worldLabel)
+    {
+        if (worldLabel->isVisibleInTree()) // hidden: not drawn, and its picture kept
+            if (const Texture *picture = worldLabel->updatePicture())
+            {
+                const Transform2D &global = worldLabel->globalTransform();
+                const Vector2 offset = global * worldLabel->pictureOffset() - global.origin;
+                addSprite(*worldLabel, picture, 0, worldLabel->screens, DrawAs::Auto, false, false,
+                          offset.x.roundToInt(), offset.y.roundToInt());
+            }
+    }
+    else if (const Particles2D *particles = asType<Particles2D>(node, type))
     {
         // One unrotated sprite per living particle, at its offset from the node; each takes the next walk
         // order, so the sort keeps them oldest behind newest every frame (std::sort isn't stable). The
