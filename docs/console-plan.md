@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; next: step 4 |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; next: step 4a (plan under Steps) |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -267,8 +267,37 @@ A new example game uses it.
      tree and the sound, and Play ends with it.
      Checked with two PC programs going from the lobby into a game by input scripts, and by their
      captured pictures.
-4. The dswifi back end. The ARM7 program becomes `arm7_dswifi_maxmod.elf` for games that use it; measure
-   the ROM and RAM it adds.
+4. The dswifi back end, `duality/platform/nds/local_link/` (planned 2026-12-24, nothing written yet). The
+   probe (hardware_probes/local_wireless/source/main.cpp) holds the working call order for hosting,
+   scanning and joining; start from it. Before relying on the facts under *What exists*, compare them with
+   the installed library: they were read from GitHub's source, and the installed header
+   (`dswifi_version.h`) says 0.4.2.
+   - **4a. Fit `LocalLink` to the radio.** On the PC first, with the tests:
+     - A CMD goes to every client at once, and one exchange a frame is what the probe ran. `LocalPlay::send`
+       sends the exchange's packet once per player; it needs a `sendToAll` that the radio does once.
+     - The roster and the start message differ per client (`yourNumber`), so they can't be a CMD. They
+       are one-off packets (`Wifi_MultiplayerHostToClientDataTxFrame`, `...ClientToHostDataTxFrame`). So
+       the interface has two kinds of packet: the frame's (CMD and REPLY) and a message.
+     - Sizes are fixed when the host starts. Ask for 128 and 128 (clean in melonDS) for the frame's
+       packets; `LocalPlay` now writes up to 276. Check whether messages share that limit: a start
+       message for 16 players is up to 235 bytes, and may need splitting or shorter names.
+   - **4b. The build.** Which games get Wi-Fi: recommended, one with a `LocalSession` in a scene, found by
+     the converter, so nobody sets a switch ("convention over wiring"); ask the owner first. Those link
+     dswifi9 and the ARM7 program with dswifi: `ARM7ELF` in duality.mk for DS builds, duality's own
+     ARM7 with `ARM7_DSWIFI` for DSi builds (it now follows `-DDL_LINK`). The others should also lose the 14 KB
+     measured in 3b. A debug build already starts dswifi for the PC link (`DL_LINK`), and the two can't
+     run together: decide what a session does there.
+   - **4c. The back end.** `WIFI_LOCAL_ONLY`. Packet handlers run in an interrupt: they copy into a fixed ring
+     and nothing else. State changes take frames (`Wifi_LibraryModeReady`): `host()` and `search()` return
+     at once and `update()` moves on. Player numbers are association IDs; host name, player counts
+     and game ID come from the beacon. nds/main.cpp hands the link to `LocalPlay::useLink`, as pc/main.cpp does.
+     dswifi takes timer 3; `platform::ticks` uses 1 and 2, Maxmod's stream 0.
+   - **4d. Check in melonDS**, two instances in one process, with a small game made from `templates/lobby`:
+     lobby, start, 5 minutes in step, a client leaving, the host leaving. Report over `debug::log`, not
+     by reading the screens. Then measure what a frame costs (the checksum every 16th frame too) and the
+     ROM and RAM added.
+   - **4e. The DSi and the 3DS** (needs the owner): the probe first, which sets the default `inputDelay` and the
+     packet sizes, then 4d's game.
 5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.
 
 **Read for ideas only** (name them in CREDITS.md's "Referenced" when the code lands): dswifi's
