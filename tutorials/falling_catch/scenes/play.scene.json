@@ -1,29 +1,29 @@
 {
   "nodes": [
     { "name": "Game", "type": "Game",
-      "props": { "fruitScene": "fruit", "rockScene": "rock", "things": "Things", "basket": "Basket",
+      "props": { "treasureScene": "treasure", "fireballScene": "fireball", "things": "Things", "cart": "Cart",
                  "scoreLabel": "Hud/Score", "livesLabel": "Hud/Lives", "bestLabel": "Hud/Best" } },
-    { "name": "Tree", "type": "Background2D", "parent": ".",
+    { "name": "Cavern", "type": "Background2D", "parent": ".",
       "props": { "texture": "top", "layer": "Back", "screens": "Top" } },
-    { "name": "Meadow", "type": "Background2D", "parent": ".",
+    { "name": "Mine", "type": "Background2D", "parent": ".",
       "props": { "texture": "bottom", "layer": "Back", "screens": "Bottom", "position": [0, 256] } },
     { "name": "DropTimer", "type": "Timer", "parent": ".", "props": { "waitTime": 0.8, "autostart": true } },
     { "name": "Things", "type": "Node2D", "parent": "." },
-    { "name": "Basket", "type": "Basket", "parent": ".",
-      "props": { "shape": "Rect", "halfSize": [12, 3], "layer": 1, "mask": 2, "position": [128, 402],
+    { "name": "Cart", "type": "Cart", "parent": ".",
+      "props": { "shape": "Rect", "halfSize": [18, 3], "layer": 1, "mask": 2, "position": [128, 402],
                  "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": "Basket",
-      "props": { "texture": "basket", "screens": "Bottom", "position": [0, 8] } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Cart",
+      "props": { "texture": "cart", "screens": "Bottom", "position": [0, 8] } },
     { "name": "Hud", "type": "CanvasLayer", "parent": "." },
     { "name": "Best", "type": "Label", "parent": "Hud",
-      "props": { "text": "Best 0", "position": [250, 178], "align": "Right", "color": "#203048" } },
+      "props": { "text": "Best 0", "position": [250, 178], "align": "Right", "color": "#F8D070" } },
     { "name": "Score", "type": "Label", "parent": "Hud",
-      "props": { "text": "Score 0", "position": [6, 260], "color": "#203048" } },
+      "props": { "text": "Score 0", "position": [6, 260], "color": "#F8ECD0" } },
     { "name": "Lives", "type": "Label", "parent": "Hud",
-      "props": { "text": "Lives 3", "position": [250, 260], "align": "Right", "color": "#803040" } }
+      "props": { "text": "Lives 3", "position": [250, 260], "align": "Right", "color": "#F89080" } }
   ],
   "connections": [
     { "from": "DropTimer", "signal": "timeout", "to": ".", "method": "dropSomething" },
-    { "from": "Basket", "signal": "areaEntered", "to": ".", "method": "caught" }
+    { "from": "Cart", "signal": "areaEntered", "to": ".", "method": "caught" }
   ]
 }

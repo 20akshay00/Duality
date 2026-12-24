@@ -6,10 +6,10 @@
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"
 
-/// The basket on the bottom screen: moved with the D-pad or dragged with the stylus.
-class Basket : public Area2D
+/// The cart on the bottom screen: moved with the D-pad or dragged with the stylus.
+class Cart : public Area2D
 {
-    DL_NODE(Basket, Area2D)
+    DL_NODE(Cart, Area2D)
 
 public:
     /// How fast the D-pad moves it, in pixels per frame.
@@ -27,11 +27,11 @@ public:
         if (touch.held)
             position.x = touch.x; // the stylus is only ever on the bottom screen
 
-        // Keep the whole basket on screen: it is 32 pixels wide.
-        if (position.x < 16)
-            position.x = 16;
-        if (position.x > 240)
-            position.x = 240;
+        // Keep the whole cart on screen: it is 48 pixels wide.
+        if (position.x < 24)
+            position.x = 24;
+        if (position.x > 232)
+            position.x = 232;
     }
 
     /// Squashes the picture flat and lets it spring back.

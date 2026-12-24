@@ -6,7 +6,7 @@ your PC. If you know Godot, start with
 [what's the same and what isn't](getting-started/from-godot.md).
 
 :::{container} home-games
-![Falling Catch: fruit falls from a tree on the top screen towards a basket on the bottom one](tutorial/images/playing.png)
+![Falling Catch: treasure falls from a dragon's hoard on the top screen towards a mine cart on the bottom one](tutorial/images/playing.png)
 ![Lantern Courtyard: a 3D courtyard at night on the top screen, a lantern button on the bottom one](tutorial-3d/images/playing.png)
 :::
 

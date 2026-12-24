@@ -1,11 +1,11 @@
 # Falling Catch
 
-Over four short chapters we'll make a whole game. Fruit drops out of a tree on the top screen, falls
-past the hinge, and lands on the bottom screen, where you catch it in a basket with the D-pad or the
-stylus. Now and then a rock falls instead, and catching three of those ends the game. The best score
-is saved, so it's still there the next time you switch the DS on.
+Over four short chapters we'll make a whole game. A dragon guards its hoard on the top screen.
+Treasure falls past the hinge into the mine on the bottom screen, where you catch it in a cart with the
+D-pad or the stylus. Now and then a fireball falls instead, and catching three of those ends the game.
+The best score is saved, so it's still there the next time you switch the DS on.
 
-![The finished game in the PC host: the tree on the top screen, the basket on the bottom one](images/playing.png)
+![The finished game in the PC host: the dragon on the top screen, the cart on the bottom one](images/playing.png)
 
 The game is small, but it goes through the way you'll build every duality game: a tree of nodes in
 scenes, scripts that are C++ classes, signals between them, actions for the buttons, and the
@@ -24,10 +24,10 @@ open the copy with File > Open project. It has three things in it:
 | File | What it is |
 |---|---|
 | `project.json` | the game's name (`falling_catch`, also the ROM's file name) and title |
-| `art/` | the two screens' backgrounds (`top.png`, `bottom.png`), the basket, three kinds of fruit in one image, and a rock |
-| `sounds/` | a catch, a thud for the rock and a jingle for the end |
+| `art/` | the two screens' backgrounds (`top.png`, `bottom.png`), the mine cart, three kinds of treasure in one image, and a fireball |
+| `sounds/` | a catch, a thud for the fireball and a jingle for the end |
 
-`art/fruit.import.json` tells the build that `fruit.png` is three 16x16 frames side by side, so a
+`art/treasure.import.json` tells the build that `treasure.png` is three 32x32 frames side by side, so a
 sprite can show any one of them. The finished game is in `tutorials/falling_catch`, if you want
 to compare at any point.
 

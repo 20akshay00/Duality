@@ -1,6 +1,6 @@
 # A lamplighter that walks
 
-In Falling Catch, Left always moved the basket left. In a 3D game the camera can turn, and a player
+In Falling Catch, Left always moved the cart left. In a 3D game the camera can turn, and a player
 expects Up to walk away from the camera whichever way it faces. So the lamplighter's script reads
 the D-pad and turns it by the camera's heading before moving.
 

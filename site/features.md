@@ -8,7 +8,7 @@ Bodies and areas work as they do in Godot, with positions in fixed point.
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
 - [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
-- [Input actions](tutorial/one-world.md#a-basket-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
+- [Input actions](tutorial/one-world.md#a-cart-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 
 ## Pictures in 2D
 

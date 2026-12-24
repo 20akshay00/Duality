@@ -1,6 +1,6 @@
 # Lanterns and the wisp
 
-The lanterns work like Falling Catch's fruit. Each is an area that notices the lamplighter walking
+The lanterns work like Falling Catch's treasure. Each is an area that notices the lamplighter walking
 into it, made once as a scene and placed five times. The wisp is new: it drifts round a path, and
 the path is drawn in the editor.
 

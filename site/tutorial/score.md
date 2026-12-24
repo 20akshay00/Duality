@@ -12,9 +12,9 @@ three {doc}`Label <../reference/label>`s:
 
 | Name | `position` | `align` | `color` |
 |---|---|---|---|
-| `Best` | (250, 178) | Right | `#203048` |
-| `Score` | (6, 260) | Left | `#203048` |
-| `Lives` | (250, 260) | Right | `#803040` |
+| `Best` | (250, 178) | Right | `#F8D070` |
+| `Score` | (6, 260) | Left | `#F8ECD0` |
+| `Lives` | (250, 260) | Right | `#F89080` |
 
 `Best` sits in the top screen's bottom-right corner, and the other two along the top of the bottom
 screen. A Label is drawn into tiles on a background layer of its own, once, and drawn again only
@@ -30,7 +30,7 @@ the lives, and a private `score_` and `showHud()`:
     NodeRef<Label> livesLabel;
     /// Shows the best score so far.
     NodeRef<Label> bestLabel;
-    /// Lives at the start; a caught rock takes one.
+    /// Lives at the start; a caught fireball takes one.
     int lives = 3;
 ```
 
@@ -60,7 +60,7 @@ characters, so no string is allocated. Call `showHud()` at the end of
 ```
 
 Point the three label fields at `Hud/Score`, `Hud/Lives` and `Hud/Best` in the Inspector and press
-F5. The score climbs with each fruit and the lives drop with each rock, down past zero for now.
+F5. The score climbs with each treasure and the lives drop with each fireball, down past zero for now.
 
 ## A sound and a squash
 
@@ -78,13 +78,13 @@ play them in `caught`:
         {
             score_++;
             audio::play("catch");
-            basket->bounce();
+            cart->bounce();
         }
 ```
 
-`basket` is one more field, a `NodeRef<Basket>` pointing at `Basket` (with `#include "basket.h"` at
-the top). The bounce belongs to the basket, so it goes in `basket.h`, with a `sprite` field set to
-the basket's Sprite2D:
+`cart` is one more field, a `NodeRef<Cart>` pointing at `Cart` (with `#include "cart.h"` at
+the top). The bounce belongs to the cart, so it goes in `cart.h`, with a `sprite` field set to
+the cart's Sprite2D:
 
 ```cpp
     /// The picture, squashed for a moment on each catch.
@@ -108,5 +108,5 @@ uses one of the screen's 32 rotation and scale settings, shared by every sprite 
 the same way, and the engine hands them out for you (the course's
 [sprite chapter](../onboarding/sprites.md) has the details).
 
-Press F5. Each fruit lands with a click and a squash of the basket, and a rock with a thud. The
+Press F5. Each treasure lands with a click and a squash of the cart, and a fireball with a thud. The
 lives still go below zero, so the next chapter ends the game when they run out.

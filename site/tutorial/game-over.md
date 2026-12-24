@@ -6,15 +6,15 @@ survive switching the DS off, which takes one struct.
 ## The game-over scene
 
 Make a new scene with a 2D root called `GameOver`. Give it the same two backgrounds as `play` (the
-`Tree` on the top screen, the `Meadow` at (0, 256) on the bottom one), and four Labels straight
+`Cavern` on the top screen, the `Mine` at (0, 256) on the bottom one), and four Labels straight
 under the root, each with `align` Center:
 
 | Name | `text` | `position` | `color` |
 |---|---|---|---|
-| `Title` | Game over | (128, 84) | `#203048` |
-| `Score` | | (128, 104) | `#203048` |
-| `Best` | | (128, 300) | `#803040` |
-| `Again` | Tap or press Start to play again | (128, 320) | `#203048` |
+| `Title` | Game over | (128, 4) | `#F8ECD0` |
+| `Score` | | (128, 260) | `#F8ECD0` |
+| `Best` | | (128, 280) | `#F8D070` |
+| `Again` | Tap or press Start to play again | (128, 296) | `#F8ECD0` |
 
 Add an {doc}`AudioStreamPlayer <../reference/audiostreamplayer>` called `Jingle` with the `stream`
 `game_over` and `autoplay` on, so the jingle starts with the scene. Save the scene as `game_over`.

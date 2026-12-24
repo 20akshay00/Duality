@@ -4,8 +4,8 @@
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/object/node_ref.h"
 
-/// Something falling from the tree: a fruit (scenes/fruit) or a rock (scenes/rock). It falls
-/// straight down and frees itself once it is past the bottom screen.
+/// Something falling from the ledge: treasure (scenes/treasure) or a fireball
+/// (scenes/fireball). It falls straight down and frees itself once it is past the bottom screen.
 class Falling : public Area2D
 {
     DL_NODE(Falling, Area2D)
@@ -13,9 +13,9 @@ class Falling : public Area2D
 public:
     /// How fast it falls, in pixels per frame.
     fx12 speed = 1;
-    /// True for a rock: catching it costs a life instead of scoring.
+    /// True for a fireball: catching it costs a life instead of scoring.
     bool bad = false;
-    /// The picture; a fruit shows one of the texture's three frames.
+    /// The picture; treasure shows one of the texture's three frames.
     NodeRef<Sprite2D> sprite;
 
     void process() override
