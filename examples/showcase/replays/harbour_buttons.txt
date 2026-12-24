@@ -1,0 +1,39 @@
+# The harbour and voyage scenes (E3), with the buttons alone, from an empty save folder: a new game in slot 1,
+# a pause, options (music 9, French), quit, Continue, slot 1 copied to slot 2 and erased, slot 2 opened.
+# PC, with DUALITY_SAVE_DIR naming an empty folder:
+#   build\pc\showcase.exe --scene harbour --input replays/harbour_buttons.txt --frames 700 --print .:miles
+# Expected: miles 9 (slot 2 kept 3, and 6 more since); harbour_stylus.txt ends alike. The folder
+# then holds settings.sav and voyage2.sav, and no voyage1.sav.
+# On the DS: build START_SCENE=harbour START_SCENE_OTHER= REPLAY=replays/harbour_buttons.txt
+20    A        # Start: the slots
+30    A        # slot 1, empty: a new voyage
+140   Start    # the pause menu
+150   Down
+160   A        # Options
+170   Left     # music 9
+180   Down
+190   Down
+200   Down
+210   A        # Language: French
+220   B        # back to the pause menu, on Options
+230   Down
+240   A        # Quit to title: the miles are saved
+320   A        # Continue, which has the focus now that there is a save
+330   Down
+340   Down
+350   Down
+360   Left
+370   A        # Copy
+380   A        # slot 1
+390   Down
+400   A        # to slot 2: asks, on No
+410   Left
+420   A        # Yes; the focus goes to slot 2
+430   Down
+440   Down
+450   A        # Erase
+460   A        # slot 1: asks, on No
+470   Left
+480   A        # Yes; the focus goes to slot 1
+490   Down
+500   A        # slot 2: the voyage goes on

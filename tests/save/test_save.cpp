@@ -235,6 +235,46 @@ TEST(a_damaged_save_falls_back_to_the_backup)
     CHECK(save::load(b) == save::Result::Corrupt && b.i == 5);
 }
 
+TEST(exists_and_copy_need_no_struct)
+{
+    freshCard();
+    CHECK(!save::exists("save1") && save::copy("save1", "save2") == save::Result::Missing);
+    Everything a;
+    a.i = 7;
+    CHECK(save::store(a, "save1") == save::Result::Stored);
+    CHECK(save::exists("save1") && !save::exists("save2"));
+    CHECK(save::copy("save1", "save1") == save::Result::Stored && card().files.size() == 1);
+
+    // Over an older save, leaving no leftovers.
+    ProgressV1 other;
+    CHECK(save::store(other, "save2") == save::Result::Stored);
+    CHECK(save::copy("save1", "save2") == save::Result::Stored);
+    CHECK(card().files.size() == 2 && card().files["save1.sav"] == card().files["save2.sav"]);
+    Everything b;
+    CHECK(save::load(b, "save2") == save::Result::Loaded && b.i == 7);
+
+    // The leftovers of a store cut short count as a save, and are what is copied.
+    card().files["save3.bak"] = encoded(a);
+    CHECK(save::exists("save3") && save::copy("save3", "save4") == save::Result::Stored && save::exists("save4"));
+
+    // Damaged, or too long for any save: not a save, and not copied over a good one.
+    card().files["save3.bak"][30] ^= 1;
+    CHECK(!save::exists("save3") && save::copy("save3", "save2") == save::Result::Corrupt);
+    card().files["save3.bak"] = std::vector<uint8_t>(DL_SAVE_BYTES + 100, 0);
+    CHECK(!save::exists("save3") && save::exists("save2"));
+
+    // A card that fails keeps the copy's target.
+    a.i = 8;
+    CHECK(save::store(a, "save1") == save::Result::Stored);
+    card().opsLeft = 0;
+    CHECK(save::copy("save1", "save2") == save::Result::WriteFailed);
+    card().powerOn();
+    CHECK(save::load(b, "save2") == save::Result::Loaded && b.i == 7);
+    card().available = false;
+    CHECK(!save::exists("save1") && save::copy("save1", "save2") == save::Result::Unavailable);
+    freshCard();
+}
+
 TEST(without_storage_nothing_is_saved_and_nothing_panics)
 {
     freshCard();

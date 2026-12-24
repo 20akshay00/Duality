@@ -1,0 +1,37 @@
+{
+  // The pause menu (source/pause_menu.h, which says how to connect it). Instance it in a bottom-screen scene:
+  // it shows nothing until Start. Its z puts it in front of the game's sprites and layers.
+  // Text sits on 8-pixel rows (two Labels sharing a row of cells cut each other).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "PauseMenu", "type": "PauseMenu", "props": { "processMode": "Always", "zIndex": 1000 } },
+    { "name": "Window", "type": "Control", "parent": ".",
+      "props": { "processMode": "WhenPaused", "visible": false, "focusScope": true, "closeOnCancel": false } },
+    { "name": "Page", "type": "Node2D", "parent": "Window" },
+    { "name": "Panel", "type": "NinePatchRect", "parent": "Window/Page",
+      "props": { "position": [128, 96], "size": [160, 128], "texture": "menus/panel" } },
+    { "name": "Title", "type": "Label", "parent": "Window/Page",
+      "props": { "text": "Paused", "font": "ark12", "position": [128, 48], "color": "#e6d296", "align": "Center" } },
+    { "name": "Resume", "type": "Button", "parent": "Window/Page",
+      "props": { "size": [112, 24], "position": [128, 88], "autofocus": true } },
+    { "name": "Text", "type": "Label", "parent": "Window/Page/Resume",
+      "props": { "text": "Resume", "font": "ark12", "position": [0, -8], "color": "#f0f0ff", "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Window/Page/Resume",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "Options", "type": "Button", "parent": "Window/Page",
+      "props": { "size": [112, 24], "position": [128, 112] } },
+    { "name": "Text", "type": "Label", "parent": "Window/Page/Options",
+      "props": { "text": "Options", "font": "ark12", "position": [0, -8], "color": "#f0f0ff", "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Window/Page/Options",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "Quit", "type": "Button", "parent": "Window/Page",
+      "props": { "size": [112, 24], "position": [128, 136] } },
+    { "name": "Text", "type": "Label", "parent": "Window/Page/Quit",
+      "props": { "text": "Quit to title", "font": "ark12", "position": [0, -8], "color": "#f0f0ff",
+                 "align": "Center" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Window/Page/Quit",
+      "props": { "texture": "menus/cursor", "position": [-48, 0] } },
+    { "name": "OptionsMenu", "instance": "options_menu", "parent": "Window", "props": { "visible": false } }
+  ]
+}
