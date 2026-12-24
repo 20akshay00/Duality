@@ -20,7 +20,8 @@
 // block bodies whose mask includes `collisionLayer`, while `collisionEnabled`. The
 // layer is one object in the PhysicsServer, but a moving body tests only the cells
 // under its path. A hit's collider is the layer, with the cell (KinematicCollision2D::
-// mapCell). Areas don't detect tiles (yet).
+// mapCell). Shapes marked `area` in Tiled block nothing; an Area2D whose mask includes
+// `collisionLayer` detects them (area2d.h, tilesEntered).
 
 #pragma once
 
@@ -55,7 +56,10 @@ struct MapCell
 ///
 /// Collision comes from Tiled's tile collision editor (rectangles, convex polygons of up to 8 points,
 /// circles; one-way with a `oneWay` property). A moving body tests only the cells under its path, so
-/// hundreds of solid tiles cost a few cells' tests. `Area2D`s don't detect tiles.
+/// hundreds of solid tiles cost a few cells' tests.
+///
+/// A shape with the bool property `area` set in Tiled (or whose tile has it) blocks nothing. An `Area2D`
+/// detects it through `tilesEntered`: spikes, water, a ladder. Its tile can have solid shapes as well.
 ///
 /// Tiles may be 8, 16 or 32 pixels. The converter stores each distinct 8x8 tile once, and a screen's two
 /// image layers share one pool of 1023 of them with `Background2D`s; a tile set has up to 256 colours.
@@ -74,10 +78,11 @@ public:
     /// brings in what lies outside them; a plain layer shows one copy. Sizes that divide 512 repeat
     /// seamlessly.
     bool repeat = false;
-    /// Whether its tiles' collision shapes block bodies.
+    /// Whether its tiles' collision shapes block bodies and are detected by areas.
     /// @group Collision
     bool collisionEnabled = true;
-    /// The physics layers its tiles are on (bits): they block bodies whose mask shares one.
+    /// The physics layers its tiles are on (bits): they block bodies whose mask shares one, and areas
+    /// whose mask shares one detect the tiles marked `area`.
     /// @flags layers
     /// @group Collision
     int collisionLayer = 1; // the physics layers its tiles are on (bits)

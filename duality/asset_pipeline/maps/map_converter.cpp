@@ -201,8 +201,11 @@ int loadTileSet(const std::string &root, const std::string &mapPath, const std::
             const int id = getInt(t, "id", -1);
             if (id < 0 || id >= out.tileCount || !t.contains("objectgroup") || !t["objectgroup"].contains("objects"))
                 continue;
-            const json *tileOneWay = property(t, "oneWay");
-            const bool wholeTileOneWay = tileOneWay && tileOneWay->is_boolean() && tileOneWay->get<bool>();
+            // A bool property of a shape, or of its whole tile.
+            const auto isMarked = [](const json &object, const char *name) {
+                const json *p = property(object, name);
+                return p && p->is_boolean() && p->get<bool>();
+            };
             for (const json &o : t["objectgroup"]["objects"])
             {
                 const std::string at = where + ": error: tile set '" + name + "': tile " + std::to_string(id) +
@@ -223,8 +226,8 @@ int loadTileSet(const std::string &root, const std::string &mapPath, const std::
                              h = o.value("height", 0.0);
                 auto unit = [](double v) { return int(std::lround(v * TileCollisionShape::UNIT)); };
                 MapTileCollisionShape shape;
-                const json *oneWay = property(o, "oneWay");
-                shape.oneWay = wholeTileOneWay || (oneWay && oneWay->is_boolean() && oneWay->get<bool>());
+                shape.oneWay = isMarked(t, "oneWay") || isMarked(o, "oneWay");
+                shape.area = isMarked(t, "area") || isMarked(o, "area");
                 if (o.value("ellipse", false))
                 {
                     if (std::fabs(w - h) > 0.01)
@@ -791,7 +794,7 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
             for (const MapTileCollisionShape &c : t.collision)
             {
                 o << "    {" << c.points.size() << ", " << (c.oneWay ? "true" : "false") << ", "
-                  << (c.box ? "true" : "false") << ", " << c.radius << ", {";
+                  << (c.box ? "true" : "false") << ", " << (c.area ? "true" : "false") << ", " << c.radius << ", {";
                 for (const auto &p : c.points)
                     o << "{" << p[0] << ", " << p[1] << "}, ";
                 o << "}},\n";

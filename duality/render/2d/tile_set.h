@@ -11,7 +11,8 @@
 //                TileData (Godot's TileData.get_custom_data).
 //   collision    shapes per tile (Tiled's tile collision editor): convex polygons
 //                grown by a radius, some one-way; a TileMapLayer's tiles block
-//                bodies with them (13d; nodes/servers/physics_server.h).
+//                bodies with them (13d; nodes/servers/physics_server.h). An area
+//                shape blocks nothing: Area2Ds detect it (spikes, water, ladders).
 //
 // Found by name, like textures.
 
@@ -65,6 +66,7 @@ struct TileCollisionShape
     uint8_t pointCount;
     bool oneWay;     // blocks only from above (from below, for a tile flipped in y)
     bool box;        // an axis-aligned rectangle (points 0 and 2 are opposite corners): the fast path
+    bool area;       // blocks nothing; Area2Ds detect it
     uint16_t radius; // 1/16 px
     int16_t points[8][2];
 };
@@ -122,6 +124,8 @@ public:
     // Collision shapes: does any tile have one, and a tile's (how many; `first` is set).
     bool hasCollision() const { return tables_.shapes != nullptr; }
     int collisionShapes(int tile, const TileCollisionShape *&first) const;
+    // Does any tile have an area shape (one that blocks nothing)?
+    bool hasAreaShapes() const { return hasAreaShapes_; }
 
 private:
     const char *name_;
@@ -129,6 +133,7 @@ private:
     Texture *image_;
     int tileSize_, columns_, tileCount_;
     TileSetTables tables_;
+    bool hasAreaShapes_ = false;
     TileSet *next_ = nullptr;
 };
 

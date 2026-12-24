@@ -21,7 +21,7 @@ const TextureData TS_DATA{SpriteFormat::Bpp8, 64, 16, 1, 1, TS_PALETTE, TS_PIXEL
                           TextureKind::Background, 1, TS_MAP};
 Texture tsImage = Texture::fromData("test/nav_tiles_image", TS_DATA);
 constexpr int16_t U = TileCollisionShape::UNIT;
-const TileCollisionShape SHAPES[] = {{4, false, true, 0, {{0, 0}, {16 * U, 0}, {16 * U, 16 * U}, {0, 16 * U}}}};
+const TileCollisionShape SHAPES[] = {{4, false, true, false, 0, {{0, 0}, {16 * U, 0}, {16 * U, 16 * U}, {0, 16 * U}}}};
 const uint16_t FIRST_SHAPE[] = {0, 1, 1};
 TileSet navSet("test/nav_tiles", tsImage, 16, 2, 2, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});
 

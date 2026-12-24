@@ -296,3 +296,37 @@ int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const Collisio
     }
     return count;
 }
+
+template <class T>
+int PhysicsServer3D::inSphere(Vector3 centre, fx12 radius, int mask, T **out, int capacity) const
+{
+    if (radius <= 0)
+        return 0; // no size: touching doesn't count, so it overlaps nothing
+    int count = 0;
+    WorldShape ball;
+    ball.centre = ball.corners[0] = centre;
+    ball.radius = radius;
+    ball.cornerCount = 1;
+    for (CollisionObject3D *o = first_; o; o = o->next_)
+    {
+        if (!(mask & o->layer) || !mayReach(centre, {}, {radius, radius, radius}, o->world_, o->shape))
+            continue;
+        T *found = o->as<T>();
+        if (!found || !CollisionObject3D::test(ball, CollisionShape3D::Sphere, o->world_, o->shape))
+            continue;
+        if (count < capacity)
+            out[count] = found;
+        count++;
+    }
+    return count;
+}
+
+int PhysicsServer3D::bodiesInSphere(Vector3 centre, fx12 radius, int mask, PhysicsBody3D **out, int capacity) const
+{
+    return inSphere(centre, radius, mask, out, capacity);
+}
+
+int PhysicsServer3D::areasInSphere(Vector3 centre, fx12 radius, int mask, Area3D **out, int capacity) const
+{
+    return inSphere(centre, radius, mask, out, capacity);
+}

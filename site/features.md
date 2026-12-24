@@ -6,7 +6,9 @@ Bodies and areas work as they do in Godot, with positions in fixed point.
 
 - [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
-- [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line.
+- [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line, and [ShapeCast2D](reference/shapecast2d.md) does it for a shape as wide as you like.
+- [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.
+- [Spikes, water, and ladders](reference/area2d.md) painted into a map in Tiled tell an `Area2D` when it touches them.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
 - [Input actions](tutorial/one-world.md#a-basket-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 

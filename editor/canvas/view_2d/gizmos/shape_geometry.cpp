@@ -21,9 +21,9 @@ float segmentDistance(CanvasPoint p, CanvasPoint a, CanvasPoint b)
     return std::hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-} // namespace
-
-ShapeParams ShapeParams::of(const CollisionObject2D &object)
+// Both node types name their shape's values alike.
+template <class T>
+ShapeParams read(const T &object)
 {
     ShapeParams s;
     s.kind = object.shape;
@@ -33,6 +33,23 @@ ShapeParams ShapeParams::of(const CollisionObject2D &object)
     for (int i = 0; i < object.polygonCount(); i++)
         s.polygon.push_back({toFloat(object.polygon()[i].x), toFloat(object.polygon()[i].y)});
     return s;
+}
+
+} // namespace
+
+const Node2D *shapeOwner(const Node &node)
+{
+    if (const CollisionObject2D *object = node.as<CollisionObject2D>())
+        return object;
+    return node.as<ShapeCast2D>();
+}
+
+ShapeParams ShapeParams::of(const Node2D &node)
+{
+    if (const ShapeCast2D *cast = node.as<ShapeCast2D>())
+        return read(*cast);
+    const CollisionObject2D *object = node.as<CollisionObject2D>();
+    return object ? read(*object) : ShapeParams{};
 }
 
 LocalShape localShape(const ShapeParams &shape)

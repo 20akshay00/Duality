@@ -51,6 +51,13 @@ which meets a monster drawn by weight from the area's row of `data/areas.json`, 
 monster leaves loot drawn from its row of `data/monsters.json`. R changes the area. In play each run
 differs; `replays/encounter_steps.txt` meets the same monsters every time.
 
+Quarry (`quarry`, top screen) is not in the hub: `run pc quarry` or `build START_SCENE=quarry`. The map has
+spikes and water whose shapes are marked `area` in Tiled, so they block nothing and tell the miner's
+`Area2D` (`tilesEntered`). The slimes find the end of their platform with a `ShapeCast2D`, whose box spans
+the 4-pixel slots of the grate they walk on. B lays a bomb, which finds the slimes around it with
+`bodiesInCircle`; A jumps. `replays/quarry_run.txt` catches a slime, is hurt once, and ends in the water. The
+map is made by `python make_quarry_map.py`.
+
 Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
 START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
 A frog on the left and a bell on the right each hold an `AudioStreamPlayer2D`, and the camera follows the

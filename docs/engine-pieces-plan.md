@@ -20,7 +20,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
 | E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
-| E4 shape queries, and areas that detect tiles | medium | | not started |
+| E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
 | E5 moving platforms | medium | | not started |
 | E6 pushing | medium | E5 (stacks ride on it) | not started |
 | E7 maps that change while the game runs | large | E4 for its tile signals | not started |
@@ -133,7 +133,8 @@ takes the server's own types and appears in no example or guide.
 - Queries see positions as of the last physics pass, and the reference must say so.
 - Areas and tiles: a tile shape with the Tiled property `area` blocks nothing and is seen by areas (spikes,
   water, ladders). `Area2D` gains the signals `tilesEntered(layer)` and `tilesExited(layer)`, once for the
-  first and the last such tile, and `tilesTouched(out, capacity)` for the cells. One signal per cell was
+  first and the last such tile, and `tilesTouched(layer, out, capacity)` for the cells (built with the layer
+  as an argument, since a cell means nothing without its layer). One signal per cell was
   rejected because a wide area over water would send dozens a frame.
 - Update the notes in `duality/nodes/2d/physics/area2d.h`, which say areas don't detect tiles and still name
   a Makefile flag for the pair limit.

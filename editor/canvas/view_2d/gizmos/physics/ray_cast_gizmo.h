@@ -1,5 +1,6 @@
 // RayCastGizmo: a RayCast2D's ray, from the node to its targetPosition (in the node's
-// space), with a handle on the tip to drag it (docs/editor-plan.md, section 5.6).
+// space), with a handle on the tip to drag it (docs/editor-plan.md, section 5.6). It draws and
+// drags a ShapeCast2D's the same way, for shape_cast_gizmo.h.
 
 #pragma once
 
