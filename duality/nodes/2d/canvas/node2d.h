@@ -103,6 +103,17 @@ public:
     int ySortOrigin = 0;       // pixels below the position that count as its y for y-sort
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
+    // parent * localTransform(). Not turned and not scaled (most nodes), it is the parent's basis moved to
+    // where the position lands: the same numbers (times 1 and 0 are exact in fixed point) with a third of
+    // the multiplications, and none under an unturned parent.
+    DL_HOT_HELPER constexpr Transform2D transformUnder(const Transform2D &parent) const
+    {
+        if (rotation != 0 || scale != Vector2{1, 1})
+            return parent * localTransform();
+        Transform2D t = parent;
+        t.origin = parent.isTranslation() ? parent.origin + position : parent * position;
+        return t;
+    }
 
     /// The node's position, rotation and scale in the world, combined from its own and its ancestors'.
     ///
@@ -132,17 +143,7 @@ public:
     const Transform2D &parentTransform() const;
 
 protected:
-    InheritedState propagate(InheritedState fromParent) override
-    {
-        globalTransform_ = *fromParent.transform * localTransform();
-        visibleInTree_ = fromParent.visible && visible;
-        modulateInTree_ = fromParent.modulate * modulate;
-        const int own = mosaic < 1 ? 1 : mosaic > 16 ? 16 : mosaic;
-        mosaicInTree_ = uint8_t(own > fromParent.mosaic ? own : fromParent.mosaic);
-        clippedInTree_ = fromParent.clipped;
-        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, fromParent.clip,
-                fromParent.node3d};
-    }
+    DL_HOT InheritedState propagate(InheritedState fromParent) override; // node2d.cpp (ARM: every Node2D, every frame)
     // Without the ClipBox, which lives only during propagation: a child added between two
     // propagations is clipped at the next one, before anything is drawn.
     InheritedState passedToChildren() const override

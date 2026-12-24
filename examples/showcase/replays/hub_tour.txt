@@ -1,0 +1,23 @@
+# Scene changes: from the hub into four vignettes and back (Start), each with its own transition, the
+# hub's streamed tune playing on throughout. For one-off hitches: loading, the art's uploads, a stream
+# going on across scenes. The DS report's "worst frame" row is the slowest single frame of the run.
+# Swarm is left out: from the hub it needs more scene memory than the menu leaves on the PC host.
+# PC: build\pc\showcase.exe --input replays/hub_tour.txt --frames 960 --capture 150,350,600,820 build/tour
+# On the DS: build REPLAY=replays/hub_tour.txt, then run build\ds-replay\showcase.nds.
+60-64     A       # Lantern (an iris)
+180-184   Start   # back to the hub (a fade)
+260-264   Down
+270-274   A       # Mirror (a slide)
+400-404   Start
+480-484   Down
+490-494   Down
+500-504   A       # Drift and the radar (both screens)
+520-600   A       # accelerate
+640-644   Start
+720-724   Down
+730-734   Down
+740-744   Down
+750-754   A       # Paint (a fade)
+770-800   touch 60 60 -> 200 140
+860-864   Start
+940-944   Down    # rest on the hub, the focus moving

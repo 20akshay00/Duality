@@ -47,14 +47,20 @@ never drops a frame.
   Every second with a drop writes a log line, and `app::showFrameTimes(true)` shows the stages'
   averages on the debug text layer.
 - A replay build (`build REPLAY=replays/FILE.txt`) plays an input script on the DS from the first
-  frame, so the same play can be measured on every run. At the end it shows the worst second.
+  frame, so the same play can be measured on every run. At the end it shows the worst second and
+  the slowest single frame. `examples/platformer/replays/crowd_run.txt` (a busy 2D frame),
+  `examples/showcase/replays/hub_tour.txt` (scene changes) and the wizard's
+  `replays/burn_and_keep_casting.txt` (3D) are the ones measured in docs/perf-plan.md.
 - The DSi runs its ARM9 at 134 MHz against the DS's 67 MHz, so a frame that fits on a DSi may
   drop frames on a DS. melonDS and DeSmuME run at the DS's speed by default.
 
 A function marked `DL_HOT` goes into the ARM9's instruction memory (ITCM, 32 KB beside the CPU,
 read without waiting) and is compiled as 32-bit ARM code, faster than the Thumb code of the rest. It
 is reserved for the few loops that measurements show dominate a frame, such as building the line
-tables, and such code does its per-frame work once instead of once per line.
+tables, and such code does its per-frame work once instead of once per line. Small functions it calls
+are not inlined across the switch from Thumb by themselves: each stays a call out to Thumb code in main
+RAM until marked `DL_HOT_HELPER` (`Node2D::propagate` gained a third from that; the disassembly,
+`arm-none-eabi-objdump -d -C` on the ELF, shows which calls remain).
 
 ## The hardware rules
 

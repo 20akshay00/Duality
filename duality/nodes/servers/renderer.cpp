@@ -603,23 +603,35 @@ void Renderer::shiftFor(int s, Vector2 factor, const ScreenLayout &layout, int &
     y = layout.worldTop[s] + (scroll_[s].y * factor.y).roundToInt() - layout.shiftY[s];
 }
 
+namespace {
+
+// node.as<T>() on its type, already read.
+template <class T> const T *asType(const Node &node, const TypeInfo &type)
+{
+    return Node::typeIs<T>(type) ? static_cast<const T *>(&node) : nullptr;
+}
+
+} // namespace
+
 void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
 {
+    // About a dozen type questions per node: type() (a virtual call) read once.
+    const TypeInfo &type = node.type();
     int order = treeOrder_++;
     int z = parentZ;
-    if (node.is<CanvasLayer>())
+    if (Node::typeIs<CanvasLayer>(type))
         factor = {};
-    else if (const Parallax2D *p = node.as<Parallax2D>())
+    else if (const Parallax2D *p = asType<Parallax2D>(node, type))
         factor = {factor.x * p->scrollScale.x, factor.y * p->scrollScale.y};
-    if (const Node2D *n2 = node.as<Node2D>())
+    if (const Node2D *n2 = asType<Node2D>(node, type))
         z = std::clamp(n2->zAsRelative ? parentZ + n2->zIndex : n2->zIndex, -32768, 32767);
-    if (const Label *label = node.as<Label>())
+    if (const Label *label = asType<Label>(node, type))
     {
         DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d Labels in the tree "
                   "(Project Settings > Engine limits > Labels)", MAX_LABELS);
         labels_[labelCount_++] = label;
     }
-    if (const Background2D *background = node.as<Background2D>())
+    if (const Background2D *background = asType<Background2D>(node, type))
     {
         DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree "
                   "(Project Settings > Engine limits > Background2Ds)", MAX_BACKGROUNDS);
@@ -631,7 +643,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             backgrounds_[backgroundCount_++] = background;
         }
     }
-    if (const TileMapLayer *tiles = node.as<TileMapLayer>())
+    if (const TileMapLayer *tiles = asType<TileMapLayer>(node, type))
     {
         DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "more than %d TileMapLayer nodes in the tree "
                   "(Project Settings > Engine limits > TileMapLayers)", MAX_TILE_LAYERS);
@@ -643,7 +655,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             tileLayerFactor_[tileLayerCount_++] = factor;
         }
     }
-    if (const ScreenWindow *window = node.as<ScreenWindow>())
+    if (const ScreenWindow *window = asType<ScreenWindow>(node, type))
     {
         DL_ASSERT(screenWindowCount_ < MAX_SCREEN_WINDOWS, "more than %d ScreenWindow nodes in the tree "
                   "(Project Settings > Engine limits > ScreenWindows)",
@@ -654,14 +666,14 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             screenWindows_[screenWindowCount_++] = window;
         }
     }
-    if (const LayerEffect *effect = node.as<LayerEffect>())
+    if (const LayerEffect *effect = asType<LayerEffect>(node, type))
     {
         DL_ASSERT(layerEffectCount_ < MAX_LINE_EFFECTS, "more than %d LayerEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree() && effect->parent())
             layerEffects_[layerEffectCount_++] = effect;
     }
-    if (const ScreenEffect *effect = node.as<ScreenEffect>())
+    if (const ScreenEffect *effect = asType<ScreenEffect>(node, type))
     {
         DL_ASSERT(screenEffectCount_ < MAX_LINE_EFFECTS, "more than %d ScreenEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)",
@@ -669,14 +681,14 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         if (effect->isVisibleInTree() && effect->parent())
             screenEffects_[screenEffectCount_++] = effect;
     }
-    if (const RawLineEffect *effect = node.as<RawLineEffect>())
+    if (const RawLineEffect *effect = asType<RawLineEffect>(node, type))
     {
         DL_ASSERT(rawEffectCount_ < MAX_LINE_EFFECTS, "more than %d RawLineEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree())
             rawEffects_[rawEffectCount_++] = effect;
     }
-    if (const Keyboard *keyboard = node.as<Keyboard>())
+    if (const Keyboard *keyboard = asType<Keyboard>(node, type))
     {
         DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree "
                   "(Project Settings > Engine limits > Keyboards)", MAX_KEYBOARDS);
@@ -707,7 +719,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             items_[count_++] = item;
         }
     };
-    if (const Particles2D *particles = node.as<Particles2D>())
+    if (const Particles2D *particles = asType<Particles2D>(node, type))
     {
         // One unrotated sprite per living particle, at its offset from the node; each takes the next walk
         // order, so the sort keeps them oldest behind newest every frame (std::sort isn't stable). The
@@ -745,17 +757,17 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
         }
     }
-    else if (const Sprite2D *sprite = node.as<Sprite2D>())
+    else if (const Sprite2D *sprite = asType<Sprite2D>(node, type))
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
                   sprite->screens(), sprite->drawAs, sprite->asWindow);
     }
-    else if (const TextureButton *button = node.as<TextureButton>())
+    else if (const TextureButton *button = asType<TextureButton>(node, type))
         addSprite(*button, button->texture(), button->shownFrame(), button->screens(), button->drawAs);
-    else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
+    else if (const TextureProgressBar *bar = asType<TextureProgressBar>(node, type))
         addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens(), bar->drawAs);
-    else if (const NinePatchRect *panel = node.as<NinePatchRect>())
+    else if (const NinePatchRect *panel = asType<NinePatchRect>(node, type))
     {
         const Texture *t = panel->texture();
         if (const NinePatchData *patch = t ? t->ninePatch() : nullptr)
@@ -769,7 +781,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
 
-    const Node2D *n2 = node.as<Node2D>();
+    const Node2D *n2 = asType<Node2D>(node, type);
     if (!n2 || !n2->ySortEnabled)
     {
         for (const Node &child : node.children())

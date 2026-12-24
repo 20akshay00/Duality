@@ -346,6 +346,19 @@ TEST(rendering_engine_fog_by_depth_table)
     CHECK(r.engine.pixel(28, 4).r == 0);   // its polygon isn't fogged
 }
 
+TEST(rendering_engine_fog_falling_densities_round_towards_zero)
+{
+    // Between entries 14 (68) and 15 (64), 0x21 of 0x40 in: 68 - 4 x 0x21 / 0x40 is 66 rounded towards
+    // zero (the step's division is a shift for speed; rounding down would give 65, red 31).
+    Rendered r;
+    setRampFog(r.settings);
+    for (int i = 0; i < 32; i++)
+        r.settings.fogTable[i] = uint8_t(124 - i * 4);
+    rectangle(*r.list, 0, 0, 8, 8, 0, 0, 0, (0x2000u + 14 * 0x40 + 0x21) << 9, fogged());
+    r.draw();
+    CHECK(r.engine.pixel(4, 4).r == (63 * 66) >> 7);
+}
+
 TEST(rendering_engine_fog_alpha_only_keeps_colour)
 {
     Rendered r;

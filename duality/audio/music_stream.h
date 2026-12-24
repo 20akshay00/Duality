@@ -7,7 +7,9 @@
 //   the ring  --fill(), Maxmod's timer interrupt (PC: the audio thread)-->  16-bit samples
 //
 // update() runs once a frame and reads whole blocks into free slots (about one a frame at
-// 32 kHz stereo); fill() decodes them as the hardware asks. The two run at the same time
+// 32 kHz stereo), at most BLOCKS_PER_UPDATE a call; fill() decodes them as the hardware asks.
+// start() reads only START_BLOCKS, and the updates after it fill the rest of the ring: reading
+// the whole ring at once took about 13 ms in melonDS, a dropped frame on the frame a song starts. The two run at the same time
 // (fill interrupts update), so they share only two counters, each written by one side:
 // blocks written, blocks played. If the main loop stalls for longer than the ring lasts
 // (a long scene load), fill() runs out: the music pauses there (silence) and gaps() counts
@@ -28,6 +30,8 @@ namespace music_stream {
 constexpr int SLOTS = 32;
 constexpr int SLOT_BYTES = 4 + stream_format::BLOCK_BYTES; // the slot's frames: to skip, to play
 constexpr int RING_BYTES = SLOTS * SLOT_BYTES;
+constexpr int START_BLOCKS = 4;      // read by start(): about 1/8 s at 32 kHz stereo, 7 frames
+constexpr int BLOCKS_PER_UPDATE = 4; // at most, by one update(): several times what a frame plays
 
 // The generated sound.cpp hands over the ring with one of these (a global).
 struct BufferRegistration

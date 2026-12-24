@@ -41,7 +41,9 @@ the frames before it. The encoded file goes into the ROM's files as `sounds/NAME
 calls `fill`, which decodes from the ring into Maxmod's buffer at about 2 % of the ARM9's time. The
 main loop and the interrupt share two counters, and each counter is written by one side only,
 because the ARM9 has no atomic read-modify-write instruction. When the ring runs dry, the music
-pauses, and the resource monitor counts a gap. One stream plays at a time.
+pauses, and the resource monitor counts a gap. One stream plays at a time. A song's start reads only
+4 blocks, and each update after it at most 4 more, until the ring is full: reading the whole ring at
+once took about 13 ms in melonDS, a dropped frame whenever a song started.
 
 ## Chip sounds
 

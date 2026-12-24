@@ -1,0 +1,15 @@
+# A busy 2D frame: the crowd scene (12 moths round the walker, each an area with a sprite, a label
+# changing every frame) while the walker runs the level right and back, jumping, so the camera scrolls
+# the map, the coins burst into sparks and the dust flies.
+# PC: build\pc\platformer.exe --scene crowd --input replays/crowd_run.txt --frames 960
+# On the DS: build START_SCENE=crowd REPLAY=replays/crowd_run.txt, then run build\ds-replay\platformer.nds;
+# at the end the frame-time overlay keeps the worst second.
+10-460    Right   # along the floor and up the ramp
+60-70     A
+160-170   A
+260-270   A
+360-370   A
+470-900   Left    # and back
+520-530   A
+640-650   A
+760-770   A
