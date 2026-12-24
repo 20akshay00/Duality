@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "duality/core/input/held_over.h"
 #include "duality/core/input/input.h"
 
 #include <cstdint>
@@ -58,11 +59,16 @@ public:
 private:
     friend void setPlayers(const PlayerInput *inputs, uint16_t present);
     friend void clearPlayers();
+    friend bool updatePlayersHeldOver(PausableNodes nodes);
+    friend void resetPlayersHeldOver();
     bool isThisConsole() const; // playing alone, and this is player 0
+    uint32_t heldNow() const;
+    uint32_t heldLast() const;
 
     uint32_t held_ = 0, heldBefore_ = 0;
     bool present_ = false;
     Touch touch_;
+    HeldOver heldOver_; // what the pausable nodes read
 };
 
 /// Player `n`'s input this frame (0 is the host). Alone, player 0 is this console and the others
@@ -76,5 +82,9 @@ PlayerInput thisConsolesInput();
 // The frame's inputs of all MAX_PLAYERS players; bit p of `present`: player p is in the game.
 void setPlayers(const PlayerInput *inputs, uint16_t present);
 void clearPlayers(); // back to playing alone
+// Called by updateHeldOver(), for the players' second states. Whether one differs from the player's own
+// this frame: it depends on the shared inputs alone, so every console answers alike.
+bool updatePlayersHeldOver(PausableNodes nodes);
+void resetPlayersHeldOver();
 
 } // namespace input

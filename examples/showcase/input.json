@@ -24,5 +24,6 @@
   "open_bag": ["Select"],
   "battle_next": ["A"],
   "change_area": ["R"],
+  "pause": ["X"],
   "back": ["Start", "Select"]
 }

@@ -5,6 +5,7 @@
 
 #include "duality/core/random.h"
 #include "duality/nodes/lockstep/local_play.h"
+#include "duality/nodes/tree/pausing.h"
 #include "duality/platform/pc/local_link/udp_link.h"
 #include "tests/check.h"
 
@@ -124,10 +125,13 @@ TEST(local_play_goes_from_the_lobby_into_the_same_game)
     CHECK(first.play.localPlayer() == 1 && second.play.localPlayer() == 2);
 
     CHECK(!first.play.start("level")); // the host's to do
+    pausing::setPaused(true); // left over from a menu
+    pausing::setSlowMotion(3);
     CHECK(host.play.start("level"));
     CHECK(runUntil({&host, &first, &second}, [&] { return first.frames >= 100 && second.frames >= 100; }));
     CHECK(host.loaded == "level" && first.loaded == "level" && second.loaded == "level");
     CHECK(host.randomAtLoad == first.randomAtLoad && host.randomAtLoad == second.randomAtLoad);
+    CHECK(!pausing::paused() && pausing::slowMotion() == 1);
     CHECK(host.lastPresent == 0b111);
     CHECK(host.play.outOfStepFrame() == lockstep::NO_FRAME);
 }

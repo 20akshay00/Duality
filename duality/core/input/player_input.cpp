@@ -20,27 +20,30 @@ const Player &player(int n)
 
 bool Player::isThisConsole() const { return !together_ && this == players_; }
 
+uint32_t Player::heldNow() const { return usingHeldOver() ? heldOver_.held : held_; }
+uint32_t Player::heldLast() const { return usingHeldOver() ? heldOver_.heldBefore : heldBefore_; }
+
 bool Player::isPresent() const { return isThisConsole() || present_; }
 
 bool Player::held(Action a) const
 {
     if (isThisConsole())
         return input::held(a);
-    return (held_ & bitOf(a)) && !muted();
+    return (heldNow() & bitOf(a)) && !muted();
 }
 
 bool Player::pressed(Action a) const
 {
     if (isThisConsole())
         return input::pressed(a);
-    return (held_ & ~heldBefore_ & bitOf(a)) && !muted();
+    return (heldNow() & ~heldLast() & bitOf(a)) && !muted();
 }
 
 bool Player::released(Action a) const
 {
     if (isThisConsole())
         return input::released(a);
-    return (heldBefore_ & ~held_ & bitOf(a)) && !muted();
+    return (heldLast() & ~heldNow() & bitOf(a)) && !muted();
 }
 
 fx12 Player::axis(Action negative, Action positive) const { return fx12(int(held(positive)) - int(held(negative))); }
@@ -55,7 +58,7 @@ const Touch &Player::touch() const
 {
     if (isThisConsole())
         return input::touch();
-    return muted() ? NO_TOUCH : touch_;
+    return muted() ? NO_TOUCH : usingHeldOver() ? heldOver_.touch : touch_;
 }
 
 PlayerInput thisConsolesInput()
@@ -90,6 +93,29 @@ void clearPlayers()
     together_ = false;
     for (Player &p : players_)
         p = Player();
+}
+
+bool updatePlayersHeldOver(PausableNodes nodes)
+{
+    bool differs = false;
+    if (together_)
+        for (Player &p : players_)
+        {
+            p.heldOver_.update(nodes, p.held_, p.heldBefore_, p.touch_);
+            differs |= !p.heldOver_.sameAs(p.held_, p.heldBefore_, p.touch_);
+        }
+    return differs;
+}
+
+void resetPlayersHeldOver()
+{
+    for (Player &p : players_)
+    {
+        p.heldOver_ = HeldOver();
+        p.heldOver_.held = p.held_;
+        p.heldOver_.heldBefore = p.heldBefore_;
+        p.heldOver_.touch = p.touch_;
+    }
 }
 
 } // namespace input

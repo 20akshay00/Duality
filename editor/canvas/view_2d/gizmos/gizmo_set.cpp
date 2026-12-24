@@ -4,12 +4,15 @@
 #include "editor/canvas/view_2d/gizmos/camera_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/collision_shape_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/control_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/label_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/particles_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/path_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/ray_cast_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/shape_cast_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/screen_anchor_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/sound_range_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/tile_map_gizmo.h"
 
 #include <functional>
@@ -18,14 +21,17 @@ GizmoSet::GizmoSet()
 {
     byType_["CollisionObject2D"] = std::make_unique<CollisionShapeGizmo>();
     byType_["RayCast2D"] = std::make_unique<RayCastGizmo>();
+    byType_["ShapeCast2D"] = std::make_unique<ShapeCastGizmo>();
     byType_["Camera2D"] = std::make_unique<CameraGizmo>();
     byType_["TileMapLayer"] = std::make_unique<TileMapGizmo>();
+    byType_["Label"] = std::make_unique<LabelGizmo>();
     byType_["Control"] = std::make_unique<ControlGizmo>();
     byType_["Parallax2D"] = std::make_unique<ParallaxGizmo>();
     byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
     byType_["ScreenAnchor2D"] = std::make_unique<ScreenAnchorGizmo>();
     byType_["Path2D"] = std::make_unique<PathGizmo>();
     byType_["Particles2D"] = std::make_unique<ParticlesGizmo>();
+    byType_["AudioStreamPlayer2D"] = std::make_unique<SoundRangeGizmo>();
 }
 
 Gizmo *GizmoSet::find(const Node &node) const

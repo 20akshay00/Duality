@@ -96,7 +96,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `3d/`), `audio/`,
   `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp), `translation/` (strings.csv's text in
   the current language), `items/` (the item kinds from data/items.json, `ItemBag`), `flags/` (data/flags.json, `GameFlags`) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, SceneStage, tweens, Timer, keyframe animations, transitions;
-  `servers/` the passes that walk the node types: renderers, physics servers, GUI input; `io/` scene files; node types in `2d/` (its CLAUDE.md), `3d/` (with `physics/`, `navigation/`, `sprites/`), `audio/`, `gui/` (with `containers/`), `dialogue/` (DialogueRunner); `lockstep/`: wireless play: the `LocalSession` node, the session behind it, the input exchange, the game state's checksum) -> the game. Tests mirror the folders.
+  `servers/` the passes that walk the node types: renderers, physics servers, GUI input; `io/` scene files; node types in `2d/` (its CLAUDE.md), `3d/` (with `physics/`, `navigation/`, `sprites/`), `audio/` (the players: plain, 2D and 3D), `gui/` (with `containers/`), `dialogue/` (DialogueRunner); `lockstep/`: wireless play: the `LocalSession` node, the session behind it, the input exchange, the game state's checksum) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/`, `navigation/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
   are PC-only, never in a ROM; so is
@@ -120,8 +120,8 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   change scenes only through commands. Its known limitations: docs/editor-plan.md, section 12.
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
-  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds; `data/flags.json`: the game's flags). Showcase:
-  `examples/showcase`. `templates/`: views a game copies in (`dialogue/`, `items/`, `lobby/`, `messages/`; the editor's Templates menu, one submenu per folder's `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
+  start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions), `data/*.json` (data tables, which scripts read through the generated tables.h; `data/items.json`: the item kinds; `data/flags.json`: the game's flags), `files/` (packed into the ROM as it is, read with `rom::`, `duality/platform/rom.h`). Showcase:
+  `examples/showcase`. `templates/`: views a game copies in (`dialogue/`, `items/`, `lobby/`, `menus/`, `messages/`; the editor's Templates menu, one submenu per folder's `template.json`). 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
   scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music

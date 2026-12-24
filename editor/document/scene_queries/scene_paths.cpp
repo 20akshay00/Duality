@@ -227,4 +227,23 @@ std::string relativePath(const std::string &from, const std::string &to)
     return out.empty() ? "." : out;
 }
 
+std::vector<int> selfAndAncestors(const SceneFile &file, int node)
+{
+    std::vector<int> chain;
+    if (node < 0 || node >= int(file.nodes.size()))
+        return chain;
+    chain.push_back(node);
+    std::string path = pathOf(file, node);
+    while (!path.empty())
+    {
+        const size_t slash = path.rfind('/');
+        path = slash == std::string::npos ? "" : path.substr(0, slash);
+        const int up = find(file, path);
+        if (up < 0)
+            break;
+        chain.push_back(up);
+    }
+    return chain;
+}
+
 } // namespace scene_paths

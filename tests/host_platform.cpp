@@ -45,6 +45,11 @@ Storage storage_;
 
 Counters &counters() { return counters_; }
 Storage &storage() { return storage_; }
+std::map<std::string, std::vector<uint8_t>> &gameFiles()
+{
+    static std::map<std::string, std::vector<uint8_t>> files;
+    return files;
+}
 Card &card()
 {
     static Card c;
@@ -177,27 +182,34 @@ void setBgExtPalette(Engine e, int palette, int first, const uint16_t *colors, i
 }
 
 void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }
-int playEffect(int id, int volume, int rate, bool interruptible)
+// A pan in the log: only when it isn't the centre.
+static std::string panText(int pan, int centre) { return pan == centre ? "" : " pan " + std::to_string(pan); }
+int playEffect(int id, int volume, int pan, int rate, bool interruptible)
 {
     host_platform::counters().audio.push_back("effect " + std::to_string(id) + " " + std::to_string(volume) + " " +
-                                              std::to_string(rate) + (interruptible ? "" : " kept"));
+                                              std::to_string(rate) + (interruptible ? "" : " kept") + panText(pan, 128));
     return 100 + id; // a handle
 }
 void stopEffect(int handle) { host_platform::counters().audio.push_back("stop effect " + std::to_string(handle)); }
+void setEffectLevels(int handle, int volume, int pan)
+{
+    host_platform::counters().audio.push_back("levels " + std::to_string(handle) + " " + std::to_string(volume) +
+                                              panText(pan, 128));
+}
 void reserveChipChannels(uint16_t channels)
 {
     host_platform::counters().audio.push_back("reserve chip channels " + std::to_string(channels));
 }
-void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+void startChipChannel(int channel, bool noise, int rate, int volume, int pan, int duty)
 {
     host_platform::counters().audio.push_back("chip " + std::to_string(channel) + (noise ? " noise " : " square ") +
                                               std::to_string(rate) + " " + std::to_string(volume) + " " +
-                                              std::to_string(duty));
+                                              std::to_string(duty) + panText(pan, 64));
 }
-void setChipChannel(int channel, int rate, int volume, int duty)
+void setChipChannel(int channel, int rate, int volume, int pan, int duty)
 {
     host_platform::counters().audio.push_back("chip set " + std::to_string(channel) + " " + std::to_string(rate) + " " +
-                                              std::to_string(volume) + " " + std::to_string(duty));
+                                              std::to_string(volume) + " " + std::to_string(duty) + panText(pan, 64));
 }
 void stopChipChannel(int channel) { host_platform::counters().audio.push_back("chip stop " + std::to_string(channel)); }
 void setMicActive(bool on) { host_platform::counters().micActive = on; }
@@ -212,10 +224,10 @@ void recordMic(int8_t *to, int capacity)
     }
 }
 int micRecorded() { return host_platform::counters().recorded; }
-int playSamples(int8_t *, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *, int count, int sampleRate, int volume, int pan, int rate)
 {
     host_platform::counters().audio.push_back("samples " + std::to_string(count) + " " + std::to_string(sampleRate) + " " +
-                                              std::to_string(volume) + " " + std::to_string(rate));
+                                              std::to_string(volume) + " " + std::to_string(rate) + panText(pan, 128));
     return 200;
 }
 int batteryLevel()
@@ -226,6 +238,7 @@ int batteryLevel()
 int setBacklight(int level) { return host_platform::counters().backlight = level; }
 bool musicPlaying() { return host_platform::counters().musicPlaying; }
 void startJingle(int id) { host_platform::counters().audio.push_back("jingle " + std::to_string(id)); }
+void setJingleVolume(int volume) { host_platform::counters().audio.push_back("jingle volume " + std::to_string(volume)); }
 void stopJingle() { host_platform::counters().audio.push_back("stop jingle"); }
 bool jinglePlaying() { return host_platform::counters().jinglePlaying; }
 void startMusic(int id, bool loop)
@@ -382,17 +395,61 @@ bool renameFile(const char *from, const char *to)
     return true;
 }
 
-int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+namespace {
+using FilesByPath = std::map<std::string, std::vector<uint8_t>>;
+
+int readPart(const FilesByPath &files, const char *path, uint32_t offset, uint8_t *out, int capacity)
 {
-    host_platform::Card &c = host_platform::card();
-    auto it = c.files.find(path);
-    if (!c.present || it == c.files.end())
+    auto it = files.find(path);
+    if (it == files.end())
         return -1;
     const size_t size = it->second.size();
     int n = 0;
     for (size_t i = offset; i < size && n < capacity; i++)
         out[n++] = it->second[i];
     return n;
+}
+
+bool listFolder(const FilesByPath &files, const char *path, FolderEntryFunction each, void *context)
+{
+    const std::string prefix = path[0] ? std::string(path) + "/" : std::string();
+    std::string last; // a folder is listed once, however many files are in it
+    bool found = prefix.empty();
+    for (const auto &[name, bytes] : files)
+    {
+        if (name.compare(0, prefix.size(), prefix) != 0)
+            continue;
+        found = true;
+        const std::string rest = name.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        const std::string entry = rest.substr(0, slash);
+        if (entry == last)
+            continue;
+        last = entry;
+        each(entry.c_str(), slash != std::string::npos, context);
+    }
+    return found;
+}
+} // namespace
+
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    const host_platform::Card &c = host_platform::card();
+    return c.present ? readPart(c.files, path, offset, out, capacity) : -1;
+}
+
+int readGameFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    return readPart(host_platform::gameFiles(), path, offset, out, capacity);
+}
+int gameFileSize(const char *path)
+{
+    const auto it = host_platform::gameFiles().find(path);
+    return it == host_platform::gameFiles().end() ? -1 : int(it->second.size());
+}
+bool listGameFolder(const char *path, FolderEntryFunction each, void *context)
+{
+    return listFolder(host_platform::gameFiles(), path, each, context);
 }
 
 bool writeCardFile(const char *path, const uint8_t *data, int size)
@@ -436,28 +493,10 @@ const char *setWirelessOn(bool on)
     return nullptr;
 }
 
-bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context)
 {
-    host_platform::Card &c = host_platform::card();
-    if (!c.present)
-        return false;
-    const std::string prefix = path[0] ? std::string(path) + "/" : std::string();
-    std::string last; // a folder is listed once, however many files are in it
-    bool found = prefix.empty();
-    for (const auto &[name, bytes] : c.files)
-    {
-        if (name.compare(0, prefix.size(), prefix) != 0)
-            continue;
-        found = true;
-        const std::string rest = name.substr(prefix.size());
-        const size_t slash = rest.find('/');
-        const std::string entry = rest.substr(0, slash);
-        if (entry == last)
-            continue;
-        last = entry;
-        each(entry.c_str(), slash != std::string::npos, context);
-    }
-    return found;
+    const host_platform::Card &c = host_platform::card();
+    return c.present && listFolder(c.files, path, each, context);
 }
 
 bool removeFile(const char *name)

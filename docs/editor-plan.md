@@ -674,6 +674,12 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - A map's scene can't be opened in the editor, because it is made from its file in `maps/`
     (edit that in Tiled).
   - Textures that game code draws itself show as placeholders on the canvas.
+  - While the game's assets convert (a worker thread; a first open without the build's 3D texture
+    cache takes up to a minute), the canvas shows a notice on a first load, or the old preview on a
+    reload: edits show once the conversion ends. Closing the editor then waits for the file being
+    converted (a model can take several seconds); another game opened meanwhile starts converting
+    after it. A model selected in FileSystem
+    converts on the user interface thread, beside the worker.
   - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
     game is rebuilt.
   - NodePath lists sort by name as text, so `Coin_10` comes before `Coin_2`.

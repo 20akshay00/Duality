@@ -63,20 +63,34 @@ struct JingleState
     uint32_t startedAt = 0;
     const SoundEntry *ended = nullptr;
     int duck = FULL_VOLUME; // the music's ducking factor, 256-1024
+    fx12 volume = 1;        // the caller's volume for this jingle
 };
 JingleState jingle_;
 
 int sent_ = -1; // the music volume last given to the platform
+int sentJingle_ = -1; // the jingle's
+fx12 musicVolume_ = 1, effectsVolume_ = 1; // the game's (setMusicVolume, setEffectsVolume)
+bool effectsVolumeChanged_ = false; // since the last update()
+bool playersFollow_ = false;        // the next frame's players send their effects' new volume
 ChipChannels chips_;
 Recording *recording_ = nullptr; // being recorded into
 
+// A volume of the platform's 0-1024 times a caller's.
+int scaled(int volume, fx12 by) { return int(std::clamp<int64_t>((int64_t(volume) * by.raw()) >> 12, 0, FULL_VOLUME)); }
 
-// What the platform's music volume should be: fade level x caller's volume x ducking.
+void applyJingleVolume()
+{
+    const int v = scaled(scaled(FULL_VOLUME, jingle_.volume), musicVolume_);
+    if (v != sentJingle_)
+        platform::setJingleVolume(v);
+    sentJingle_ = v;
+}
+
+// What the platform's music volume should be: fade level x ducking x caller's volume x the game's.
 void applyVolume()
 {
     int v = music_.level * jingle_.duck / FULL_VOLUME;
-    v = int((int64_t(v) * music_.volume.raw()) >> 12);
-    v = std::clamp(v, 0, FULL_VOLUME);
+    v = scaled(scaled(v, music_.volume), musicVolume_);
     if (v != sent_)
     {
         platform::setMusicVolume(v);
@@ -205,6 +219,9 @@ void init()
     music_ = MusicState{};
     jingle_ = JingleState{};
     sent_ = -1;
+    sentJingle_ = -1;
+    musicVolume_ = effectsVolume_ = 1;
+    effectsVolumeChanged_ = playersFollow_ = false;
     frame_ = 0;
     chips_ = ChipChannels{}; // (no channel plays before init: nothing to stop)
     recording_ = nullptr;
@@ -215,32 +232,59 @@ void init()
         platform::reserveChipChannels(ChipChannels::MASK);
 }
 
-// volume: 1 -> 255; pitch: 1 -> 1024 (Maxmod's 6.10 fixed point).
+// volume: 1 -> 255, times the game's effects volume; pan: -1..1 -> 0..255, 0 -> 128 (a chip channel's
+// is half: 0..127, 64); pitch: 1 -> 1024 (Maxmod's 6.10 fixed point).
 // (int(...): int32_t is `long` on the DS, and std::clamp wants one type.)
-static int effectVolume(fx12 volume) { return std::clamp(int((volume.raw() * 255 + (1 << 11)) >> 12), 0, 255); }
+static int effectVolume(fx12 volume)
+{
+    return std::clamp(int(((volume * effectsVolume_).raw() * 255 + (1 << 11)) >> 12), 0, 255);
+}
+static int effectPan(fx12 pan) { return std::clamp(128 + int(pan.raw() >> 5), 0, 255); }
+static int chipPan(fx12 pan) { return effectPan(pan) >> 1; }
 static int effectRate(fx12 pitch) { return std::clamp(int(pitch.raw() >> 2), 1, 65535); }
 
-void play(const char *name, fx12 volume, fx12 pitch)
+void play(const char *name, fx12 volume, fx12 pitch, fx12 pan)
 {
     const SoundEntry &e = lookup(name);
     requireEffect(e, "use audio::playMusic");
     if (!ready_)
         return;
     if (e.kind == SoundKind::Chip)
-        chips_.play(chipOf(e), volume, pitch);
+        chips_.play(chipOf(e), volume * effectsVolume_, pitch, chipPan(pan));
     else
-        platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), true);
+        platform::playEffect(e.id, effectVolume(volume), effectPan(pan), effectRate(pitch), true);
 }
 
-int startEffect(const SoundEntry &e, fx12 volume, fx12 pitch)
+int startEffect(const SoundEntry &e, fx12 volume, fx12 pitch, fx12 pan)
 {
     requireEffect(e, "music plays with audio::playMusic");
     if (!ready_)
         return 0;
     if (e.kind == SoundKind::Chip)
-        return chips_.play(chipOf(e), volume, pitch);
-    return platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), false);
+        return chips_.play(chipOf(e), volume * effectsVolume_, pitch, chipPan(pan));
+    return platform::playEffect(e.id, effectVolume(volume), effectPan(pan), effectRate(pitch), false);
 }
+
+void setEffectLevels(int handle, fx12 volume, fx12 pan)
+{
+    if (!handle || !ready_)
+        return;
+    if (handle & ChipChannels::HANDLE_BIT)
+        chips_.setLevels(handle, volume * effectsVolume_, chipPan(pan));
+    else
+        platform::setEffectLevels(handle, effectVolume(volume), effectPan(pan));
+}
+
+void setMusicVolume(fx12 volume) { musicVolume_ = std::clamp(volume, fx12(0), fx12(1)); }
+fx12 musicVolume() { return musicVolume_; }
+
+void setEffectsVolume(fx12 volume)
+{
+    volume = std::clamp(volume, fx12(0), fx12(1));
+    effectsVolumeChanged_ = effectsVolumeChanged_ || volume != effectsVolume_;
+    effectsVolume_ = volume;
+}
+fx12 effectsVolume() { return effectsVolume_; }
 
 int effectFrames(const SoundEntry &e, fx12 pitch)
 {
@@ -282,7 +326,7 @@ void stopRecording()
 
 const Recording *recording() { return recording_; }
 
-int playRecording(const Recording &r, fx12 volume, fx12 pitch)
+int playRecording(const Recording &r, fx12 volume, fx12 pitch, fx12 pan)
 {
     const int count = r.length() & ~3; // whole words
     if (count == 0)
@@ -292,7 +336,8 @@ int playRecording(const Recording &r, fx12 volume, fx12 pitch)
         platform::initAudio(nullptr, 0);
         ready_ = true;
     }
-    return platform::playSamples(RecordingAccess::buffer(r), count, platform::MIC_RATE, effectVolume(volume), effectRate(pitch));
+    return platform::playSamples(RecordingAccess::buffer(r), count, platform::MIC_RATE, effectVolume(volume), effectPan(pan),
+                                 effectRate(pitch));
 }
 
 int recordingFrames(const Recording &r, fx12 pitch)
@@ -366,11 +411,13 @@ const SoundEntry *musicEnded()
     return e;
 }
 
-void playJingle(const SoundEntry &jingle)
+void playJingle(const SoundEntry &jingle, fx12 volume)
 {
     requireKind(jingle, SoundKind::Music, "a jingle is a module (at most 4 channels)");
     if (!ready_)
         return;
+    jingle_.volume = volume;
+    applyJingleVolume();
     platform::startJingle(jingle.id);
     jingle_.current = &jingle;
     jingle_.startedAt = frame_;
@@ -393,13 +440,15 @@ const SoundEntry *jingleEnded()
     return e;
 }
 
-bool endWaiting() { return music_.ended || jingle_.ended; }
+bool needsFrame() { return music_.ended || jingle_.ended || playersFollow_; }
 
 void update()
 {
     frame_++;
     music_stream::update(); // the stream's next blocks from the ROM
     chips_.update();
+    playersFollow_ = effectsVolumeChanged_;
+    effectsVolumeChanged_ = false;
     if (recording_) // how far it has got; full: it stops by itself
     {
         RecordingAccess::setLength(*recording_, platform::micRecorded());
@@ -455,6 +504,8 @@ void update()
     else if (jingle_.duck < target)
         jingle_.duck = std::min(target, jingle_.duck + stepSize);
 
+    if (jingle_.current)
+        applyJingleVolume();
     if (music_.current)
         applyVolume();
 }

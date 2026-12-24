@@ -125,7 +125,7 @@ public:
     // End of the frame (the stage's applyChanges): change the plan, if one is due; true if it did.
     bool applyPlanChange();
 
-    // onPaused() (lid closed) or onResumed() on every node, parents first; the app
+    // onLidClosed() or onLidOpened() on every node, parents first; the app
     // loop calls it before the GUI pass on the frame the lid changes.
     void notifyLid(bool closed);
     // onPowerButton() on every node, parents first; the app loop calls it before the GUI pass on
@@ -209,6 +209,8 @@ public:
     // `base` (the platform's) for this tree: a Single scene's world starts at (0, 0) on
     // its engine's half; the other half is moved out of its reach.
     ScreenLayout layoutFor(const ScreenLayout &base) const;
+    // This tree's layout as of the last updateCameras() (the default one before a new scene's first).
+    ScreenLayout viewLayout() const { return layoutFor(viewLayout_); }
     // A Single scene's nodes are on its engine whatever their `screens` say: a node
     // entering the tree gets it set (Node::enterTree). Nodes without `screens`: unchanged.
     void pinScreens(Node &node) const;
@@ -232,7 +234,8 @@ public:
     void requestFrameIn(int frames) { idle_frames::requestFrameIn(frames); }
 
     void process();
-    void propagate();
+    void propagate(); // and the moving platforms' riders (PhysicsServer::carryCharacters)
+    void propagateFrom(Node &node); // again for one subtree, after a pass moved it
     void applyFrees(); // end of the frame: see Node::queueFree
 
     // The overlap pass (collision.h); the app loop runs physics().update()
@@ -275,6 +278,9 @@ public:
     /// trees take turns: each gets the list every other frame (its 3D runs at 30 fps). With "3DMultipass"
     /// one list draws two frames (each half of the screen), so it is handed out every other frame too.
     ///
+    /// What a node adds here is gone the next frame, so one that draws while the game is paused or slowed
+    /// has its `processMode` at `Always`.
+    ///
     ///     if (GeometryList *gx = tree()->geometry()) { gx->begin(GxPrimitive::Triangles); ... }
     GeometryList *geometry();
     /// The 3D registers as the hardware takes them, beneath ScreenEnvironment's 3D group
@@ -302,6 +308,8 @@ private:
     void callOnEveryNode(void (Node::*callback)());
     static size_t countNodes(const Node &node);
     static void listNodes(Node &node, Node **list, size_t &next);
+    // The nodes that run this frame (pausing.h); `inherited`: the mode in force above `node`.
+    static void listRunning(Node &node, ProcessMode inherited, uint32_t running, Node **list, size_t &next);
     void queueFree(Node &node);
     void releaseInstances(Node &node); // destroys the pool instances in a removed subtree
     ScenePoolBase *poolOf(const Node &instanceRoot) const;
@@ -317,6 +325,7 @@ private:
     Camera2D *cameras_[MAX_CAMERAS] = {};
     ScreenAnchor2D *anchors_ = nullptr; // a list through ScreenAnchor2D::nextAnchor
     int cameraCount_ = 0;
+    ScreenLayout viewLayout_;
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

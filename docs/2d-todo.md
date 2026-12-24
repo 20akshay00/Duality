@@ -2,7 +2,7 @@
 
 2D is complete enough for games. This list gathers what was deferred or left open, so nothing is
 lost while 3D is built. Each line points at where the detail lives (section names of docs/archive/architecture.md, archived 2026-12-22).
-None of it blocks 3D. Remove an entry when it's done. Label wrapping and world text, sound panning, the
+None of it blocks 3D. Remove an entry when it's done. Sound panning, the
 DSi cameras, and Unicode text are now pieces of docs/engine-pieces-plan.md (2026-12-24). Large maps and the scrolling list are now
 pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d (F7 checked them).
 
@@ -21,8 +21,7 @@ pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d
 
 ## Text
 
-- Multi-line text with wrapping; text in a sprite texture (world text); fonts from art files
-  ("TODO: not yet designed", the text entry).
+- Fonts from art files ("TODO: not yet designed", the text entry).
 - **10b**: custom keyboard art (Aseprite tags and slices), PC keyboard typing.
 
 ## Physics

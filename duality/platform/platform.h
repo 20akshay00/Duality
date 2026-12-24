@@ -103,12 +103,15 @@ void writeTexturePalette(int32_t offset, const uint16_t *colors, int count);
 // Sound (Maxmod; docs/learning/sound.html). `bank` is mmutil's soundbank for this platform
 // and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.
 void initAudio(const uint8_t *bank, uint32_t size);
-// An effect: volume 0-255 (255 = as recorded), rate in 1/1024 (1024 = as
-// recorded). `interruptible`: when all channels are busy, Maxmod may cut it short
+// An effect: volume 0-255 (255 = as recorded), pan 0 (left) to 255 (right), 128 the centre, rate in
+// 1/1024 (1024 = as recorded). `interruptible`: when all channels are busy, Maxmod may cut it short
 // for a newer sound. Returns a handle (0 if it couldn't start). (Whether it still
 // plays can't be asked on the DS; the engine counts its length instead.)
-int playEffect(int id, int volume, int rate, bool interruptible);
+int playEffect(int id, int volume, int pan, int rate, bool interruptible);
 void stopEffect(int handle);
+// A playing effect's volume and pan (nothing once it has ended, or for an interruptible one: its handle
+// is no longer valid).
+void setEffectLevels(int handle, int volume, int pan);
 void startMusic(int id, bool loop); // replaces the song playing
 void stopMusic();
 void setMusicVolume(int volume); // 0-1024
@@ -116,6 +119,7 @@ bool musicPlaying();
 // Jingles: Maxmod's second module player (modules of at most 4 channels).
 void startJingle(int id);
 void stopJingle();
+void setJingleVolume(int volume); // 0-1024
 bool jinglePlaying();
 // A stream of 16-bit samples (recorded music; audio/music_stream.h), beside Maxmod's
 // music and effects: `fill` writes `frames` frames (interleaved if stereo) and returns
@@ -130,12 +134,12 @@ void stopPcmStream();
 // driven by the engine once a frame. reserveChipChannels (a bit per channel) is called once,
 // after initAudio: Maxmod stops using those channels (taken at start-up, never mid-game:
 // taking a channel cuts the note Maxmod plays on it). rate: steps a second (CHIP_MIN_RATE..
-// CHIP_MAX_RATE, audio/chip_voice.h); volume 0-127; duty 0-6 (high for duty + 1 of 8 steps;
-// noise ignores it); `noise` on channels 14-15, a square wave on 8-13. setChipChannel changes a
+// CHIP_MAX_RATE, audio/chip_voice.h); volume 0-127; pan 0 (left) to 127 (right), 64
+// the centre; duty 0-6 (high for duty + 1 of 8 steps; noise ignores it); `noise` on channels 14-15, a square wave on 8-13. setChipChannel changes a
 // playing channel (the DS sends only what changed).
 void reserveChipChannels(uint16_t channels);
-void startChipChannel(int channel, bool noise, int rate, int volume, int duty);
-void setChipChannel(int channel, int rate, int volume, int duty);
+void startChipChannel(int channel, bool noise, int rate, int volume, int pan, int duty);
+void setChipChannel(int channel, int rate, int volume, int pan, int duty);
 void stopChipChannel(int channel);
 
 // The microphone (DS and DSi; PC host: the default recording device): 8-bit signed samples at
@@ -150,12 +154,12 @@ void setMicActive(bool on);
 void recordMic(int8_t *to, int capacity);
 int micRecorded();
 // 8-bit signed samples played as an effect (a recording): `count` samples (the DS plays whole
-// words: a multiple of 4), made at `sampleRate`, volume 0-255, rate 1024 = as made (6.10, as
-// playEffect). The samples must stay put while it plays. A handle for stopEffect.
+// words: a multiple of 4), made at `sampleRate`, volume 0-255, pan 0-255, rate 1024 = as made
+// (6.10, as playEffect). The samples must stay put while it plays. A handle for stopEffect.
 // SAMPLES_HEADER_BYTES before `samples` (4-aligned) are the platform's to write: the DS's Maxmod
 // plays a sample from outside the soundbank only as a MAS file, its header right before the data.
 constexpr int SAMPLES_HEADER_BYTES = 324;
-int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate);
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int pan, int rate);
 
 // The battery: bits 0-3 the level, 0-15 (DSi: measured; DS: 15 high or 3 low), bit 7 set while
 // the charger is in. A round trip to the ARM7 on the DS (os::battery asks at most once a second).
@@ -173,6 +177,16 @@ int openRomFile(const char *path);
 int readRomFile(int file, void *to, int bytes); // bytes read (fewer at the end)
 bool seekRomFile(int file, uint32_t offset);    // from the file's start
 void closeRomFile(int file);
+
+// A game's own files in the ROM (platform/rom.h): the project's files/ folder, which the build copies to
+// build/nitrofs/files/. `path` is from that folder ("" is the folder). Each call opens and closes the
+// file itself and takes none of the ROM_FILES above: the engine's music, map and story may hold them all.
+// Reads at most `capacity` bytes from byte `offset`; how many, or -1 (no such file).
+int readGameFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
+int gameFileSize(const char *path); // in bytes, or -1
+// Calls `each` once per entry of the folder (not "." or ".."); false if there's no such folder.
+using FolderEntryFunction = void (*)(const char *name, bool isFolder, void *context);
+bool listGameFolder(const char *path, FolderEntryFunction each, void *context);
 
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
@@ -252,8 +266,7 @@ bool removeFile(const char *name);                 // true if it's gone, or neve
 int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
 // Calls `each` once per entry of the folder (not "." or ".."), in the card's order; false if
 // there's no such folder.
-using CardEntryFunction = void (*)(const char *name, bool isFolder, void *context);
-bool listCardFolder(const char *path, CardEntryFunction each, void *context);
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context);
 // Creates or replaces the file at `path` (its folder must exist): all of it goes to "<path>.new"
 // first, then the old file is removed and the new one renamed into place. True once it is there.
 // A failed write leaves the old file as it was, and a power cut between the last two steps leaves

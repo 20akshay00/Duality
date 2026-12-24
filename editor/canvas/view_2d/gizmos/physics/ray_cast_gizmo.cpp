@@ -1,6 +1,7 @@
 #include "editor/canvas/view_2d/gizmos/physics/ray_cast_gizmo.h"
 
 #include "duality/nodes/2d/physics/ray_cast2d.h"
+#include "duality/nodes/2d/physics/shape_cast2d.h"
 #include "editor/canvas/view_2d/gizmos/shape_geometry.h"
 
 #include <cmath>
@@ -9,17 +10,27 @@ namespace {
 
 float toFloat(fx12 v) { return float(v.raw()) / 4096.0f; }
 fx12 toFx(float v) { return fx12::fromRaw(int32_t(std::lround(v * 4096.0f))); }
-CanvasPoint target(const RayCast2D &ray) { return {toFloat(ray.targetPosition.x), toFloat(ray.targetPosition.y)}; }
+CanvasPoint pointOf(Vector2 v) { return {toFloat(v.x), toFloat(v.y)}; }
+
+// The cast's targetPosition: a RayCast2D's or a ShapeCast2D's; null for another node.
+Vector2 *targetOf(Node &node)
+{
+    if (RayCast2D *ray = node.as<RayCast2D>())
+        return &ray->targetPosition;
+    ShapeCast2D *cast = node.as<ShapeCast2D>();
+    return cast ? &cast->targetPosition : nullptr;
+}
+const Vector2 *targetOf(const Node &node) { return targetOf(const_cast<Node &>(node)); }
 
 } // namespace
 
 void RayCastGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool selected, int hoveredHandle) const
 {
-    const RayCast2D *ray = node.as<RayCast2D>();
-    if (!ray)
+    const Vector2 *target = targetOf(node);
+    if (!target)
         return;
-    const CanvasTransform t = CanvasTransform::of(*ray);
-    const CanvasPoint from = canvas.screen({t.x, t.y}), to = canvas.screen(t.apply(target(*ray)));
+    const CanvasTransform t = CanvasTransform::of(*node.as<Node2D>());
+    const CanvasPoint from = canvas.screen({t.x, t.y}), to = canvas.screen(t.apply(pointOf(*target)));
     const ImU32 c = selected ? gizmo_style::RAY : gizmo_style::faint(gizmo_style::RAY);
     canvas.draw->AddLine({from.x, from.y}, {to.x, to.y}, c, selected ? 2.0f : 1.0f);
     const float dx = to.x - from.x, dy = to.y - from.y, len = std::hypot(dx, dy);
@@ -35,49 +46,49 @@ void RayCastGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool select
 
 int RayCastGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, CanvasPoint mouse) const
 {
-    const RayCast2D *ray = node.as<RayCast2D>();
-    if (!ray)
+    const Vector2 *target = targetOf(node);
+    if (!target)
         return -1;
-    return gizmo_style::onHandle(canvas.screen(CanvasTransform::of(*ray).apply(target(*ray))), mouse) ? 0 : -1;
+    return gizmo_style::onHandle(canvas.screen(CanvasTransform::of(*node.as<Node2D>()).apply(pointOf(*target))), mouse) ? 0 : -1;
 }
 
 void RayCastGizmo::begin(Node &node, int)
 {
-    if (RayCast2D *ray = node.as<RayCast2D>())
+    if (const Vector2 *target = targetOf(node))
     {
         active_ = &node;
-        start_ = target(*ray);
+        start_ = pointOf(*target);
     }
 }
 
 void RayCastGizmo::drag(Node &node, int, CanvasPoint world, int grid)
 {
-    RayCast2D *ray = node.as<RayCast2D>();
-    if (!ray || &node != active_)
+    Vector2 *target = targetOf(node);
+    if (!target || &node != active_)
         return;
-    const CanvasTransform t = CanvasTransform::of(*ray);
+    const CanvasTransform t = CanvasTransform::of(*node.as<Node2D>());
     const CanvasPoint snapped{float(canvas_snap::toGrid(world.x, grid)), float(canvas_snap::toGrid(world.y, grid))};
     const CanvasPoint local = t.applyInverse(snapped);
-    ray->targetPosition = {toFx(float(canvas_snap::toPixel(local.x))), toFx(float(canvas_snap::toPixel(local.y)))};
+    *target = {toFx(float(canvas_snap::toPixel(local.x))), toFx(float(canvas_snap::toPixel(local.y)))};
 }
 
 OrderedJson RayCastGizmo::finish(Node &node, std::string &label, std::string &)
 {
     OrderedJson values = OrderedJson::object();
-    RayCast2D *ray = node.as<RayCast2D>();
-    if (!ray || &node != active_)
+    Vector2 *target = targetOf(node);
+    if (!target || &node != active_)
         return values;
     active_ = nullptr;
-    const CanvasPoint now = target(*ray);
+    const CanvasPoint now = pointOf(*target);
     if (now.x != start_.x || now.y != start_.y)
         values["targetPosition"] = shapePoint(now);
-    label = "Move ray target";
+    label = "Move cast target";
     return values;
 }
 
 void RayCastGizmo::cancel(Node &node)
 {
-    if (RayCast2D *ray = node.as<RayCast2D>(); ray && &node == active_)
-        ray->targetPosition = {toFx(start_.x), toFx(start_.y)};
+    if (Vector2 *target = targetOf(node); target && &node == active_)
+        *target = {toFx(start_.x), toFx(start_.y)};
     active_ = nullptr;
 }

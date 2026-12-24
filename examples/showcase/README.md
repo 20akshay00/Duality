@@ -31,6 +31,12 @@ rows (a `GridContainer`, `pageSnap`). Only items that fit whole in a box are dra
 focus onto hidden ones and the list scrolls to them; a drag or flick scrolls; A or a tap presses.
 `replays/shelf_scroll.txt` walks, drags, taps and flicks.
 
+Nightwalk (`nightwalk`, bottom screen) is not in the hub: `run pc nightwalk` or `build START_SCENE=nightwalk`.
+X pauses: the root's `processMode` is `Always`, the world's `Pausable`, the menu's `WhenPaused`. The menu's
+Speed button runs the world at a half or a quarter speed, and B outside the menu is a hit-stop of 20 frames.
+`replays/nightwalk_pause.txt` pauses for 60 frames; the world then ends as it does without the pause, 60
+frames later.
+
 Satchel (`satchel`, bottom screen) is not in the hub: `run pc satchel` or `build START_SCENE=satchel`.
 An `ItemBag` filled from the kinds in `data/items.json`: A picks up a potion (at most 9), X the old key (at
 most 1), Y a pebble, B drinks a potion. L saves the bag in its own slot, R loads it back.
@@ -44,6 +50,41 @@ Encounter (`encounter`, bottom screen) is not in the hub either: `run pc encount
 which meets a monster drawn by weight from the area's row of `data/areas.json`, or nothing; the
 monster leaves loot drawn from its row of `data/monsters.json`. R changes the area. In play each run
 differs; `replays/encounter_steps.txt` meets the same monsters every time.
+
+Quarry (`quarry`, top screen) is not in the hub: `run pc quarry` or `build START_SCENE=quarry`. The map has
+spikes and water whose shapes are marked `area` in Tiled, so they block nothing and tell the miner's
+`Area2D` (`tilesEntered`). The slimes find the end of their platform with a `ShapeCast2D`, whose box spans
+the 4-pixel slots of the grate they walk on. B lays a bomb, which finds the slimes around it with
+`bodiesInCircle`; A jumps. `replays/quarry_run.txt` catches a slime, is hurt once, and ends in the water. The
+map is made by `python make_quarry_map.py`.
+
+Letters (`letters`, bottom screen) is not in the hub: `run pc letters` or `build START_SCENE=letters
+START_SCENE_OTHER=`. It lists the text files in `files/letters/`, which the build packs into the ROM as they are,
+and reads them with `rom::read`. Left and Right change the letter, and the bottom line shows its size and
+checksum, to compare the PC with the consoles. `replays/letters_read.txt` ends on the lighthouse letter.
+
+Lifts (`lifts`, top screen) is not in the hub: `run pc lifts` or `build START_SCENE=lifts START_SCENE_OTHER=`. Tweens move four
+platforms and a press, all `StaticBody2D`s: one goes across, one up and down, one is one-way, and one rocks.
+Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
+starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
+
+Harbour (`harbour`, bottom screen) is not in the hub: `run pc harbour` or `build START_SCENE=harbour
+START_SCENE_OTHER=`. It joins the title screen and the save slots of the editor's Templates > Menus, and a
+slot opens `voyage`, where a boat counts miles and Start opens the pause menu. Quit saves the miles in the
+slot. `replays/harbour_buttons.txt` and `replays/harbour_stylus.txt` go through all of it with the buttons
+alone and with the stylus alone (but for the Start that pauses).
+
+Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
+START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
+A frog on the left and a bell on the right each hold an `AudioStreamPlayer2D`, and the camera follows the
+wanderer, so walking moves the sounds between the speakers and fades them. A sends a gust from left to
+right (an `AudioStreamPlayer` whose `pan` a tween moves), and Up and Down change the effects' volume.
+`replays/pond_walk.txt` walks past the bell, and its sound can be checked frame by frame
+(`tools/sound_levels.py`). The bell is made by `python make_sounds.py bell`.
+
+Clash (`clash`, top screen) is not in the hub: `run pc clash`. The hero runs across the large map while
+sixteen damage numbers rise around them, past a sign, with a name tag underneath: all `WorldLabel2D`s. The text
+in the corner is a `Label` that wraps at its `width`. `replays/clash_run.txt` runs in every direction.
 
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).

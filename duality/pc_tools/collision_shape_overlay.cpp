@@ -16,7 +16,8 @@ constexpr int SCREEN_W = DisplayEmulator::WIDTH, SCREEN_H = DisplayEmulator::HEI
 
 void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
 {
-    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u, TILE_COLOUR = 0xFF40C0FFu;
+    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u, TILE_COLOUR = 0xFF40C0FFu,
+                       AREA_TILE_COLOUR = 0xFFFF60C0u;
     const PhysicsServer &world = tree.physics();
     const ScreenLayout layout = tree.layoutFor(platform::screenLayout()); // a Single scene's world is its own
     for (int s = 0; s < 2; s++)
@@ -91,11 +92,13 @@ void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
             outline(points, n, radius);
         }
 
-        // Tile collision shapes in view.
-        colour = TILE_COLOUR;
+        // Tile collision shapes in view; those marked `area` in their own colour.
         for (int i = 0; i < world.tileLayerCount(); i++)
             world.forEachTileShape(*world.tileLayer(i), origin, Vector2{SCREEN_W, SCREEN_H},
-                                   [&](const Vector2 *points, int count, fx12 radius) { outline(points, count, radius); });
+                                   [&](const Vector2 *points, int count, fx12 radius, bool area) {
+                                       colour = area ? AREA_TILE_COLOUR : TILE_COLOUR;
+                                       outline(points, count, radius);
+                                   });
     }
 }
 

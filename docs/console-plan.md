@@ -66,7 +66,7 @@ Each has a recommendation; a piece starts only when its decisions are made.
    This is Godot's quit request. Rejected: a flag on `DL_SAVE` that writes the store automatically,
    because the engine can't tell whether the game's copy is in a state worth keeping (mid-move, mid-menu).
    **Decided 2026-12-22: the game saves itself, through a node callback, `onPowerButton()`, on every
-   node, as the lid's `onPaused()`** (a signal on `os::` can't be: signals live in the node layer, above
+   node, as the lid's `onLidClosed()`** (a signal on `os::` can't be: signals live in the node layer, above
    `os::`). It takes the lid's path: a raw input bit, app.cpp, SceneStage. Both presses are caught: the
    long one too, so our ARM7 replaces libnds' I2C handler.
 
@@ -253,7 +253,7 @@ A new example game uses it.
      `Input` knows only the local machine, which is enough there because it sends state, not inputs.
      The session is the console's, not the node's, because the lobby's scene is unloaded when the game's
      starts. The signals are named after players, as `input::player` is (`playerLeft`, not
-     `peer_disconnected`). The lid does nothing during a game: `onPaused()` on one console would make
+     `peer_disconnected`). The lid does nothing during a game: `onLidClosed()` on one console would make
      its game differ.
      Checked with two PC programs playing input scripts: same positions, dice and button presses at the
      end; a scene that reads `input::held` stops both, at the same frame.
@@ -314,6 +314,9 @@ A new example game uses it.
      with the checksum, every 16th frame, 1.3 ms (about 82 nodes). dswifi's own thread isn't in these
      numbers. A game with a session is about 125 KB larger in the ROM (90 KB on the ARM9, 33 KB on the
      ARM7), and takes about 140 KB of main RAM, of which 45 KB is heap taken by the first session.
+   - **With pausing (E1), 2026-12-24.** Merged with main, `input::player(n)` keeps a press made during a
+     hit-stop or on a slowed frame, as `input::` does, and a game starts unpaused at normal speed whatever each
+     console did before. melonDS, 3,600 frames with hit-stops, slow motion and pauses: equal checksums, 60 fps.
    - **4e. The DSi and the 3DS** (needs the owner): the probe first, which sets the default `inputDelay` and the
      packet sizes, then 4d's game.
 5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.

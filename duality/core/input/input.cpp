@@ -2,15 +2,26 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/input/gesture_recognizer.h"
+#include "duality/core/input/held_over.h"
+#include "duality/core/input/player_input.h"
 #include "duality/core/memory/engine_limits.h" // DL_INPUT_ACTIONS
 
 namespace input {
 
 // Anonymous namespace: these are visible only inside this file.
 namespace {
-uint32_t held_ = 0, pressed_ = 0, released_ = 0;
-uint32_t heldBefore_ = 0; // last frame's held_: an action's edges compare its buttons in both
+uint32_t held_ = 0;
+uint32_t heldBefore_ = 0; // last frame's held_: the edges are what differs
 Touch touch_;
+
+// The pausable nodes' state (updateHeldOver).
+HeldOver heldOver_;
+bool heldOverDiffers_ = false; // from the console's own
+bool playersDiffer_ = false;   // a player's two states (player_input.h) differ
+bool useHeldOver_ = false;
+
+uint32_t heldNow() { return useHeldOver_ ? heldOver_.held : held_; }
+uint32_t heldLast() { return useHeldOver_ ? heldOver_.heldBefore : heldBefore_; }
 Touch mutedTouch_; // what touch() returns while muted: touch_ without its flags
 bool muted_ = false;
 bool lid_ = false, lidBefore_ = false;
@@ -21,6 +32,7 @@ bool micAsked_ = false, micAskedBefore_ = false; // micLevel() or the Mic button
 // constinit: the generated input.cpp's GestureSettingsRegistration (a global's constructor, in any
 // order across files) must find it ready.
 constinit GestureRecognizer gestures_;
+constinit GestureRecognizer heldOverGestures_; // fed the pausable nodes' touch
 const Gestures NO_GESTURES{};
 
 struct ActionEntry
@@ -99,28 +111,28 @@ static uint32_t asked(Button b)
     return uint32_t(b);
 }
 
-bool held(Button b)     { return !muted_ && (held_ & asked(b)); }
-bool pressed(Button b)  { return !muted_ && (pressed_ & asked(b)); }
-bool released(Button b) { return !muted_ && (released_ & asked(b)); }
+bool held(Button b)     { return !muted_ && (heldNow() & asked(b)); }
+bool pressed(Button b)  { return !muted_ && (heldNow() & ~heldLast() & asked(b)); }
+bool released(Button b) { return !muted_ && (~heldNow() & heldLast() & asked(b)); }
 
-bool held(Action a) { return !muted_ && (held_ & actionBits(a)); }
+bool held(Action a) { return !muted_ && (heldNow() & actionBits(a)); }
 
 bool pressed(Action a)
 {
     uint32_t b = actionBits(a);
-    return !muted_ && (held_ & b) && !(heldBefore_ & b);
+    return !muted_ && (heldNow() & b) && !(heldLast() & b);
 }
 
 bool released(Action a)
 {
     uint32_t b = actionBits(a);
-    return !muted_ && !(held_ & b) && (heldBefore_ & b);
+    return !muted_ && !(heldNow() & b) && (heldLast() & b);
 }
 
 fx12 strength(Action a)
 {
     const uint32_t b = actionBits(a);
-    if (!muted_ && (held_ & b & ~uint32_t(Button::Mic)))
+    if (!muted_ && (heldNow() & b & ~uint32_t(Button::Mic)))
         return fx12(1);
     return (b & uint32_t(Button::Mic)) ? micLevel() : fx12(0); // micLevel() is 0 while muted
 }
@@ -217,15 +229,23 @@ bool micWanted()
 
 const Touch &touch()
 {
+    const Touch &now = useHeldOver_ ? heldOver_.touch : touch_;
     if (!muted_)
-        return touch_;
-    mutedTouch_ = touch_;
+        return now;
+    mutedTouch_ = now;
     mutedTouch_.held = mutedTouch_.pressed = mutedTouch_.released = false;
     return mutedTouch_;
 }
 
-const Gestures &gestures() { return muted_ ? NO_GESTURES : gestures_.current(); }
-void setGestureSettings(const GestureSettings &settings) { gestures_.setSettings(settings); }
+const Gestures &gestures()
+{
+    return muted_ ? NO_GESTURES : useHeldOver_ ? heldOverGestures_.current() : gestures_.current();
+}
+void setGestureSettings(const GestureSettings &settings)
+{
+    gestures_.setSettings(settings);
+    heldOverGestures_.setSettings(settings);
+}
 const GestureSettings &gestureSettings() { return gestures_.settings(); }
 
 bool lidClosed() { return lid_; }
@@ -249,9 +269,7 @@ void update(const RawInput &raw)
     const bool micHeld = raw.micLevel >= (micWasHeld ? release : micThreshold_.raw()) && raw.micLevel > 0;
     const uint32_t buttons = (raw.buttons & ~uint32_t(Button::Mic)) | (micHeld ? uint32_t(Button::Mic) : 0u);
 
-    // Edges by comparing with last frame: pressed = now and not before, etc.
-    pressed_ = buttons & ~held_;
-    released_ = held_ & ~buttons;
+    // Edges come from comparing with last frame: pressed = now and not before, etc.
     heldBefore_ = held_;
     held_ = buttons;
     lidBefore_ = lid_;
@@ -265,6 +283,44 @@ void update(const RawInput &raw)
         gestures_.cancel();
     else
         gestures_.update(touch_);
+}
+
+void updateHeldOver(PausableNodes nodes)
+{
+    playersDiffer_ = updatePlayersHeldOver(nodes);
+    HeldOver &h = heldOver_;
+    h.update(nodes, held_, heldBefore_, touch_);
+    if (nodes != PausableNodes::Run)
+    {
+        if (nodes == PausableNodes::Paused)
+            heldOverGestures_.cancel(); // a touch from before the pause isn't a tap when it ends in the menu
+        heldOverDiffers_ = true;
+        return;
+    }
+    if (muted_)
+        heldOverGestures_.cancel();
+    else
+        heldOverGestures_.update(h.touch);
+    // The same again once they ran twice in a row, the buttons agree, and no touch is left that began
+    // while they were held (its gesture is still counted in their frames).
+    if (h.ranBefore && !h.touch.held && !h.touch.released && h.sameAs(held_, heldBefore_, touch_))
+        heldOverDiffers_ = false;
+}
+
+bool hasHeldOver() { return heldOverDiffers_ || playersDiffer_; }
+bool usingHeldOver() { return useHeldOver_; }
+void useHeldOver(bool on) { useHeldOver_ = on; }
+
+void resetHeldOver()
+{
+    heldOver_ = HeldOver{};
+    heldOver_.held = held_;
+    heldOver_.heldBefore = heldBefore_;
+    heldOver_.touch = touch_;
+    heldOverDiffers_ = playersDiffer_ = false;
+    resetPlayersHeldOver();
+    heldOverGestures_.cancel();
+    useHeldOver_ = false;
 }
 
 } // namespace input

@@ -189,6 +189,7 @@ void start()
         lastRaw = raw;
         if (platform::needsEveryFrame())
             idle_frames::requestFrame();
+        pausing::beginFrame(); // which nodes run; it may ask for this frame, so before the next line
         const bool run = idle_frames::beginFrame(active);
         idleThisSecond_ += !run;
         if (idle_frames::frame() % 60 == 0)
@@ -201,7 +202,7 @@ void start()
             // An idle frame (nodes/tree/idle_frames.h): the same picture again. Audio still runs: the
             // streamed song's next blocks are read from the ROM here, and fades go on.
             audio::update();
-            if (audio::endWaiting()) // a player's `finished`
+            if (audio::needsFrame()) // a player's `finished`, or a new effects volume
                 idle_frames::requestFrame();
             frameTimes_ = {}; // no stage ran (the PC monitor's Time tab)
             const uint32_t idleTicks = platform::ticks() - loopStart;
@@ -212,10 +213,10 @@ void start()
         translation::applyLanguageChange(); // one asked for last frame: from here on, all text is the new language's
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
-        // (In lockstep the lid does nothing: onPaused on one console alone would make its game differ, and
+        // (In lockstep the lid does nothing: onLidClosed on one console alone would make its game differ, and
         // asleep it would lose the others.)
         if (!inLockstep && (input::lidJustClosed() || input::lidJustOpened()))
-            stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
+            stage_.notifyLid(input::lidClosed()); // onLidClosed / onLidOpened
         if (input::powerButtonJustPressed())
         {
             stage_.notifyPowerButton(); // onPowerButton: the game saves
@@ -253,7 +254,7 @@ void start()
         stage_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);
         audio::update(); // music fades
-        if (audio::endWaiting())
+        if (audio::needsFrame())
             idle_frames::requestFrame();
         clock.lap(FrameStage::Audio);
         stage_.render(renderer_, base, display_);
@@ -304,7 +305,7 @@ void start()
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();
         shownTimes_ = showTimes_;
-        // The lid closed this frame: every node has had onPaused() and a frame to
+        // The lid closed this frame: every node has had onLidClosed() and a frame to
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (!inLockstep && input::lidJustClosed() && os::sleepOnLid())
             platform::sleepUntilLidOpens();

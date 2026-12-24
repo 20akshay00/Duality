@@ -4,6 +4,7 @@
 #include "duality/core/hash.h"
 #include "duality/core/random.h"
 #include "duality/nodes/lockstep/state_checksum.h"
+#include "duality/nodes/tree/pausing.h"
 
 #include <cstdio>
 #include <cstring>
@@ -280,6 +281,7 @@ void LocalPlay::sendRoster(int player)
 void LocalPlay::beginLoading()
 {
     Random::game().reseed(seed_);
+    pausing::reset(); // a pause or slow motion from before may be on one console only
     input::clearPlayers();
     const input::PlayerInput nothing[input::MAX_PLAYERS];
     input::setPlayers(nothing, present_); // ready() may ask who plays

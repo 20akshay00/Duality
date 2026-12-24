@@ -5,7 +5,7 @@
 //             256x192 images exactly as the DS sprite hardware would; SDL shows them
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
-//   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
+//   lid       F3 closes and opens a simulated lid (os.h: onLidClosed, sleep, onLidOpened)
 //   power     F8 presses the DSi's power button (node.h: onPowerButton), then the host quits
 //   pause     F6 pauses, F7 steps one frame
 //   replay    --input: an input script replaces the keyboard and mouse; --frames, --capture,
@@ -650,6 +650,7 @@ namespace {
 void finishFrame()
 {
     HostState &h = host();
+    pc_audio::frameShown();
     if (hostOptions().replaying())
     {
         const int shown = h.frame - 1;

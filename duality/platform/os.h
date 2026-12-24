@@ -8,11 +8,11 @@
 // computer's clock, the account's name and the locale. The settings are read once,
 // at start-up (app::run), so these calls are plain lookups.
 //
-// The lid: on the frame it closes, every node's onPaused() runs (node.h); after that
-// frame the console sleeps until the lid opens, and then every node's onResumed()
+// The lid: on the frame it closes, every node's onLidClosed() runs (node.h); after that
+// frame the console sleeps until the lid opens, and then every node's onLidOpened()
 // runs. Sleep only starts between frames, so it never cuts a save in half. A game
 // that keeps running with the lid shut (music) calls os::setSleepOnLid(false); it
-// still gets onPaused() / onResumed(). PC host: F3 is the lid.
+// still gets onLidClosed() / onLidOpened(). PC host: F3 is the lid.
 
 #pragma once
 
@@ -31,8 +31,8 @@
 /// computer's clock, the account's name and the locale. The settings are read once at
 /// start-up, so these calls cost nothing.
 ///
-/// The lid: on the frame it closes, every node's onPaused() runs; after that frame the
-/// console sleeps until the lid opens, and then every node's onResumed() runs. Sleep only
+/// The lid: on the frame it closes, every node's onLidClosed() runs; after that frame the
+/// console sleeps until the lid opens, and then every node's onLidOpened() runs. Sleep only
 /// starts between frames, so it never cuts a save in half. PC host: F3 is the lid.
 
 namespace os {
@@ -85,7 +85,7 @@ Birthday birthday();
 
 /// Sleep when the lid closes (true, the default), or keep running (music players).
 ///
-/// Either way every node gets onPaused() when the lid closes and onResumed() when it opens.
+/// Either way every node gets onLidClosed() when the lid closes and onLidOpened() when it opens.
 void setSleepOnLid(bool sleep);
 /// True if the console sleeps when the lid closes.
 bool sleepOnLid();

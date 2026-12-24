@@ -27,7 +27,8 @@
 /// input (`input::held`), its clock, name, battery or microphone, nor saved data that differs, for
 /// anything but what it shows its own player; and what it shows only its own player (a camera that
 /// follows them, a HUD) goes in the group `local_view`. Random numbers come from `Random::game()`,
-/// which starts alike everywhere. The consoles compare their games several times a second, and stop
+/// which starts alike everywhere. A pause menu opens on `input::player(n)`, for all players at once: a pause
+/// on one console alone would hold only its own game. The game starts unpaused, at normal speed. The consoles compare their games several times a second, and stop
 /// with a message if they differ.
 ///
 /// The session lasts through scene changes, until `leave()` or its end. From the game's scene on,

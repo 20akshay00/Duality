@@ -522,10 +522,34 @@ SceneInfo checkScene(const SceneData &scene)
     return info;
 }
 
+namespace {
+
+// Pass 1's memory figure. A registered scene (DL_SCENE, or a file the PC host converted) is checked at
+// its first load only, since its bytes never change. The PC host's reload
+// gives a scene new bytes and keeps the old ones alive (scene_files.cpp), so an address is never
+// reused for other contents. A scene outside the list (a test's, the editor's preview) is checked
+// every time.
+size_t checkedMemory(const SceneData &scene)
+{
+    for (const scenes::Registrar *r = scenes::first(); r; r = r->next)
+        if (r->scene == &scene)
+        {
+            if (r->checkedBytes != scene.bytes)
+            {
+                r->checkedMemory = uint32_t(checkScene(scene).memory); // panics on bad data: nothing kept
+                r->checkedBytes = scene.bytes;
+            }
+            return r->checkedMemory;
+        }
+    return checkScene(scene).memory;
+}
+
+} // namespace
+
 LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const SceneInfo *checked)
 {
-    // --- 1. Check everything and add up the memory --------------------------------
-    size_t need = checked ? checked->memory : checkScene(scene).memory;
+    // --- 1. Check everything and add up the memory (once per registered scene) -----
+    size_t need = checked ? checked->memory : checkedMemory(scene);
     size_t available = memory.available(); // less what the other screen's scene uses (shareBlock)
     DL_ASSERT(need <= available, "scene '%s': needs %lu bytes of %s memory, only %lu of %lu free",
               scene.name, (unsigned long)need, memory.name(), (unsigned long)available,

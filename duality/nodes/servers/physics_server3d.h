@@ -14,6 +14,9 @@
 
 #include <cstdint>
 
+class Area3D;
+class PhysicsBody3D;
+
 // What a query hit. `collider` is valid until the end of the frame.
 struct PhysicsHit3D
 {
@@ -33,9 +36,34 @@ struct RayQuery3D
     const CollisionObject3D *exclude = nullptr;  // e.g. the caster itself
 };
 
+/// @page PhysicsServer3D
+/// A scene's 3D bodies and areas, and questions about them: `tree()->physics3d()`.
+///
+/// `bodiesInSphere()` finds the bodies around a place and `areasInSphere()` the areas: the enemies a blast
+/// reaches, the switches near the player.
+///
+///     PhysicsBody3D *hit[16];
+///     const int count = std::min(tree()->physics3d().bodiesInSphere(centre, 3, ENEMIES, hit, 16), 16);
+///
+/// Each writes what it finds to an array, in the order the objects entered the scene, and returns how many
+/// there are in all, which may be more than the array holds. `mask` picks the physics layers (bits). Touching
+/// an edge doesn't count as overlapping.
+///
+/// Every question sees objects where the last physics pass left them, at the end of the frame before.
+/// Something moved by its `position` in this frame's `process()` is still found where it was; a body moved by
+/// `moveAndCollide()` or `moveAndSlide()` is found where it is now.
+///
+/// For the first thing along a line, use a `RayCast3D`.
 class PhysicsServer3D
 {
 public:
+    /// The bodies on a layer in `mask` that overlap a sphere, in world metres; `radius` under 4 with the
+    /// other shape's own.
+    int bodiesInSphere(Vector3 centre, fx12 radius, int mask, PhysicsBody3D **out, int capacity) const;
+    /// The areas on a layer in `mask` that overlap a sphere, in world metres; `radius` under 4 with the
+    /// other shape's own.
+    int areasInSphere(Vector3 centre, fx12 radius, int mask, Area3D **out, int capacity) const;
+
     // The nearest hit along the ray (the earliest registered on a tie).
     PhysicsHit3D raycast(const RayQuery3D &query) const;
     // A Sphere or Capsule `shape` moving by `motion` (world metres, under 64) against the bodies on
@@ -63,6 +91,9 @@ public:
     bool isOverlapping(const CollisionObject3D &object) const; // in any current pair, either side
 
 private:
+    template <class T>
+    int inSphere(Vector3 centre, fx12 radius, int mask, T **out, int capacity) const;
+
     struct OverlapPair
     {
         CollisionObject3D *detector; // the area that reports the overlap

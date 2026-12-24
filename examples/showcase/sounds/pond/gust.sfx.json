@@ -1,0 +1,18 @@
+{
+    "wave": "noise",
+    "volume": 0.35,
+    "frequency": 700,
+    "slide": 0,
+    "slideChange": 0,
+    "vibratoDepth": 0,
+    "vibratoSpeed": 0,
+    "arpeggio": 0,
+    "arpeggioTime": 0,
+    "repeat": 0,
+    "duty": 4,
+    "dutySweep": 0,
+    "attack": 0.3,
+    "sustain": 0.3,
+    "punch": 0,
+    "decay": 0.5
+}

@@ -63,8 +63,10 @@ struct Walkthrough
 };
 constexpr Walkthrough WALKTHROUGHS[] = {
     {"Node", "scenes.html"},          {"CollisionObject2D", "physics.html"}, {"RayCast2D", "physics.html"},
+    {"ShapeCast2D", "physics.html"},
     {"TileMapLayer", "tilemaps.html"}, {"Camera2D", "tilemaps.html"},       {"Parallax2D", "tilemaps.html"},
     {"Label", "text.html"},            {"Keyboard", "keyboard.html"},       {"AudioStreamPlayer", "sound.html"},
+    {"AudioStreamPlayer2D", "sound.html"}, {"AudioStreamPlayer3D", "sound.html"},
     {"Sprite2D", "art.html"},          {"Background2D", "art.html"},        {"Node2D", "ds-video.html"},
     {"Node3D", "3d.html"},
 };

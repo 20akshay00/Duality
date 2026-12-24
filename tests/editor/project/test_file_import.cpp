@@ -150,3 +150,21 @@ TEST(importing_refuses_what_the_build_cant_read)
     CHECK(r.copied.empty() && r.errors.size() == 3);
     CHECK(mentions(r.errors, "Export As .tmj") && mentions(r.errors, ".wav or .ogg") && mentions(r.errors, "already in the project"));
 }
+
+TEST(files_dropped_on_files_keep_their_names_and_formats)
+{
+    ImportFolders f("duality_import_packed");
+    write(f.outside / "Harbour Map.PNG", "png");
+    write(f.outside / "Old Levels" / "Level-1.tmx", "tmx");
+    const FileImportResult r =
+        importFiles(f.project.generic_string(), {f.out("Harbour Map.PNG"), f.out("Old Levels")}, "files/Extra");
+    CHECK(r.errors.empty());
+    CHECK(read(f.project / "files/Extra/Harbour Map.PNG") == "png");
+    CHECK(read(f.project / "files/Extra/Old Levels/Level-1.tmx") == "tmx");
+    CHECK(!fs::exists(f.project / "art"));
+
+    // A different file under a name that is taken gets a number, its extension as it was.
+    write(f.outside / "Harbour Map.PNG", "other");
+    CHECK(importFiles(f.project.generic_string(), {f.out("Harbour Map.PNG")}, "files/Extra").errors.empty());
+    CHECK(read(f.project / "files/Extra/Harbour Map_2.PNG") == "other");
+}

@@ -54,6 +54,8 @@ public:
     int chunkCols() const { return (width_ + 31) >> 5; }
     int chunkRows() const { return (height_ + 31) >> 5; }
     uint32_t fileOffset() const { return fileOffset_; }
+    // Can cell (x, y), inside the map, be read without reading the card?
+    bool cellLoaded(int x, int y) const { return cells_ || slots_[(y >> 5) * chunkCols() + (x >> 5)]; }
     // The cache slot + 1 holding a chunk, 0 if none.
     uint8_t &slotOf(int chunk) const { return slots_[chunk]; }
 

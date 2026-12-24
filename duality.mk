@@ -461,7 +461,7 @@ else
 endif
 
 # The ROM's files (NitroFS, docs/learning/streaming.html): build/nitrofs/, written by the sound run
-# (streamed recordings, sounds/NAME.dls), the map run (large maps' chunks, maps/chunks.bin) and the dialogue rule below (dialogue/NAME.bin). ndstool
+# (streamed recordings, sounds/NAME.dls), the map run (large maps' chunks, maps/chunks.bin), the dialogue rule below (dialogue/NAME.bin) and the game's own files (files/). ndstool
 # packs the folder after the program when it has any files; the ROM is packed on every build, so a
 # changed file always gets in (it takes a moment). The PC host reads the same folder.
 ROMFS_DIR := $(BUILDDIR)/nitrofs
@@ -513,6 +513,21 @@ $(STRINGS_STAMP): $(BUILDDIR)/strings.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	$(V)$(DLSCENE) --strings-out $(ROMFS_DIR)/strings --strings "$(STRINGSFILE)"
 	@touch $@
 
+# The game's own files (platform/rom.h): FILESDIR (default files) copied as it is to build/nitrofs/files/,
+# without names that start with a dot. The copy is made anew when anything in the folder changes, so a
+# deleted file leaves the ROM. The listing's checksum (sizes and dates) is among the arguments because a file
+# replaced by an older one isn't newer than the stamp.
+FILESDIR    ?= files
+FILES_STAMP := $(BUILDDIR)/files.stamp
+$(call converterInputs,$(BUILDDIR)/files,$(FILESDIR),$(FILESDIR) $(shell ls -lnR $(FILESDIR) 2>/dev/null | cksum),$(ROMFS_DIR)/files)
+$(FILES_STAMP): $(BUILDDIR)/files.inputs
+	$(V)if [ -d "$(FILESDIR)" ]; then echo "  FILES   $(FILESDIR)/"; fi
+	$(V)rm -rf $(ROMFS_DIR)/files
+	$(V)mkdir -p $(ROMFS_DIR)/files
+	$(V)if [ -d "$(FILESDIR)" ]; then cp -RL "$(FILESDIR)/." $(ROMFS_DIR)/files/; fi
+	$(V)find $(ROMFS_DIR)/files -name ".*" -prune -exec rm -rf {} +
+	@touch $@
+
 # Built once for all games, like dlproject.
 # It bakes RichTextLabel markup in the story's text (asset_pipeline/fonts/markup_baker.h).
 DLSTORY_SRCS := $(DUALITY)/tools/dlstory/main.cpp $(DUALITY)/duality/asset_pipeline/fonts/markup_baker.cpp $(DUALITY)/duality/asset_pipeline/fonts/latin1_text.cpp \
@@ -560,7 +575,7 @@ $(BUILDDIR)/arm7.elf $(BUILDDIR)/arm7_dswifi.elf $(BUILDDIR)/arm7_local_play.elf
 	@mkdir -p $(@D)
 	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
 
-$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(ARM7ELF_LOCAL_PLAY) $(STORY_BINS) $(STRINGS_STAMP) FORCE
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(ARM7ELF_LOCAL_PLAY) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP) FORCE
 	@echo "  NDSTOOL $@"
 	@# dswifi hangs without its ARM7 half, so the ARM7 program follows what the ARM9 program holds.
 	$(V)arm7=$(ARM7ELF); if [ -n "$(ARM7ELF_LOCAL_PLAY)" ] && $(PREFIX)nm $(ELF) | grep -q ' Wifi_InitDefault$$'; \
@@ -1016,7 +1031,7 @@ $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) 
 PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
-pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS) $(STRINGS_STAMP)
+pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP)
 
 $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@echo "  COPY    $@"

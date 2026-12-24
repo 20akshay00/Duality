@@ -75,12 +75,16 @@ const std::vector<EngineLimit> &engineLimits()
         {"labels", "DL_LABELS", "2D drawing", "Labels", DL_LABELS_DEFAULT, 8, 1024, 1, 4, 0, false,
          "Label nodes in the tree. More panics."},
         {"labelLength", "DL_LABEL_LENGTH", "2D drawing", "Label length", DL_LABEL_LENGTH_DEFAULT, 15, 127, 1, 0, 0, false,
-         "Characters one Label shows (a Keyboard's text: one fewer, for the cursor). Longer text is cut. "
-         "Every Label and Keyboard takes one byte more of scene memory per character. Text is also cut at "
-         "256 pixels, whatever this says."},
+         "Characters a script can set on one Label (a Keyboard's text: one fewer, for the cursor). Longer text is "
+         "cut; text in a scene file may be of any length. "
+         "Every Label and Keyboard takes one byte more of scene memory per character."},
+        {"worldLabelMemory", "DL_WORLD_LABEL_KB", "2D drawing", "World label memory (KB)", DL_WORLD_LABEL_KB_DEFAULT, 4, 128,
+         1, 1024, 0, false,
+         "RAM for the pictures of the WorldLabel2Ds in the tree, in KB. A damage number takes 256 bytes, a sign of "
+         "64x32 pixels 1 KB. More panics."},
         {"richTextLength", "DL_RICH_TEXT_LENGTH", "2D drawing", "Rich text length", DL_RICH_TEXT_LENGTH_DEFAULT, 31,
          1023, 1, 0, 0, false,
-         "Bytes one RichTextLabel holds: its characters, line breaks and markup (a colour takes 4 bytes and its "
+         "Bytes a script or a story can set on one RichTextLabel: its characters, line breaks and markup (a colour takes 4 bytes and its "
          "end 1, a wait 2). Longer text is cut. Every RichTextLabel takes one byte more of scene memory per "
          "byte."},
         {"markupColors", "DL_MARKUP_COLORS", "2D drawing", "Markup colours", DL_MARKUP_COLORS_DEFAULT, 0, 12, 1, 0, 0,

@@ -13,7 +13,8 @@
 // the cheap way to find it; a game state left out would drift silently.
 //
 // Also left out: properties whose value is a pointer (textures, meshes, sounds, fonts, scenes, strings,
-// node paths). They name the same asset on every console, but nothing promises the same address.
+// node paths). They name the same asset on every console, but nothing promises the same address. And a
+// TileMapLayer's cells changed at run time: a map that differs shows once it changes something else.
 
 #pragma once
 

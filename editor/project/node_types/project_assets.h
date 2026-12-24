@@ -14,6 +14,9 @@
 //
 // Everything it makes is registered with the engine (Texture::find, Font::find,
 // TileMapData::find, StandardMaterial3D::find) while it lives. Unload the preview before reloading or destroying it.
+//
+// The editor loads in two steps (asset_loader.h): convert() on a worker thread makes plain data
+// and registers nothing; adopt() on the user interface thread registers it. load() does both.
 
 #pragma once
 
@@ -23,6 +26,7 @@
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/models/runtime_models.h"
 #include "duality/asset_pipeline/scenes/game_type_table.h"
+#include "editor/project/node_types/asset_loader.h"
 #include "editor/project/node_types/type_catalog.h"
 
 #include <memory>
@@ -36,11 +40,23 @@ public:
     // Reads everything again. `engineFolder`: the duality folder (its fonts/).
     // Problems (a file that doesn't convert, no registry.json yet) go to `messages`.
     void load(const std::string &projectFolder, const std::string &engineFolder, std::vector<std::string> &messages);
+    // The fonts, art, maps, materials, models and sound names, converted: any thread (it touches
+    // no engine globals). `progress` (may be null) gets each file and stops it early when cancelled.
+    // Set the 3D texture cache folder first (setTexture3DCacheFolder).
+    static ConvertedAssets convert(const std::string &projectFolder, const std::string &engineFolder,
+                                   AssetLoadProgress *progress);
+    // The converters' settings for a project (its 3D texture cache), set before convert() starts.
+    static void beforeConvert(const AssetLoadRequest &request);
+    // Replaces the converted assets with these and registers them (the types stay: loadTypes).
+    // Problems go to `messages`.
+    void adopt(ConvertedAssets converted, std::vector<std::string> &messages);
     // Only the game's types and their docs (build/registry.json, build/docs.json), after
     // a `build registry` (registry_refresh.h). The art, fonts and maps stay.
     void loadTypes(const std::string &projectFolder, const std::string &engineFolder,
                    std::vector<std::string> &messages);
     void clear();
+    // Whether adopt() or load() has run since the last clear().
+    bool hasAssets() const { return hasAssets_; }
     // A game class just written (attach script), known by name and base until the next
     // loadTypes: the preview shows it as its base, the inspector the base's properties.
     void addPendingType(const std::string &name, const std::string &base, const std::string &file, int line);
@@ -68,12 +84,13 @@ public:
     std::vector<std::string> materialNames() const; // the files' and the models' own
 
 private:
-    // registry.json and docs.json into gameTypes_ and catalog_; returns the textures game
-    // code draws (name, width, height), for placeholders.
-    std::vector<std::pair<std::string, std::pair<int, int>>> readTypes(const std::string &projectFolder,
-                                                                       const std::string &engineFolder,
-                                                                       std::vector<std::string> &messages);
+    // registry.json and docs.json into gameTypes_ and catalog_, and the textures game code draws
+    // into gameTextures_.
+    void readTypes(const std::string &projectFolder, const std::string &engineFolder, std::vector<std::string> &messages);
+    void clearConverted(); // everything adopt() replaces
     GameTypeTable gameTypes_;
+    std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures_; // (name, (width, height)), for placeholders
+    bool hasAssets_ = false;
     TypeCatalog catalog_;
     bool hasGameTypes_ = false;
     std::vector<std::string> soundNames_;

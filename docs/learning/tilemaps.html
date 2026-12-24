@@ -180,7 +180,7 @@ doesn't slide the body down it. <code>floorSnapLength</code> keeps it on a slope
 <p><b>As built (13d):</b> shapes come from Tiled's tile collision editor: rectangles, convex polygons (up to 8 points)
 and circles, unrotated; a shape is one-way with a bool property <code>oneWay</code>, or when its tile has one. The
 "grid walk" is the range of cells under the moving shape's bounding box (enough for per-frame moves; a long
-raycast walks more cells than a line through the grid would). Areas don't detect tiles yet.</p>
+raycast walks more cells than a line through the grid would). Areas detect the tiles whose shape is marked <code>area</code> in Tiled (<code>tilesEntered</code>).</p>
 
 <h2 id="steps">6. Steps</h2>
 <table>

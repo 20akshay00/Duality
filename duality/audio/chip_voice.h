@@ -37,6 +37,7 @@ public:
 
     // `volume` and `pitch` scale the sound's own (1: as made; pitch 2: an octave up).
     void start(const ChipSound &sound, fx12 volume, fx12 pitch);
+    void setVolume(fx12 volume) { volume_ = volume; } // from the next step()
     // This frame's values, then on to the next frame.
     Frame step();
     bool playing() const { return sound_ != nullptr; }

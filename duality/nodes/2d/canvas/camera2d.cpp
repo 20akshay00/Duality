@@ -1,5 +1,6 @@
 #include "duality/nodes/2d/canvas/camera2d.h"
 
+#include "duality/nodes/tree/pausing.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
@@ -28,6 +29,7 @@ void Camera2D::engineEnterTree()
     Node2D::engineEnterTree();
     tree()->addCamera(*this);
     fresh_ = true;
+    placed_ = false;
 }
 
 void Camera2D::engineExitTree()
@@ -71,6 +73,7 @@ fx12 within(fx12 c, fx12 half, int lo, int hi)
 
 void Camera2D::updateView(const ScreenLayout &layout)
 {
+    placed_ = true;
     const Vector2 half = halfView(layout);
     const Vector2 target = parentTransform() * position; // where it is now
 
@@ -99,7 +102,7 @@ void Camera2D::updateView(const ScreenLayout &layout)
     // Smoothing: a fraction of the way each frame.
     if (fresh_ || !positionSmoothingEnabled)
         smoothed_ = dragged_;
-    else
+    else if (pausing::runs(*this)) // this pass is outside engineProcess()
         smoothed_ += (dragged_ - smoothed_) * positionSmoothingSpeed;
     fresh_ = false;
 

@@ -406,3 +406,36 @@ TEST(collision_objects_3d_overlap_tests)
     CHECK(!a.overlaps(d));
     CHECK(!c.overlaps(d));
 }
+
+TEST(bodies_and_areas_in_a_sphere)
+{
+    Node3D root;
+    StaticBody3D nearBall, crate, floor;
+    Area3D zone;
+    ball(nearBall, {2, 0, 0}, 0.5);
+    box(crate, {0, 0, 3}, {0.5, 0.5, 0.5});
+    floor.shape = CollisionShape3D::WorldBoundary;
+    floor.position = {0, -5, 0};
+    ball(zone, {0, 1, 0}, 0.5);
+    zone.layer = 2;
+    root.addChild(nearBall);
+    root.addChild(crate);
+    root.addChild(floor);
+    root.addChild(zone);
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.propagate();
+    tree.physics3d().update();
+
+    const PhysicsServer3D &p = tree.physics3d();
+    PhysicsBody3D *bodies[4] = {};
+    Area3D *areas[4] = {};
+    CHECK(p.bodiesInSphere({0, 0, 0}, 1.4, 1, bodies, 4) == 0);
+    CHECK(p.bodiesInSphere({0, 0, 0}, 1.6, 1, bodies, 4) == 1 && bodies[0] == &nearBall);
+    CHECK(p.bodiesInSphere({0, 0, 0}, 2.6, 1, bodies, 4) == 2 && bodies[1] == &crate);
+    CHECK(p.bodiesInSphere({0, 0, 0}, 2.6, 1, bodies, 1) == 2); // counted past the capacity
+    CHECK(p.bodiesInSphere({9, -4, 9}, 1.1, 1, bodies, 4) == 1 && bodies[0] == &floor);
+    CHECK(p.bodiesInSphere({2, 0, 0}, 0, 1, bodies, 4) == 0);
+    CHECK(p.areasInSphere({0, 0, 0}, 1, 1, areas, 4) == 0);
+    CHECK(p.areasInSphere({0, 0, 0}, 1, 2, areas, 4) == 1 && areas[0] == &zone);
+}

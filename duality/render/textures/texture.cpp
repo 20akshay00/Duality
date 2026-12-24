@@ -24,6 +24,7 @@ BlockAllocator<ARENA_BLOCKS> arenaBlocks;
 
 // The list of all textures. constinit: valid before any texture's constructor runs.
 constinit Texture *textureList = nullptr;
+constinit uint32_t pixelsVersions = 0; // the last one given (Texture::pixelsVersion)
 } // namespace
 
 // --- The list of textures ----------------------------------------------------------
@@ -33,6 +34,7 @@ Texture::Texture(const char *name, int width, int height, TextureGenerator gener
 {
     next_ = textureList;
     textureList = this;
+    pixelsVersion_ = ++pixelsVersions;
 }
 
 Texture::~Texture()
@@ -195,13 +197,28 @@ void Texture::uploadSprite(Engine screen)
 void Texture::imageChanged()
 {
     DL_ASSERT(ownPalette_, "texture '%s': only an image texture (Texture::image) changes after it's made", name_);
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        if (users_[s] > 0)
+            sprite_palettes::refresh(Engine(s), data_->format, paletteSlot_[s]);
+    tilesChanged();
+}
+
+void Texture::setSize(int width, int height)
+{
+    DL_ASSERT(users_[0] + users_[1] == 0 && isLegalSize(width, height), "texture '%s': can't become %dx%d", name_, width,
+              height);
+    width_ = width;
+    height_ = height;
+    pixelsVersion_ = ++pixelsVersions;
+}
+
+void Texture::tilesChanged()
+{
+    pixelsVersion_ = ++pixelsVersions;
     const int bytes = spriteBytes(width_, height_, data_->format) * data_->frameCount;
     for (int s = 0; s < ENGINE_COUNT; s++)
         if (users_[s] > 0)
-        {
             platform::writeSpriteBlocks(Engine(s), tiles_[s], data_->tiles, bytes);
-            sprite_palettes::refresh(Engine(s), data_->format, paletteSlot_[s]);
-        }
     if (quadUsers_ > 0)
         uploadQuad();
 }

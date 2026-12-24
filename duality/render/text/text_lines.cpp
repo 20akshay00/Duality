@@ -12,18 +12,24 @@ namespace {
 
 void addInk(TextLines &out, uint16_t rgb, int maxInks, const char *name)
 {
-    if (inkIndex(out, rgb) >= 0)
+    if (maxInks == IGNORE_INKS || inkIndex(out, rgb) >= 0)
         return;
     DL_ASSERT(out.inkCount < maxInks, "RichTextLabel '%s': more than %d markup colours "
               "(Project Settings > Engine limits > Markup colours)", name, maxInks);
     out.inks[out.inkCount++] = rgb;
 }
 
-// Starts a line at byte `start`.
-void addLine(TextLines &out, int start, const char *name)
+// Starts a line at byte `start`; false if there is no room for one more.
+bool addLine(TextLines &out, int start)
 {
-    DL_ASSERT(out.count < MAX_LINES, "RichTextLabel '%s': more than %d lines", name, MAX_LINES);
+    if (out.count == MAX_LINES)
+    {
+        out.cut = true;
+        out.end = uint16_t(start);
+        return false;
+    }
     out.start[out.count++] = uint16_t(start);
+    return true;
 }
 
 } // namespace
@@ -35,7 +41,7 @@ void layOut(const char *text, const Font &font, int wrapWidth, Align align, int 
     out.lineHeight = int16_t(font.lineHeight() + lineSpacing);
 
     // Where the lines start.
-    addLine(out, 0, name);
+    addLine(out, 0);
     int pen = 0, lastSpace = -1; // the last space on this line (a place to break)
     for (int i = 0; text[i]; i++)
     {
@@ -49,7 +55,8 @@ void layOut(const char *text, const Font &font, int wrapWidth, Align align, int 
         }
         if (c == '\n')
         {
-            addLine(out, i + 1, name);
+            if (!addLine(out, i + 1))
+                break;
             pen = 0;
             lastSpace = -1;
             continue;
@@ -60,18 +67,22 @@ void layOut(const char *text, const Font &font, int wrapWidth, Align align, int 
             if (lastSpace >= 0) // the word moves down: lay it out again from its start
             {
                 i = lastSpace;
-                addLine(out, i + 1, name);
+                if (!addLine(out, i + 1))
+                    break;
                 pen = 0;
                 lastSpace = -1;
                 continue;
             }
-            addLine(out, i, name); // a word wider than the line: broken where it reaches the edge
+            if (!addLine(out, i)) // a word wider than the line: broken where it reaches the edge
+                break;
             pen = 0;
         }
         if (c == ' ')
             lastSpace = i;
         pen += advance;
     }
+    if (!out.cut)
+        out.end = uint16_t(std::strlen(text));
 
     // Each line's alignment, and the ink's extent.
     int minX = 0, maxX = 0;
@@ -79,7 +90,7 @@ void layOut(const char *text, const Font &font, int wrapWidth, Align align, int 
     for (int l = 0; l < out.count; l++)
     {
         const int from = out.start[l];
-        const int to = l + 1 < out.count ? out.start[l + 1] : from + int(std::strlen(text + from));
+        const int to = l + 1 < out.count ? out.start[l + 1] : out.end;
         // The line's width: up to its last character that isn't a space.
         int advanceSum = 0, contentWidth = 0;
         for (int i = from; i < to; i++)

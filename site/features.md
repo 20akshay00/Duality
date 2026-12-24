@@ -5,8 +5,11 @@
 Bodies and areas work as they do in Godot, with positions in fixed point.
 
 - [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
+- [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed (2D).
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
-- [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line.
+- [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line, and [ShapeCast2D](reference/shapecast2d.md) does it for a shape as wide as you like.
+- [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.
+- [Spikes, water, and ladders](reference/area2d.md) painted into a map in Tiled tell an `Area2D` when it touches them.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
 - [Input actions](tutorial/one-world.md#a-basket-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 
@@ -57,6 +60,7 @@ The game runs in frames, about 60 a second, and these count in frames or seconds
 - [Keyframe animations](reference/animationplayer.md) move any node's properties and call its methods, for doors and cutscenes.
 - [State machines](reference/statemachine.md) keep a script's states as an enum, with each state's code in its own methods.
 - [Paths](tutorial-3d/lanterns.md#the-wisp-on-a-path) move a node along a curve, with [Path2D](reference/path2d.md) and [Path3D](reference/path3d.md).
+- [Pausing](reference/pausing.md) stops the world while a menu runs, holds it for a hit-stop, and slows it down.
 - [ScenePool](tutorial/falling.md#dropping-them) creates instances of a scene while the game runs, without allocating.
 
 ## Menus and touch
@@ -66,6 +70,7 @@ Controls are drawn by the 2D hardware and work with the buttons and the stylus a
 - [Button](reference/button.md), [TextureButton](reference/texturebutton.md), [HSlider](reference/hslider.md) and [TextureProgressBar](reference/textureprogressbar.md) for menus and HUDs.
 - [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](reference/scrollcontainer.md) scrolls a list too long for its box.
 - [Focus scopes](reference/control.md) keep the buttons in the menu on top, as a command window over a party window.
+- [Menus to copy in](guides/menus.md): a title screen, a pause menu, options and save slots, yours to restyle.
 - [Gestures](reference/input.md) report taps, long presses, drags and flicks with the stylus.
 - [Keyboard](reference/keyboard.md) is text entry on the touch screen.
 
@@ -73,7 +78,8 @@ Controls are drawn by the 2D hardware and work with the buttons and the stylus a
 
 Text is drawn from fonts the build converts, and conversations are written in ink.
 
-- [Label](tutorial/score.md#labels-on-a-canvaslayer) and [RichTextLabel](reference/richtextlabel.md) show text, with markup and one character at a time.
+- [Label](tutorial/score.md#labels-on-a-canvaslayer) and [RichTextLabel](reference/richtextlabel.md) show text that wraps at a width, with markup and one character at a time.
+- [WorldLabel2D](reference/worldlabel2d.md) shows damage numbers, name tags and signs that scroll with the camera.
 - [Conversations](guides/conversations.md) play an ink story through a dialogue box or speech bubbles you copy in and restyle.
 - [ScreenAnchor2D](reference/screenanchor2d.md) keeps a bubble or name tag over a character as it moves.
 - [MessageLog](reference/messagelog.md) shows lines posted one after another, as in a battle.
@@ -93,6 +99,8 @@ A game's data lives in tables the build checks, and its progress in a save file.
 The DS mixes 16 channels in hardware.
 
 - [Sound effects](tutorial/score.md#a-sound-and-a-squash) and music, played by [AudioStreamPlayer](reference/audiostreamplayer.md) nodes.
+- Sounds from a place in the world, panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
+- Separate music and effects volumes for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
 - [Streamed music](onboarding/sound.md) from recordings longer than ten seconds.
 - [Chip sounds](onboarding/sound.md), tones and noise described by a few numbers and made by the DS's own channels.
 - [The microphone](reference/input.md) is input, so blowing can be an action.
@@ -101,6 +109,7 @@ The DS mixes 16 channels in hardware.
 
 - [The clock, the battery, the backlight and the lid](reference/os.md), and starting another program.
 - [Files on the SD card](reference/card-files.md) outside the save.
+- [A game's own files in the ROM](reference/rom-files.md): whatever is in the project's `files/` folder, packed as it is.
 - [The DSi's power button](internals/frame.md#the-dsis-power-button) gives the game a last chance to save before the console turns off.
 - [Idle frames](internals/frame.md#idle-frames) let a calm screen use less battery.
 

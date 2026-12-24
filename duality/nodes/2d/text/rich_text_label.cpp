@@ -1,10 +1,7 @@
 #include "duality/nodes/2d/text/rich_text_label.h"
 #include "duality/nodes/tree/idle_frames.h"
 
-#include "duality/render/text/font.h"
-
 DL_TYPE(RichTextLabel,
-        DL_FIELD(width),
         DL_FIELD(lineSpacing),
         DL_FIELD(revealSpeed),
         DL_ACCESSOR(visibleCharacters, visibleCharacters, setVisibleCharacters),
@@ -23,26 +20,10 @@ label_text::TextBox RichTextLabel::textBox() const
 {
     label_text::TextBox box = Label::textBox();
     box.lines = &lines_;
-    box.wrapWidth = width;
     box.lineSpacing = lineSpacing;
     box.visibleCount = shown_;
     box.markupTint = drawnModulate();
     return box;
-}
-
-Vector2 RichTextLabel::textSize() const
-{
-    // Laid out apart from lines_, which the renderer lays out when it next draws the text.
-    const label_text::TextBox box = textBox();
-    const Font *f = box.font ? box.font : Font::find(Font::DEFAULT_NAME);
-    if (!f)
-        return {};
-    text_lines::TextLines lines;
-    text_lines::layOut(box.text, *f, width, align, lineSpacing, DL_MARKUP_COLORS, lines, name());
-    if (lines.width == 0) // no ink: an empty text, or only spaces
-        return {};
-    const int height = lines.count * lines.lineHeight - lineSpacing;
-    return Vector2{lines.width, height};
 }
 
 void RichTextLabel::textChanged()

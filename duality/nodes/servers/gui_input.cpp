@@ -3,16 +3,21 @@
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/gui/control.h"
+#include "duality/nodes/tree/pausing.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
 
 namespace {
 
-bool takesTouches(const Control &c) { return c.isVisibleInTree(); }
+// A paused control takes nothing (pausing.h; asked last, as it walks up the tree).
+bool takesTouch(const Control &c, Vector2 at)
+{
+    return c.isVisibleInTree() && c.hasPoint(at) && pausing::takesInput(c);
+}
 
 // Scrolled out of a ScrollContainer's box still counts: focusing it scrolls it back.
-bool navigable(const Control &c) { return c.focusMode == FocusMode::All && c.isVisibleBeforeClipping(); }
+bool navigable(const Control &c) { return c.focusMode == FocusMode::All && c.isVisibleBeforeClipping() && pausing::takesInput(c); }
 
 } // namespace
 
@@ -72,7 +77,7 @@ Control *GuiInput::controlAt(Node &root, Vector2 world)
 {
     Control *hit = nullptr;
     forEachControl(root, [&](Control &c) {
-        if (takesTouches(c) && c.hasPoint(world))
+        if (takesTouch(c, world))
             hit = &c; // a later one is drawn over it
     });
     return hit;
@@ -188,6 +193,16 @@ void GuiInput::applyScopeChanges()
             openScope(*changes_[i].scope);
 }
 
+// A paused scope (a command window under the pause menu) keeps its place but bounds nothing: the menu
+// may be a plain group of controls outside it.
+Control *GuiInput::topScope() const
+{
+    for (int i = scopeCount_ - 1; i >= 0; i--)
+        if (pausing::takesInput(*scopes_[i].scope))
+            return scopes_[i].scope;
+    return nullptr;
+}
+
 bool GuiInput::insideTopScope(const Control &c) const
 {
     const Control *top = topScope();
@@ -262,6 +277,12 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
     // The stylus is on the bottom screen: the `touched` engine's half of this tree's world.
     const input::Touch &touch = input::touch();
     const Vector2 at{touch.x, layout.worldTop[int(touched.value_or(Engine::Sub))] + touch.y};
+    if (touched_ && !pausing::takesInput(*touched_)) // paused under the stylus: let go outside its box
+    {
+        Control *c = touched_;
+        touched_ = nullptr;
+        c->engineTouchReleased(at, false);
+    }
     if (!touched)
         touched_ = nullptr;
     else if (touch.pressed)
@@ -309,9 +330,13 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
             touched_->engineTouchHeld(at); // a drag (a slider's grabber)
     }
 
+    // A control that was focused when the game paused keeps the focus for afterwards but hears nothing; the
+    // d-pad still moves on from it, to the menu's controls.
+    const bool focusListens = focus_ && pausing::takesInput(*focus_);
+
     // ui_cancel goes to the top scope, in the tree holding the focus (or this one if neither has it).
     if (Control *top = topScope(); top && input::pressed("ui_cancel") && (focus_ || !peer_ || !peer_->focus_) &&
-                                   !(focus_ && focus_->engineUsesCancel()))
+                                   !(focusListens && focus_->engineUsesCancel()))
     {
         top->cancelled.emit();
         if (top->closeOnCancel && topScope() == top) // a handler may have closed it
@@ -325,7 +350,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
 
     if (!focus_)
         return;
-    if (input::pressed("ui_accept"))
+    if (focusListens && input::pressed("ui_accept"))
     {
         focus_->engineAccept();
         if (!focus_)
@@ -344,7 +369,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
     for (const auto &m : MOVES)
         if (input::pressed(m.action))
         {
-            if (focus_->engineNavigate(m.direction))
+            if (focusListens && focus_->engineNavigate(m.direction))
                 break;
             Control *next = focus_->focusNeighbour(m.direction);
             if (!next || !navigable(*next) || !insideTopScope(*next))

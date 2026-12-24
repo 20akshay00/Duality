@@ -11,7 +11,7 @@
 #include "duality/render/text/font.h"
 #include "editor/canvas/preview/canvas_textures.h"
 #include "editor/canvas/view_3d/model_preview.h"
-#include "editor/panels/assets/asset_audio.h"
+#include "editor/canvas/preview/asset_audio.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/pixel_sampling.h"
@@ -63,6 +63,7 @@ const char *kindName(ProjectFileKind kind)
     case ProjectFileKind::Project: return "Project settings";
     case ProjectFileKind::Input: return "Input actions";
     case ProjectFileKind::Text: return "Text";
+    case ProjectFileKind::Packed: return "Packed in the ROM as it is";
     default: return "File";
     }
 }
@@ -169,6 +170,16 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
                                                            ec);
         drawReport(musicReport(ec ? 0 : bytes), {});
         ImGui::TextColored(colour(monitor_style::FAINT), "(The editor can't play music yet: run the game.)");
+        break;
+    }
+    case ProjectFileKind::Packed:
+    {
+        std::error_code ec;
+        const uintmax_t bytes = std::filesystem::file_size(
+            std::filesystem::path(std::u8string(absolutePath.begin(), absolutePath.end())), ec);
+        const std::string path = file.path.substr(std::string("files/").size());
+        ImGui::Text("%llu bytes", static_cast<unsigned long long>(ec ? 0 : bytes));
+        ImGui::TextWrapped("Scripts read it with rom::read(\"%s\", ...).", path.c_str());
         break;
     }
     default: break;

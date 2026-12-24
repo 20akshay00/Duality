@@ -73,6 +73,7 @@ private:
         bool script = false;     // a game type: a button opens its script
         std::string openScene;   // a scene the row's button opens ("" for none)
         int visible = -1;        // -1: no visible property; 0 hidden; 1 shown
+        std::string processMode; // its mode in force if not its parent's (process_modes.h), else ""
         bool locked = false, grouped = false; // its own canvas flags (canvas_flags.h): a button clears each
         std::string warning;     // its configuration warnings, one per line ("" for none)
     };
@@ -145,6 +146,7 @@ private:
     const SceneDocument *insidesDoc_ = nullptr;
     uint64_t insidesRevision_ = 0;
     std::map<std::string, std::vector<InstanceInside>> insides_;
+    std::map<std::string, std::string> sceneModes_; // each instanced scene's root's processMode, kept as insides_
     const SceneTextSource *sources_ = nullptr;
     const std::vector<std::string> *openable_ = nullptr;
     const TypeCatalog *catalog_ = nullptr;

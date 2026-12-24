@@ -31,6 +31,7 @@ tutorial/index
 tutorial-3d/index
 guides/navigation
 guides/game-data
+guides/menus
 guides/conversations
 guides/baked-3d-art
 features

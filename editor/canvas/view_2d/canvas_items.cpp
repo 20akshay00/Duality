@@ -1,7 +1,7 @@
 #include "editor/canvas/view_2d/canvas_items.h"
 
 #include "duality/nodes/2d/canvas/background2d.h"
-#include "duality/nodes/2d/text/label.h"
+#include "duality/nodes/2d/text/world_label2d.h"
 #include "duality/nodes/2d/canvas/marker2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
@@ -10,6 +10,8 @@
 #include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/text/font.h"
+#include "duality/render/text/markup_codes.h"
+#include "duality/render/text/text_lines.h"
 
 #include <algorithm>
 #include <climits>
@@ -39,6 +41,18 @@ bool isAncestorOrSelf(const Node &ancestor, const Node *node)
     return false;
 }
 
+// The characters of a text's bytes [from, to) that are drawn: no markup codes, no line break.
+std::string shownText(const char *text, int from, int to)
+{
+    std::string shown;
+    for (int i = from; i < to; i++)
+        if (const int n = markup::codeLength(text + i))
+            i += n - 1;
+        else if (text[i] != '\n')
+            shown += text[i];
+    return shown;
+}
+
 } // namespace
 
 CanvasTransform CanvasTransform::of(const Node2D &node) { return fromEngine(node.globalTransform()); }
@@ -62,9 +76,8 @@ void CanvasItems::collect(Node *root, int (*textWidth)(const Font &, const char 
     walk(*root, 0, order, textWidth);
     std::stable_sort(items_.begin(), items_.end(), [](const CanvasItem &l, const CanvasItem &r) {
         // Labels (BG1) in front of everything; then by z, ties in tree order.
-        const bool ll = l.kind == CanvasItemKind::Label, rl = r.kind == CanvasItemKind::Label;
-        if (ll != rl)
-            return rl;
+        if (l.textLayer != r.textLayer)
+            return r.textLayer;
         return l.z != r.z ? l.z < r.z : l.order < r.order;
     });
 }
@@ -150,17 +163,42 @@ void CanvasItems::walk(Node &node, int parentZ, int &order, int (*textWidth)(con
                 const Font *font = box.font ? box.font : Font::find(Font::DEFAULT_NAME);
                 if (font && box.text && box.text[0])
                 {
-                    item.kind = CanvasItemKind::Label;
-                    item.font = font;
-                    item.text = box.text;
-                    item.ink = box.ink.value;
-                    item.edge = box.edge.value;
-                    const int w = textWidth(*font, box.text);
-                    const float x = box.align == Align::Center  ? float(box.x) - float(w) / 2
-                                    : box.align == Align::Right ? float(box.x - w)
-                                                                : float(box.x);
-                    axisBox(item, x, float(box.y), float(w), float(font->lineHeight()));
-                    have = true;
+                    // One item per line, broken where the engine breaks them (markup left out, so a
+                    // RichTextLabel's lines show in its own colour).
+                    text_lines::TextLines lines;
+                    text_lines::layOut(box.text, *font, box.wrapWidth, box.align, box.lineSpacing,
+                                       text_lines::IGNORE_INKS, lines, box.name);
+                    const WorldLabel2D *inWorld = node.as<WorldLabel2D>();
+                    // A WorldLabel2D: about its position, turned and scaled with the node.
+                    const int height = (lines.count - 1) * lines.lineHeight + font->lineHeight();
+                    const int left = !inWorld || box.align == Align::Left ? 0
+                                     : box.align == Align::Right          ? -box.wrapWidth
+                                                                          : -box.wrapWidth / 2;
+                    for (int l = 0; l < lines.count; l++)
+                    {
+                        CanvasItem line = item;
+                        line.kind = CanvasItemKind::Label;
+                        line.textLayer = !inWorld;
+                        line.font = font;
+                        line.text = shownText(box.text, lines.start[l], l + 1 < lines.count ? lines.start[l + 1] : lines.end);
+                        line.ink = box.ink.value;
+                        line.edge = box.edge.value;
+                        if (line.text.empty())
+                            continue;
+                        const float x = float(left + lines.penX[l]), y = float(l * lines.lineHeight);
+                        const float w = float(textWidth(*font, line.text.c_str())), h = float(font->lineHeight());
+                        if (inWorld)
+                        {
+                            const float top = y - float(height / 2);
+                            line.corners[0] = t.apply({x, top});
+                            line.corners[1] = t.apply({x + w, top});
+                            line.corners[2] = t.apply({x + w, top + h});
+                            line.corners[3] = t.apply({x, top + h});
+                        }
+                        else
+                            axisBox(line, float(box.x) + x, float(box.y) + y, w, h);
+                        items_.push_back(line);
+                    }
                 }
             }
             else if (const Marker2D *m = node.as<Marker2D>())

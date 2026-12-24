@@ -42,7 +42,8 @@ TileHandle BitmapSprites::frameFor(Engine engine, const Texture &texture, int fr
     const uint16_t rgb = uint16_t(tint.value & 0x7FFF);
     Copy *list = copies_[int(engine)];
     for (int i = 0; i < COPIES; i++) // the same frame and tint: share it
-        if (list[i].texture == &texture && list[i].frame == frame && list[i].tint == rgb)
+        if (list[i].texture == &texture && list[i].version == texture.pixelsVersion() && list[i].frame == frame &&
+            list[i].tint == rgb)
         {
             list[i].asked = true;
             return list[i].tiles;
@@ -100,6 +101,7 @@ int BitmapSprites::used(Engine engine) const
 
 void BitmapSprites::remake(Copy &copy, Engine engine, int frame, uint16_t tint)
 {
+    copy.version = copy.texture->pixelsVersion();
     copy.frame = int16_t(frame);
     copy.tint = tint;
     copy.asked = true;

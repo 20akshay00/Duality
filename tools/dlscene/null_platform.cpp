@@ -53,11 +53,13 @@ void setBgExtPalette(Engine, int, int, const uint16_t *, int) {}
 void writeTextureMemory(int32_t, const void *, int32_t) {}
 void writeTexturePalette(int32_t, const uint16_t *, int) {}
 void initAudio(const uint8_t *, uint32_t) {}
-int playEffect(int, int, int, bool) { return 0; }
+int playEffect(int, int, int, int, bool) { return 0; }
+void setEffectLevels(int, int, int) {}
 void stopEffect(int) {}
 bool musicPlaying() { return false; }
 void startJingle(int) {}
 void stopJingle() {}
+void setJingleVolume(int) {}
 bool jinglePlaying() { return false; }
 void startPcmStream(int, int, PcmFill) {}
 void stopPcmStream() {}
@@ -71,13 +73,13 @@ void setMusicVolume(int) {}
 int frameTimePercent() { return 0; }
 uint32_t vblankCount() { return 0; }
 void reserveChipChannels(uint16_t) {}
-void startChipChannel(int, bool, int, int, int) {}
-void setChipChannel(int, int, int, int) {}
+void startChipChannel(int, bool, int, int, int, int) {}
+void setChipChannel(int, int, int, int, int) {}
 void stopChipChannel(int) {}
 void setMicActive(bool) {}
 void recordMic(int8_t *, int) {}
 int micRecorded() { return 0; }
-int playSamples(int8_t *, int, int, int, int) { return 0; }
+int playSamples(int8_t *, int, int, int, int, int) { return 0; }
 int batteryLevel() { return 15; }
 int setBacklight(int level) { return level; }
 uint32_t ticks() { return 0; }
@@ -96,7 +98,10 @@ void powerButtonHandled() {}
 bool storageAvailable() { return false; }
 int readFile(const char *, uint8_t *, int) { return -1; }
 int readCardFile(const char *, uint32_t, uint8_t *, int) { return -1; }
-bool listCardFolder(const char *, CardEntryFunction, void *) { return false; }
+int readGameFile(const char *, uint32_t, uint8_t *, int) { return -1; }
+int gameFileSize(const char *) { return -1; }
+bool listGameFolder(const char *, FolderEntryFunction, void *) { return false; }
+bool listCardFolder(const char *, FolderEntryFunction, void *) { return false; }
 bool writeCardFile(const char *, const uint8_t *, int) { return false; }
 const char *cardRoot() { return ""; }
 const char *startProgram(const char *) { return "no programs here"; }

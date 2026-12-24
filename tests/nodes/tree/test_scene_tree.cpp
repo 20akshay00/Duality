@@ -159,8 +159,8 @@ struct Sleeper : Node
     std::string name;
     Log *log;
     Sleeper(std::string n, Log &l) : name(std::move(n)), log(&l) {}
-    void onPaused() override { log->push_back(name + " paused"); }
-    void onResumed() override { log->push_back(name + " resumed"); }
+    void onLidClosed() override { log->push_back(name + " paused"); }
+    void onLidOpened() override { log->push_back(name + " resumed"); }
     Node *removeOnPower = nullptr; // a handler that changes the tree
     void onPowerButton() override
     {

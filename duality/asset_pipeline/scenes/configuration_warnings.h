@@ -8,12 +8,14 @@
 //
 //   Sprite2D, Background2D   no texture         draws nothing
 //   TileMapLayer             no map             draws nothing, collides with nothing
-//   AudioStreamPlayer        no stream          plays nothing
+//   AudioStreamPlayer,       no stream          plays nothing
+//   its 2D and 3D kinds
 //   Keyboard                 no label           the player can't see what they type
 //   Button                   no Label child     shows no text (a button's text is a Label child)
 //   SubViewport              no Camera3D child  draws no picture
 //   CollisionObject2D        polygon < 3 points  (shape Polygon) collides with nothing
-//   RayCast2D                target (0, 0)      hits nothing
+//   RayCast2D, ShapeCast2D   target (0, 0)      hits nothing
+//   ShapeCast2D              a WorldBoundary, or a polygon < 3 points: hits nothing
 //
 // A value game code sets in ready() still counts as missing here: the editor doesn't run
 // game code. Game types can't add rules yet.

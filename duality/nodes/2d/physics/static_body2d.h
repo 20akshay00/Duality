@@ -17,8 +17,12 @@
 ///     { "name": "WallLeft", "type": "StaticBody2D",
 ///       "props": { "shape": "Rect", "halfSize": [8, 240], "position": [-8, 224] } }
 ///
-/// Code may still move it by setting `position` (a door sliding open); it doesn't push the bodies it
-/// moves into. Each static body is one more object that every query and every area looks at, so a large
+/// It may still be moved: by a tween, a `PathFollow2D` above it, an animation, or its own code setting
+/// `position` or `rotation`. It then carries the `CharacterBody2D`s standing on it and pushes those in its
+/// way (a lift, a sliding door, a press). A move of more than 16 pixels in one frame is a jump to a new
+/// place, and carries and pushes nobody.
+///
+/// Each static body is one more object that every query and every area looks at, so a large
 /// level is cheaper as tiles than as hundreds of bodies.
 class StaticBody2D : public PhysicsBody2D
 {

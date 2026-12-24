@@ -68,7 +68,8 @@ struct KinematicCollision2D
 /// tiles of a `TileMapLayer` block them too. Units are pixels, and speeds pixels per frame (about 60
 /// frames a second). One move must be under 512 pixels; the whole path is tested, so a fast body can't
 /// pass through a thin wall between frames, and it ends at the contact or just short of it, never inside.
-/// A moving body stops at another instead of shoving it.
+/// A moving body stops at another instead of shoving it, except that a `StaticBody2D` that moves carries
+/// and pushes `CharacterBody2D`s.
 class PhysicsBody2D : public CollisionObject2D
 {
     DL_NODE(PhysicsBody2D, CollisionObject2D)
@@ -83,4 +84,8 @@ public:
     /// would touch but doesn't move. `position` changes at once; globalPosition() catches up at the next
     /// transform update, as after any change of position.
     KinematicCollision2D moveAndCollide(Vector2 motion, bool testOnly = false);
+
+private:
+    friend class PhysicsServer;
+    void moveBy(Vector2 travel); // world pixels, tested against nothing
 };

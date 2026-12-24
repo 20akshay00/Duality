@@ -17,6 +17,12 @@ tiles drawn since the last frame in the next vertical blank. A label redraws onl
 font or width change. Measured in melonDS, seven unchanged labels cost 99 µs a frame and a redrawn
 label about 150 µs.
 
+A Label's text from a scene file stays in the scene's data, and the Label points at it, so its length
+has no limit. Text set by a script is copied into the Label's 47-byte buffer and cut there, which the log
+says once per label. With a `width` the text wraps, by the layout code rich text uses, and a newline
+breaks a line with or without one. A Label keeps the measurements of its lines but not where they break,
+so a redraw lays the text out again. Lines past the sixteenth are left out and logged.
+
 Fonts are converted from BDF files at build time and keep characters 32 to 255, the Latin-1 range.
 Accented capitals reach above the line and cedillas below it, so a strip records its `rise` and
 `drop` and grows by that much, while ASCII text keeps exactly its old strip. The debug text has its
@@ -24,6 +30,22 @@ own layer, font and palette.
 
 Two labels share the text layer by rows of 8-pixel cells. Two labels whose rows meet in one cell
 row cut into each other, so text views keep their lines on 8-pixel rows.
+
+## Text in the world
+
+A `WorldLabel2D` is a `Label` drawn as a sprite, for damage numbers, name tags, and signs. `SpriteText`
+(`render/2d/sprite_text.h`) draws the text once into a 4bpp texture of the smallest hardware sprite
+size that holds it, at most 64x32 pixels, with the routine that draws lines on the text layer. The
+renderer then treats it as any sprite: it scrolls with the camera, sorts by `zIndex`, turns, scales, and
+takes `modulate`. Its position is the text's middle, so a scaled number grows about its centre.
+
+The pictures stay in RAM, because the copies made for a tinted quad or a sprite with its own alpha are
+drawn from them. They share one pool (`DL_WORLD_LABEL_KB`, 16 KB by default) outside scene memory. Labels
+with the same two colours share a sprite palette. A bitmap copy remembers the version of the pixels it was
+made from (`Texture::pixelsVersion`), so new text reaches a number that is fading.
+
+Labels that fade at different alphas each need a bitmap copy, drawn again every frame. Numbers that rise
+and then disappear are drawn once.
 
 ## Rich text
 
@@ -105,6 +127,16 @@ showing on screen. The cost is that text set from code is not read for markup.
 **A node for rich text.** `RichTextLabel` is its own node, and the reveal and wrapping were kept out
 of `Label`, because a scene may hold 128 Labels of 47 bytes each.
 
+**Wrapping in `Label`.** `width` later moved into `Label`, because a Label can wrap without keeping its
+line breaks. The reveal and markup stay in `RichTextLabel`.
+
+**World text as sprites.** The text layer redraws a label whenever it moves within an 8x8 cell, it sits in
+front of every sprite, and labels that overlap cut into each other by whole cells. A sprite moves without
+redrawing and overlaps cleanly. Measured in melonDS, sixteen rising numbers with a new one every three frames
+took 0.26 ms a frame less to render than the same numbers as Labels (3.21 ms against 3.47 ms for the whole
+picture, in the worst second), although the Labels stayed put on the screen while the sprites scrolled. The
+cost is one of the 128 sprites per label, its sprite memory, and a limit of 64x32 pixels.
+
 **Ink and inkcpp.** Writers get an established language and inkle's tools, and duality defines no
 dialogue format of its own. The cost is 118 KB of ARM9 code in a game with a story, and a .NET
 program, inklecate, in the build.
@@ -119,7 +151,8 @@ language outside Latin-1 needs a different encoding first.
 ## Folders
 
 - `duality/render/text/`: fonts, label strips, layout, markup codes, debug text
-- `duality/nodes/2d/text/`: `Label`, `RichTextLabel`, `MessageLog`
+- `duality/render/2d/sprite_text.*`: text drawn into a sprite
+- `duality/nodes/2d/text/`: `Label`, `WorldLabel2D`, `RichTextLabel`, `MessageLog`
 - `duality/story/`, `nodes/dialogue/`: loaded stories and `DialogueRunner`
 - `duality/translation/`: the string table and the current language
 - `duality/asset_pipeline/strings/`: `strings.csv` into tables

@@ -35,6 +35,22 @@ void arrow(ImDrawList *draw, CanvasPoint from, CanvasPoint dir, float length, Im
                             {tip.x - dir.x * h + dir.y * h * 0.6f, tip.y - dir.y * h - dir.x * h * 0.6f}, colour);
 }
 
+// Into the live node; both node types name their shape's values alike.
+template <class T>
+void write(T &object, const ShapeParams &s)
+{
+    object.radius = toFx(s.radius);
+    object.halfSize = {toFx(s.half.x), toFx(s.half.y)};
+    object.height = toFx(s.height);
+    if (s.kind == CollisionShape::Polygon && polygonProblem(s.polygon).empty())
+    {
+        Vector2 v[MAX_POLYGON_POINTS];
+        for (size_t i = 0; i < s.polygon.size(); i++)
+            v[i] = {toFx(s.polygon[i].x), toFx(s.polygon[i].y)};
+        object.setPolygon(v, int(s.polygon.size()));
+    }
+}
+
 } // namespace
 
 std::vector<CanvasPoint> CollisionShapeGizmo::handles(const ShapeParams &s)
@@ -55,23 +71,17 @@ std::vector<CanvasPoint> CollisionShapeGizmo::handles(const ShapeParams &s)
     return {};
 }
 
-void CollisionShapeGizmo::apply(CollisionObject2D &object, const ShapeParams &s)
+void CollisionShapeGizmo::apply(Node2D &node, const ShapeParams &s)
 {
-    object.radius = toFx(s.radius);
-    object.halfSize = {toFx(s.half.x), toFx(s.half.y)};
-    object.height = toFx(s.height);
-    if (s.kind == CollisionShape::Polygon && polygonProblem(s.polygon).empty())
-    {
-        Vector2 v[MAX_POLYGON_POINTS];
-        for (size_t i = 0; i < s.polygon.size(); i++)
-            v[i] = {toFx(s.polygon[i].x), toFx(s.polygon[i].y)};
-        object.setPolygon(v, int(s.polygon.size()));
-    }
+    if (ShapeCast2D *cast = node.as<ShapeCast2D>())
+        write(*cast, s);
+    else if (CollisionObject2D *object = node.as<CollisionObject2D>())
+        write(*object, s);
 }
 
 void CollisionShapeGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool selected, int hoveredHandle) const
 {
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
+    const Node2D *object = shapeOwner(node);
     if (!object)
         return;
     ImDrawList *draw = canvas.draw;
@@ -123,7 +133,7 @@ void CollisionShapeGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool
             draw->AddConvexPolyFilled(pts.data(), int(pts.size()), gizmo_style::SHAPE_FILL);
         draw->AddPolyline(pts.data(), int(pts.size()), line, ImDrawFlags_Closed, thickness);
     }
-    if (object->oneWay)
+    if (const CollisionObject2D *solid = node.as<CollisionObject2D>(); solid && solid->oneWay)
         arrow(draw, centre, up, 20, line);
 
     if (!selected)
@@ -142,7 +152,7 @@ void CollisionShapeGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool
 
 bool CollisionShapeGizmo::contains(const Node &node, CanvasPoint world) const
 {
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
+    const Node2D *object = shapeOwner(node);
     if (!object)
         return false;
     const CanvasTransform t = CanvasTransform::of(*object);
@@ -157,7 +167,7 @@ bool CollisionShapeGizmo::contains(const Node &node, CanvasPoint world) const
 
 bool CollisionShapeGizmo::bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) const
 {
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
+    const Node2D *object = shapeOwner(node);
     if (!object)
         return false;
     const CanvasTransform t = CanvasTransform::of(*object);
@@ -178,7 +188,7 @@ bool CollisionShapeGizmo::bounds(const Node &node, CanvasPoint &min, CanvasPoint
 
 int CollisionShapeGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, CanvasPoint mouse) const
 {
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
+    const Node2D *object = shapeOwner(node);
     if (!object)
         return -1;
     const CanvasTransform t = CanvasTransform::of(*object);
@@ -199,7 +209,7 @@ int CollisionShapeGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, C
 
 void CollisionShapeGizmo::begin(Node &node, int handle)
 {
-    CollisionObject2D *object = node.as<CollisionObject2D>();
+    Node2D *object = const_cast<Node2D *>(shapeOwner(node));
     if (!object)
         return;
     active_ = &node;
@@ -224,7 +234,7 @@ void CollisionShapeGizmo::begin(Node &node, int handle)
 
 void CollisionShapeGizmo::drag(Node &node, int handle, CanvasPoint world, int grid)
 {
-    CollisionObject2D *object = node.as<CollisionObject2D>();
+    Node2D *object = const_cast<Node2D *>(shapeOwner(node));
     if (!object || &node != active_)
         return;
     const CanvasTransform t = CanvasTransform::of(*object);
@@ -263,7 +273,7 @@ void CollisionShapeGizmo::drag(Node &node, int handle, CanvasPoint world, int gr
 OrderedJson CollisionShapeGizmo::finish(Node &node, std::string &label, std::string &problem)
 {
     OrderedJson values = OrderedJson::object();
-    CollisionObject2D *object = node.as<CollisionObject2D>();
+    Node2D *object = const_cast<Node2D *>(shapeOwner(node));
     if (!object || &node != active_)
         return values;
     active_ = nullptr;
@@ -290,7 +300,7 @@ OrderedJson CollisionShapeGizmo::finish(Node &node, std::string &label, std::str
 
 void CollisionShapeGizmo::cancel(Node &node)
 {
-    if (CollisionObject2D *object = node.as<CollisionObject2D>(); object && &node == active_)
+    if (Node2D *object = const_cast<Node2D *>(shapeOwner(node)); object && &node == active_)
         apply(*object, start_);
     active_ = nullptr;
     problem_.clear();
@@ -299,8 +309,8 @@ void CollisionShapeGizmo::cancel(Node &node)
 GizmoEdit CollisionShapeGizmo::addAt(const Node &node, CanvasPoint world) const
 {
     GizmoEdit edit;
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
-    if (!object || object->shape != CollisionShape::Polygon)
+    const Node2D *object = shapeOwner(node);
+    if (!object || ShapeParams::of(*object).kind != CollisionShape::Polygon)
         return edit;
     edit.handled = true;
     const CanvasTransform t = CanvasTransform::of(*object);
@@ -322,11 +332,12 @@ GizmoEdit CollisionShapeGizmo::addAt(const Node &node, CanvasPoint world) const
 GizmoEdit CollisionShapeGizmo::removeHandle(const Node &node, int handle) const
 {
     GizmoEdit edit;
-    const CollisionObject2D *object = node.as<CollisionObject2D>();
-    if (!object || object->shape != CollisionShape::Polygon || handle < 0 || handle >= object->polygonCount())
+    const Node2D *object = shapeOwner(node);
+    const ShapeParams shape = object ? ShapeParams::of(*object) : ShapeParams{};
+    if (shape.kind != CollisionShape::Polygon || handle < 0 || handle >= int(shape.polygon.size()))
         return edit;
     edit.handled = true;
-    std::vector<CanvasPoint> points = ShapeParams::of(*object).polygon;
+    std::vector<CanvasPoint> points = shape.polygon;
     if (points.size() <= 3)
     {
         edit.problem = "Not removed: a polygon needs at least 3 points";

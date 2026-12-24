@@ -24,7 +24,10 @@ public:
 
     // Starts `sound` now (its first frame), cutting off the oldest sound of its kind if both
     // channels are busy. Returns a handle for stop().
-    int play(const ChipSound &sound, fx12 volume, fx12 pitch);
+    // `pan`: the hardware's, 0 (left) to 127 (right).
+    int play(const ChipSound &sound, fx12 volume, fx12 pitch, int pan);
+    // A playing sound's volume and pan, from its next frame (nothing if it has ended).
+    void setLevels(int handle, fx12 volume, int pan);
     void stop(int handle); // nothing if that sound has ended
     // The next frame of every sound playing (a sound started since the last update keeps its
     // first frame until this one).
@@ -38,6 +41,7 @@ private:
         int handle = 0;      // 0: free
         uint32_t serial = 0; // when it started (the oldest is cut off first)
         bool fresh = false;  // started since the last update
+        int pan = 64;
     };
     void end(int slot);
 

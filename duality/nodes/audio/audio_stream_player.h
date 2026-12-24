@@ -18,7 +18,10 @@
 //   jingle      with `jingle` set (a module of at most 4 channels): on Maxmod's
 //               second player, over the music, which is lowered meanwhile.
 //
-//   volume, pitch  fx12, 1 = as recorded (pitch: effects only)
+//   volume, pitch  fx12, 1 = as recorded (pitch: effects only). The volume of an effect or music can
+//                  change while it plays (a tween); a jingle takes it when it starts
+//   pan            -1 left, 1 right (effects only), also while it plays
+//                  From a place in the world: AudioStreamPlayer2D, AudioStreamPlayer3D
 //   loop           music only: start over at the end (true) or end
 //   autoplay       play() when the node enters the tree
 //   finished       emitted when the sound ends by itself (not on stop())
@@ -28,6 +31,7 @@
 #pragma once
 
 #include "duality/audio/audio.h"
+#include "duality/audio/effect_playback.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
 
@@ -47,7 +51,15 @@
 ///
 /// Music fades in over `fade` frames and out when stopped. Leaving the tree stops the sound, but a new
 /// scene whose player asks for the same song keeps it playing, so music carries across scenes. `pitch`
-/// applies to effects only; `loop` and `fade` to music only.
+/// and `pan` apply to effects only; `loop` and `fade` to music only.
+///
+/// `volume` and `pan` can change while the sound plays, so a tween can fade it or move it across:
+///
+///     train->play();
+///     createTween().tweenProperty(*train, "pan", 1_fx, 90);  // from `pan` to the right speaker
+///
+/// For a sound that comes from a place in the world, use an `AudioStreamPlayer2D` or an
+/// `AudioStreamPlayer3D`, which set both by themselves.
 ///
 /// The DS has 16 hardware sound channels, each playing one sound at a time. Music takes as many as its
 /// song has and effects take free ones; a node's effect is not cut short when they run out, while an
@@ -59,12 +71,21 @@ class AudioStreamPlayer : public Node
     DL_NODE(AudioStreamPlayer, Node)
 
 public:
-    /// How loud: 1 as recorded, 0.5 half, 0 silent.
+    /// How loud: 1 as recorded, 0.5 half, 0 silent. The game's own music or effects volume
+    /// (`audio::setMusicVolume`, `audio::setEffectsVolume`) multiplies it.
+    ///
+    /// A change is heard at once, except a jingle's, which counts when it starts.
     /// @range 0 2 0.05
     fx12 volume = 1;
     /// How fast an effect plays: 1 as recorded, 2 an octave up (effects only).
     /// @range 0.25 4 0.05
     fx12 pitch = 1;
+    /// Where an effect sounds between the two speakers: -1 left, 0 both, 1 right (effects only). A change
+    /// is heard at once.
+    ///
+    /// The DS's speakers sit close together: panning is clearest on headphones.
+    /// @range -1 1 0.05
+    fx12 pan = 0;
     /// Play when the node enters the tree.
     bool autoplay = false;
     /// Music only: start over at the end (true), or end and emit `finished`.
@@ -106,6 +127,6 @@ private:
 
     const SoundEntry *stream_ = nullptr;
     bool playing_ = false;
-    int handle_ = 0;        // an effect's
-    uint32_t endsAt_ = 0;   // an effect's end: audio::frame() then
+    EffectPlayback effect_;
+    fx12 musicVolume_ = 1; // the song's volume as last sent
 };

@@ -1,6 +1,6 @@
 #include "editor/panels/assets/chip_sound_panel.h"
 
-#include "editor/panels/assets/asset_audio.h"
+#include "editor/canvas/preview/asset_audio.h"
 #include "editor/widgets/editor_checkbox.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/asset_pipeline/sound/chip_sound_presets.h"

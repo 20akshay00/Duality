@@ -86,7 +86,7 @@ class PhysicsBody2D;
 ///
 /// Every frame each area is tested against every other collision object, and each query looks at every
 /// object: fine for the tens of objects a DS scene has. At most 128 pairs can overlap at once (raise it
-/// with `-DDL_OVERLAPS=...` in the Makefile); radii must stay under 256 pixels.
+/// in Project Settings > Engine limits > Overlapping pairs); radii must stay under 256 pixels.
 class CollisionObject2D : public Node2D
 {
     DL_NODE(CollisionObject2D, Node2D)
@@ -148,7 +148,7 @@ public:
     bool overlaps(const CollisionObject2D &other) const;
 
     // The shape in world space, as of the last overlap pass or the object's own last
-    // move (moveAndCollide), whichever came later.
+    // move (moveAndCollide, but not a StaticBody2D's), whichever came later.
     struct WorldShape
     {
         Vector2 centre;
@@ -160,6 +160,22 @@ public:
         bool oneWay = false;
     };
     const WorldShape &worldShape() const { return world_; }
+    // A shape as its node states it, before the node's place, turn and scale.
+    struct ShapeSettings
+    {
+        CollisionShape kind = CollisionShape::Circle;
+        fx12 radius;
+        Vector2 halfSize;
+        fx12 height;
+        const Vector2 *polygon = nullptr; // convex, in the positive sense (setPolygon, orientPolygon)
+        int polygonCount = 0;
+        bool oneWay = false;
+    };
+    // That shape in the world, on `node` as it is placed now (ShapeCast2D has one without colliding).
+    static WorldShape worldShapeOf(const Node2D &node, const ShapeSettings &settings);
+    // Checks `node`'s polygon (setPolygon's rules; panics) and writes it to `out` in the positive sense.
+    // Returns the count.
+    static int storePolygon(const Node2D &node, const Vector2 *points, int count, Vector2 (&out)[MAX_POLYGON_POINTS]);
     const CollisionObject2D *nextInWorld() const { return next_; }
 
 protected:
@@ -167,6 +183,7 @@ protected:
     void engineExitTree() override;
 
     bool detects_ = false; // only detectors (Area2D) are told about overlaps
+    bool rides_ = false;   // a CharacterBody2D: moving bodies carry and push it (a flag, as a destructor has lost the type)
 
 private:
     friend class PhysicsServer;
@@ -188,8 +205,10 @@ private:
     Vector2 polygon_[MAX_POLYGON_POINTS];
     uint8_t polygonCount_ = 0;
     PhysicsServer *registeredIn_ = nullptr;
-    CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
-    uint32_t serial_ = 0;                                  // registration order
+    // Two singly linked lists of the world's objects (one pointer each: scene memory is tight).
+    CollisionObject2D *next_ = nullptr;  // in registration order
+    CollisionObject2D *xNext_ = nullptr; // by the bounding box's left edge (the overlap pass's sweep)
+    uint32_t serial_ = 0;                // registration order
     WorldShape world_{};
     Vector2 worldHalf_; // boundsHalf(world_), for the overlap pass's box test
 };

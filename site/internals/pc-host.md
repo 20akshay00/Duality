@@ -83,7 +83,9 @@ frames and what is held, such as `0-59 Right` or `240-250 touch 40 96 -> 200 96`
 after N frames, `--capture F1,F2 PATH` saves both screens at those frames as PNG files, `--print
 NODE:PROPERTY` writes a property when the host quits, and `--record FILE` writes a person's play as
 a script. A replay's window is hidden, its frames run as fast as the PC can go, it has no sound, and
-a panic exits with code 2 instead of waiting at a message box. The same script format plays on the
+a panic exits with code 2 instead of waiting at a message box. With the environment variable
+`DUALITY_AUDIO_DUMP` naming a file, a replay mixes one frame's sound per frame into it (raw signed 8-bit
+stereo at 32,768 Hz), so a script can check levels and panning without a sound device. The same script format plays on the
 DS in a replay build (`build REPLAY=`).
 
 ## Two games side by side
