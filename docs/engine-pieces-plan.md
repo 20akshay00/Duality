@@ -1,0 +1,311 @@
+# What games still need from the engine (plan, 2026-12-24)
+
+The feature map (site/features.md) covers most genres. This plan holds what a review of it on 2026-12-24
+found missing: pausing, sound panning and volumes, moving platforms, pushing, shape queries, maps that
+change, label limits, ROM files, DSi cameras, editor conveniences, art loaded per scene, and text beyond
+Latin-1. Wireless play stays in docs/console-plan.md (C3).
+
+One piece per session. A session reads *Status*, *Decisions*, its own piece, and the internals pages the
+piece names. Each piece is a whole feature (engine, scene file, and editor) with a test for new logic, `///`
+docs on everything registered, a showcase scene with a replay, and its DS cost measured in melonDS. At the
+end the session updates *Status*, records its decisions on the internals page (site/internals/), adds the
+feature to site/features.md, and waits for the owner's approval to commit.
+
+Costs below marked "estimate" come from arithmetic on sizes. Nothing in this plan has been measured yet.
+
+## Status
+
+| Piece | Size | Depends on | State |
+|---|---|---|---|
+| E1 pausing, hit-stop, and slow motion | medium | | not started |
+| E2 sound panning and volumes | medium | | not started |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
+| E4 shape queries, and areas that detect tiles | medium | | not started |
+| E5 moving platforms | medium | | not started |
+| E6 pushing | medium | E5 (stacks ride on it) | not started |
+| E7 maps that change while the game runs | large | E4 for its tile signals | not started |
+| E8 label wrapping, long text, and text in the world | medium | | not started |
+| E9 a game's own files in the ROM | small | | not started |
+| E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
+| E11 editor conveniences | five small pieces | | not started |
+| E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
+| E13 text beyond Latin-1 | large | E8 | not started |
+
+The table is in the suggested order. E1 comes first because the templates, and every later node that
+moves by itself, must follow its rules.
+
+## Decisions for the owner
+
+Each has a recommendation. A piece starts once its decisions are made.
+
+1. E1: what a pause covers. Recommended: both screens at once, `stage.setPaused(true)`, because a pause
+   menu often opens on the other screen. Per-screen pausing would need a rule for signals and references
+   that cross screens.
+2. E1: the lid's callbacks are named `onPaused()` and `onResumed()`, which would now read as the pause
+   menu's. Recommended: rename them to `onLidClosed()` and `onLidOpened()` before more games use them. The
+   cost is an edit in the examples, the course, and any game that stores on the lid.
+3. E1: slow motion. Recommended: pausable nodes run on one frame in N. Scaling time instead would need
+   every script to multiply its velocities by the scale, since scripts count in pixels per frame.
+4. E5: whether a body moved by a tween or a path carries its riders without being told to. Recommended:
+   yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a separate
+   `AnimatableBody2D`.
+5. E6: pushing as a new node, `PushableBody2D`, or as a setting on `CharacterBody2D`. Recommended: the new
+   node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
+6. E6: whether 3D gets pushing now. Recommended: no. Only spheres and capsules move in 3D today, so a
+   crate first needs moving boxes, which is its own piece of physics work.
+7. E8: text in the world as hardware sprites or on the text layer. Recommended: sprites. A sprite moves for
+   free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
+   cell. The cost is sprite memory and some of the 128 sprites.
+8. E10: what the first version of the cameras is for. Recommended: a live picture on a screen, a photo the
+   game keeps or saves to the SD card, and the pixels open to the script. Face tracking and codes (QR) wait
+   for a game that needs them.
+9. E10: what a DS game does with a camera node. Recommended: `camera::available()` is false and the node
+   shows nothing, so one ROM can run on both consoles.
+10. E12: which assets leave RAM first. Decide after E12a's numbers.
+11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
+    whose letters change shape (Arabic, Hindi) stay out.
+
+## E1 Pausing, hit-stop, and slow motion
+
+A game has no way to stop its world while a menu stays alive, so each script has to test a flag.
+
+- `Node::processMode`, with Godot's names: `Inherit`, `Pausable`, `WhenPaused`, `Always`, and `Disabled`. The
+  root's `Inherit` means `Pausable`. It is a registered property, so the Inspector shows it on every node.
+- A paused node skips `engineProcess()` and `process()`. That covers animated sprites, Timers, particles,
+  scrolling, and navigation agents, but each engine pass outside `process()` needs its own check:
+  - Tweens and coroutines wait with their owner. Both already know which node owns them. One owned by the
+    tree counts as `Pausable`.
+  - GUI input reaches only controls that run, and focus moves into a `WhenPaused` menu when it opens.
+  - Overlap signals are held. Areas compare again on the first frame after the pause.
+- Music plays on. A game lowers it with E2's volume.
+- `stage.freezeFor(frames)` is a hit-stop: a pause that ends by itself and leaves the pause flag alone.
+  `stage.setSlowMotion(n)` runs pausable nodes on one frame in `n`.
+- Idle frames (site/internals/frame.md): a paused scene counts as calm, so a pause menu saves battery.
+- Wireless play runs in lockstep, so a pause must come from shared input. Note this in the reference.
+- Editor: `processMode` in the Inspector, and a pause mark in the scene tree for nodes that differ from their
+  parent.
+- Check: a showcase scene with a walker, a tween, a Timer, particles, a coroutine, and a menu. A replay
+  pauses it for 60 frames and the printed state matches an unpaused run shifted by 60.
+
+## E2 Sound panning and volumes
+
+The DS has two speakers, and each of its 16 channels has its own volume and pan. The engine sets every
+effect to the centre today (`duality/platform/nds/audio.cpp`). Streamed music is already stereo, and tracker
+modules pan their own notes. The speakers sit close together, so panning is clearest on headphones.
+
+- `audio::play(name, volume, pitch, pan)` and `AudioStreamPlayer::pan`, from -1 (left) to 1 (right).
+  `volume` and `pan` follow a tween while the effect plays: Maxmod can change both on a playing sound.
+  Chip sounds set their own channel's pan. Music ignores `pan`.
+- `AudioStreamPlayer2D`: pan from the node's place on the screen, volume from its distance to the view,
+  with `maxDistance`. It reads the camera of the screen it is on. A 3D version uses `Camera3D`'s right axis.
+- `audio::setMusicVolume` and `audio::setEffectsVolume`, for an options menu. They multiply each sound's own
+  volume and the fades, and jingles follow the music's. The names say what they set, and named mixing
+  buses are left out because the hardware has no bus to put effects on.
+- An effect recorded in stereo is still averaged to mono, since stereo would take two channels.
+- Editor: a pan field with a play button in the Inspector, and the 2D node's range as a circle.
+- Check: the PC host's sound output has the expected left and right levels, tested without a device. The
+  owner listens once on the DSi with headphones.
+
+## E3 Menu templates
+
+Four views for the editor's Templates menu, in a new folder `templates/menus/`, built from existing
+controls like the dialogue and item views.
+
+- Title screen: start, continue (only with a save), options.
+- Pause menu: resume, options, quit to title. It opens on an action and uses E1.
+- Options: music and effects volumes, language (when the game has a `strings.csv`), and text speed. It
+  keeps them in its own save slot, `"settings"`, so erasing a game leaves them.
+- Save slots: three slots with a line of the game's choosing, and copy and erase with a question first.
+- Check: each view is added to an empty project through the editor and works with the buttons alone and with
+  the stylus alone.
+
+## E4 Shape queries, and areas that detect tiles
+
+Scripts can cast a ray. The physics server also moves a shape along a line (`castShape`), but that call
+takes the server's own types and appears in no example or guide.
+
+- 2D: `physics().bodiesInCircle(centre, radius, mask, out, capacity)`, `bodiesInBox(...)`, and
+  `bodiesAtPoint(...)` fill an array and return the count, as `nodesInGroup` does. Each has a form for areas.
+- 3D: `bodiesInSphere(...)`, with the same shape.
+- `ShapeCast2D`, beside `RayCast2D`: a shape swept along a line, for a wide beam or a ledge check.
+- Queries see positions as of the last physics pass, and the reference must say so.
+- Areas and tiles: a tile shape with the Tiled property `area` blocks nothing and is seen by areas (spikes,
+  water, ladders). `Area2D` gains the signals `tilesEntered(layer)` and `tilesExited(layer)`, once for the
+  first and the last such tile, and `tilesTouched(out, capacity)` for the cells. One signal per cell was
+  rejected because a wide area over water would send dozens a frame.
+- Update the notes in `duality/nodes/2d/physics/area2d.h`, which say areas don't detect tiles and still name
+  a Makefile flag for the pair limit.
+- Check: a platformer scene with spikes painted in Tiled, and an explosion that finds the enemies in a
+  circle. Measure 8 areas over a full screen of tiles.
+
+## E5 Moving platforms
+
+A `CharacterBody2D` standing on a body that moves is left behind, or falls through the snap distance.
+
+- The engine keeps how far each `StaticBody2D` moved and turned in the last frame, from its global
+  transforms, so a tween, a path, a keyframe animation, or a script can all move it.
+- `moveAndSlide()` starts by moving a standing body with its floor, tested against walls, then does the
+  character's own motion. The floor is remembered by a reference that notices when the platform is freed.
+- Tweens run after `process()`, so a rider follows one frame later. The snap must hide that frame at normal
+  platform speeds. If it doesn't, the fix is to draw riders with the correction. Test this first, because
+  it decides the design.
+- `platformVelocity()` lets a script keep the platform's speed in a jump, and `platformOnLeave` does it
+  automatically (add, add upward only, or nothing).
+- `crushed()` is true when the platform pushed the body into something solid. The game decides what happens.
+- One-way platforms work the same way. The 3D body gets the same rules.
+- Check: platformer scenes with a horizontal lift, a vertical lift, a turning bar, and a one-way lift.
+  Tests cover riding for 600 frames without drift.
+
+## E6 Pushing
+
+Bodies stop at each other today, and a rigid-body solver stays out (site/internals/physics.md).
+
+- `PushableBody2D`: a body with `weight`, `friction`, `gravity`, and `bounce`. It falls, slides to a stop, and
+  is moved by what pushes it.
+- `CharacterBody2D::pushStrength`, 0 by default. A body that runs into a crate gives it the motion that
+  strength against weight allows, and moves only as far as the crate really went.
+- A crate can push the next one, up to 4 in a row. Crates stand on each other through E5. They never tip or
+  turn.
+- A `gridStep` setting moves a crate by whole cells, for block puzzles.
+- Check: a crate pushed onto a button, over a ledge, against a wall, and a stack of three on a lift.
+  Measure 16 crates.
+
+## E7 Maps that change while the game runs
+
+`TileMapLayer` can read its cells but not change them, which rules out digging, farming, breakable blocks,
+puzzle boards, and generated dungeons.
+
+- `setCell(cell, tile, flipX, flipY)`, `eraseCell(cell)`, and `fillCells(rect, tile)`. Any tile of the layer's
+  tile set can be placed, since the converter keeps the whole set.
+- E7a, maps in RAM: a layer marked `editable` copies its cells into scene memory when it enters the tree, 2
+  bytes a cell. A 64x64 map takes 8 KB of the default 64 KB. Without the mark, `setCell` stops with a
+  message that names it.
+- E7a, an empty map made in code: a size and a tile set, for a generated level.
+- E7b, streamed maps: a table of changed cells, laid over each chunk as it loads. Its size is an engine limit,
+  and a full table stops with a message.
+- A change in view writes that cell into the window instead of rebuilding it (a rebuild is about 200 µs).
+- Collision reads the same cells and follows at once. The 2D navigation region updates the cell's bit, and
+  agents whose path crosses it plan again.
+- Saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
+- Choosing edge tiles automatically (Tiled's terrains, at run time) is left for a later piece.
+- Check: showcase scenes with a digging game on a streamed map and a generated dungeon.
+
+## E8 Label wrapping, long text, and text in the world
+
+A `Label` is one line of 47 characters, and longer text is cut without a word.
+
+- E8a: `Label::width`, 0 by default. With a width the text wraps, by the code `RichTextLabel` uses. A Label
+  has no reveal, so its line breaks need not be kept, and its size in RAM stays near today's. The
+  reveal and markup stay in `RichTextLabel`, as decided earlier (site/internals/text-and-dialogue.md).
+- E8a: text from the scene file is pointed at, not copied, so its length has no limit. Check first that the
+  PC host's live reload keeps that text alive. Only text set from code keeps the limit.
+- E8a: cut text is reported. Debug builds log the label's name and the limit's name, once per label.
+- E8b: `WorldLabel2D`, text that scrolls with the camera, for damage numbers, name tags, and signs. Its text
+  is drawn into sprite memory once, then moves as sprites and sorts by `zIndex`. Up to 64x32 pixels fits one
+  sprite, 1 KB at 16 colours. `ScreenAnchor2D` remains the way to hold a speech bubble over a character.
+- Editor: wrapping shown on the canvas with a handle for the width, and a warning on text that code-set
+  limits would cut.
+- Check: 16 damage numbers rising over a scrolling map, measured against the same with Labels.
+
+## E9 A game's own files in the ROM
+
+The engine reads files packed into the ROM (`platform::openRomFile`), and a game can't.
+
+- A project folder `files/` is packed as it is. Names keep their case, and the PC host reads the folder.
+- `rom::read(path, offset, out, capacity)`, `rom::size(path)`, and `rom::listFolder(path, each)`, which mirror
+  `card::`. Like `card::`, each call blocks. A missing file returns -1.
+- A form that spreads a long read over frames joins later if a game needs it.
+- Not for tables or text, which have their own checked routes (site/guides/game-data.md).
+- Check: the same file reads the same bytes on the PC, in melonDS, and on the DSi from the SD card.
+
+## E10 DSi cameras
+
+The DSi has a camera inside, facing the player, and one outside. libnds drives both: the ARM7 sets them up
+over I2C, and a DSi-only DMA channel copies each picture into RAM. The hardware converts to the DS's 15-bit
+colours. The PC's SDL3 can open a webcam, and melonDS can feed its emulated DSi cameras a still picture.
+
+A live picture is 256x192 at 2 bytes a pixel, 96 KB a frame. A photo is 640x480, 600 KB, which is why this
+fits only the DSi's 16 MB.
+
+- E10a, the probe (`hardware_probes/camera/`): it answers what the headers can't, and reports to the PC by
+  itself.
+  - Pictures a second, live, from each camera, and the time to switch between them.
+  - What the copy and the upload to VRAM cost the ARM9, and whether live pictures tear.
+  - Whether the cameras work in our own ARM7 program, whose power button code shares the I2C bus, and
+    alongside the debug link's Wi-Fi. The camera's message channel must be installed there.
+  - How a photo is taken and how long it takes.
+- E10b, the engine:
+  - `camera::available()`, `camera::open(Inner / Outer)`, `camera::close()`, and `camera::takePhoto(into)`.
+  - `CameraTexture`, which a `Background2D` shows. It needs a new screen plan role for a picture with a
+    colour per pixel. A 256x256 one fills a 128 KB bank by itself, so the plan must say what it displaces.
+  - The last picture's pixels, for scripts that look for colour or movement.
+  - The buffers are reserved only in games that turn cameras on in `project.json`, which also makes the game
+    a DSi one or sets `available()` false on a DS.
+  - The camera closes when the lid shuts or the scene leaves, and opens again after.
+- E10c, photos: save to the SD card as a file a PC opens, and load one back as a picture. Choose the format
+  by its cost on the DS (BMP needs no encoder, JPEG is far smaller).
+- PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
+  repeat exactly.
+- Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.
+- Showcase: a photo booth with a frame drawn over the live picture, and a game that reads a colour.
+- Check: melonDS with a still picture for everything but speed, then one DSi round.
+
+## E11 Editor conveniences
+
+Five small pieces, each its own commit. Known limitations are in docs/editor-plan.md, section 12.
+
+- E11a, a Problems panel: errors from the compiler and the converters as a list. A click opens the file at
+  the line, or selects the node in its scene.
+- E11b, `NodeRef` values that follow a renamed or moved node, in one undo step. Connections do already.
+- E11c, the 3D view: handles move every selected node, arrow keys nudge, and a box selects.
+- E11d, a material inspector: edit `materials/*.material.json` with the 3D view as preview, and name the mesh
+  layers.
+- E11e, code changes without losing your place: after a rebuild the PC game starts again in the same scene.
+  Measure the time from save to running first. Swapping code inside the running game (docs/roadmap.md) is
+  worth its own design only if the build itself turns out to be the short part.
+
+## E12 Art loaded per scene
+
+Textures, models, and sound effects are compiled into the program, so a DS game's art and code share 4 MB
+for the whole run (site/internals/assets-and-memory.md). This is the largest piece and needs a design session.
+
+- E12a, measure: for the largest games we have, how many bytes are textures, models, animations, and
+  effects, and how much each scene uses. Read speeds from the ROM file system on the DSi and in melonDS.
+- E12b, design with the owner. The questions:
+  - Who lists a scene's assets. The scene run already adds up a scene's textures and polygons, so the
+    build could write the list, plus names that scripts load in code.
+  - Where loaded assets live. The simplest is one block, emptied at a scene change, beside a set that stays
+    for the whole run. Sharing between two scenes in a row then means loading twice.
+  - What happens to art that VRAM holds whole. Its RAM copy could go after the upload, but sprites that
+    change frames may read from it.
+  - How a load shows. A transition covers it, and a long one needs a loading scene.
+  - Two screens change scenes separately, so the block may need two ends, as scene memory has.
+- E12c onward: textures, then models, then effects (Maxmod can load and unload single effects). Small games
+  keep everything compiled in, chosen in `project.json`.
+
+## E13 Text beyond Latin-1
+
+Fonts hold 224 characters, one byte each, so a game can't be translated into Japanese or Russian.
+
+- Text becomes UTF-8 from the source files to the screen, and the markup codes are encoded so that they
+  can't be mistaken for a character. Fonts look a character up in a sorted table.
+- The build collects the characters that scenes, `strings.csv`, and stories use, and packs only those. A font
+  file can add ranges for text that arrives at run time (names, a launcher's titles).
+- Lines may break between Japanese characters, except before closing marks and after opening ones.
+- The on-screen `Keyboard` gets a page per language. Kana input without kanji is enough at first.
+- E13b, for the launcher: a full font on the card, with characters read when first needed.
+- Check: one showcase scene in English, Japanese, and Russian, and the cost of drawing a full text box
+  compared with today.
+
+## Smaller gaps, kept so they aren't lost
+
+- `Label` colours: 15 pairs a screen. No plan until a game meets the limit.
+- Four image layers a screen, 16-colour tiles, and large bitmaps: docs/2d-todo.md.
+- The conversion of hand-wrapped scene files on first save, and the colour picker's undo steps:
+  docs/editor-plan.md, section 12.
+
+## Left out on purpose
+
+- A rigid-body solver, as decided in site/internals/physics.md.
+- Video playback. Streamed pictures would need a format and a decoder, and no game has asked.
+- Internet play, which waits for local play and for a game (docs/console-plan.md, C3b).

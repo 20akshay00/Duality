@@ -18,6 +18,8 @@ The work is split into plans, one piece per session: read the plan's *Status*, *
 only, and update *Status* at the end.
 - docs/game-features-plan.md: features for more genres (timer, gestures, lists, paths, 2D particles, large
   maps, localization, items).
+- docs/engine-pieces-plan.md: what games still need (pausing, panning, platforms, pushing, editable maps,
+  labels, DSi cameras, editor conveniences, art per scene, Unicode).
 - docs/dialogue-plan.md: conversations (ink stories, DialogueRunner, view templates, the editor's Story tab).
 - docs/console-plan.md: idle frames, the DSi power button, wireless play.
 - docs/engine-gaps-plan.md: engine gaps found building the 3D game.
