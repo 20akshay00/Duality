@@ -94,6 +94,22 @@ TEST(scene_run_needs_a_start_scene_among_several)
     CHECK(run.cpp.find("dlLowProcessorMode = true;") != std::string::npos);
 }
 
+TEST(scene_run_links_local_wireless_only_for_a_scene_with_a_session)
+{
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_wireless", {"game.scene.json", "lobby.scene.json"});
+    in.start = "game";
+    std::string fontsCpp;
+    GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.cpp.find("void dlStartLocalPlay() {}") != std::string::npos);
+    CHECK(run.cpp.find("consoleLocalLink") == std::string::npos); // naming it would link the radio
+
+    std::ofstream(in.sceneFiles[1], std::ios::binary)
+        << R"({ "nodes": [ { "name": "Root", "type": "Node" }, { "name": "S", "type": "LocalSession", "parent": "." } ] })";
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.cpp.find("LocalSession::useLink(consoleLocalLink()") != std::string::npos);
+}
+
 TEST(scene_run_rejects_a_file_name_that_is_no_identifier)
 {
     SceneRunInputs in;

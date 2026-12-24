@@ -1,11 +1,13 @@
 // The console in the PC host (platform/os.h): the account's name, the locale, the
 // computer's clock. (The lid is F3: platform.cpp.)
 
+#include "duality/platform/pc/host_options.h"
 #include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstring>
+#include <string>
 
 namespace platform {
 
@@ -21,6 +23,9 @@ void readSettings(os::Settings &out)
         name = SDL_getenv("USERNAME"); // Windows
     if (!name)
         name = SDL_getenv("USER");
+    const std::string numbered = "Player " + std::to_string(hostOptions().player);
+    if (hostOptions().player > 0)
+        name = numbered.c_str();
     if (name)
         os::latin1FromUtf8(name, out.name, sizeof out.name);
 

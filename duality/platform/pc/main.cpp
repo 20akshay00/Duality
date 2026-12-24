@@ -2,6 +2,7 @@
 //
 //   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute] [--card DIR]
 //                 [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
+//                 [--player N]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
@@ -12,13 +13,16 @@
 // --input plays an input script (platform/pc/input_script/), --frames quits after N frames,
 // --capture saves both screens at the given frames, --show shows a replay's window, --record
 // writes the play as a script, --print writes a node's property when the host quits
-// (pc_tools/node_values.h).
+// (pc_tools/node_values.h). --player tells apart games that run side by side to play together.
 
 #include "duality/app.h"
+#include "duality/nodes/lockstep/local_play.h"
 #include "duality/nodes/tree/idle_frames.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/host_options.h"
+#include "duality/platform/pc/local_link/udp_link.h"
+#include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h> // lets SDL adapt main() where a platform needs it
@@ -88,6 +92,8 @@ int main(int argc, char **argv)
             hostOptions().remote = true;
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
             hostOptions().scale = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--player") == 0 && i + 1 < argc)
+            hostOptions().player = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else if (std::strcmp(argv[i], "--input") == 0 && i + 1 < argc)
@@ -121,7 +127,7 @@ int main(int argc, char **argv)
             fail(std::string("unknown argument '") + argv[i] +
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
                  "[--scale N] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
-                 "[--record FILE] [--print NODE:PROPERTY]");
+                 "[--record FILE] [--print NODE:PROPERTY] [--player N]");
     }
     if (hostOptions().replaying())
     {
@@ -131,6 +137,9 @@ int main(int argc, char **argv)
             fail("--record writes your own play: it can't be used in a replay");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // frames run faster than sound plays
     }
+
+    static UdpLink link; // local wireless between games on this PC
+    LocalPlay::console().useLink(&link, platform::gameName);
 
     pc_tools::install(); // the resource monitor, scene-file reloading, overlays
 

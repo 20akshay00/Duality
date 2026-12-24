@@ -4,6 +4,8 @@
 //   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE] --remote: the editor's Remote tree
 //             asks it about its nodes on stdin (sendRemote), answers come back among its output
 //             lines (takeRemoteAnswers; duality/pc_tools/remote_messages.h)
+//             With twoPlayers, the game twice (--player 1 and 2): the first is Play's, with the
+//             Remote tree, and the second ends with it.
 //   emulator  `build [START_SCENE=SCENE]`, then one of the user's emulators on NAME.nds
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
 //             (docs/learning/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
@@ -48,6 +50,7 @@ struct PlayRequest
     std::string scene;         // "" for the start scene
     EmulatorEntry emulator;    // Emulator only
     std::vector<std::string> hostArgs; // the PC host's debug options ("--shapes" ...; PcHost only)
+    bool twoPlayers = false;   // the game twice, as two consoles side by side (PcHost only)
     std::string dsiMac;        // the DSi this project sent to last, "" for none (DsiWifi only)
     std::string exportFolder;  // not "": build the ROM (the start scene) and copy it there, no run
 };
@@ -114,6 +117,9 @@ private:
     // `remote`: its stdin is a pipe sendRemote writes to.
     int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr,
             const EnvironmentChanges &environment = {}, bool remote = false);
+    // The second player's game, beside the first's until either ends; its lines start with "[2] ".
+    void runSecondPlayer(const std::vector<std::string> &args, const std::string &folder);
+    void killSecondPlayer();
     void addLine(LogLevel level, const std::string &text);
     void addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript);
     void join();
@@ -126,6 +132,8 @@ private:
     std::mutex mutex_; // guards the members below it, except the atomics
     std::vector<LogLine> pending_;
     SDL_Process *process_ = nullptr; // the build or game running, for Stop
+    SDL_Process *secondPlayer_ = nullptr; // the second game (twoPlayers)
+    bool secondPlayerOver_ = false;       // the first game ended: the second ends too, even while starting
     SDL_IOStream *remoteInput_ = nullptr; // the PC host's stdin while it runs with --remote
     std::vector<std::string> remoteAnswers_;
     std::optional<std::string> finishedBuild_;

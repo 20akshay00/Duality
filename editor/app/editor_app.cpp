@@ -1534,6 +1534,7 @@ PlayRequest EditorApp::playRequest(bool thisScene)
         r.hostArgs.push_back("--monitor");
     if (o.muted)
         r.hostArgs.push_back("--mute");
+    r.twoPlayers = o.twoPlayers;
     if (o.scale > 0)
         r.hostArgs.insert(r.hostArgs.end(), {"--scale", std::to_string(o.scale)});
     return r;

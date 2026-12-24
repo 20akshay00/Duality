@@ -118,6 +118,22 @@ and shows the worst second's times at the end. Below them the overlay shows the 
 since the start, with its frame number and its two longest stages: a scene change's one-off hitch
 lands there even when the second around it averages out well.
 
+## Games on several consoles
+
+While a `LocalSession` is in use (`duality/nodes/lockstep/local_play.h`), the loop has a few more
+steps. After `pollInput` it reads the packets that came. In a game, if another console's input for
+this frame is still missing, the frame doesn't run: the picture stays, the packets go out again and
+the loop tries at the next VBlank. `input::update` waits with it, so a button pressed meanwhile is
+still seen as pressed. When the inputs are complete, they become `input::player(n)`'s, this console's
+own input goes out, and the frame runs as any other. Sending before the frame rather than after it
+matters: each console's input reaches the others a frame sooner, and the input delay has to cover the
+whole trip. After the frame, on every 16th one, a checksum of both screens' trees goes to the host,
+which stops every console if one differs.
+
+When the host starts the game, every console empties both screens and loads the scene at the end of
+the frame, with `Random::game()` seeded alike just before, and any pause, hit-stop or slow motion ended. During the game the lid is ignored and
+every frame runs, idle frames or not, because the consoles must run the same frames.
+
 ## Idle frames
 
 A game can turn on idle frames with project.json's `lowProcessorMode`, or at run time with
@@ -177,7 +193,9 @@ A button's `pressed` lasts one frame, and a held node would miss it. `input::upd
 second input state for the pausable nodes, which steps once per frame they run. A press during a hit-stop
 or on a skipped frame is kept for their next frame. A press during a pause is dropped, so the button that
 closes a menu doesn't also act in the game. `SceneTree::process()`, the tweens and the coroutines switch
-to this state around the code of a pausable node, only while the two states can differ.
+to this state around the code of a pausable node, only while the two states can differ. In a game on
+several consoles, each `input::player(n)` has a second state too, stepped from the shared inputs, so
+every console keeps the same presses.
 
 The GUI pass checks the pause alone and ignores hit-stops and slow motion, so a tap on a skipped frame
 still presses its button.

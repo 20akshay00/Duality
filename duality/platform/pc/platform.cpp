@@ -25,6 +25,7 @@
 #include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/input_script/input_recorder.h"
+#include "duality/platform/pc/local_link/udp_link.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
@@ -270,7 +271,9 @@ void init()
     HostState &h = host();
     pc_host::startDsiLinkStandIn();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
-    const std::string title = std::string(gameName) + " (duality PC host)";
+    const int player = hostOptions().player;
+    const std::string title =
+        std::string(gameName) + (player > 0 ? ", player " + std::to_string(player) : "") + " (duality PC host)";
     h.pauseAfterFrame = hostOptions().startPaused;
     if (hostOptions().replaying())
         startReplay();
@@ -283,6 +286,16 @@ void init()
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
                                           VIEW_H * startScale(), windowFlags, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
+
+    // Two games side by side: 1 left of the screen's middle, 2 right of it.
+    SDL_Rect desktop;
+    if (player > 0 && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &desktop))
+    {
+        constexpr int HALF_GAP = 8;
+        const int width = SCREEN_W * startScale(), middle = desktop.x + desktop.w / 2;
+        const int x = player % 2 == 1 ? middle - HALF_GAP - width : middle + HALF_GAP;
+        SDL_SetWindowPosition(h.window, x, desktop.y + std::max(0, (desktop.h - VIEW_H * startScale()) / 2));
+    }
 
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
     SDL_SetRenderLogicalPresentation(h.renderer, SCREEN_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
@@ -650,7 +663,8 @@ void finishFrame()
             h.replayDone = true;
         }
     }
-    if (hostOptions().headless())
+    // A game played with another program on this PC keeps the DS's speed: they wait for each other.
+    if (hostOptions().headless() && !UdpLink::anyOpen())
     {
         h.frameStart = h.nextFrame = SDL_GetTicksNS(); // nobody watching: no waiting for the next frame
         return;

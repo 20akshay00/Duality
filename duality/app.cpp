@@ -4,10 +4,13 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
+#include "duality/core/input/player_input.h"
 #include "duality/core/random.h"
 #include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/lockstep/input_exchange.h" // NO_FRAME
+#include "duality/nodes/lockstep/lockstep_loop.h"
 #include "duality/nodes/object/coroutine.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/idle_frames.h"
@@ -86,6 +89,22 @@ bool inputActive(const input::RawInput &raw, const input::RawInput &last)
            raw.powerPressed != last.powerPressed || input::micWanted() || audio::recording();
 }
 
+// The end of a frame in a game several consoles play (nodes/lockstep/local_play.h), and the scene the
+// host started. Before the stage's scene changes, which load it.
+void finishLocalPlayFrame(LockstepLoop &play, bool inLockstep)
+{
+    if (inLockstep && play.playing()) // a script may have left during the frame
+        play.endFrame(stage_.tree(Engine::Main).root(), stage_.tree(Engine::Sub).root());
+    if (const char *name = play.sceneToLoad())
+    {
+        const SceneData *scene = scenes::find(name);
+        DL_ASSERT(scene, "local play: this console has no scene '%s'", name);
+        stage_.unload(); // both screens: what was on them may differ between consoles
+        stage_.changeScene(*scene, sceneSettings(*scene).screen);
+        play.beginLoading();
+    }
+}
+
 void clearFrameTimes()
 {
     for (int row = 0; row < OVERLAY_ROWS; row++)
@@ -143,7 +162,29 @@ void start()
         platform::pollInput(raw);
         if (replay_.apply && replayFrame_ <= replay_.lastFrame)
             replay_.apply(replayFrame_++, raw);
+        // A game several consoles play: another console's input may still be on its way. Then the picture
+        // stays, and input::update waits too, so what was pressed meanwhile isn't lost.
+        if (LockstepLoop *play = LockstepLoop::active())
+        {
+            play->receive();
+            DL_ASSERT(play->outOfStepFrame() == lockstep::NO_FRAME,
+                      "local play: the consoles' games differ at frame %u (player %d's from the host's)",
+                      unsigned(play->outOfStepFrame()), play->outOfStepPlayer());
+            if (play->waiting())
+            {
+                play->send();
+                audio::update();
+                platform::presentIdle(); // not told to watch_: it counts as a dropped frame
+                continue;
+            }
+            idle_frames::requestFrame(); // every console runs the same frames
+        }
         input::update(raw);
+        const bool inLockstep = LockstepLoop::active() && LockstepLoop::active()->playing();
+        if (inLockstep)
+            LockstepLoop::active()->beginFrame(input::thisConsolesInput());
+        if (LockstepLoop *play = LockstepLoop::active())
+            play->send(); // before the frame runs: after it, each console's input would reach the others a frame later
         const bool active = inputActive(raw, lastRaw);
         lastRaw = raw;
         if (platform::needsEveryFrame())
@@ -172,7 +213,9 @@ void start()
         translation::applyLanguageChange(); // one asked for last frame: from here on, all text is the new language's
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
-        if (input::lidJustClosed() || input::lidJustOpened())
+        // (In lockstep the lid does nothing: onLidClosed on one console alone would make its game differ, and
+        // asleep it would lose the others.)
+        if (!inLockstep && (input::lidJustClosed() || input::lidJustOpened()))
             stage_.notifyLid(input::lidClosed()); // onLidClosed / onLidOpened
         if (input::powerButtonJustPressed())
         {
@@ -221,7 +264,11 @@ void start()
         platform::present(display_);
         const uint32_t vblanks = platform::vblankCount();
         clock.skip();
+        if (LockstepLoop *play = LockstepLoop::active())
+            finishLocalPlayFrame(*play, inLockstep);
         stage_.applyChanges(); // end of the frame: scene changes, moves and swaps
+        if (LockstepLoop *play = LockstepLoop::active(); play && play->sceneToLoad())
+            play->sceneLoaded();
         clock.lap(FrameStage::SceneChange);
         frameTimes_ = times;
         frames_++;
@@ -260,7 +307,7 @@ void start()
         shownTimes_ = showTimes_;
         // The lid closed this frame: every node has had onLidClosed() and a frame to
         // act on it. Sleep now, between frames, so no save is cut in half.
-        if (input::lidJustClosed() && os::sleepOnLid())
+        if (!inLockstep && input::lidJustClosed() && os::sleepOnLid())
             platform::sleepUntilLidOpens();
         // The power button was pressed this frame: every node has had onPowerButton() and its
         // saves are written. Now the console may reset or turn off.
