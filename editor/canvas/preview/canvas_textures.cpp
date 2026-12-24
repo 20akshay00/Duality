@@ -106,7 +106,9 @@ SDL_Texture *CanvasTextures::view3D(int slot, const uint32_t *pixels, int width,
     }
     if (!v.texture)
     {
-        v.texture = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+        // Static, though it changes while orbiting: SDL_UpdateTexture on a static texture measured
+        // 0.3 to 0.8 ms for 1280 x 720 to 1600 x 940 against 1.9 to 3.2 ms on a streaming one (Direct3D 11).
+        v.texture = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, width, height);
         if (!v.texture)
             return nullptr;
         SDL_SetTextureScaleMode(v.texture, SDL_SCALEMODE_NEAREST);

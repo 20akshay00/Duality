@@ -1,0 +1,12 @@
+{
+  // A busy 2D frame for measuring on the DS (source/crowd.h, replays/crowd_run.txt): the level, its coins
+  // and dust, and 12 moths (areas with sprites) round the walker, which detect it and each other. A label
+  // counts their overlaps and changes every frame.
+  "nodes": [
+    { "name": "Crowd", "type": "Crowd", "props": { "walker": "Level/Objects/Walker", "count": "Hud/Count" } },
+    { "name": "Level", "instance": "level1", "parent": "." },
+    { "name": "Hud", "type": "CanvasLayer", "parent": "." },
+    { "name": "Count", "type": "Label", "parent": "Hud",
+      "props": { "text": "", "font": "ark10", "position": [6, 4], "color": "#ffffff" } }
+  ]
+}

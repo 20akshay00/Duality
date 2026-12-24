@@ -213,7 +213,7 @@ TEST(view_3d_renderer_draws_the_same_picture_on_any_number_of_threads)
     boxes.camera.orbit(30, 10);
     View3DRenderer one, many;
     one.setThreads(1);
-    many.setThreads(7); // bands of uneven heights
+    many.setThreads(7); // 12 bands of uneven heights, taken by the threads in turn
     boxes.render(one, 301, 203, {&boxes.left});
     boxes.render(many, 301, 203, {&boxes.left});
     int different = 0, drawn = 0;

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "duality/core/math/scalar/intrinsics.h"
+
 #include <cstdint>
 
 constexpr uint16_t rgb15(int r, int g, int b)
@@ -11,6 +13,12 @@ constexpr uint16_t rgb15(int r, int g, int b)
 }
 
 static_assert(rgb15(31, 0, 0) == 0x001F && rgb15(0, 0, 31) == 0x7C00);
+
+// n / 31 and n / 255 as a multiplication and a shift: the ARM9 has no divide instruction, and a library
+// division costs as much as a Node2D's whole transform. Exact over the ranges a tint reaches (checked in
+// core/tests.cpp): n up to 62 * 62 + 15 for 31, up to 255 * 255 + 127 for 255.
+constexpr int div31(int n) { return int((uint32_t(n) * 4229u) >> 17); }
+constexpr int div255(int n) { return int((uint32_t(n) * 32897u) >> 23); }
 
 // A colour as a property (PropType::Color; scene files write "#rrggbb", or
 // "#rrggbbaa" when not opaque): rgb15 and an alpha. A type of its own, so the
@@ -41,7 +49,7 @@ struct Color
     constexpr int green() const { return (value >> 5) & 31; }
     constexpr int blue() const { return (value >> 10) & 31; }
     // The alpha as the hardware's blend levels: 0 (invisible) .. 16 (opaque).
-    constexpr int opacity16() const { return (alpha * 16 + 127) / 255; }
+    constexpr int opacity16() const { return div255(alpha * 16 + 127); }
     // Whether it changes colours as a tint (its rgb isn't white, or it brightens; the alpha doesn't count).
     constexpr bool tints() const { return (value & 0x7FFF) != 0x7FFF || boost != 0; }
     constexpr bool brightens() const { return boost != 0; }
@@ -60,20 +68,30 @@ struct Color
     // An rgb15 colour tinted by this one.
     constexpr uint16_t tint(uint16_t c) const
     {
-        auto mul = [](int a, int b) { return (a * b + 15) / 31; };
+        auto mul = [](int a, int b) { return div31(a * b + 15); };
         return rgb15(mul(c & 31, red()), mul((c >> 5) & 31, green()), mul((c >> 10) & 31, blue()));
     }
 
     bool operator==(const Color &) const = default;
 };
 
-// Tints combined: channel by channel, alpha too (a child's modulate under its parent's).
-constexpr Color operator*(Color a, Color b)
+// Tints combined: channel by channel, alpha too (a child's modulate under its parent's). Two plain colours
+// (no boost), one of them opaque white, give the other unchanged, as the sums below would: most nodes'
+// modulate is white, and this runs for every Node2D each frame. (A boosted colour is not taken as is:
+// the sums move its value's part above 1 into the boost.)
+DL_HOT_HELPER constexpr Color operator*(Color a, Color b)
 {
-    const uint8_t alpha = uint8_t((a.alpha * b.alpha + 127) / 255);
+    if (!a.boost && !b.boost && a.value <= 0x7FFF && b.value <= 0x7FFF)
+    {
+        if (b == Color::white())
+            return a;
+        if (a == Color::white())
+            return b;
+    }
+    const uint8_t alpha = uint8_t(div255(a.alpha * b.alpha + 127));
     if (!a.boost && !b.boost)
         return Color(b.tint(a.value), alpha);
-    auto mul = [&](int channel) { return (a.total(channel) * b.total(channel) + 15) / 31; };
+    auto mul = [&](int channel) { return div31(a.total(channel) * b.total(channel) + 15); };
     return Color::fromTotals(mul(0), mul(1), mul(2), alpha);
 }
 static_assert((Color(0x7FFF, 255, 0x7FFF) * Color(rgb15(16, 16, 16))) == Color(0x7FFF, 255, rgb15(1, 1, 1)));

@@ -5,6 +5,7 @@
 #include "duality/platform/three_d/texture_memory.h" // TEXTURE_SLOT_BYTES: the rear plane bitmap's slots
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 
@@ -13,6 +14,9 @@ namespace {
 constexpr uint32_t DEPTH_MAX = 0xFFFFFF;
 constexpr int64_t ONE = 1 << 16; // the weights' and x positions' fraction: 16 bits
 constexpr int FULL = 31;         // a pixel's whole area (ThreeDPixel::coverage)
+// More bands than threads, taken as each thread comes free (eachBand), so the threads stay busy
+// when the work is uneven down the picture.
+constexpr int BANDS_PER_THREAD = 4, MIN_BAND_ROWS = 16;
 constexpr int EDGE_MARKED_COVERAGE = 16; // GBATEK: antialiasing makes edge-marked pixels "alpha=16 or so"
 
 // POLYGON_ATTR's bits the rendering engine reads (gx_command.h, gxPolygonAttributes).
@@ -182,7 +186,14 @@ template <typename Work> void RenderingEngine::eachBand(Work work)
         work(bands_[0]);
         return;
     }
-    workers().run(int(bands_.size()), [&](int i) { work(bands_[size_t(i)]); });
+    // Each thread takes the next band left until none is: a crowded band (the ground under a
+    // scenery's sky) no longer holds up the threads that finished theirs.
+    std::atomic<int> next{0};
+    const int count = int(bands_.size());
+    workers().run(std::min(threads_, count), [&](int) {
+        for (int i = next++; i < count; i = next++)
+            work(bands_[size_t(i)]);
+    });
 }
 
 BandWorkers &RenderingEngine::workers()
@@ -203,8 +214,11 @@ void RenderingEngine::render(const PolygonList &list, const ThreeDState &setting
     textureMemory_ = textureMemory;
     texturePalettes_ = texturePalettes;
 
-    // The bands: as many as threads (and rows), equal heights.
-    const int count = std::min(threads_, height_);
+    // The bands: equal heights, BANDS_PER_THREAD for each thread where they keep MIN_BAND_ROWS rows
+    // (a band also works out the rows above and below it), one with one thread.
+    const int count = threads_ == 1 ? 1
+                                    : std::clamp(std::min(threads_ * BANDS_PER_THREAD, height_ / MIN_BAND_ROWS),
+                                                 std::min(threads_, height_), height_);
     if (int(bands_.size()) != count)
     {
         bands_.assign(size_t(count), Band{});
@@ -357,6 +371,9 @@ void RenderingEngine::applyFog(const ThreeDState &settings, int first, int end)
 {
     const int shift = (control_ >> 8) & 15;
     const int32_t step = shift > 10 ? 0 : 0x400 >> shift;
+    // step is a power of two: its divisions are shifts (rounding towards zero, as / does).
+    const int stepBits = shift > 10 ? 0 : 10 - shift;
+    auto overStep = [stepBits](int32_t x) { return x >= 0 ? x >> stepBits : -((-x) >> stepBits); };
     const int32_t offset = settings.fogOffset & 0x7FFF;
     const uint32_t c = settings.fogColor;
     const int fr = expand(int(c & 31)), fg = expand(int((c >> 5) & 31)), fb = expand(int((c >> 10) & 31));
@@ -374,9 +391,9 @@ void RenderingEngine::applyFog(const ThreeDState &settings, int first, int end)
             d = density(31);
         else
         {
-            const int32_t n = (depth - offset - step) / step; // boundary n <= depth < boundary n + 1
+            const int32_t n = overStep(depth - offset - step); // boundary n <= depth < boundary n + 1
             const int32_t into = depth - (offset + step * (n + 1));
-            d = density(n) + (density(n + 1) - density(n)) * into / step;
+            d = density(n) + overStep((density(n + 1) - density(n)) * into);
         }
         if (!alphaOnly)
         {

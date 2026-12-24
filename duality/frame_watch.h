@@ -56,14 +56,28 @@ public:
         idleNow_++;
     }
 
+    // The slowest single frame since the first, whichever second it fell in (a scene change's hitch), in
+    // microseconds: its stages, their sum, and which frame it was (the first is 1, and is never the worst:
+    // it only starts the count).
+    struct Frame
+    {
+        uint32_t stageMicros[FRAME_STAGE_COUNT] = {};
+        uint32_t micros = 0;
+        uint32_t number = 0;
+    };
+
     uint32_t dropped() const { return dropped_; } // since the first frame
     const Second &lastSecond() const { return last_; }
     // Of the seconds so far, the one with the most drops (then the slowest frame); empty before the first.
     const Second &worstSecond() const { return worst_; }
+    // Converted on each call (ten 64-bit divisions): for a report, not every frame.
+    Frame worstFrame() const;
 
     // A second as one log line, drops or not (a replay's report, input_replay.h):
     //   dropped 0, frame mean 6.1 ms, 3d send max 1.8 ms, slowest 6.4 ms: render 3.2, propagate 1.2, process 1.1
     static int summarize(const Second &s, char *out, int size);
+    // A frame as one log line: worst frame 41.2 ms (frame 312): scene change 38.0, render 2.1, process 0.4
+    static int summarize(const Frame &f, char *out, int size);
 
     // The last second as one log line, if it dropped frames (else 0 and nothing written).
     int describe(char *out, int size) const;
@@ -84,4 +98,6 @@ private:
     uint64_t idleTicks_ = 0;
     int seconds_ = 0;
     Second last_, worst_;
+    uint32_t framesSoFar_ = 0, worstFrameTicks_ = 0, worstFrameNumber_ = 0;
+    FrameTimes worstFrame_;
 };

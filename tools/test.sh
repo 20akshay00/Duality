@@ -20,6 +20,12 @@ MAKE="make"
 python3 tools/check_layers.py
 python3 tools/check_notes.py
 python3 tools/check_spacing.py
+# Every compile in duality.mk writes through temporary files (COMPILE_FLAGS_TO_TEMP, FINISH_OBJECT), so a
+# build stopped hard can't leave an object that never rebuilds.
+if grep -nE -- '-c -o \$@ ' duality.mk; then
+    echo "duality.mk: the compiles above write their object directly; use \$(COMPILE_FLAGS_TO_TEMP) and \$(FINISH_OBJECT)"
+    exit 1
+fi
 
 "$MAKE" -f tools/test.mk -j"$(getconf _NPROCESSORS_ONLN)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe

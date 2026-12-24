@@ -44,17 +44,18 @@ CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
     // Scale: this node's and its Node2D ancestors'.
     Vector2 s = scale;
     for (const Node *n = parent(); n; n = n->parent())
-        if (const Node2D *n2 = n->as<Node2D>())
+        if (const Node2D *n2 = n->as<Node2D>(); n2 && n2->scale != Vector2{1, 1}) // (times 1: no change)
             s = {s.x * n2->scale.x, s.y * n2->scale.y};
     s = {abs(s.x), abs(s.y)};
 
-    const Transform2D global = parentTransform() * localTransform();
+    const Transform2D global = transformUnder(parentTransform());
     const bool turned = global.b != 0 || global.c != 0;
     WorldShape w;
     w.centre = global.origin; // (= globalPosition() after propagate())
     w.radius = radius * std::max(s.x, s.y);
     w.half = {halfSize.x * s.x, halfSize.y * s.y};
-    w.up = global.applyBasis({0, -1}).normalized();
+    // Unturned, the basis's (0, -1) is straight up or down: no square root and division.
+    w.up = global.b == 0 && global.d != 0 ? Vector2{0, global.d > 0 ? -1 : 1} : global.applyBasis({0, -1}).normalized();
     w.oneWay = oneWay;
 
     // The shapes with an outline: points through the whole transform.

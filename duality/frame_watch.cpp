@@ -13,8 +13,10 @@ void millis(char *out, int size, uint32_t micros)
     std::snprintf(out, size_t(size), "%u.%u", unsigned(micros / 1000), unsigned(micros / 100 % 10));
 }
 
-// Appends the slowest frame's three longest stages (" render 11.3 (lines 9.9), audio 0.2") at out[n].
-int appendSlowestStages(const FrameWatch::Second &s, char *out, int n, int size)
+// Appends a frame's three longest stages (" render 11.3 (lines 9.9), audio 0.2") at out[n]; lineMicros: its
+// line tables, named after render when 0.1 ms or more.
+int appendLongestStages(const uint32_t (&stageMicros)[FRAME_STAGE_COUNT], uint32_t lineMicros, char *out, int n,
+                        int size)
 {
     char ms[16];
     bool used[FRAME_STAGE_COUNT] = {};
@@ -22,16 +24,16 @@ int appendSlowestStages(const FrameWatch::Second &s, char *out, int n, int size)
     {
         int best = -1;
         for (int i = 0; i < FRAME_STAGE_COUNT; i++)
-            if (!used[i] && (best < 0 || s.slowestStages[i] > s.slowestStages[best]))
+            if (!used[i] && (best < 0 || stageMicros[i] > stageMicros[best]))
                 best = i;
-        if (best < 0 || s.slowestStages[best] < 100) // under 0.1 ms: not worth naming
+        if (best < 0 || stageMicros[best] < 100) // under 0.1 ms: not worth naming
             break;
         used[best] = true;
-        millis(ms, sizeof ms, s.slowestStages[best]);
+        millis(ms, sizeof ms, stageMicros[best]);
         n += std::snprintf(out + n, size_t(size - n), "%s %s %s", k ? "," : "", FRAME_STAGE_NAMES[best], ms);
-        if (best == int(FrameStage::Render) && s.slowestLineMicros >= 100 && n < size)
+        if (best == int(FrameStage::Render) && lineMicros >= 100 && n < size)
         {
-            millis(ms, sizeof ms, s.slowestLineMicros);
+            millis(ms, sizeof ms, lineMicros);
             n += std::snprintf(out + n, size_t(size - n), " (lines %s)", ms);
         }
     }
@@ -42,6 +44,7 @@ int appendSlowestStages(const FrameWatch::Second &s, char *out, int n, int size)
 
 bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks)
 {
+    framesSoFar_++;
     if (!started_)
     {
         started_ = true;
@@ -69,6 +72,12 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     geometrySendTicks_ += geometrySendTicks;
     if (geometrySendTicks > slowestGeometrySendTicks_)
         slowestGeometrySendTicks_ = geometrySendTicks;
+    if (total > worstFrameTicks_)
+    {
+        worstFrameTicks_ = total;
+        worstFrame_ = times;
+        worstFrameNumber_ = framesSoFar_;
+    }
     if (total >= slowestTicks_)
     {
         slowestTicks_ = total;
@@ -132,7 +141,7 @@ int FrameWatch::describe(char *out, int size) const
     char ms[16];
     millis(ms, sizeof ms, s.slowestMicros);
     int n = std::snprintf(out, size_t(size), "frames dropped: %d in the last second; slowest frame %s ms:", s.dropped, ms);
-    n = appendSlowestStages(s, out, n, size);
+    n = appendLongestStages(s.slowestStages, s.slowestLineMicros, out, n, size);
     return n < size ? n : size - 1;
 }
 
@@ -150,6 +159,30 @@ int FrameWatch::summarize(const Second &s, char *out, int size)
     int n = std::snprintf(out, size_t(size), "dropped %d, frame mean %s ms, 3d send max %s ms, slowest %s ms:",
                           s.dropped, meanMs, sendMs, slowestMs);
     if (n < size)
-        n = appendSlowestStages(s, out, n, size);
+        n = appendLongestStages(s.slowestStages, s.slowestLineMicros, out, n, size);
+    return n < size ? n : size - 1;
+}
+
+FrameWatch::Frame FrameWatch::worstFrame() const
+{
+    Frame f;
+    f.number = worstFrameNumber_;
+    for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+    {
+        f.stageMicros[i] = platform::ticksToMicros(worstFrame_.ticks[i]);
+        f.micros += f.stageMicros[i];
+    }
+    return f;
+}
+
+int FrameWatch::summarize(const Frame &f, char *out, int size)
+{
+    if (size <= 0)
+        return 0;
+    char ms[16];
+    millis(ms, sizeof ms, f.micros);
+    int n = std::snprintf(out, size_t(size), "worst frame %s ms (frame %u):", ms, unsigned(f.number));
+    if (n < size)
+        n = appendLongestStages(f.stageMicros, 0, out, n, size);
     return n < size ? n : size - 1;
 }

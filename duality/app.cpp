@@ -42,7 +42,7 @@ uint32_t navigationBestNsPerUnit_ = 0;
 constexpr uint32_t NAV_RATE_MIN_UNITS = 32;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
-constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 7;
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 10;
 
 void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 {
@@ -64,6 +64,17 @@ void drawFrameTimes(const FrameWatch::Second &s, const char *title)
     const uint32_t nsPerUnit = units ? uint32_t(uint64_t(platform::ticksToMicros(navigationTotal_.ticks)) * 1000 / units) : 0;
     debug::printAt(row++, 0, "nav %uus %uu %u/%uns     ", unsigned(platform::ticksToMicros(navigationWorst_.ticks)),
                    unsigned(navigationWorst_.units), unsigned(nsPerUnit), unsigned(navigationBestNsPerUnit_));
+    // The slowest single frame since the start (a scene change's hitch), and its two longest stages.
+    const FrameWatch::Frame worst = watch_.worstFrame();
+    debug::printAt(row++, 0, "worst frame %6u f%-6u    ", unsigned(worst.micros), unsigned(worst.number));
+    int longest[2] = {-1, -1};
+    for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+        if (longest[0] < 0 || worst.stageMicros[i] > worst.stageMicros[longest[0]])
+            longest[1] = longest[0], longest[0] = i;
+        else if (longest[1] < 0 || worst.stageMicros[i] > worst.stageMicros[longest[1]])
+            longest[1] = i;
+    for (int stage : longest)
+        debug::printAt(row++, 0, " %-12s %6u        ", FRAME_STAGE_NAMES[stage], unsigned(worst.stageMicros[stage]));
 }
 
 // Whether input keeps this frame awake (idle frames): a button or the stylus held, or let go since the
@@ -238,6 +249,8 @@ void start()
             char line[200];
             FrameWatch::summarize(watch_.worstSecond(), line, sizeof line);
             debug::log("replay %s ended; worst second: %s", replay_.name, line);
+            FrameWatch::summarize(watch_.worstFrame(), line, sizeof line);
+            debug::log("replay %s: %s", replay_.name, line);
             showTimes_ = true;
             drawFrameTimes(watch_.worstSecond(), "worst (us)");
         }
