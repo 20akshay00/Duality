@@ -399,3 +399,126 @@ TEST(tile_data_reads_custom_data)
     CHECK_PANICS(spikes.customInt("kind"));
     CHECK_PANICS(spikes.customFx12("damage"));
 }
+
+// --- Maps that change (E7a) -------------------------------------------------------------
+
+namespace {
+
+// Checks that the window holds what a renderer that starts now would build.
+void checkSameAsFresh(Scene &scene, const ImageMap &m)
+{
+    auto fresh = std::make_unique<Renderer>();
+    auto display = std::make_unique<DisplayState>();
+    fresh->build(scene.root, scene.layout, *display);
+    CHECK(std::memcmp((*display)[Engine::Main][ImageLayer::Back].cells, m.cells, sizeof m.cells) == 0);
+}
+
+} // namespace
+
+TEST(changeable_layer_changes_its_own_copy_of_the_map)
+{
+    Scene scene;
+    TileMapLayer layer, other;
+    layer.changeableCells = true;
+    layer.setMap(&mapData);
+    other.setMap(&mapData);
+    scene.root.addChild(layer);
+    scene.root.addChild(other);
+    CHECK(layer.setCell({1, 0}, 1, true) && layer.cellTile({1, 0}) == 1 && layer.cellFlipX({1, 0}));
+    CHECK(layer.eraseCell({0, 0}) && layer.cellTile({0, 0}) == -1);
+    CHECK(!layer.setCell({3, 0}, 0) && !layer.eraseCell({0, -1})); // outside: nothing happens
+    CHECK(other.cellTile({1, 0}) == -1 && mapData.cell(0, 0) == make(0));
+    CHECK(TileMapData::find("test/map") == &mapData && std::strcmp(layer.map()->name(), "test/map") == 0);
+    CHECK_PANICS(layer.setCell({0, 0}, 2)); // the set has tiles 0 and 1
+    CHECK_PANICS(other.setCell({0, 0}, 0)); // not changeable
+    // Out of the tree and back: it keeps its changes. Another map starts afresh.
+    scene.root.removeChild(layer);
+    scene.root.addChild(layer);
+    CHECK(layer.cellTile({1, 0}) == 1);
+    layer.setMap(nullptr);
+    layer.setMap(&mapData);
+    CHECK(layer.cellTile({1, 0}) == -1);
+}
+
+TEST(changed_cells_are_drawn_without_rebuilding_the_window)
+{
+    Scene scene;
+    TileMapLayer layer;
+    layer.changeableCells = true;
+    layer.setMap(&bigMap);
+    scene.root.addChild(layer);
+    scene.frame();
+    const ImageLayerState &state = scene.display[Engine::Main].images[int(ImageLayer::Back)];
+    uint32_t seen = state.version;
+
+    layer.setCell({2, 3}, 1, false, true); // image rows 6 and 7
+    checkSameAsFresh(scene, scene.frame());
+    CHECK(imageMapCopy(state, seen).rows == (uint64_t(3) << 6) && imageMapCopy(state, seen).cols == 0);
+    seen = state.version;
+    layer.setCell({2, 3}, 1, false, true); // the same again
+    layer.setCell({90, 70}, 0);            // out of view
+    scene.frame();
+    CHECK(state.version == seen);
+
+    // A change with a scroll in the same frame; a rectangle half out of view; more changes than are listed.
+    layer.position = {-20, -9};
+    layer.eraseCell({3, 1});
+    layer.setCell({17, 5}, 0); // in the column entering
+    checkSameAsFresh(scene, scene.frame());
+    layer.fillCells({-4, 10}, 9, 200, 0);
+    CHECK(layer.cellTile({4, 79}) == 0 && layer.cellTile({0, 10}) == 0);
+    checkSameAsFresh(scene, scene.frame());
+    for (int i = 0; i < CellChanges::CAPACITY + 5; i++)
+        layer.setCell({1 + i % 14, 1 + i / 14}, i % 2, true);
+    checkSameAsFresh(scene, scene.frame());
+
+    // Turned, and repeated across the map.
+    layer.rotation = 5461;
+    scene.frame();
+    layer.eraseCell({4, 4});
+    checkSameAsFresh(scene, scene.frame());
+    layer.rotation = 0;
+    layer.repeat = true;
+    scene.frame();
+    layer.setCell({4, 4}, 1);
+    checkSameAsFresh(scene, scene.frame());
+}
+
+TEST(empty_map_made_in_code)
+{
+    Scene scene;
+    TileMapLayer layer;
+    layer.changeableCells = true;
+    layer.setMap(&mapData);
+    scene.root.addChild(layer);
+    scene.frame();
+    layer.makeEmptyMap(40, 30);
+    CHECK(layer.map()->width() == 40 && layer.map()->height() == 30 && layer.cellTile({0, 0}) == -1);
+    layer.setCell({12, 9}, 0);
+    checkSameAsFresh(scene, scene.frame());
+    const size_t used = scene.tree.sceneMemory().used();
+    layer.makeEmptyMap(30, 40); // as many cells: the same memory
+    CHECK(scene.tree.sceneMemory().used() == used && layer.cellTile({12, 9}) == -1);
+    checkSameAsFresh(scene, scene.frame());
+    CHECK_PANICS(layer.makeEmptyMap(1000, 1000));
+}
+
+TEST(changeable_layer_refuses_a_streamed_map)
+{
+    Scene scene;
+    TileMapLayer layer;
+    layer.changeableCells = true;
+    layer.setMap(&bigStreamed);
+    CHECK_PANICS(scene.root.addChild(layer));
+}
+
+// A reader's number from one map means nothing listed to a map made later, whatever its address.
+TEST(cell_changes_of_a_new_map_are_all_unknown_to_an_old_reader)
+{
+    CellChanges first;
+    first.add({0, 0, 1, 1});
+    const uint32_t seen = first.latest();
+    CHECK(first.knownSince(seen));
+    CellChanges second;
+    CHECK(!second.knownSince(seen) && second.knownSince(second.latest()));
+}

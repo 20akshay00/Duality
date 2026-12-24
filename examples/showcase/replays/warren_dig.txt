@@ -1,0 +1,21 @@
+# The warren scene (E7a): the digger closes the only tunnel to its room, so both moles stop, digs four blocks
+# down from the room, and opens the tunnel again: the moles set out and reach the digger. Expected at frame
+# 1000: broken 5, placed 1, both moles within 40 pixels of the digger. X then digs another warren.
+# PC: build\pc\showcase.exe --scene warren --input replays/warren_dig.txt --frames 1000
+#     --print .:broken --print .:placed --print Digger:position --print Mole1:position --print Mole2:position
+# On the DS: build START_SCENE=warren START_SCENE_OTHER= REPLAY=replays/warren_dig.txt
+30-70     Right   # to the mouth of the tunnel
+80        B       # rock ahead
+90-110    Left    # back into the room
+112-160   Down    # to its south wall
+165       A
+170-190   Down
+195       A
+200-220   Down
+225       A
+230-250   Down
+255       A
+260-325   Up      # back up the shaft
+345-390   Right
+405       A       # opens the tunnel
+1010      X

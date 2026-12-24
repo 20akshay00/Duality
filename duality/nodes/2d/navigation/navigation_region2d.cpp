@@ -64,14 +64,24 @@ NavigationRegion2D *NavigationRegion2D::only(const SceneTree *tree)
 bool NavigationRegion2D::hasGrid()
 {
     const TileMapData *map = tileMap ? tileMap->map() : nullptr;
-    if (map != builtFrom_)
+    // A changeable layer's map keeps its address when it is replaced by one of another size.
+    if (map != builtFrom_ || (map && (map->width() != grid_.width() || map->height() != grid_.height())))
         build();
+    else if (const CellChanges *changes = map ? map->changes() : nullptr; changes && changes->latest() != changesRead_)
+    {
+        if (changes->knownSince(changesRead_))
+            changes->forEachSince(changesRead_, [&](const MapCellRect &cells) { readWalls(cells); });
+        else
+            readWalls({0, 0, map->width(), map->height()});
+        changesRead_ = changes->latest();
+    }
     return builtFrom_ != nullptr;
 }
 
 void NavigationRegion2D::build()
 {
     queue_.clear(); // waiting requests name cells of the old grid; their agents ask again
+    gridsBuilt_++;
     builtFrom_ = tileMap ? tileMap->map() : nullptr;
     if (!builtFrom_)
     {
@@ -90,19 +100,39 @@ void NavigationRegion2D::build()
     grid_ = NavigationGrid(map.width(), map.height(), bits_);
     SearchMemory::shared().reserve(grid_.nodeCount());
     cellSize_ = map.tileSet().tileSize();
+    changesRead_ = map.changes() ? map.changes()->latest() : 0;
+    readWalls({0, 0, map.width(), map.height()});
+}
+
+void NavigationRegion2D::readWalls(const MapCellRect &cells)
+{
+    const TileMapData &map = *builtFrom_;
     const TileMapLayer &layer = *tileMap;
     if (!layer.collisionEnabled || !(layer.collisionLayer & collisionMask))
         return;
-    for (int y = 0; y < map.height(); ++y)
-        for (int x = 0; x < map.width(); ++x)
+    bool added = false, opened = false;
+    int lastTile = -1; // neighbours mostly hold the same tile: its answer is kept
+    bool wall = false;
+    for (int y = cells.row; y < cells.row + cells.rows; ++y)
+        for (int x = cells.col; x < cells.col + cells.cols; ++x)
         {
             const int tile = tile_cell::tile(map.cell(x, y));
-            const TileCollisionShape *first = nullptr;
-            const int shapes = map.tileSet().collisionShapes(tile, first);
-            for (int k = 0; k < shapes; ++k)
-                if (!first[k].area) // an area shape blocks no one
-                    grid_.setBlocked(x, y, true);
+            if (tile != lastTile)
+            {
+                lastTile = tile;
+                wall = false;
+                const TileCollisionShape *first = nullptr;
+                const int shapes = map.tileSet().collisionShapes(tile, first);
+                for (int k = 0; k < shapes; ++k)
+                    wall = wall || !first[k].area; // an area shape blocks no one
+            }
+            if (wall == grid_.blocked(x, y))
+                continue;
+            grid_.setBlocked(x, y, wall);
+            (wall ? added : opened) = true;
         }
+    wallsAdded_ += added;
+    wallsOpened_ += opened;
 }
 
 int NavigationRegion2D::cellAt(Vector2 world) const
