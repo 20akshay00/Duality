@@ -73,8 +73,16 @@ override DUALITY := $(abspath $(DUALITY))
 # (Found by uname, not $(OS): a login shell may not pass OS on. No '#' in the expression: make would read
 # the rest of the line as a comment.)
 ifneq ($(filter MINGW% MSYS%,$(shell uname -s 2>/dev/null)),)
-    FIX_DEPS = @sed -i -E 's,(^|[ ])([A-Za-z]):/,\1/\l\2/,g' $(@:.o=.d)
+    FIX_DEPS = sed -i -E 's,(^|[ ])([A-Za-z]):/,\1/\l\2/,g' $(@:.o=.d).tmp &&
 endif
+
+# Each compile writes its object and .d file as NAME.o.tmp and NAME.d.tmp and renames both only once the
+# .d is rewritten. A build stopped hard in between (no clean-up by make) then leaves the previous .o and .d
+# as they were, and the next build compiles the file again. Written straight away, they would stay: an .o
+# cut off, or a .d make can't read beside an old .o, which then never sees a header change again.
+# -MT names the real object in the .d file.
+COMPILE_FLAGS_TO_TEMP = -MMD -MP -MF $(@:.o=.d).tmp -MT $@ -c -o $@.tmp $<
+FINISH_OBJECT = @$(FIX_DEPS) mv -f $(@:.o=.d).tmp $(@:.o=.d) && mv -f $@.tmp $@
 
 # --- Toolchain ------------------------------------------------------------------
 
@@ -552,55 +560,55 @@ $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # (More specific than the rule above: vendored C++ without the engine's flags.)
 $(DS_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  CXX     [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(CXX) $(INKCPP_DS_FLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(INKCPP_DS_FLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # --- Scenes ---------------------------------------------------------------------------
 
 $(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  HOSTCXX $<"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  HOSTCXX [duality] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # (More specific than the rule above: vendored C++ without the engine's flags.) The converter links
 # inkcpp because DialogueRunner, registered like every node type, uses it.
 $(HOST_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  HOSTCXX [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  HOSTCC  [duality] $*.c"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
@@ -676,8 +684,8 @@ $(DLDOC): $(DUALITY)/tools/dldoc/main.cpp $(DUALITY)/tools/dldoc/declaration_rea
 
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Fonts: BDF files baked into one generated .cpp, rewritten only when it changes.
 $(call converterInputs,$(BUILDDIR)/fonts,$(DUALITY)/fonts $(FONTDIR),$(FONTS),$(FONTS_CPP))
@@ -690,8 +698,8 @@ $(BUILDDIR)/fonts.stamp: $(BUILDDIR)/fonts.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(FONTS_OBJ): $(FONTS_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Art: every image under ARTDIR baked into one generated .cpp, rewritten only when it
 # changes. dlscene finds the files itself (folders may be nested, names may have spaces).
@@ -705,8 +713,8 @@ $(BUILDDIR)/art.stamp: $(BUILDDIR)/art.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Sounds: every file under SOUNDDIR, prepared in build/sounds-ds/ and packed by mmutil
 # (DS format) into one generated .cpp, rewritten only when it changes.
@@ -721,8 +729,8 @@ $(BUILDDIR)/sound.stamp: $(BUILDDIR)/sound.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(SOUND_OBJ): $(SOUND_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Maps: every Tiled map under MAPDIR (scenes, tile sets, layer data) in one generated .cpp.
 # (The art folder is an input too: a map's tile set may live there.)
@@ -736,8 +744,8 @@ $(BUILDDIR)/maps.stamp: $(BUILDDIR)/maps.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/learning/3d.html, section 5h),
 # and the models' own materials that no file replaces (section 5j).
@@ -751,8 +759,8 @@ $(BUILDDIR)/materials.stamp: $(BUILDDIR)/materials.inputs $(CONVERTER_OBJS) | $(
 
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Keyframe animations: every KEYFRAMEDIR/NAME.anim.json as KeyframeAnimations (F6; checked against the
 # registry, so after the converter is built).
@@ -766,8 +774,8 @@ $(BUILDDIR)/keyframes.stamp: $(BUILDDIR)/keyframes.inputs $(DLSCENE)
 
 $(KEYFRAMES_OBJ): $(KEYFRAMES_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 # Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
 $(call converterInputs,$(BUILDDIR)/effects,$(EFFECTDIR) $(ARTDIR),$(EFFECTDIR) $(ARTDIR),$(EFFECTS_CPP))
 $(EFFECTS_CPP): $(BUILDDIR)/effects.stamp
@@ -779,8 +787,8 @@ $(BUILDDIR)/effects.stamp: $(BUILDDIR)/effects.inputs $(CONVERTER_OBJS) | $(DLSC
 
 $(EFFECTS_OBJ): $(EFFECTS_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
 # (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
@@ -797,8 +805,8 @@ $(MODELS_CPP): $(MODELS_STAMP)
 
 $(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # REPLAY's script as a string, and the call that starts it while the program starts (input_replay.h).
 # Rewritten only when it changes.
@@ -815,8 +823,8 @@ $(REPLAY_CPP): FORCE
 
 $(REPLAY_OBJ): $(REPLAY_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 endif
 
 # The game's name (platform::gameName), rewritten only when it changes.
@@ -826,7 +834,8 @@ $(NAME_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(NAME_OBJ): $(NAME_CPP)
-	$(V)$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # Input actions: the game's input.json (if any) as registrations in one generated .cpp.
 $(call converterInputs,$(BUILDDIR)/input,$(INPUTFILE),$(INPUTFILE),$(INPUT_CPP))
@@ -838,7 +847,8 @@ $(BUILDDIR)/input.stamp: $(BUILDDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(INPUT_OBJ): $(INPUT_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The data tables: the game's data/ folder (if any) as tables.h and tables.cpp, shared by the DS,
 # the PC host and dlscene. dltables is dlscene without the game's sources (CONVERTER_OBJS): those
@@ -868,13 +878,13 @@ $(filter $(HOSTDIR)/game$(GAME_VARIANT)/%,$(HOST_OBJS)): | $(TABLES_H)
 # dlscene links the game's sources, which use the rows.
 $(HOSTDIR)/tables.cpp.o: $(TABLES_CPP)
 	@echo "  HOSTCXX $<"
-	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(TABLES_OBJ): $(TABLES_CPP)
 	@echo "  CXX     $<"
-	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 .PHONY: FORCE
 FORCE:
@@ -1004,7 +1014,8 @@ $(PC_FONTS_DATA_CPP): $(EMBED_BYTES) $(PLEX)/IBMPlexSans-Regular.ttf $(PLEX)/IBM
 # Data only: no optimisation or checks to spend time on. (More specific than the engine's rule.)
 $(PC_FONTS_DATA_CPP).o: $(PC_FONTS_DATA_CPP)
 	@echo "  PCCXX   [duality] ibm_plex_fonts.cpp"
-	$(V)$(HOST_CXX) -std=c++20 -O0 -c -o $@ $<
+	$(V)$(HOST_CXX) -std=c++20 -O0 $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@echo "  PCLD    $@"
@@ -1017,59 +1028,59 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # (More specific than the rule above.) The DS display model works pixel by pixel and was most of
 # a frame's time at -O1 with UBSan; -O2 without it. The tests still build it with UBSan.
 $(PC_ENGINE_DIR)/duality/platform/pc/ds_display/%.cpp.o: $(DUALITY)/duality/platform/pc/ds_display/%.cpp
 	@echo "  PCCXX   [duality] platform/pc/ds_display/$*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(DS_DISPLAY_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(DS_DISPLAY_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # (More specific than the rule above, so make picks it for ImGui's files.)
 $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  PCCXX   [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(PC_OPT) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(PC_OPT) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  PCCXX   [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/third_party/cgltf/%.c.o: $(DUALITY)/third_party/cgltf/%.c
 	@echo "  PCCC    [cgltf] $*.c"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CC) $(CGLTF_CFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CC) $(CGLTF_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
 	@echo "  PCCC    [ptexconv] $*.c"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The converters below run only when their inputs changed, as for the DS (converterInputs).
 ifeq ($(MAKECMDGOALS),pc)
@@ -1091,8 +1102,8 @@ $(PC_START_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The game's name, as for the DS.
 $(PC_NAME_CPP): FORCE
@@ -1101,8 +1112,8 @@ $(PC_NAME_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_NAME_CPP).o: $(PC_NAME_CPP)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
 $(PC_FONTS_CPP): $(PCDIR)/fonts.stamp
@@ -1115,8 +1126,8 @@ $(PCDIR)/fonts.stamp: $(PCDIR)/fonts.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The art, as for the DS (compiled in; art changes need a rebuild, unlike scenes).
 $(PC_ART_CPP): $(PCDIR)/art.stamp
@@ -1129,8 +1140,8 @@ $(PCDIR)/art.stamp: $(PCDIR)/art.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The sounds, packed in the PC format (mmutil without -d: what headless Maxmod reads).
 $(PC_SOUND_CPP): $(PCDIR)/sound.stamp
@@ -1144,8 +1155,8 @@ $(PCDIR)/sound.stamp: $(PCDIR)/sound.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The maps, as for the DS: compiled in (the PC host doesn't reload them yet).
 $(PC_MAPS_CPP): $(PCDIR)/maps.stamp
@@ -1158,8 +1169,8 @@ $(PCDIR)/maps.stamp: $(PCDIR)/maps.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The materials, as for the DS: compiled in (a change needs a rebuild).
 $(PC_MATERIALS_CPP): $(PCDIR)/materials.stamp
@@ -1172,8 +1183,8 @@ $(PCDIR)/materials.stamp: $(PCDIR)/materials.inputs $(CONVERTER_OBJS) | $(DLSCEN
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The keyframe animations, as for the DS: compiled in.
 $(PC_KEYFRAMES_CPP): $(PCDIR)/keyframes.stamp
@@ -1186,8 +1197,8 @@ $(PCDIR)/keyframes.stamp: $(PCDIR)/keyframes.inputs $(DLSCENE)
 
 $(PC_KEYFRAMES_CPP).o: $(PC_KEYFRAMES_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 # The particle effects, as for the DS: compiled in.
 $(PC_EFFECTS_CPP): $(PCDIR)/effects.stamp
 	@:
@@ -1199,8 +1210,8 @@ $(PCDIR)/effects.stamp: $(PCDIR)/effects.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The models: the DS build's models.cpp, which is the same file (the converter writes one for both),
 # copied rather than converted a second time. Copied only when it differs, so an unchanged
@@ -1212,8 +1223,8 @@ $(PC_MODELS_CPP): $(MODELS_CPP)
 
 $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The input actions, as for the DS.
 $(PC_INPUT_CPP): $(PCDIR)/input.stamp
@@ -1225,16 +1236,16 @@ $(PCDIR)/input.stamp: $(PCDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 
 $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # The data tables' rows (the header and .cpp are the DS's, in TABLES_DIR).
 $(PC_GAME_OBJS): private PC_CXXFLAGS += -I$(TABLES_DIR)
 $(PC_GAME_OBJS): | $(TABLES_H)
 $(PCDIR)/tables.cpp.o: $(TABLES_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
-	$(FIX_DEPS)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
+	$(FINISH_OBJECT)
 
 # make rebuilds when files change, not when flags do. The flags are written to a file
 # (rewritten only when they differ) that the game's objects depend on, so switching
