@@ -37,6 +37,7 @@
 #include "editor/project/node_types/scene_warnings.h"
 #include "editor/project/node_types/script_template.h"
 #include "editor/project/project_list/new_game.h"
+#include "editor/widgets/asset_load_notice.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
 #include "editor/widgets/editor_metrics.h"
@@ -52,6 +53,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -321,6 +323,7 @@ void EditorApp::shutdown()
     settings_.save();
     storyPanel_.close(); // saves the story's unsaved text
     saveStrings();
+    assetLoader_.stop(); // waits for the file it is converting, if any
     // The preview's nodes use the assets' textures and maps: they go first.
     preview_.reset();
     alongside_.reset();
@@ -357,6 +360,10 @@ void EditorApp::openProject(const std::string &folder)
     }
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
+    assetLoader_.cancel(); // another game's assets: this one starts from none (the notice)
+    unloadPreviews();
+    canvasTextures_->clear();
+    assets_.clear();
     project_ = project;
     applyProjectLimits();
     settings_.projectOpened(project_.folder(), int64_t(std::time(nullptr)));
@@ -393,12 +400,8 @@ void EditorApp::closeProject()
     animationPanel_.projectClosed();
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
-    if (canvas_.dragging())
-        canvas_.cancelDrag(*preview_);
-    preview_->unload();
-    alongside_->unload();
-    modelPreview_->unload();
-    previewDoc_ = nullptr;
+    assetLoader_.cancel(); // its worker ends at its next file; nothing is handed over
+    unloadPreviews();
     canvasTextures_->clear();
     assets_.clear();
     keyframes_.clear();
@@ -524,35 +527,58 @@ void EditorApp::projectListAction(const ProjectListAction &action)
     refreshProjectList(false);
 }
 
-void EditorApp::loadAssets()
+void EditorApp::unloadPreviews()
 {
-    ++typesVersion_; // the warnings follow the new types and assets
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
-    preview_->unload(); // its nodes use the old assets
+    preview_->unload();
     alongside_->unload();
     modelPreview_->unload();
     previewDoc_ = nullptr;
+}
+
+// Converting can take tens of seconds (a game never built in its folder has no 3D texture cache), so
+// a worker does it (assetLoader_) and swapAssets registers the result. Until then the panels work
+// with the assets there are; a game's first load reads its types now, so the tree and the
+// Inspector know them while the art converts.
+void EditorApp::loadAssets()
+{
+    typesReadAtLoadStart_ = !assets_.hasAssets();
+    if (typesReadAtLoadStart_)
+        reloadTypes();
+    if (!assetLoader_.busy())
+        assetLoadStartedAt_ = SDL_GetTicks();
+    assetLoader_.start({project_.folder(), engineFolder_});
+}
+
+void EditorApp::swapAssets(ConvertedAssets converted)
+{
+    ++typesVersion_; // the warnings follow the new types and assets
+    unloadPreviews(); // their nodes use the old assets
     canvasTextures_->clear();
     std::vector<std::string> messages;
-    assets_.load(project_.folder(), engineFolder_, messages);
+    if (!typesReadAtLoadStart_)
+        assets_.loadTypes(project_.folder(), engineFolder_, messages);
+    assets_.adopt(std::move(converted), messages);
     animationPreview_.stop();
     particlesPreview_.stop();
     keyframes_.loadFolder(project_.folder() + "/animations", messages);
     for (const std::string &m : messages)
         log_.warning(m);
     refreshChoices();
+    const double seconds = double(SDL_GetTicks() - assetLoadStartedAt_) / 1000;
+    if (seconds >= 2) // the usual reload takes under a second: not worth a line
+    {
+        char line[64];
+        std::snprintf(line, sizeof line, "Converted the game's assets in %.1f s", seconds);
+        log_.info(line);
+    }
 }
 
 void EditorApp::reloadTypes()
 {
     ++typesVersion_; // the warnings follow the new types
-    if (canvas_.dragging())
-        canvas_.cancelDrag(*preview_);
-    preview_->unload(); // game types convert to their engine bases by the table being replaced
-    alongside_->unload();
-    modelPreview_->unload();
-    previewDoc_ = nullptr;
+    unloadPreviews(); // game types convert to their engine bases by the table being replaced
     std::vector<std::string> messages;
     assets_.loadTypes(project_.folder(), engineFolder_, messages);
     for (const std::string &m : messages)
@@ -685,6 +711,8 @@ void EditorApp::closeScene(SceneDocument &doc)
 // active or the scene changes (each command, undo, redo).
 void EditorApp::syncPreview()
 {
+    if (assetLoader_.busy())
+        return; // the assets are converting: swapAssets rebuilds the preview, with every edit made meanwhile
     SceneDocument *doc = scenes_.active();
     if (doc == previewDoc_ && (!doc || doc->revision() == previewRevision_))
         return;
@@ -2419,6 +2447,8 @@ void EditorApp::frame()
     }
     if (project_.isOpen())
         pollOutsideChanges();
+    if (std::optional<ConvertedAssets> converted = assetLoader_.poll())
+        swapAssets(std::move(*converted));
     for (const std::string &e : codeEditor_.poll())
         log_.error(e);
 
@@ -2508,11 +2538,15 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
         {
             if (doc.nodeCount() == 0)
                 ImGui::TextDisabled("An empty scene: choose its root in the Scene panel.");
+            else if (assetLoader_.busy() && &doc != previewDoc_)
+                drawAssetLoadNotice(assetLoader_.progress()); // a first load: no preview yet
             else if (&doc == previewDoc_)
             {
                 const ProjectFile &project = project_.settings();
                 canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono, alongsideChoice_,
                              project.hasScreenPlan ? project.screenPlan : ScreenPlanSpec{});
+                if (assetLoader_.busy())
+                    drawAssetLoadLine(assetLoader_.progress()); // a reload: the old assets until the swap
                 if (std::optional<std::string> beside = canvas_.takeAlongsideChoice())
                 {
                     settings_.setAlongsideScene(project_.folder(), doc.sceneName(), *beside);

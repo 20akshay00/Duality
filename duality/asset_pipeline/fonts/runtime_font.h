@@ -33,3 +33,5 @@ private:
 // converted. Files with errors are skipped, their messages added to `errors`.
 std::vector<std::unique_ptr<RuntimeFont>> loadFontFolders(const std::vector<std::string> &folders,
                                                           std::vector<std::string> &errors);
+// The same fonts converted, nothing registered (the editor converts on a worker thread).
+std::vector<BakedFont> convertFontFolders(const std::vector<std::string> &folders, std::vector<std::string> &errors);

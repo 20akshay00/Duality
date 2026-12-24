@@ -37,6 +37,9 @@ public:
 
     void load(const std::string &root, ModelParts parts, std::vector<std::string> &errors,
               std::vector<std::string> &warnings);
+    // Registers models converted earlier (convertModelFile), as load() does. The editor converts
+    // on a worker thread and registers on its own.
+    void adopt(std::vector<ConvertedModel> models, ModelParts parts);
     void clear();
 
     const std::vector<std::pair<std::string, std::string>> &scenes() const { return scenes_; } // name -> JSON

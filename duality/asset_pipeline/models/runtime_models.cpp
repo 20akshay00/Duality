@@ -23,7 +23,12 @@ void RuntimeModels::clear()
 void RuntimeModels::load(const std::string &root, ModelParts parts, std::vector<std::string> &errors,
                          std::vector<std::string> &warnings)
 {
-    for (ConvertedModel &model : convertModelFolder(root, parts, errors, warnings))
+    adopt(convertModelFolder(root, parts, errors, warnings), parts);
+}
+
+void RuntimeModels::adopt(std::vector<ConvertedModel> models, ModelParts parts)
+{
+    for (ConvertedModel &model : models)
     {
         scenes_.emplace_back(model.name, model.sceneJson);
         textureNames_.insert(textureNames_.end(), model.textureNames.begin(), model.textureNames.end());
