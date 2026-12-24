@@ -34,6 +34,7 @@ void NavigationAgent2D::setTarget(Vector2 position)
     active_ = true;
     arrived_ = false;
     replannedStuck_ = false;
+    walledOff_ = retrying_ = false;
     stuckFrames_ = 0;
 }
 
@@ -43,6 +44,7 @@ void NavigationAgent2D::stop()
         regionUsed_->cancel(request_);
     request_.state = RequestState::Idle;
     active_ = arrived_ = hasPath_ = false;
+    walledOff_ = retrying_ = false;
     desired_ = {};
     targetNode = NodeRef<Node2D>();
     seenTarget_ = target;
@@ -72,6 +74,30 @@ void NavigationAgent2D::plan(NavigationRegion2D &r, Vector2 from, Vector2 to)
         return; // its answer comes first; the target is checked again then
     regionUsed_ = &r;
     r.request(request_, from, to);
+    requestWalls_ = r.wallsAdded();
+    requestOpenings_ = r.wallsOpened();
+}
+
+bool NavigationAgent2D::pathBlocked(const NavigationRegion2D &r, Vector2 at) const
+{
+    int from = r.cellAt(at), visited = 0;
+    for (int i = pathIndex_; i < path_.count; ++i)
+    {
+        if (!r.grid().lineOpen(from, path_.nodes[i], visited))
+            return true;
+        from = path_.nodes[i];
+    }
+    return false;
+}
+
+void NavigationAgent2D::retryWhenOpened()
+{
+    if (!walledOff_ || !regionUsed_ || !regionUsed_->hasGrid() || regionUsed_->wallsOpened() == requestOpenings_)
+        return;
+    const NodeRef<Node2D> node = walledNode_;
+    setTarget(walledTarget_);
+    targetNode = node;
+    retrying_ = true;
 }
 
 void NavigationAgent2D::fail()
@@ -95,7 +121,12 @@ void NavigationAgent2D::engineProcess()
     if (!(target == seenTarget_)) // code wrote `target`
         setTarget(target);
     if (targetNode && !active_)
+    {
         active_ = true;
+        walledOff_ = retrying_ = false;
+    }
+    if (!active_)
+        retryWhenOpened();
     desired_ = {};
     if (!active_)
         return;
@@ -135,13 +166,30 @@ void NavigationAgent2D::engineProcess()
         plannedGoal_ = request_.goal;
         pathIndex_ = 0;
         hasPath_ = true;
+        retrying_ = false;
+        pathWalls_ = requestWalls_;
+        pathGrid_ = r->gridsBuilt();
         request_.state = RequestState::Idle;
     }
     else if (request_.state == RequestState::NoPath)
     {
-        request_.state = RequestState::Idle;
-        fail();
+        const bool told = retrying_;
+        const Vector2 wanted = target;
+        const NodeRef<Node2D> node = targetNode;
+        stop();
+        walledOff_ = true;
+        walledTarget_ = wanted;
+        walledNode_ = node;
+        if (!told)
+            noPath.emit(); // a handler may set another target, which ends the wait
         return;
+    }
+    if (hasPath_ && pathGrid_ != r->gridsBuilt())
+        hasPath_ = false; // its cells were another map's
+    if (hasPath_ && pathWalls_ != r->wallsAdded())
+    {
+        pathWalls_ = r->wallsAdded();
+        hasPath_ = !pathBlocked(*r, at);
     }
 
     const NavigationGrid &grid = r->grid();

@@ -32,6 +32,13 @@ TileMapData::TileMapData(const char *name, const TileSet &tileSet, int width, in
     tileMaps() = this;
 }
 
+TileMapData::TileMapData(const TileMapData &original, int width, int height, const uint16_t *cells,
+                         const CellChanges &changes)
+    : name_(original.name_), id_(original.id_), tileSet_(original.tileSet_), width_(width), height_(height),
+      cells_(cells), changes_(&changes)
+{
+}
+
 TileMapData::~TileMapData()
 {
     if (streamed())

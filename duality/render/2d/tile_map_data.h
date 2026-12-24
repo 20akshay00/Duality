@@ -1,12 +1,14 @@
 // TileMapData: a grid of cells, each showing a tile of a TileSet (tile_set.h),
 // perhaps flipped. Read-only (in ROM); made by the map converter from Tiled maps
-// (13c), or in code (tests). What a TileMapLayer (nodes/2d/canvas/tile_map_layer.h)
+// (13c), or in code (tests). A layer whose cells change (TileMapLayer::changeableCells) shows a TileMapData
+// of its own over cells in RAM, which lists what changed (cell_changes.h). What a TileMapLayer (nodes/2d/canvas/tile_map_layer.h)
 // draws. A layer wider or taller than 64 cells is streamed (F8b): its cells stay in the ROM's
 // files and come in by chunks through the MapChunkCache (map_chunk_cache.h). Found by name, like textures: scene files name a map's layers
 // ("level1/Ground"), the loader looks them up. docs/learning/tilemaps.html, section 4.
 
 #pragma once
 
+#include "duality/render/2d/cell_changes.h"
 #include "duality/render/2d/tile_set.h"
 
 #include <cstdint>
@@ -31,6 +33,9 @@ public:
     // each 32x32 cells. `slots`: one zeroed byte per chunk, the cache's to write; must outlive this.
     TileMapData(const char *name, const TileSet &tileSet, int width, int height, uint32_t fileOffset,
                 uint8_t *slots);
+    // A changeable copy's view of `cells`, which its owner writes, telling `changes`. It has `original`'s
+    // name and tile set but isn't found by name. Both must outlive this.
+    TileMapData(const TileMapData &original, int width, int height, const uint16_t *cells, const CellChanges &changes);
     TileMapData(const TileMapData &) = delete;
     TileMapData &operator=(const TileMapData &) = delete;
     ~TileMapData();
@@ -48,6 +53,9 @@ public:
             return 0;
         return cells_ ? cells_[y * width_ + x] : streamedCell(x, y);
     }
+
+    // What changed lately; nullptr for a map whose cells never change.
+    const CellChanges *changes() const { return changes_; }
 
     // Streamed maps (the MapChunkCache's side).
     bool streamed() const { return cells_ == nullptr; }
@@ -69,5 +77,6 @@ private:
     const uint16_t *cells_;   // nullptr: streamed
     uint32_t fileOffset_ = 0; // streamed: where its chunks start in the file
     uint8_t *slots_ = nullptr; // streamed: per chunk, the cache slot + 1
+    const CellChanges *changes_ = nullptr;
     TileMapData *next_ = nullptr;
 };
