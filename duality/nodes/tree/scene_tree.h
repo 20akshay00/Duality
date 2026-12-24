@@ -234,7 +234,8 @@ public:
     void requestFrameIn(int frames) { idle_frames::requestFrameIn(frames); }
 
     void process();
-    void propagate();
+    void propagate(); // and the moving platforms' riders (PhysicsServer::carryCharacters)
+    void propagateFrom(Node &node); // again for one subtree, after a pass moved it
     void applyFrees(); // end of the frame: see Node::queueFree
 
     // The overlap pass (collision.h); the app loop runs physics().update()

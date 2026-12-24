@@ -395,7 +395,11 @@ void SceneTree::propagate()
 {
     if (root_)
         root_->propagateTree(root_->receivedFromParent()); // the root's parent is "the world"
+    if (!editorMode())
+        physics_.carryCharacters(*frameMemory_);
 }
+
+void SceneTree::propagateFrom(Node &node) { node.propagateTree(node.receivedFromParent()); }
 
 // --- Freeing ---------------------------------------------------------------------
 

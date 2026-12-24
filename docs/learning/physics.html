@@ -224,7 +224,7 @@ for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
   (section 9), and world boundaries (section 4b). Polygons are set in code (<code>setPolygon</code>) or in scene files as
   <code>"polygon": [[x, y], ...]</code> (up to 8 points, in the node's space).</li>
 <li>One motion under 512 px, radii under 256 px (asserted); corner contacts exact to about 1/64 px.</li>
-<li>No pushing: a moving body stops at another, it doesn't shove it. No RigidBody2D.</li>
+<li>No pushing between characters: a moving one stops at another. (A StaticBody2D that moves carries and pushes them.) No RigidBody2D.</li>
 <li>Tile maps: only the cells under a move's bounding box are tested (section 9). Areas detect the tiles whose shape is marked <code>area</code> in Tiled (<code>tilesEntered</code>).</li>
 </ul>
 <p class="small">Tests for boundaries: <code>tests/nodes/2d/test_world_boundary.cpp</code>.

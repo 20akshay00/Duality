@@ -1,6 +1,7 @@
 #include "duality/nodes/2d/physics/physics_body2d.h"
 
 #include "duality/core/assert.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 DL_TYPE(PhysicsBody2D);
@@ -17,6 +18,14 @@ Vector2 scaledTowardZero(Vector2 v, fx12 t)
 
 } // namespace
 
+void PhysicsBody2D::moveBy(Vector2 travel)
+{
+    // The motion is in world pixels; position is in the parent's space.
+    const Transform2D &parent = parentTransform();
+    position += parent.isTranslation() ? travel : parent.inverse().applyBasis(travel);
+    world_ = computeWorldShape();
+}
+
 KinematicCollision2D PhysicsBody2D::moveAndCollide(Vector2 motion, bool testOnly)
 {
     DL_ASSERT(registeredIn_, "'%s': moveAndCollide outside the tree", name());
@@ -27,10 +36,12 @@ KinematicCollision2D PhysicsBody2D::moveAndCollide(Vector2 motion, bool testOnly
 
     if (!testOnly && travel != Vector2{})
     {
-        // The motion is in world pixels; position is in the parent's space.
-        const Transform2D &parent = parentTransform();
-        position += parent.isTranslation() ? travel : parent.inverse().applyBasis(travel);
-        world_ = computeWorldShape(); // later queries this frame see it here
+        const WorldShape before = world_;
+        moveBy(travel);
+        // Later queries this frame see it here, except a StaticBody2D: PhysicsServer::carryCharacters finds
+        // how far one moved from the shape the last frame left.
+        if (is<StaticBody2D>())
+            world_ = before;
     }
 
     KinematicCollision2D c;
