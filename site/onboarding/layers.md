@@ -1,15 +1,16 @@
 # Layering, transparency and windows
 
-Godot draws a 2D scene as a list. Everything is sorted by `z_index` and tree order, then painted back
-to front, and anything can be see-through at any opacity, because each pixel is mixed with whatever
-was painted before it. A ghost over a coin over a lake shows all three. Then a shader or a
-`CanvasModulate` can darken the whole result.
+*Example project: `examples/course/07-layers`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS has no list and nothing to paint into. Chapter 2 showed a 2D engine building each line as
-the screen is lit, picking for each pixel the thing in front, and this chapter is about how it picks:
-what decides in front, what it takes to see through something, and the few ways to change the
-picture after it's been put together. Each turns out to be a single setting for the whole screen,
-and that explains most of what duality does with `modulate` and `zIndex`.
+Make a ghost see-through and float it over a row of coins. You'd expect to see the coins through it, a
+little faded. On the DS they vanish while the ghost is over them and come back when it has passed.
+
+On a PC the coins would show, because a PC paints a scene from back to front, and each see-through pixel is
+mixed with whatever was painted before it. The DS has nothing to paint into. Chapter 2 showed a 2D engine
+building each line as the screen is lit, picking for each pixel the thing in front, and this chapter is
+about how it picks: what decides in front, what it takes to see through something, and the few ways to
+change the picture after it's been put together. Each turns out to be a single setting for the whole
+screen, and that explains most of what duality does with `modulate` and `zIndex`.
 
 ## Four priorities
 
@@ -21,7 +22,7 @@ the whole sorting system, four numbers for everything on a screen.
 Remember duality's layers from chapter 4. BG1 holds every `Label`, at priority 0, so text is in front
 of everything. The two image layers, Front and Back, sit at priorities 1 and 2, and each sprite gets
 1, 2 or 3 depending on where its `zIndex` falls against the `zIndex` of what the two layers show: in
-front of both, between them, or behind both. So `zIndex` works as you'd expect from Godot, as long as
+front of both, between them, or behind both. So a higher `zIndex` is in front, as long as
 what you're sorting against is a whole layer. Between sprites the hardware doesn't look at the
 priority at all, only at the order in the sprite table, which is why chapter 5's renderer puts the
 frontmost sprite in entry 0. (Get that order wrong and a sprite behind a layer can cut a hole in a
@@ -38,7 +39,8 @@ but stays in front of it, because the trunk is part of a layer whose priority is
 pixel. No `zIndex` fixes that, since the character can only go in front of the whole Back layer or
 behind all of it, and behind it means behind the grass too. The way out is the last button. Things a
 character walks both in front of and behind (trunks, posts, the bottom of a wall) become sprites, and
-a node with `ySortEnabled` orders them by their feet the way Godot does. A {doc}`TileMapLayer
+a node with `ySortEnabled` orders its children by how far down the screen they stand, so whoever is
+lower is in front. A {doc}`TileMapLayer
 <../reference/tilemaplayer>` can place them for you from a Tiled object layer. What stays on the
 layers is what's always behind (the ground) or always in front (treetops, roofs).
 
@@ -72,7 +74,7 @@ three sliders:
 
 The coins under the ghost didn't fade, they vanished, because the ghost was mixed with the sky
 behind them. The lake took the ghost's level instead of its own, and under the ghost it went solid,
-since only the ghost and the water were mixed and the sand didn't get a share. Switch to Godot to see
+since only the ghost and the water were mixed and the sand didn't get a share. Switch to the PC to see
 what you probably expected. None of this matters for a single see-through thing on a screen, which is
 the usual case (a ghost, a shadow, a window pane). It matters when you design a scene around several,
 and the resource monitor (F4 in the PC host) counts the sprites and layers drawn at another level. One
@@ -176,8 +178,7 @@ The cost is small but real. Each effect's `line()` runs 192 times a frame per sc
 it should be a few operations, and the DMA copies 13 words a line (18 when blending or the window
 rules change by line too). Only one screen at a time can have a backdrop per line, because that needs
 one more DMA channel and only one is free; the other screen's gradient is left out and counted.
-(Whether the 17-word copy fits in an H-blank on a real DS is still to be checked; the 12-word one was
-checked in melonDS.)
+(Whether the 18-word copy fits in an H-blank on a real DS is still to be checked.)
 
 ## What you can change
 

@@ -1,13 +1,14 @@
 # Colour and palettes
 
-In Godot you rarely think about colour as data. A texture stores red, green, blue and alpha for
-every pixel, 8 bits each, the graphics card blends them however you like, and `modulate` tints a
-sprite by multiplying each pixel in a shader. A sprite can be any of 16.7 million colours, and so
-can every pixel in it.
+*Example project: `examples/course/06-palettes`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS has fewer colours, and most of its pictures don't store colours at all. Both facts shape
-how art for it is drawn, and both explain things duality does that would look odd in Godot, like
-a tinted sprite counting against a limit.
+Paint a sunset as a smooth gradient, put it in a DS game, and the sky comes out in stripes. Give twenty
+enemies twenty different tints, and a few of them show up in the colours they were drawn in, as if you'd
+never tinted them.
+
+The stripes are there because the DS has fewer colours than your art program. The missing tints have a
+less obvious cause, which is that most pictures on the DS don't store colours at all. Both facts shape how
+art for it is drawn.
 
 ## Fifteen bits
 
@@ -97,8 +98,9 @@ run out is tinting.
 
 ## Tints are palette copies
 
-In Godot, `modulate` multiplies a sprite's colours in a shader, per pixel, for free. The DS's 2D
-engines can't multiply a sprite's colours by anything. What they can do is look colours up in a
+A node's `modulate` property is its tint, a colour that everything it draws is multiplied by. A PC's
+graphics card does that multiplication for every pixel as it draws, but the DS's 2D engines can't
+multiply a sprite's colours by anything. What they can do is look colours up in a
 different palette, so that's how duality tints a hardware sprite: it makes a copy of the image's
 palette with every colour multiplied by the tint, puts the copy in a slot of its own, and points the
 sprite at it. Sprites with the same image and the same tint share a copy, and a tint that changes
@@ -157,10 +159,11 @@ to get the cheaper form is to draw with 15 colours or fewer. Count them after ro
 colours in your file may be 15 on the DS, and remember that all of an animation's frames share one
 palette, so a colour used in a single frame counts for the whole sprite.
 
-The recipe matters here too. On the top screen, the 3DBigTextures and 3DAllVram recipes leave no
-bank for extended sprite palettes, so a 256-colour sprite there stops the game with a message
-telling you to import it at 16 colours or choose another recipe. Under the 3D recipe it's the
-extended background palettes that go, as chapter 3 showed, and with them the Image layers.
+The recipe matters here too. On the top screen, 3DBigTextures, 3DAllVram, 3DDual and 3DViewport leave
+no bank for extended sprite palettes, so a 256-colour sprite there stops the game with a message
+telling you to import it at 16 colours or choose another recipe. Every recipe that shows 3D also takes
+the top screen's extended background palettes, as chapter 3 showed, and with them its Image layers. The
+bottom screen loses one or both kinds under some of them as well.
 
 ## What you can change
 
@@ -173,7 +176,9 @@ extended background palettes that go, as chapter 3 showed, and with them the Ima
 - An image's import settings, a file beside it named like it with `.import.json` (`art/water.png`
   and `art/water.import.json`), set its palette cycles:
 
-  ```json
+  ```{code-block} json
+  :caption: art/water.import.json
+
   { "cycles": [ { "colors": ["#1040a0", "#2060c0", "#4080e0"], "fps": 8 } ] }
   ```
 

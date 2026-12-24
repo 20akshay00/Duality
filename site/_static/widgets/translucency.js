@@ -1,5 +1,5 @@
 // One blend per screen (onboarding chapter 7): a ghost, a coin and a lake, drawn the way a 2D
-// engine and duality draw them (docs/learning/transitions.html, "Translucency"), beside the way Godot would.
+// engine and duality draw them (docs/learning/transitions.html, "Translucency"), beside the way a PC's graphics card would.
 //
 // The DS's rules, as the PC host models them (platform/pc/ds_display/display_emulator.cpp, applyEffects):
 // - A see-through pixel blends with the pixel of the layer under it: min(31, (A * EVA + B * EVB) / 16)
@@ -71,7 +71,7 @@
 
   dsw.define("translucency", host => {
     const { h } = dsw;
-    let ghostX = 96, ghostY = 44, ghostLevel = 8, lakeLevel = 12, dim = 0, godot = false;
+    let ghostX = 96, ghostY = 44, ghostLevel = 8, lakeLevel = 12, dim = 0, onPc = false;
 
     const view = dsw.pixelCanvas({ width: W, height: H, maxScale: 3, label: "A ghost, three coins and a lake",
       draw() {
@@ -84,7 +84,7 @@
           for (const c of COINS) coin = coin || spriteAt(COIN, COIN_COLOURS, c.x - 4, c.y - 4, x, y);
           const ghost = ghostLevel > 0 ? spriteAt(GHOST, GHOST_COLOURS, ghostX - 8, ghostY - 8, x, y) : null;
           let c;
-          if (godot) {
+          if (onPc) {
             c = back;
             if (lake) c = mix(lake, c, lakeLevel, 16 - lakeLevel);
             if (coin) c = coin;
@@ -124,8 +124,8 @@
       const overCoin = ghostLevel > 0 && COINS.some(c => Math.abs(c.x - ghostX) < 12 && Math.abs(c.y - ghostY) < 12);
       const overLake = ghostLevel > 0 && ghostY + 8 > SHORE;
       const notes = [];
-      if (godot) {
-        notes.push("This is the picture Godot would draw: each thing at its own opacity, one over the other, and the dim over all of it. Switch back to compare.");
+      if (onPc) {
+        notes.push("This is the picture a PC would draw: each thing at its own opacity, one over the other, and the dim over all of it. Switch back to compare.");
       } else {
         if (overCoin && ghostLevel < 16)
           notes.push("The coins under the ghost are gone, not faded: a see-through sprite blends with the layer under it, never with another sprite.");
@@ -154,8 +154,8 @@
         dsw.slider({ label: "Lake", min: 0, max: 16, value: lakeLevel, format: sixteenths, onInput: v => { lakeLevel = v; update(); } }),
         dsw.slider({ label: "Dim", min: 0, max: 16, value: dim, format: sixteenths, onInput: v => { dim = v; update(); } })),
       h("div", { class: "dsw-section" },
-        dsw.choice({ label: "Drawn by", value: "ds", options: [{ value: "ds", label: "the DS" }, { value: "godot", label: "Godot" }],
-          onChange: v => { godot = v === "godot"; update(); } })),
+        dsw.choice({ label: "Drawn by", value: "ds", options: [{ value: "ds", label: "the DS" }, { value: "pc", label: "a PC" }],
+          onChange: v => { onPc = v === "pc"; update(); } })),
       caption);
     update();
   });
