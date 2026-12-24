@@ -13,6 +13,7 @@
 #include "editor/canvas/view_2d/canvas_view.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class Node;
@@ -36,7 +37,7 @@ enum class CanvasItemKind
     Sprite,     // Sprite2D, AnimatedSprite2D: a frame of a texture
     Background, // Background2D: a background texture
     TileLayer,  // TileMapLayer: a map
-    Label,      // Label: a line of text
+    Label,      // Label: a line of its text
     Marker,     // Marker2D: a cross (drawn by the canvas)
 };
 
@@ -52,7 +53,8 @@ struct CanvasItem
     int frame = 0;
     const TileMapData *map = nullptr;
     const Font *font = nullptr;
-    const char *text = "";
+    std::string text;        // one line of a label's
+    bool textLayer = false;  // on the text layer: in front of everything
     uint16_t ink = 0, edge = 0;
     int extents = 0; // a marker's cross
 

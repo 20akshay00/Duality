@@ -59,6 +59,10 @@ right (an `AudioStreamPlayer` whose `pan` a tween moves), and Up and Down change
 `replays/pond_walk.txt` walks past the bell, and its sound can be checked frame by frame
 (`tools/sound_levels.py`). The bell is made by `python make_sounds.py bell`.
 
+Clash (`clash`, top screen) is not in the hub: `run pc clash`. The hero runs across the large map while
+sixteen damage numbers rise around them, past a sign, with a name tag underneath: all `WorldLabel2D`s. The text
+in the corner is a `Label` that wraps at its `width`. `replays/clash_run.txt` runs in every direction.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

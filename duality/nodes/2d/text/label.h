@@ -1,4 +1,4 @@
-// Label: a line of text on a screen (docs/learning/text.html, section 5).
+// Label: a line or a box of text on a screen (docs/learning/text.html, section 5).
 //
 //     { "name": "Score", "type": "Label",
 //       "props": { "position": [6, 4], "text": "Score 0", "color": "#ffe070" } }
@@ -13,9 +13,10 @@
 //   position      world pixels, like every node: the screen is the one its global y
 //                 falls on (in the gap between screens it isn't shown); pixel-exact.
 //                 y is the top of the line; `align` says where x is along the text.
-//   text          one line, at most MAX_LENGTH characters (longer text is cut), at most
-//                 256 pixels wide; characters the font lacks are drawn as '?'; text
-//                 past a screen edge is clipped, never wrapped.
+//   text          from a scene file: pointed at in the scene's data, any length. Set by a script:
+//                 copied, at most MAX_LENGTH characters (cut beyond, said once in the log).
+//                 Characters the font lacks are drawn as '?'; text past a screen edge is clipped.
+//   width         0: lines break only at '\n'. Else they wrap there, and `align` is within it.
 //   font          a Font by name; Font::DEFAULT_NAME if not set.
 //   color         the ink; outlineColor: the outline or shadow, if the font has one.
 //                 Each distinct pair takes one of a screen's 15 label palettes.
@@ -40,7 +41,7 @@ DL_ENUM(Align,
         DL_ENUM_VALUE(Align, Center),
         DL_ENUM_VALUE(Align, Right))
 
-/// A line of text on a screen, in front of everything.
+/// Text on a screen, in front of everything: a line, or a paragraph that wraps at a `width`.
 ///
 /// Drawn on the text layer, which doesn't scroll: the position is where it shows on the screens
 /// (y 0 to 192 the top screen, 256 to 448 the bottom one). The position is the top of the line.
@@ -57,8 +58,10 @@ DL_ENUM(Align,
 ///     score->format("Score %d", points);  // printf-style
 ///     banner->setText("GAME OVER");        // as is: '%' is just a character
 ///
-/// Text is one line of at most 47 characters (Project Settings > Engine limits) and 256 pixels, cut
-/// beyond that, clipped at the screen edge and never wrapped. The glyphs are redrawn only when the text,
+/// With a `width`, a line breaks before the word that would pass it; a newline always breaks one. Up to 16
+/// lines show, each clipped at the screen's edge. Text in the scene file may be of any length. Text set by a
+/// script holds at most 47 characters (Project Settings > Engine limits); longer text is cut, which the log
+/// says once per label. The glyphs are redrawn only when the text,
 /// the font or the position within an 8x8 cell changes; setting the same text again, or a new colour,
 /// redraws nothing.
 ///
@@ -77,14 +80,26 @@ public:
 
     /// Where the position is along the text: its left end, middle or right end.
     Align align = Align::Left;
+    /// The width lines wrap at, in pixels, from the position; 0: lines break only at newlines, and
+    /// `align` places them about the position.
+    /// @range 0 256 1
+    int width = 0;
 
     Label() = default;
     ~Label() override;
 
-    /// The text: one line of at most 47 characters (Engine limits) and 256 pixels; characters the font lacks are drawn
-    /// as '?'. A key of the game's strings.csv shows its text in the current language instead.
-    const char *text() const { return buffer_; }
+    /// The text, of any length here; set by a script, at most 47 characters (Engine limits). Characters the
+    /// font lacks are drawn as '?'. A key of the game's strings.csv shows its text in the current language
+    /// instead.
+    /// @multiline
+    const char *text() const { return source_; }
     void setText(const char *text);
+    // The scene loader's: shows `text` without copying it, so of any length. It must stay valid while the
+    // label may show it (a scene's data does; the PC host keeps a reloaded scene's old data).
+    void pointAtText(const char *text);
+    /// The text's size in pixels once laid out: the widest line's ink, and the lines' height. A sign or a
+    /// speech bubble sizes its frame from it.
+    Vector2 textSize() const;
     /// What the label shows: the text, or its translation when the text is a key.
     const char *displayedText() const { return translated(); }
 
@@ -120,7 +135,7 @@ public:
 
 protected:
     // A RichTextLabel's: its own, larger buffer for the text (`capacity` characters and the '\0').
-    Label(char *buffer, int capacity) : buffer_(buffer), shown_(buffer), capacity_(capacity) { buffer_[0] = '\0'; }
+    Label(char *buffer, int capacity) : buffer_(buffer), source_(buffer), shown_(buffer), capacity_(capacity) { buffer_[0] = '\0'; }
     void engineEnterTree() override;
     void engineExitTree() override;
     void engineLanguageChanged() override;
@@ -131,12 +146,16 @@ protected:
 private:
     char text_[MAX_LENGTH + 1] = "";
     char *buffer_ = text_;
-    // The text drawn: buffer_, or its key's text in the string table (valid until the language
+    // The text as set: buffer_, or a scene file's, in the scene's data.
+    const char *source_ = text_;
+    // The text drawn: source_, or its key's text in the string table (valid until the language
     // changes, when translatedAt_ falls behind translation::revision()).
     // `mutable`: a cache of the lookup, refreshed by whoever reads it after a language change.
     mutable const char *shown_ = text_;
     mutable uint16_t translatedAt_ = 0;
     bool autoTranslate_ = true;
+    bool cutReported_ = false;
+    void reportCut();
     // Looks the text up again; true if what is shown may have changed.
     bool lookUp() const;
     // shown_, looked up again first if the language changed since.

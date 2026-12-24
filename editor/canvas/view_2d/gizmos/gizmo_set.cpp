@@ -4,6 +4,7 @@
 #include "editor/canvas/view_2d/gizmos/camera_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/collision_shape_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/control_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/label_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/particles_gizmo.h"
@@ -21,6 +22,7 @@ GizmoSet::GizmoSet()
     byType_["RayCast2D"] = std::make_unique<RayCastGizmo>();
     byType_["Camera2D"] = std::make_unique<CameraGizmo>();
     byType_["TileMapLayer"] = std::make_unique<TileMapGizmo>();
+    byType_["Label"] = std::make_unique<LabelGizmo>();
     byType_["Control"] = std::make_unique<ControlGizmo>();
     byType_["Parallax2D"] = std::make_unique<ParallaxGizmo>();
     byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
