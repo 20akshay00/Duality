@@ -4,6 +4,9 @@ An online manual for duality, built from the same `///` comments as the editor's
 an onboarding course that teaches the DS hardware to game developers who know Godot but have
 never heard of VRAM banks or OAM.
 
+**Being reworked since 2026-12-24:** docs/docs-overhaul-plan.md changes the menu, the audience (no Godot
+knowledge assumed) and the writing rules that mention Godot. It wins where the two disagree.
+
 **One piece per session.** To catch up, a session reads: this file's *Status*, *Decisions* and
 *Catching up*, its own piece, and only the files the piece names. At the end it updates *Status*
 (one line: date, commit, pending checks; file lists belong in the commit), records new decisions here
