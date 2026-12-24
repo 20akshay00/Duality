@@ -1,11 +1,15 @@
 # Time and memory
 
-Back in chapter 1 you saw the two walls every DS game lives between. A frame has 1,120,380 cycles
-of the ARM9's time, and work that doesn't fit makes the screen show the old picture again. The
-memory is 4 MB with nothing behind it, so duality lays a scene's nodes out in one block and wipes
-it whole. Since then, every chapter has added its own budgets, sprites and tiles and channels, and
-each came with a counter. Time and memory are the two left, and they're the ones a game
-runs out of without any picture going wrong first, so you have to go and look.
+*Example project: `examples/course/10-budget`. [Try it](#try-it), at the end, says what to do with it.*
+
+The game stutters whenever the tenth enemy walks in. Or it stops halfway through a level, on the thirteenth
+bullet. Until that moment nothing on the screen looked wrong.
+
+Chapter 1 showed the two walls every DS game lives between. A frame has 1,120,380 cycles of the ARM9's time,
+and work that doesn't fit makes the screen show the old picture again. The memory is 4 MB with nothing
+behind it, so duality lays a scene's nodes out in one block and wipes it whole. Since then, every chapter has
+added its own budget, sprites and tiles and channels, and each came with a counter. Time and memory are the
+two left, and a game runs out of them without any picture going wrong first, so you have to go and look.
 
 ## Where the frame goes
 
@@ -30,7 +34,9 @@ So when the log names `process`, the question is which node, and for that you me
 `platform::ticks()` reads a free-running clock, so the time some code takes is the
 difference between two readings:
 
-```cpp
+```{code-block} cpp
+:caption: source/enemies.h, inside process()
+
 uint32_t t0 = platform::ticks();
 updateEnemies();
 uint32_t micros = platform::ticksToMicros(platform::ticks() - t0);
@@ -49,9 +55,9 @@ the PC for finding bugs.
 
 ## Memory without a heap
 
-In Godot, `instantiate()` and `queue_free()` cost nothing to think about. The engine asks the
-operating system's {term}`heap` for memory each time it makes an object, gives it back when the
-object goes, and if the heap is ever short there's virtual memory behind it. On a DS, a heap has
+A PC game can make and destroy objects without a thought. It asks the {term}`heap` for memory each
+time it makes an object and gives it back when the object goes, and if memory ever runs short, the
+operating system borrows some from the disk. On a DS, a heap has
 two problems. It fails at a moment nobody can predict, and it can fail with plenty of memory
 free, because of {term}`fragmentation`: objects come and go in any order, the free memory ends up
 in gaps between the ones still alive, and a large object needs one gap that's long enough.

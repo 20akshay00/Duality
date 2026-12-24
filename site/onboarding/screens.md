@@ -104,7 +104,9 @@ in Project settings (`"startSceneOther"` in `project.json`).
 A Single scene keeps its engine for as long as it's loaded, so moving scenes between screens is the
 bit flip from above:
 
-```cpp
+```{code-block} cpp
+:caption: in any script
+
 app::stage().swapScreens(Transition::fade(12));   // the two scenes trade screens
 app::stage().moveScene(Screen::Bottom, Screen::Top); // the bottom one moves up; the top one goes
 ```

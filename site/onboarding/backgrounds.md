@@ -172,7 +172,9 @@ An image or bitmap layer gets a name, and a node says which layer it's on by tha
 A scene can have its own plan (the canvas toolbar's **Scene** button: "This scene's own plan"), and code can change a
 screen's plan for a while:
 
-```cpp
+```{code-block} cpp
+:caption: in any script
+
 app::stage().setScreenPlan(Screen::Bottom, &plan, Transition::fade(10));
 ```
 

@@ -1,13 +1,14 @@
 # Sound
 
-In Godot you rarely think about how many sounds play at once. You add an AudioStreamPlayer, call
-`play()`, and the engine mixes whatever you start in software, on a processor with time to spare.
-Music is usually an Ogg file of a few megabytes, and nobody minds.
+*Example project: `examples/course/09-sound`. [Try it](#try-it), at the end, says what to do with it.*
 
-The DS mixes its sound in hardware, and that hardware has a fixed number of voices. It also has
-4 MB of memory for everything, so a few megabytes of music would be most of the machine. Those two
-facts shape how DS games sound, and once you see them, the chiptune feel of so many of those games
-starts to make sense.
+A three-minute song, stored the way a WAV file stores it, takes 7.6 MB even in mono. The DS has 4 MB of
+memory for the whole game, and yet DS games are full of music. In the same games, a sound effect sometimes
+stops halfway because another one has started.
+
+Both come from how the DS makes sound. It mixes in hardware, with a fixed number of voices, and it has very
+little memory to keep recordings in. Once you see those two facts at work, the chiptune feel of so many of
+those games starts to make sense.
 
 ## Sixteen channels
 
@@ -115,8 +116,7 @@ heard at all.
 
 So use `audio::play` for short effects, which lose little when they're cut because they were nearly
 over anyway, and an AudioStreamPlayer for the few sounds that must be heard in full, like a voice line
-or an engine's hum. The node is the one you know from Godot, with `volume`, `pitch`, `autoplay` and
-`loop`, plus `fade` (in frames) and `jingle`, which plays a short module over the music and lowers
+or an engine's hum. The node has `volume`, `pitch`, `autoplay`, `loop`, `fade` (in frames) and `jingle`, which plays a short module over the music and lowers
 the music meanwhile. And when you write or pick a song for a DS game, remember that every channel
 it uses is one fewer for the effects.
 
