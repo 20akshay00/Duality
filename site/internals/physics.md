@@ -149,7 +149,17 @@ builds its grid on its first frame and only grows when a larger map loads.
 
 `NavigationRegion2D` builds its grid from a `TileMapLayer`, where a tile whose shape is on a layer in
 `collisionMask` blocks. `NavigationAgent2D` steers its parent `CharacterBody2D` and plans again when
-the target moves. In 3D, `NavigationHeightGrid` stores a height and flags for each cell, and a
+the target moves.
+
+On a map that changes ([Maps that change](rendering-2d.md#maps-that-change)), the region updates the changed
+cells' bits and counts the walls added and opened. An agent that sees a new wall checks the rest of its path
+with `lineOpen` and plans again if the wall crosses it. An agent stopped because no path leads to its target
+sets out again when a wall opens, and emits `noPath` only the first time. An agent with a path ignores
+openings, since every dug tile would otherwise make every agent search again. A search under way continues
+over the changed grid and its path is checked at the end, because starting over would never finish in a game
+that changes a cell each frame.
+
+In 3D, `NavigationHeightGrid` stores a height and flags for each cell, and a
 walker may step at most `maxStepUnits` between neighbours while a flier ignores heights. The 3D grid
 is baked at build time by asking the engine's own physics about the scene's static bodies: a ray down
 for the floor, a capsule for room to stand, and a ball for room to fly. The bake goes into the ROM,

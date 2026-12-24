@@ -26,6 +26,10 @@
 /// When the target can't be reached it emits `noPath` and stops. When it hasn't moved for `stuckTime`
 /// (pushed against another body, say) it finds a new path once; stuck again at the same place, it emits
 /// `noPath` and stops. Agents don't steer around each other: they bump through physics.
+///
+/// On a map that changes (`TileMapLayer`, `changeableCells`), a new wall across its way makes it find another
+/// path. After `noPath` for a target walled off, it sets out again by itself when a wall opens and the target
+/// can be reached; `stop()` ends that wait, and so does another target.
 class NavigationAgent2D : public Node
 {
     DL_NODE(NavigationAgent2D, Node)
@@ -77,6 +81,10 @@ private:
     NavigationRegion2D *resolveRegion();
     void plan(NavigationRegion2D &r, Vector2 from, Vector2 to);
     void fail();
+    // The map changed under the path: whether a wall now crosses what is left of it.
+    bool pathBlocked(const NavigationRegion2D &r, Vector2 at) const;
+    // Walled off, and a wall opened since: sets out again.
+    void retryWhenOpened();
     void drive(CharacterBody2D &body);
 
     NavigationRequest request_;
@@ -91,4 +99,12 @@ private:
     int stuckFrames_ = 0;
     bool replannedStuck_ = false;
     NavigationRegion2D *regionUsed_ = nullptr;
+
+    // The region's counts (NavigationRegion2D::wallsAdded and the others) that the path is good for, and
+    // those when the request was made.
+    uint32_t pathWalls_ = 0, requestWalls_ = 0, requestOpenings_ = 0, pathGrid_ = 0;
+    bool walledOff_ = false; // stopped because no path leads there: waiting for a wall to open
+    bool retrying_ = false;  // set out from that wait: finding no path again isn't told again
+    Vector2 walledTarget_;
+    NodeRef<Node2D> walledNode_;
 };

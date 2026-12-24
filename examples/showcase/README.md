@@ -86,6 +86,12 @@ Clash (`clash`, top screen) is not in the hub: `run pc clash`. The hero runs acr
 sixteen damage numbers rise around them, past a sign, with a name tag underneath: all `WorldLabel2D`s. The text
 in the corner is a `Label` that wraps at its `width`. `replays/clash_run.txt` runs in every direction.
 
+Warren (`warren`, top screen) is not in the hub: `run pc warren` or `build START_SCENE=warren START_SCENE_OTHER=`.
+Rooms and tunnels are dug from a seed into an empty map (`TileMapLayer::makeEmptyMap`). A breaks the rock ahead,
+B puts rock there, and X digs another warren. Two moles follow the digger with `NavigationAgent2D`s: walled off,
+they stop, and they set out again when a way opens. `replays/warren_dig.txt` closes the tunnel to the first room
+and opens it again. The tile set is made by `python make_warren_map.py`.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

@@ -455,6 +455,8 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
             layer.zIndex = z->get<int>();
         if (const json *s = property(l, "screens"); s && s->is_string())
             layer.screens = s->get<std::string>();
+        if (const json *c = property(l, "changeableCells"); c && c->is_boolean())
+            layer.changeableCells = c->get<bool>();
         if (l.value("encoding", "csv") != "csv" || !l.contains("data") || !l["data"].is_array())
         {
             errors.push_back(path + ": error: layer '" + layerName + "': save tile layer data as CSV (Map > Map "
@@ -590,6 +592,8 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
                                {"layer", layer.front ? "Front" : "Back"},
                                {"screens", layer.screens},
                                {"zIndex", layer.zIndex}}}});
+            if (layer.changeableCells)
+                nodes.back()["props"]["changeableCells"] = true;
             continue;
         }
         const json &l = *objectLayers[index];

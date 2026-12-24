@@ -4,6 +4,10 @@
 //
 // The grid's bits (one per tile) are allocated when it is built, on its first frame, and
 // again only when the tile map is given a larger map; searches use SearchMemory::shared().
+//
+// A layer whose cells change (TileMapLayer::changeableCells): hasGrid() brings the changed cells' bits up to
+// date and counts the walls added and opened. A search under way goes on over the changed grid (starting it
+// again would never end while a game changes a cell every frame); the agent checks its path afterwards.
 
 #pragma once
 
@@ -17,6 +21,10 @@
 /// Add one to a level beside its `TileMapLayer` and point `tileMap` at it. Every tile with a collision
 /// shape on a layer in `collisionMask` is a wall, whatever the shape's size: a cell is open or blocked,
 /// nothing between. There is nothing to bake; swapping the layer's map rebuilds the grid.
+///
+/// When the game changes the layer's cells (`TileMapLayer`, `changeableCells`), the grid follows. An agent
+/// whose way a new wall crosses finds another path, and one that found no path tries again once a wall
+/// opens. An agent that has a path keeps to it when a shorter one opens.
 ///
 /// For top-down maps: side-view maps with gravity and jumps need more than a path around walls.
 ///
@@ -51,6 +59,11 @@ public:
     bool hasGrid();
     /// The grid: one cell per tile, blocked or open (call hasGrid() first: it builds the grid).
     const NavigationGrid &grid() const { return grid_; }
+    // What agents compare to notice that the map changed (navigation_agent2d.cpp): each goes up when a wall is
+    // added, when one opens, and when the grid is another map's (paths name cells of the old one).
+    uint32_t wallsAdded() const { return wallsAdded_; }
+    uint32_t wallsOpened() const { return wallsOpened_; }
+    uint32_t gridsBuilt() const { return gridsBuilt_; }
     /// A tile's size in pixels.
     int cellSize() const { return cellSize_; }
     /// The cell under a world position, clamped to the grid.
@@ -75,6 +88,8 @@ protected:
 
 private:
     void build();
+    // Sets the cells of a rectangle to walls or open, as the map has them now.
+    void readWalls(const MapCellRect &cells);
     // Takes this region out of the list of regions in trees (when absent, does nothing).
     void leaveRegionList();
     // The grid's top-left corner in the world: the tile map's.
@@ -85,6 +100,8 @@ private:
     uint8_t *bits_ = nullptr;
     int bitBytes_ = 0;
     const TileMapData *builtFrom_ = nullptr;
+    uint32_t changesRead_ = 0; // the last of the map's changes in the grid (CellChanges)
+    uint32_t wallsAdded_ = 0, wallsOpened_ = 0, gridsBuilt_ = 0;
     int cellSize_ = 16;
     NavigationRegion2D *nextRegion_ = nullptr; // the list of regions in trees
 };
