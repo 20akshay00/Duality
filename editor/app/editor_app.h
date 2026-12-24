@@ -99,6 +99,9 @@ private:
     void drawProjectWindows(); // the open game's panels and canvas
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
+    // The preview with a material as the Inspector is editing it. False: it needs the assets reloaded.
+    bool previewMaterial(const ConvertedMaterial &material);
+    bool materialPreviewed_ = false; // the last edited one is in the assets
     void loadAssets();  // starts converting the project's art, fonts, maps and models (assetLoader_)
     void swapAssets(ConvertedAssets converted); // a finished conversion registered, the preview rebuilt
     void unloadPreviews(); // the previews' nodes use the assets: before the assets change

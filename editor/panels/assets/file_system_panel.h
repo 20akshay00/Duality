@@ -47,6 +47,7 @@ struct FileSystemAction
         ShowInFolder, // path: the file or folder, in the system's file manager
         NewFolder,    // path: the folder to make it in ("" the project's); name: its name
         NewChipSound, // path: the folder to make it in (under sounds/, else sounds/); name: its name
+        NewMaterial,  // path: the folder to make it in (under materials/, else materials/); name: its name
         Rename,       // path: the file or folder; name: its new name
         Move,         // path: the file or folder; name: the folder it goes to ("" the project's)
         Delete,       // path: the file or folder (the panel has asked)
@@ -108,7 +109,7 @@ private:
     std::string dropTarget_; // the folder outlined while files are dragged over it
     std::string reveal_;
     std::string dragged_; // the row being dragged (its path), for a move
-    // The dialog asked for (0 none, 1 new folder, 2 rename, 3 delete, 4 new chip sound), its path and name field.
+    // The dialog asked for (0 none, 1 new folder, 2 rename, 3 delete, 4 new chip sound, 5 new material), its path and name field.
     int dialog_ = 0, opening_ = 0;
     std::string dialogPath_, dialogName_;
 };

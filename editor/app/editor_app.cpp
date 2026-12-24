@@ -581,6 +581,14 @@ void EditorApp::swapAssets(ConvertedAssets converted)
     }
 }
 
+bool EditorApp::previewMaterial(const ConvertedMaterial &material)
+{
+    if (assetLoader_.busy())
+        return false; // about to be replaced by assets read before this edit
+    unloadPreviews(); // their nodes hold the old one's texture; syncPreview builds the scene again
+    return assets_.replaceMaterial(material);
+}
+
 void EditorApp::reloadTypes()
 {
     ++typesVersion_; // the warnings follow the new types
@@ -689,6 +697,7 @@ void EditorApp::refreshChoices()
     c.materials = assets_.materialNames();
     std::sort(c.materials.begin(), c.materials.end());
     c.layerNames = project_.settings().collisionLayers;
+    c.meshLayerNames = project_.settings().meshLayers;
     // The project's screen plan's layers (a scene with its own plan has its own: the inspector).
     const ScreenPlanSpec plan = project_.settings().hasScreenPlan ? project_.settings().screenPlan : ScreenPlanSpec{};
     for (int bg = 0; bg < BG_COUNT; bg++)
@@ -1176,6 +1185,27 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
         out.close();
         if (!out)
             log_.warning("New chip sound: can't write " + relative);
+        else
+            fileSystem_.reveal(relative);
+        break;
+    }
+    case Kind::NewMaterial:
+    {
+        // Plain white and lit, every key at its default (the Inspector's material editor makes the rest).
+        const std::string relative = action.path + "/" + action.name + ".material.json";
+        const std::filesystem::path file = utf8Path(projectPath(relative));
+        std::error_code ec;
+        if (std::filesystem::exists(file, ec))
+        {
+            log_.warning("New material: " + relative + " exists already.");
+            break;
+        }
+        std::filesystem::create_directories(file.parent_path(), ec);
+        std::ofstream out(file, std::ios::binary);
+        out << "{\n}\n";
+        out.close();
+        if (!out)
+            log_.warning("New material: can't write " + relative);
         else
             fileSystem_.reveal(relative);
         break;
@@ -2356,9 +2386,16 @@ void EditorApp::drawProjectWindows()
     {
         ImGui::Begin("Inspector");
         if (std::optional<FileSystemAction> file = assetInspector_.draw(
-                *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_))
+                *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_,
+                inspectorChoices_, fonts_.sansBold))
             fileAction(*file, open);
-        if (const std::vector<std::string> written = assetInspector_.takeWrittenFiles(); !written.empty())
+        if (const std::optional<ConvertedMaterial> material = assetInspector_.takeChangedMaterial())
+            materialPreviewed_ = previewMaterial(*material);
+        std::vector<std::string> written = assetInspector_.takeWrittenFiles();
+        // A material the assets don't hold as written: left to the watcher, which converts them again.
+        if (!materialPreviewed_ || assetLoader_.busy())
+            std::erase_if(written, [](const std::string &p) { return projectFileKind(p) == ProjectFileKind::Material; });
+        if (!written.empty())
             watcher_.markSeen(written);
         inspectorAnimating_ = assetInspector_.animating();
         outlineFocusedPanel();

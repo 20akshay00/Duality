@@ -1,5 +1,6 @@
-#include "editor/panels/scene/property_editor.h"
+#include "editor/widgets/property_fields/property_editor.h"
 #include "editor/widgets/editor_checkbox.h"
+#include "editor/widgets/property_fields/layer_bits.h"
 #include "editor/project/node_types/property_label.h"
 
 #include "editor/widgets/text_input.h"
@@ -135,7 +136,9 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
     ImGui::SetNextItemWidth(-1);
     const std::string &t = m.type;
     if (t == "int" && m.layerFlags)
-        return layerFlags(value, choices);
+        return layerFlags(value, choices.layerNames, "Collision layers");
+    if (t == "int" && m.meshLayerFlags)
+        return layerFlags(value, choices.meshLayerNames, "Mesh layers");
     if (t == "int")
         return number(m, value, false, true);
     if (t == "fx12")
@@ -398,13 +401,14 @@ std::optional<OrderedJson> PropertyEditor::colour(const OrderedJson &value)
     return std::nullopt;
 }
 
-std::optional<OrderedJson> PropertyEditor::layerFlags(const OrderedJson &value, const InspectorChoices &choices)
+std::optional<OrderedJson> PropertyEditor::layerFlags(const OrderedJson &value,
+                                                      const std::vector<std::string> &names, const char *tab)
 {
     const uint32_t bits = uint32_t(int64_t(asDouble(value)));
     std::optional<OrderedJson> out;
-    auto toggle = [&](int b) { out = OrderedJson(int64_t(bits ^ (1u << b))); };
+    auto toggle = [&](int b) { out = OrderedJson(withLayerSwitched(bits, b)); };
     auto layerName = [&](int b) {
-        return size_t(b) < choices.layerNames.size() ? choices.layerNames[size_t(b)] : std::string();
+        return size_t(b) < names.size() ? names[size_t(b)] : std::string();
     };
 
     // Godot's grid: a cell a layer, in blocks of 4 x 2 (1-4 over 5-8, 9-12 over 13-16); the
@@ -494,7 +498,7 @@ std::optional<OrderedJson> PropertyEditor::layerFlags(const OrderedJson &value, 
     if (ImGui::BeginPopup("layers"))
     {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED),
-                           "Names: Project settings, Collision layers");
+                           "Names: Project settings, %s", tab);
         for (int b = 0; b < 32; b++)
         {
             bool on = bits & (1u << b);
@@ -514,6 +518,7 @@ std::optional<OrderedJson> PropertyEditor::pick(const OrderedJson &value, const 
 {
     const std::string current = value.is_string() ? value.get<std::string>() : "";
     std::string preview = current.empty() ? "(none)" : current;
+    ImGui::SetNextItemWidth(-1);
     std::optional<OrderedJson> out;
     if (ImGui::BeginCombo("##v", preview.c_str(), ImGuiComboFlags_HeightLarge))
     {

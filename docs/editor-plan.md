@@ -643,9 +643,10 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - The preview uses the game's scene and frame memory but the default for every other engine
     limit: a scene past a raised count (more Labels than the default) stops in the preview with
     the limit's message, and Labels are cut at the default length.
-  - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
-    as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
-    unlike collision layers).
+  - A material (`materials/*.material.json`) is edited in the Inspector while its file is selected in
+    FileSystem. Its undo is its own, kept until another file is selected, and has no preview besides the
+    scene's meshes that use it. A material inside a model is edited by adding a file of its name
+    (`materials/MODEL/NAME.material.json`).
   - In the 3D view several selected nodes turn and scale each about its own origin (no shared pivot), and a
     box takes only what shows in it, not what is hidden behind. A scene (not a model)
     dropped into the 3D view gets a 3D position even if its root is 2D (the converter then

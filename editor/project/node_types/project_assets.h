@@ -81,6 +81,9 @@ public:
     // if there is none.
     std::optional<std::string> convertedScene(const std::string &name) const;
     std::vector<std::string> convertedSceneNames() const;
+    // A material file as edited, in place of the loaded one: nodes find it when the preview is built
+    // again. False if that file isn't loaded (new, or it had an error): reload the assets.
+    bool replaceMaterial(const ConvertedMaterial &material) { return materials_.replace(material); }
     std::vector<std::string> materialNames() const; // the files' and the models' own
 
 private:

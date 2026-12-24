@@ -69,9 +69,18 @@ const char *kindName(ProjectFileKind kind)
 
 } // namespace
 
+std::vector<std::string> AssetInspector::takeWrittenFiles()
+{
+    std::vector<std::string> out = chipSound_.takeWritten();
+    for (std::string &path : material_.takeWritten())
+        out.push_back(std::move(path));
+    return out;
+}
+
 std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &file, const std::string &absolutePath,
                                                      const ProjectAssets &assets, CanvasTextures &textures,
-                                                     AssetAudio &audio)
+                                                     AssetAudio &audio, const InspectorChoices &choices,
+                                                     ImFont *bold)
 {
     using Kind = FileSystemAction::Kind;
     std::optional<FileSystemAction> action;
@@ -155,6 +164,12 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Font: drawFont(file, textures); break;
     case ProjectFileKind::Model: drawModel(file, absolutePath, textures); break;
     case ProjectFileKind::Scene: drawScene(file, absolutePath, assets, selected); break;
+    case ProjectFileKind::Material:
+        if (file.assetName.empty())
+            ImGui::TextColored(colour(monitor_style::WARN), "Outside materials/: the build doesn't read it.");
+        else
+            material_.draw(absolutePath, file.assetName, assets.catalog(), choices, bold);
+        break;
     case ProjectFileKind::Sound:
         if (isChipSoundFile(file.path))
             chipSound_.draw(absolutePath, audio);

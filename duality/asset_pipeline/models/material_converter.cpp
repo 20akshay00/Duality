@@ -272,6 +272,27 @@ void RuntimeMaterials::add(const ConvertedMaterial &converted)
     entries_.emplace_back(h.name.c_str(), h.material, texture);
 }
 
+bool RuntimeMaterials::replace(const ConvertedMaterial &converted)
+{
+    auto entry = entries_.begin(); // one per held material, in the same order
+    for (Held &h : held_)
+    {
+        if (h.name == converted.name)
+        {
+            h.material = converted.material;
+            h.albedoViewport = converted.albedoViewport;
+            h.material.albedoViewport = h.albedoViewport.empty() ? nullptr : h.albedoViewport.c_str();
+            const uint32_t texture =
+                converted.albedoTexture.empty() ? 0 : core::hashName(converted.albedoTexture.c_str());
+            entry = entries_.erase(entry); // an entry's texture is fixed: a new one
+            entries_.emplace(entry, h.name.c_str(), h.material, texture);
+            return true;
+        }
+        ++entry;
+    }
+    return false;
+}
+
 void RuntimeMaterials::clear()
 {
     entries_.clear(); // leave the list first
