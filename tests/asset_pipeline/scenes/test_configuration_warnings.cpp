@@ -33,6 +33,8 @@ TEST(configuration_warnings_find_missing_resources)
     CHECK(warnings("Sprite2D", R"({ "texture": "robot" })").empty());
     CHECK(warnings("TileMapLayer", "{}").size() == 1);
     CHECK(warnings("AudioStreamPlayer", R"({ "stream": "music/theme" })").empty());
+    CHECK(warnings("AudioStreamPlayer2D", "{}").size() == 1);
+    CHECK(warnings("AudioStreamPlayer3D", R"({ "stream": "door" })").empty());
     CHECK(warnings("Keyboard", "{}")[0].find("label") != std::string::npos);
 }
 

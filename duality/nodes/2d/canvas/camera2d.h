@@ -104,6 +104,10 @@ public:
     /// respawn).
     void resetSmoothing() { fresh_ = true; }
 
+    // Whether the view has been worked out since the camera entered the tree (at the end of its first
+    // frame): until then screenCenter() and viewOrigin() mean nothing.
+    bool placed() const { return placed_; }
+
     // The SceneTree's per-frame step (and tests').
     void updateView(const ScreenLayout &layout);
 
@@ -116,4 +120,5 @@ private:
 
     Vector2 dragged_, smoothed_, center_;
     bool fresh_ = true;
+    bool placed_ = false;
 };

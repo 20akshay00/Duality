@@ -7,6 +7,7 @@ DL_TYPE(AudioStreamPlayer,
         DL_ACCESSOR(stream, stream, setStream),
         DL_FIELD(volume),
         DL_FIELD(pitch),
+        DL_FIELD(pan),
         DL_FIELD(autoplay),
         DL_FIELD(loop),
         DL_FIELD(jingle),
@@ -37,17 +38,15 @@ void AudioStreamPlayer::play()
     switch (kind())
     {
     case Kind::Effect:
-        if (playing_)
-            audio::stopEffect(handle_); // one at a time: start over
-        handle_ = audio::startEffect(*stream_, volume, pitch);
-        endsAt_ = audio::frame() + uint32_t(audio::effectFrames(*stream_, pitch));
+        effect_.start(*stream_, volume, pitch, pan); // (one at a time: it stops the one playing)
         break;
     case Kind::Music:
         audio::playMusic(*stream_, fade, loop, volume);
         audio::musicEnded(); // forget an earlier end of this song
+        musicVolume_ = volume;
         break;
     case Kind::Jingle:
-        audio::playJingle(*stream_);
+        audio::playJingle(*stream_, volume);
         audio::jingleEnded();
         break;
     }
@@ -62,8 +61,7 @@ void AudioStreamPlayer::stop()
     switch (kind())
     {
     case Kind::Effect:
-        audio::stopEffect(handle_);
-        handle_ = 0;
+        effect_.stop();
         break;
     case Kind::Music:
         if (audio::music() == stream_) // still ours (another player may have changed the song)
@@ -90,15 +88,20 @@ void AudioStreamPlayer::engineProcess()
     switch (kind())
     {
     case Kind::Effect:
-        ended = int32_t(audio::frame() - endsAt_) >= 0; // (wraps safely)
+        ended = !effect_.follow(volume, pan);
         if (!ended) // audio::frame() counts idle frames too (audio::update runs in them)
-            idle_frames::requestFrameIn(int(int32_t(endsAt_ - audio::frame())));
+            idle_frames::requestFrameIn(effect_.framesLeft());
         break;
     case Kind::Music:
         if (audio::musicEnded() == stream_)
             ended = true;
         else if (audio::music() != stream_)
             playing_ = false; // replaced by another song: stopped, not finished
+        else if (volume != musicVolume_)
+        {
+            audio::playMusic(*stream_, fade, loop, volume); // the song it plays already: its new volume
+            musicVolume_ = volume;
+        }
         break;
     case Kind::Jingle:
         if (audio::jingleEnded() == stream_)
@@ -110,7 +113,6 @@ void AudioStreamPlayer::engineProcess()
     if (ended)
     {
         playing_ = false;
-        handle_ = 0;
         finished.emit(*this);
     }
 }

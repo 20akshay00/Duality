@@ -28,6 +28,35 @@ Maxmod has one music player, so changing the music fades the old song out and th
 the given number of frames. Module jingles play on Maxmod's second player, which takes modules of at
 most 4 channels, and the music is lowered while a jingle plays.
 
+## Panning and volumes
+
+Each hardware channel has its own volume and pan. `audio::play` and `audio::startEffect` take both, with
+the pan from -1 (left) to 1 (right), and the platform layer turns them into Maxmod's 0 to 255 or a chip
+channel's 0 to 127. An effect a node keeps hold of can change while it plays. The three player nodes hold
+an `EffectPlayback` (`audio/effect_playback.h`), which starts the effect, sends a new volume or pan when
+one differs from what was sent last, and counts the frames to its end. An `audio::play` effect keeps the
+levels it started with, because Maxmod drops the handle of an effect it may interrupt.
+
+`AudioStreamPlayer2D` and `AudioStreamPlayer3D` work out both levels from a place, each frame, in
+`engineProcess()`:
+
+| Node | Volume falls to 0 over | Pan |
+|---|---|---|
+| `AudioStreamPlayer2D` | `maxDistance` pixels from the middle of the screen the node is on | the node's x across that screen, full at its edges |
+| `AudioStreamPlayer3D` | `maxDistance` metres from the current `Camera3D` | the sound's direction along the camera's right axis, eased to the middle within a metre |
+
+The 2D node finds its screen with `screenPlaceOf` (`nodes/2d/canvas/screen_place.h`), which
+`ScreenAnchor2D` also uses, so a `Camera2D` moves the sound and a `CanvasLayer` holds it still. A camera
+has no view until the end of its first frame, so a 2D sound started before then waits for it. In melonDS a playing 2D sound costs the ARM9 about 25 µs
+a frame and a 3D one about 35 µs. The 3D node walks the tree to find the current camera, so its cost grows
+with the nodes that come before a camera marked `current`.
+
+`audio::setMusicVolume` and `audio::setEffectsVolume` are the two volumes of an options menu. The
+music's multiplies the song's fades and ducking, and each jingle. The effects' multiplies every effect
+as it starts, and the players send their effects' new levels in the next frame. `audio::needsFrame()`
+keeps that frame from being skipped as idle. Both are 1 when a game starts, and a game that saves them
+sets them again.
+
 ## Streamed music
 
 A recording longer than 10 seconds becomes a stream unless `sounds/NAME.import.json` says
@@ -72,8 +101,11 @@ ask for it (`input::micWanted()`).
 
 The PC host runs Maxmod's headless build, its own software mixer, from the same soundbank, so IDs,
 loops and module playback match the DS. Streams use the same decoder, mixed into the SDL audio
-output. `platform/pc/ds_sound/psg_channel.h` models the square and noise channels after GBATEK and
-adds them to the mix at the level a full-scale effect has.
+output. `platform/pc/ds_sound/` holds the parts of the mix that need no SDL, so the tests check their
+left and right levels: `chip_mixer.h` mixes the square and noise channels, which `psg_channel.h` models
+after GBATEK, at the level a full-scale effect has, and `sample_mixer.h` the recordings played back. A
+replay can write its whole sound to a file ([PC host](pc-host.md#replays)), and `tools/sound_levels.py`
+reads the left and right levels from it.
 
 ## Decisions
 
@@ -96,10 +128,22 @@ every game that has chip sounds.
 interrupts off, for about 61 µs. At 16384 Hz the ARM7 never left that interrupt, and the ARM9 hung
 at the next message to it. At 8192 Hz the ARM7 keeps about half its time.
 
+**Two volumes, no buses.** An options menu needs the music and the effects apart, and the functions
+name what they set. Godot's named buses were rejected because the DS adds its channels in hardware,
+with no stage between them where a bus could hold an effect. The cost is that a game wanting a third
+group, such as voices, multiplies those players' `volume` itself.
+
+**Effects are mono.** A recording in stereo is averaged when it is converted, and `pan` places it. A
+stereo effect would take two of the 16 channels each time it plays.
+
+**A linear fall with distance.** The volume reaches 0 at `maxDistance`, so the editor can draw the range
+as a circle and a sound outside it is silent. Godot's curve with an attenuation exponent was rejected
+because it needs a power function each frame for a difference that is hard to hear on the DS's speakers.
+
 ## Folders
 
 - `duality/audio/`: playback, music fades, the stream's format and ring, chip voices, recordings
-- `duality/nodes/audio/`: `AudioStreamPlayer`
+- `duality/nodes/audio/`: `AudioStreamPlayer`, `AudioStreamPlayer2D`, `AudioStreamPlayer3D`
 - `duality/platform/nds/audio.cpp`, `microphone.cpp`: Maxmod, the chip channels and the microphone on the DS
 - `duality/platform/pc/audio.cpp`, `ds_sound/`: headless Maxmod and the chip channels on the PC
 - `duality/asset_pipeline/sound/`: decoding, import settings, the stream encoder, chip sound files and presets

@@ -209,6 +209,8 @@ public:
     // `base` (the platform's) for this tree: a Single scene's world starts at (0, 0) on
     // its engine's half; the other half is moved out of its reach.
     ScreenLayout layoutFor(const ScreenLayout &base) const;
+    // This tree's layout as of the last updateCameras() (the default one before a new scene's first).
+    ScreenLayout viewLayout() const { return layoutFor(viewLayout_); }
     // A Single scene's nodes are on its engine whatever their `screens` say: a node
     // entering the tree gets it set (Node::enterTree). Nodes without `screens`: unchanged.
     void pinScreens(Node &node) const;
@@ -317,6 +319,7 @@ private:
     Camera2D *cameras_[MAX_CAMERAS] = {};
     ScreenAnchor2D *anchors_ = nullptr; // a list through ScreenAnchor2D::nextAnchor
     int cameraCount_ = 0;
+    ScreenLayout viewLayout_;
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

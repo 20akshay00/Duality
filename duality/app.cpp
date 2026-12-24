@@ -160,7 +160,7 @@ void start()
             // An idle frame (nodes/tree/idle_frames.h): the same picture again. Audio still runs: the
             // streamed song's next blocks are read from the ROM here, and fades go on.
             audio::update();
-            if (audio::endWaiting()) // a player's `finished`
+            if (audio::needsFrame()) // a player's `finished`, or a new effects volume
                 idle_frames::requestFrame();
             frameTimes_ = {}; // no stage ran (the PC monitor's Time tab)
             const uint32_t idleTicks = platform::ticks() - loopStart;
@@ -210,7 +210,7 @@ void start()
         stage_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);
         audio::update(); // music fades
-        if (audio::endWaiting())
+        if (audio::needsFrame())
             idle_frames::requestFrame();
         clock.lap(FrameStage::Audio);
         stage_.render(renderer_, base, display_);

@@ -7,18 +7,20 @@
 // lock held; game-thread calls into Maxmod take the same lock, so the two never
 // run at once. Without an audio device the host runs silently.
 //
-// Chip sounds (audio/chip_sound.h): the DS's tone and noise channels emulated (ds_sound/
-// psg_channel.h) and added to Maxmod's mix at the level a recorded effect of the same volume
-// has there (one hardware channel each on the DS).
+// Chip sounds (audio/chip_sound.h) and played recordings are mixed by ds_sound/ (chip_mixer.h,
+// sample_mixer.h: no SDL, so the tests check their levels) and added to Maxmod's mix.
 //
 // For checking what it plays: with the environment variable DUALITY_AUDIO_DUMP set
 // to a file name, everything mixed is also written there (raw: signed 8-bit stereo,
-// 32,768 Hz).
+// 32,768 Hz). In a replay, whose frames run faster than sound plays, the file gets one
+// frame's sound per frame (pc_audio::frameShown), so it is the same on every run.
 
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
-#include "duality/platform/pc/ds_sound/psg_channel.h"
+#include "duality/platform/pc/ds_sound/chip_mixer.h"
+#include "duality/platform/pc/ds_sound/sample_mixer.h"
+#include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
 
@@ -41,6 +43,7 @@ constexpr int CHANNELS = 30;
 SDL_AudioStream *stream = nullptr;
 std::vector<int8_t> mixBuffer;
 std::FILE *dump = nullptr; // DUALITY_AUDIO_DUMP
+bool mixedByFrame = false; // a replay's dump: mixed once a frame, never by SDL
 bool maxmodReady = false;  // false when the game has only streamed music (no soundbank)
 
 // Tells the resource monitor (pc_tools) of an effect asked for.
@@ -85,91 +88,33 @@ void mixPcm(int8_t *out, int frames)
     }
 }
 
-// The chip channels (8-15), added to the mix. Headless Maxmod mixes a full-scale sample at full
-// volume, centred, to about 16 of the 8-bit output's 127 (its mixer divides by 256 x 256 x 4);
-// a chip channel at full volume (0x7FFF) is a full-scale sample: >> 11.
-PsgChannel chipChannels[16];
+ChipMixer chips;        // the tone and noise channels
+SampleMixer recordings; // platform::playSamples
 
-void mixChips(int8_t *out, int frames)
+// The next `frames` frames into mixBuffer (8-bit stereo: 2 bytes a frame), and into the dump.
+void mixNext(int frames)
 {
-    bool any = false;
-    for (int c = 8; c < 16; c++)
-        any = any || chipChannels[c].active();
-    if (!any)
-        return;
-    for (int i = 0; i < frames; i++)
-    {
-        int sum = 0;
-        for (int c = 8; c < 16; c++)
-            sum += chipChannels[c].next(RATE);
-        const int add = (sum + (1 << 10)) >> 11;
-        for (int k = 0; k < 2; k++)
-        {
-            const int mixed = out[i * 2 + k] + add;
-            out[i * 2 + k] = int8_t(mixed < -128 ? -128 : mixed > 127 ? 127 : mixed);
-        }
-    }
-}
-
-// Recordings played back (platform::playSamples): 8-bit samples stepped at their rate x pitch
-// (nearest sample), at the level Maxmod mixes an effect of that volume (sample x volume / 2048:
-// its divisor, centred). Handles have bit 29 set (Maxmod's are 16-bit).
-constexpr int SAMPLE_HANDLE = 1 << 29;
-struct SamplePlay
-{
-    const int8_t *samples = nullptr;
-    int count = 0;
-    uint64_t position = 0, step = 0; // 32.32 fixed point, in samples
-    int volume = 0;
-    int handle = 0; // 0: free
-};
-SamplePlay samplePlays[4];
-int sampleSerial = 0;
-
-void mixSamples(int8_t *out, int frames)
-{
-    for (SamplePlay &p : samplePlays)
-    {
-        if (!p.handle)
-            continue;
-        for (int i = 0; i < frames; i++)
-        {
-            const uint64_t at = p.position >> 32;
-            if (at >= uint64_t(p.count))
-            {
-                p.handle = 0;
-                break;
-            }
-            const int add = p.samples[at] * p.volume / 2048;
-            for (int k = 0; k < 2; k++)
-            {
-                const int mixed = out[i * 2 + k] + add;
-                out[i * 2 + k] = int8_t(mixed < -128 ? -128 : mixed > 127 ? 127 : mixed);
-            }
-            p.position += p.step;
-        }
-    }
-}
-
-// SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
-void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
-{
-    if (additional <= 0)
-        return;
-    const int frames = additional / 2;
     mixBuffer.assign(size_t(frames) * 2, 0);
     if (maxmodReady)
         mmMix(mixBuffer.data(), mm_word(frames));
     if (pcmFill)
         mixPcm(mixBuffer.data(), frames);
-    mixChips(mixBuffer.data(), frames);
-    mixSamples(mixBuffer.data(), frames);
-    SDL_PutAudioStreamData(s, mixBuffer.data(), frames * 2);
+    chips.mix(mixBuffer.data(), frames, RATE);
+    recordings.mix(mixBuffer.data(), frames);
     if (dump)
     {
         std::fwrite(mixBuffer.data(), 1, mixBuffer.size(), dump);
         std::fflush(dump);
     }
+}
+
+// SDL wants `additional` more bytes.
+void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
+{
+    if (additional <= 0 || mixedByFrame)
+        return;
+    mixNext(additional / 2);
+    SDL_PutAudioStreamData(s, mixBuffer.data(), int(mixBuffer.size()));
 }
 
 // Maxmod calls from the game's thread, while the mixer isn't running.
@@ -191,6 +136,14 @@ void setPaused(bool paused)
         SDL_PauseAudioStreamDevice(stream);
     else
         SDL_ResumeAudioStreamDevice(stream);
+}
+
+void frameShown()
+{
+    if (!stream || !mixedByFrame)
+        return;
+    AudioStreamLock lock;
+    mixNext(RATE / 60);
 }
 
 } // namespace pc_audio
@@ -219,11 +172,14 @@ void initAudio(const uint8_t *bank, uint32_t size)
         maxmodReady = true;
     }
     if (const char *path = std::getenv("DUALITY_AUDIO_DUMP"))
+    {
         dump = std::fopen(path, "wb");
+        mixedByFrame = dump && hostOptions().headless();
+    }
     SDL_ResumeAudioStreamDevice(stream);
 }
 
-int playEffect(int id, int volume, int rate, bool interruptible)
+int playEffect(int id, int volume, int pan, int rate, bool interruptible)
 {
     if (!stream)
     {
@@ -236,7 +192,7 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     sound.rate = mm_hword(rate);
     sound.handle = 0;
     sound.volume = mm_byte(volume);
-    sound.panning = 128;
+    sound.panning = mm_byte(pan);
     const mm_sfxhand handle = mmEffectEx(&sound);
     if (handle && interruptible)
         mmEffectRelease(handle);
@@ -244,33 +200,22 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     return handle;
 }
 
-int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int pan, int rate)
 {
     if (!stream || count <= 0)
         return 0;
     AudioStreamLock lock;
-    sampleSerial = (sampleSerial + 1) & 0xFFFFF;
-    const int slot = sampleSerial & 3; // the oldest of the four
-    SamplePlay &p = samplePlays[slot];
-    p.samples = samples;
-    p.count = count;
-    p.position = 0;
-    p.step = (uint64_t(sampleRate) * uint64_t(rate) << 22) / RATE; // (rate / 1024) << 32
-    p.volume = volume;
-    p.handle = SAMPLE_HANDLE | (sampleSerial << 2) | slot;
-    return p.handle;
+    return recordings.play(samples, count, sampleRate, volume, pan, rate, RATE);
 }
 
 void stopEffect(int handle)
 {
-    if (handle & SAMPLE_HANDLE)
+    if (handle & SampleMixer::HANDLE_BIT)
     {
         if (!stream)
             return;
         AudioStreamLock lock;
-        SamplePlay &p = samplePlays[handle & 3];
-        if (p.handle == handle)
-            p.handle = 0;
+        recordings.stop(handle);
         return;
     }
     if (pcToolHooks().effectStopped)
@@ -279,6 +224,20 @@ void stopEffect(int handle)
         return;
     AudioStreamLock lock;
     mmEffectCancel(mm_sfxhand(handle));
+}
+
+void setEffectLevels(int handle, int volume, int pan)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    if (handle & SampleMixer::HANDLE_BIT)
+    {
+        recordings.setLevels(handle, volume, pan);
+        return;
+    }
+    mmEffectVolume(mm_sfxhand(handle), mm_word(volume));
+    mmEffectPanning(mm_sfxhand(handle), mm_byte(pan));
 }
 
 void startMusic(int id, bool loop)
@@ -335,20 +294,20 @@ void stopPcmStream()
 
 void reserveChipChannels(uint16_t) {} // (headless Maxmod mixes its own channels: no clash)
 
-void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+void startChipChannel(int channel, bool noise, int rate, int volume, int pan, int duty)
 {
     if (!stream)
         return;
     AudioStreamLock lock;
-    chipChannels[channel].start(noise, rate, volume, duty);
+    chips.start(channel, noise, rate, volume, pan, duty);
 }
 
-void setChipChannel(int channel, int rate, int volume, int duty)
+void setChipChannel(int channel, int rate, int volume, int pan, int duty)
 {
     if (!stream)
         return;
     AudioStreamLock lock;
-    chipChannels[channel].set(rate, volume, duty);
+    chips.set(channel, rate, volume, pan, duty);
 }
 
 void stopChipChannel(int channel)
@@ -356,7 +315,7 @@ void stopChipChannel(int channel)
     if (!stream)
         return;
     AudioStreamLock lock;
-    chipChannels[channel].stop();
+    chips.stop(channel);
 }
 
 void startJingle(int id)
@@ -373,6 +332,14 @@ void stopJingle()
         return;
     AudioStreamLock lock;
     mmJingleStop();
+}
+
+void setJingleVolume(int volume)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    mmSetJingleVolume(mm_word(volume));
 }
 
 bool jinglePlaying()

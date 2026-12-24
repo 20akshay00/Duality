@@ -262,6 +262,7 @@ bool EditorApp::init()
     assetInspector_.setModelPreview(modelPreview_.get());
     inspector_.animationPreview = &animationPreview_;
     inspector_.particlesPreview = &particlesPreview_;
+    inspector_.soundPreview = &soundPreview_;
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
 
     std::vector<std::string> messages;
@@ -538,6 +539,7 @@ void EditorApp::loadAssets()
     assets_.load(project_.folder(), engineFolder_, messages);
     animationPreview_.stop();
     particlesPreview_.stop();
+    inspector_.soundsFolder = project_.folder() + "/sounds";
     keyframes_.loadFolder(project_.folder() + "/animations", messages);
     for (const std::string &m : messages)
         log_.warning(m);

@@ -1,16 +1,21 @@
-"""Writes the showcase's music into sounds/ (python make_sounds.py; needs ffmpeg on PATH).
+"""Writes the showcase's music and the pond's bell into sounds/ (python make_sounds.py; the music needs
+ffmpeg on PATH).
 
 sounds/music/hub.ogg: a short original tune, synthesised here (a soft pad, a plucked
 arpeggio, a bass), two bars of intro and then an eight-bar loop. It's a recording longer
 than 10 seconds, so the build streams it from the ROM's files (docs/learning/streaming.html);
 sounds/music/hub.import.json sets the loop point after the intro. (Ogg, not MP3: an MP3
 starts with a few dozen milliseconds of the encoder's padding, which would move the loop.)
+
+sounds/pond/bell.wav: one stroke of a small bell, an effect of 1.5 seconds (python make_sounds.py bell
+writes it alone, without ffmpeg).
 """
 import json
 import math
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 import wave
 
@@ -72,7 +77,30 @@ def render():
     return [int(v * scale * 32767) for v in left], [int(v * scale * 32767) for v in right]
 
 
+def write_bell():
+    """A bell's stroke: partials at a small bell's ratios, the higher ones dying sooner."""
+    rate, seconds = 16384, 1.5
+    partials = [(1.0, 0.5, 2.5), (2.0, 0.25, 3.5), (2.76, 0.2, 5.0), (5.4, 0.1, 9.0)]
+    samples = []
+    for i in range(int(rate * seconds)):
+        t = i / rate
+        v = sum(level * math.exp(-decay * t) * math.sin(2 * math.pi * 660 * ratio * t)
+                for ratio, level, decay in partials)
+        samples.append(int(v * min(1.0, (seconds - t) / 0.1) * 0.8 * 32767))
+    folder = os.path.join(HERE, "sounds", "pond")
+    os.makedirs(folder, exist_ok=True)
+    with wave.open(os.path.join(folder, "bell.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", s) for s in samples))
+    print("wrote sounds/pond/bell.wav (%.1f s)" % seconds)
+
+
 def main():
+    write_bell()
+    if sys.argv[1:] == ["bell"]:
+        return
     os.makedirs(MUSIC, exist_ok=True)
     left, right = render()
     with tempfile.TemporaryDirectory() as tmp:

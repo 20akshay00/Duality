@@ -45,6 +45,14 @@ which meets a monster drawn by weight from the area's row of `data/areas.json`, 
 monster leaves loot drawn from its row of `data/monsters.json`. R changes the area. In play each run
 differs; `replays/encounter_steps.txt` meets the same monsters every time.
 
+Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
+START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
+A frog on the left and a bell on the right each hold an `AudioStreamPlayer2D`, and the camera follows the
+wanderer, so walking moves the sounds between the speakers and fades them. A sends a gust from left to
+right (an `AudioStreamPlayer` whose `pan` a tween moves), and Up and Down change the effects' volume.
+`replays/pond_walk.txt` walks past the bell, and its sound can be checked frame by frame
+(`tools/sound_levels.py`). The bell is made by `python make_sounds.py bell`.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

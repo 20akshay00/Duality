@@ -45,7 +45,7 @@ FAMILIES = {  # family -> (its name on the badge, icons drawn in it)
     "physics": ("Physics", {"Area2D", "CharacterBody2D", "CollisionObject2D", "PhysicsBody2D", "RayCast2D",
                             "StaticBody2D"}),
     "gui": ("GUI", {"Button", "CanvasLayer", "Control", "Keyboard", "Label"}),
-    "audio": ("Audio", {"AudioStreamPlayer"}),
+    "audio": ("Audio", {"AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"}),
     "plain": ("Node", {"Node", "Instance"}),
 }
 

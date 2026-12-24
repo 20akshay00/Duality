@@ -2,6 +2,7 @@
 #include "duality/render/3d/skeleton_data.h"
 #include "editor/canvas/preview/animation_preview.h"
 #include "editor/canvas/preview/particles_preview.h"
+#include "editor/canvas/preview/sound_preview.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/scene/inspector_panel.h"
 
@@ -372,6 +373,9 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         animationSection(path, textOf(values, "library"));
     if (catalog.isA(values.type, "Particles2D"))
         particlesSection(path);
+    if (catalog.isA(values.type, "AudioStreamPlayer") || catalog.isA(values.type, "AudioStreamPlayer2D") ||
+        catalog.isA(values.type, "AudioStreamPlayer3D"))
+        soundSection(values, catalog);
 
     outlineFocusedPanel();
     ImGui::End();
@@ -395,6 +399,41 @@ void InspectorPanel::particlesSection(const std::string &path)
         ImGui::SetTooltip(playing ? "Back to the scene as it is"
                                   : "Plays it in the canvas, as if emitting; a one-shot repeats. Changes show "
                                     "while it plays (not saved)");
+}
+
+void InspectorPanel::soundSection(const NodeValues &values, const TypeCatalog &catalog)
+{
+    if (!ImGui::CollapsingHeader("Sound", ImGuiTreeNodeFlags_DefaultOpen))
+        return;
+    const auto valueOf = [&](const char *property) {
+        return values.own.contains(property)         ? values.own[property]
+               : values.inherited.contains(property) ? values.inherited[property]
+                                                     : OrderedJson();
+    };
+    const auto numberOf = [&](const char *property, float otherwise) {
+        const OrderedJson v = valueOf(property);
+        return v.is_number() ? v.get<float>() : otherwise;
+    };
+    const OrderedJson stream = valueOf("stream");
+    const std::string name = stream.is_string() ? stream.get<std::string>() : "";
+    const bool inWorld = !catalog.isA(values.type, "AudioStreamPlayer"); // a 2D or 3D one: heard by its place
+    const bool playing = soundPreview && soundPreview->playing();
+    ImGui::BeginDisabled(!soundPreview || (name.empty() && !playing));
+    if (ImGui::Button(playing ? "Stop" : "Play", {-1, 0}))
+    {
+        if (playing)
+            soundPreview->stop();
+        else
+            soundPreview->play(soundsFolder, name,
+                               {numberOf("volume", 1), numberOf("pitch", 1), inWorld ? 0 : numberOf("pan", 0)});
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip(name.empty() ? "Choose a stream first"
+                          : inWorld    ? "Plays it at its volume and pitch, as heard right beside it"
+                                       : "Plays it at its volume, pitch and pan");
+    if (const std::string problem = soundPreview ? soundPreview->problem(name) : ""; !problem.empty())
+        ImGui::TextWrapped("%s", problem.c_str());
 }
 
 void InspectorPanel::animationSection(const std::string &playerPath, const std::string &library)

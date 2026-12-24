@@ -1,0 +1,29 @@
+{
+  // Pond (the bottom screen; not in the hub): sounds from places in the world. The frog and the bell each
+  // hold an AudioStreamPlayer2D; the camera follows the wanderer, so walking pans and fades them.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Pond", "type": "PondWalk",
+      "props": { "wanderer": "Wanderer", "frog": "Frog/Croak", "bell": "Bell/Ring", "gust": "Gust",
+                 "report": "Report" } },
+    { "name": "Water", "type": "Background2D", "parent": ".",
+      "props": { "texture": "water", "layer": "Back", "repeat": true } },
+    { "name": "Frog", "type": "Sprite2D", "parent": ".", "props": { "texture": "glow", "position": [160, 120] } },
+    { "name": "Croak", "type": "AudioStreamPlayer2D", "parent": "Frog",
+      "props": { "stream": "pond/frog", "maxDistance": 200, "autoplay": true } },
+    { "name": "Bell", "type": "Sprite2D", "parent": ".", "props": { "texture": "spark", "position": [480, 80] } },
+    { "name": "Ring", "type": "AudioStreamPlayer2D", "parent": "Bell",
+      "props": { "stream": "pond/bell", "maxDistance": 300, "autoplay": true } },
+    { "name": "Gust", "type": "AudioStreamPlayer", "parent": ".", "props": { "stream": "pond/gust" } },
+    { "name": "Wanderer", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "wanderer", "position": [320, 120] } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Wanderer",
+      "props": { "screens": "Bottom", "offset": [0, -24] } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Left/Right walk  A gust  Up/Down volume", "font": "ark10", "position": [128, 4],
+                 "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 176], "align": "Center", "color": "#ffe070" } }
+  ]
+}

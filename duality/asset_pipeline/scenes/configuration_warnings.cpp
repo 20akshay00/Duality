@@ -33,7 +33,8 @@ std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &
         out.push_back("Has no texture: it draws nothing.");
     if (isA(n.type, "TileMapLayer") && !isSet(p, "map"))
         out.push_back("Has no map: it draws nothing and collides with nothing.");
-    if (isA(n.type, "AudioStreamPlayer") && !isSet(p, "stream"))
+    if ((isA(n.type, "AudioStreamPlayer") || isA(n.type, "AudioStreamPlayer2D") || isA(n.type, "AudioStreamPlayer3D")) &&
+        !isSet(p, "stream"))
         out.push_back("Has no stream: it plays nothing.");
     if (isA(n.type, "Keyboard") && !isSet(p, "label"))
         out.push_back("Has no label: the player can't see what they type.");

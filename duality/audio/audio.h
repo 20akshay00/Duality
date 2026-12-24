@@ -15,10 +15,12 @@
 //
 //     audio::play("fruit/catch");                 // an effect: fire and forget
 //     audio::play("fruit/catch", 0.5_fx, 1.5_fx); // half volume, 1.5x the pitch
+//     audio::play("door", 1, 1, -0.5_fx);         // halfway to the left speaker
 //     audio::playMusic("music/dark");             // replaces the current song at once
 //     audio::playMusic("music/boss", 30);         // fade out over 30 frames, the next one in over 30
 //     audio::stopMusic(60);                       // fade to silence over a second
 //     audio::playJingle("music/clear");           // a short module over the music, lowered meanwhile
+//     audio::setMusicVolume(0.5_fx);              // an options menu's volumes: music, effects
 //
 // Effects overlap freely, each on a free hardware channel for its length (16
 // channels, minus the music's); if none is free, Maxmod may cut an effect from
@@ -94,13 +96,27 @@ inline bool isMusic(const SoundEntry &e) { return e.kind == SoundKind::Music || 
 inline bool isEffect(const SoundEntry &e) { return e.kind == SoundKind::Effect || e.kind == SoundKind::Chip; }
 
 // --- Effects ---
-void play(const char *name, fx12 volume = 1, fx12 pitch = 1);
+// `pan`: -1 (the left speaker) to 1 (the right), 0 both.
+void play(const char *name, fx12 volume = 1, fx12 pitch = 1, fx12 pan = 0);
 // An effect a caller keeps track of (not cut short for other sounds): a handle for
 // stopEffect, 0 if it couldn't start. It lasts effectFrames(effect, pitch) frames.
-int startEffect(const SoundEntry &effect, fx12 volume = 1, fx12 pitch = 1);
+// (nodes/audio's players keep one with EffectPlayback, audio/effect_playback.h.)
+int startEffect(const SoundEntry &effect, fx12 volume = 1, fx12 pitch = 1, fx12 pan = 0);
 void stopEffect(int handle);
+// A playing effect's volume and pan (a chip sound's: from its next frame). Nothing if it has ended.
+void setEffectLevels(int handle, fx12 volume, fx12 pan);
 int effectFrames(const SoundEntry &effect, fx12 pitch = 1); // its length at that pitch (a recording: higher, shorter)
 uint32_t frame(); // update() calls so far: a clock for effects' ends
+
+// --- The game's volumes (an options menu) ---
+// 0 (silent) to 1, times each sound's own volume and the fades; 1 when the game starts, so a game
+// that saves them sets them again. The music's covers jingles too. The music's shows from the next
+// audio::update(), the effects' from the next frame's players and every effect started later (one
+// already started by audio::play keeps the volume it started with: Maxmod has let go of its handle).
+void setMusicVolume(fx12 volume);
+fx12 musicVolume();
+void setEffectsVolume(fx12 volume);
+fx12 effectsVolume();
 
 // --- Music ---
 void playMusic(const char *name, int fadeFrames = 0, bool loop = true, fx12 volume = 1);
@@ -110,12 +126,13 @@ const SoundEntry *music();      // the song playing or fading in (or next, durin
 const SoundEntry *musicEnded(); // a song that played to its end (not looping) since the last call; else nullptr
 
 // --- Jingles ---
-void playJingle(const SoundEntry &jingle);
+void playJingle(const SoundEntry &jingle, fx12 volume = 1);
 void stopJingle();
 const SoundEntry *jingle();      // the jingle playing; nullptr if none
 const SoundEntry *jingleEnded(); // one that played to its end since the last call; else nullptr
-// Whether musicEnded() or jingleEnded() has an end to report: the frame after it must run (idle frames).
-bool endWaiting();
+// Whether the players have something to do next frame, so it must run (idle frames): musicEnded() or
+// jingleEnded() has an end to report, or the effects' volume changed since the last update().
+bool needsFrame();
 
 // --- Recordings (audio/recording.h) ---
 // Records the microphone into `into` from now (over what it held) until it's full or
@@ -123,9 +140,9 @@ bool endWaiting();
 void startRecording(Recording &into);
 void stopRecording();
 const Recording *recording(); // the one recording now; nullptr if none
-// Plays a recording as an effect (volume and pitch as play's); a handle for stopEffect, 0 if
+// Plays a recording as an effect (volume, pitch and pan as play's); a handle for stopEffect, 0 if
 // there's nothing recorded. It must not be recorded over while it plays.
-int playRecording(const Recording &r, fx12 volume = 1, fx12 pitch = 1);
+int playRecording(const Recording &r, fx12 volume = 1, fx12 pitch = 1, fx12 pan = 0);
 int recordingFrames(const Recording &r, fx12 pitch = 1); // how long it plays at that pitch
 
 // Called by the engine: init() once after platform::init(), update() once per frame.

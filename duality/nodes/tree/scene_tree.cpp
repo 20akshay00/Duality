@@ -88,6 +88,7 @@ void SceneTree::unload()
         sceneMemory_->reset(); // every node is gone: the whole block is free again
     }
     single_ = false;
+    viewLayout_ = ScreenLayout{};
 }
 
 int SceneTree::nodesInGroup(uint32_t groupId, Node **out, int capacity) const
@@ -110,6 +111,7 @@ void SceneTree::loadScene(const SceneData &scene)
     unload();
     const SceneSettings settings = sceneSettings(scene);
     single_ = settings.layout == SceneLayout::Single; // before entering: pinScreens
+    viewLayout_ = ScreenLayout{};
     // Its screens laid out for its plan before its nodes upload anything (render/textures/screen_plan_change.h).
     // The main engine's scene decides the console's VRAM recipe (3D is drawn there).
     // A Single scene keeps the other screen's plan. If no scene is there yet (the start) and that
@@ -447,6 +449,7 @@ void SceneTree::removeCamera(Camera2D &camera)
 
 void SceneTree::updateCameras(const ScreenLayout &layout)
 {
+    viewLayout_ = layout;
     for (int i = 0; i < cameraCount_; i++)
         if (cameras_[i]->enabled)
             cameras_[i]->updateView(layout);
