@@ -58,6 +58,11 @@ the 4-pixel slots of the grate they walk on. B lays a bomb, which finds the slim
 `bodiesInCircle`; A jumps. `replays/quarry_run.txt` catches a slime, is hurt once, and ends in the water. The
 map is made by `python make_quarry_map.py`.
 
+Lifts (`lifts`, top screen) is not in the hub: `run pc lifts` or `build START_SCENE=lifts START_SCENE_OTHER=`. Tweens move four
+platforms and a press, all `StaticBody2D`s: one goes across, one up and down, one is one-way, and one rocks.
+Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
+starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
+
 Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
 START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
 A frog on the left and a bell on the right each hold an `AudioStreamPlayer2D`, and the camera follows the

@@ -21,8 +21,9 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
 | E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
-| E5 moving platforms | medium | | not started |
-| E6 pushing | medium | E5 (stacks ride on it) | not started |
+| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
+| E5b moving platforms, 3D | medium | E5a | not started |
+| E6 pushing | medium | E5a (stacks ride on it) | not started |
 | E7 maps that change while the game runs | large | E4 for its tile signals | not started |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | not started |
@@ -46,9 +47,10 @@ Each has a recommendation. A piece starts once its decisions are made.
    cost is an edit in the examples, the course, and any game that stores on the lid.
 3. E1: slow motion. Decided 2026-12-24 as recommended: pausable nodes run on one frame in N. Scaling time instead would need
    every script to multiply its velocities by the scale, since scripts count in pixels per frame.
-4. E5: whether a body moved by a tween or a path carries its riders without being told to. Recommended:
-   yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a separate
-   `AnimatableBody2D`.
+4. E5: whether a body moved by a tween or a path carries its riders without being told to. Decided 2026-12-24
+   as recommended: yes, for every `StaticBody` that moved this frame, with no new node type. Godot has a
+   separate `AnimatableBody2D`. Decided with it: such a body also pushes characters in its way (doors,
+   presses), a jump keeps the platform's speed by default, and E5 is split into 2D (E5a) and 3D (E5b).
 5. E6: pushing as a new node, `PushableBody2D`, or as a setting on `CharacterBody2D`. Recommended: the new
    node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
 6. E6: whether 3D gets pushing now. Recommended: no. Only spheres and capsules move in 3D today, so a
@@ -147,15 +149,14 @@ A `CharacterBody2D` standing on a body that moves is left behind, or falls throu
 
 - The engine keeps how far each `StaticBody2D` moved and turned in the last frame, from its global
   transforms, so a tween, a path, a keyframe animation, or a script can all move it.
-- `moveAndSlide()` starts by moving a standing body with its floor, tested against walls, then does the
-  character's own motion. The floor is remembered by a reference that notices when the platform is freed.
-- Tweens run after `process()`, so a rider follows one frame later. The snap must hide that frame at normal
-  platform speeds. If it doesn't, the fix is to draw riders with the correction. Test this first, because
-  it decides the design.
+- E5a moves riders in a pass of its own after propagation (site/internals/physics.md, "Moving platforms"),
+  since tweens run after `process()` and a rider moved inside `moveAndSlide()` would be drawn one frame
+  behind.
 - `platformVelocity()` lets a script keep the platform's speed in a jump, and `platformOnLeave` does it
   automatically (add, add upward only, or nothing).
 - `crushed()` is true when the platform pushed the body into something solid. The game decides what happens.
-- One-way platforms work the same way. The 3D body gets the same rules.
+- One-way platforms work the same way. The 3D body gets the same rules in E5b, through its own
+  push-out (`character_body3d.cpp`).
 - Check: platformer scenes with a horizontal lift, a vertical lift, a turning bar, and a one-way lift.
   Tests cover riding for 600 frames without drift.
 

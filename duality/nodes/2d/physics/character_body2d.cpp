@@ -2,13 +2,15 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/trig.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
 
 DL_TYPE(CharacterBody2D,
         DL_FIELD(velocity),
         DL_FIELD(upDirection),
         DL_ANGLE(floorMaxAngle),
         DL_FIELD(floorStopOnSlope),
-        DL_FIELD(floorSnapLength));
+        DL_FIELD(floorSnapLength),
+        DL_FIELD(platformOnLeave));
 
 bool CharacterBody2D::moveAndSlide()
 {
@@ -16,6 +18,8 @@ bool CharacterBody2D::moveAndSlide()
     onFloor_ = onWall_ = onCeiling_ = false;
     floorNormal_ = {};
     slideCount_ = 0;
+    slid_ = true;
+    floor_ = nullptr;
     const fx12 floorCos = cosFx(floorMaxAngle);
     const bool hasUp = upDirection != Vector2{};
     // A velocity straight down: gravity alone, nothing pushing sideways.
@@ -32,6 +36,7 @@ bool CharacterBody2D::moveAndSlide()
         {
             onFloor_ = true;
             floorNormal_ = c.normal;
+            floor_ = c.collider->as<StaticBody2D>();
             if (floorStopOnSlope && straightDown)
             {
                 // Standing (or landing) with nothing but gravity: stop here, rather
@@ -61,7 +66,19 @@ bool CharacterBody2D::moveAndSlide()
             moveAndCollide(below.travel);
             onFloor_ = true;
             floorNormal_ = below.normal;
+            floor_ = below.collider->as<StaticBody2D>();
         }
+    }
+
+    // Off a moving platform: its speed goes along, from this frame on (nothing carries the body now).
+    if (wasOnFloor && !onFloor_ && platformOnLeave != PlatformOnLeave::DoNothing)
+    {
+        Vector2 kept = platformVelocity_;
+        if (platformOnLeave == PlatformOnLeave::AddUpward && kept.dot(upDirection) < 0)
+            kept = kept.slide(upDirection);
+        velocity += kept;
+        if (kept != Vector2{})
+            moveAndCollide(kept);
     }
     return slideCount_ > 0;
 }

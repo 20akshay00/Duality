@@ -109,7 +109,17 @@ TEST(queries_see_positions_as_of_the_last_pass)
     w.tree.propagate();
     w.tree.physics().update();
     CHECK(w.at({100, 100}) == 0 && w.at({300, 100}) == 1);
-    // A body moved by moveAndCollide is found where it is now.
+    // A character moved by moveAndCollide is found where it is now.
+    CharacterBody2D character;
+    character.position = {400, 100};
+    w.tree.root()->addChild(character);
+    character.moveAndCollide({0, -60});
+    CHECK(w.at({400, 40}) == 1 && w.at({400, 100}) == 0);
+    // A static body only after the pass: those standing on it are carried from where it was.
     w.circle.moveAndCollide({0, -60});
+    CHECK(w.at({300, 40}) == 0 && w.at({300, 100}) == 1);
+    w.tree.propagate();
+    w.tree.physics().update();
     CHECK(w.at({300, 40}) == 1 && w.at({300, 100}) == 0);
+    character.removeFromParent();
 }

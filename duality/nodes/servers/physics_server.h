@@ -16,10 +16,15 @@
 // tilesExited), once per layer: one signal per cell would be dozens a frame for a wide
 // area over water. Only areas with one of the two signals connected are looked at.
 //
+// Moving platforms (carryCharacters, at the end of SceneTree::propagate(), before the cameras and the
+// overlap pass, so all of them see a rider where it is drawn): each StaticBody2D whose place or angle
+// differs from the shape the last frame left carries the characters standing on it and pushes those in
+// its way. site/internals/physics.md, "Moving platforms".
+//
 // Queries, at any time (process() included): raycast, castShape (a shape
 // moving in a straight line: what CharacterBody2D::moveAndCollide uses), and what
 // overlaps a circle, a box or a point (bodiesInCircle and the rest). They see
-// every object where the last overlap pass left it, except bodies moved by
+// every object where the last overlap pass left it, except characters moved by
 // moveAndCollide since, which are seen where they are now. Only PhysicsBody2Ds
 // and tile map layers' tiles block a moving shape; a ray hits them, and areas if
 // asked. One-way shapes block only motions onto their open side (area2d.h).
@@ -38,6 +43,8 @@
 #include <cstdint>
 
 class Area2D;
+class BumpAllocator;
+class CharacterBody2D;
 
 // What a query hit. `collider` is valid until the end of the frame (a freed node
 // is destroyed at the frame's end, not before).
@@ -91,8 +98,8 @@ struct RayQuery
 /// or a cast.
 ///
 /// Every question sees objects where the last physics pass left them, at the end of the frame before.
-/// Something moved by its `position` in this frame's `process()` is still found where it was; a body moved by
-/// `moveAndCollide()` or `moveAndSlide()` is found where it is now.
+/// Something moved by its `position` in this frame's `process()` is still found where it was; a `CharacterBody2D`
+/// moved by `moveAndCollide()` or `moveAndSlide()` is found where it is now.
 ///
 /// For the first thing along a line, use a `RayCast2D`, or a `ShapeCast2D` for a wide one.
 class PhysicsServer
@@ -119,7 +126,8 @@ public:
     // bodies on `mask` (and areas, with the tiles marked `area`, if asked): the first contact. Touching or overlapping a body only stops
     // a motion that goes further into it, so a body can slide along or leave one.
     PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
-                         const CollisionObject2D *exclude, bool bodies = true, bool areas = false) const;
+                         const CollisionObject2D *exclude, bool bodies = true, bool areas = false,
+                         const CollisionObject2D *alsoExclude = nullptr) const;
 
     // The cells of `layer` whose area shapes `area` touches (Area2D::tilesTouched).
     int areaTilesTouched(const Area2D &area, const TileMapLayer &layer, MapCell *out, int capacity) const;
@@ -161,6 +169,9 @@ public:
     // object is being destroyed and can't be passed to handlers any more).
     void remove(CollisionObject2D &object, bool notify = true);
     void update();                          // the per-frame pass
+    // Moves characters with the static bodies that moved this frame. `scratch` is given back.
+    void carryCharacters(BumpAllocator &scratch);
+    static constexpr int MAX_CARRY = 16; // px a frame on x or y; more is a jump to a new place
 
     // Counts overlap passes (frames): a RayCast2D keeps its answer for one.
     uint32_t step() const { return step_; }
@@ -197,7 +208,14 @@ private:
                     int capacity) const;
     template <class T> int atPoint(Vector2 point, int mask, T **out, int capacity) const;
 
+    struct MovedBody;
+    void carry(CharacterBody2D &rider, const MovedBody &floor);
+    void push(CharacterBody2D &character, Vector2 before, const MovedBody &mover);
+    Vector2 shove(CharacterBody2D &character, Vector2 motion, const CollisionObject2D &mover);
+    static bool isInside(const CharacterBody2D &character, const CollisionObject2D &mover, Vector2 normal);
+
     CollisionObject2D *first_ = nullptr, *last_ = nullptr;
+    int characterCount_ = 0;       // CharacterBody2Ds among them
     CollisionObject2D *xFirst_ = nullptr; // the objects by their bounding box's left edge
     uint32_t nextSerial_ = 0;
     OverlapPair pairs_[DL_OVERLAPS]; // current overlaps, sorted by (a, b) registration order

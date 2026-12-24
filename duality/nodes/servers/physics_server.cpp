@@ -2,9 +2,14 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/geometry/point_cast.h"
+#include "duality/core/math/scalar/scalar.h"
+#include "duality/core/memory/bump_allocator.h"
 #include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/tree/pausing.h"
+#include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
 #include <climits>
@@ -23,6 +28,7 @@ void PhysicsServer::add(CollisionObject2D &o)
     o.xNext_ = xFirst_; // first in the x list; the next pass sorts it into place
     xFirst_ = &o;
     o.world_ = o.computeWorldShape();
+    characterCount_ += o.rides_;
     if (Area2D *area = o.as<Area2D>())
         area->touched_ = area->touching_ = {}; // bits left from a tree it was in before
 }
@@ -62,6 +68,11 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
             emit(p, false);
         i = 0;
     }
+    characterCount_ -= o.rides_;
+    if (characterCount_ > 0)
+        for (CollisionObject2D *c = first_; c; c = c->next_)
+            if (c->rides_ && c != &o && static_cast<CharacterBody2D *>(c)->floor_ == &o)
+                static_cast<CharacterBody2D *>(c)->floor_ = nullptr;
     unlink(first_, o, &CollisionObject2D::next_, &last_);
     unlink(xFirst_, o, &CollisionObject2D::xNext_);
     o.registeredIn_ = nullptr;
@@ -408,8 +419,6 @@ bool mayReach(Vector2 from, Vector2 motion, Vector2 e, const WorldShape &target,
            y0 <= target.centre.y + t.y;
 }
 
-int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
-
 } // namespace
 
 // --- Tile map layers -------------------------------------------------------------------------
@@ -744,14 +753,15 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 }
 
 PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
-                                    const CollisionObject2D *exclude, bool bodies, bool areas) const
+                                    const CollisionObject2D *exclude, bool bodies, bool areas,
+                                    const CollisionObject2D *alsoExclude) const
 {
     DL_ASSERT(kind != CollisionShape::WorldBoundary, "castShape: a world boundary can't move");
     PhysicsHit best;
     const Vector2 e = CollisionObject2D::boundsHalf(shape, kind);
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
-        if (o == exclude || !(mask & o->layer))
+        if (o == exclude || o == alsoExclude || !(mask & o->layer))
             continue;
         if (!((bodies && o->is<PhysicsBody2D>()) || (areas && o->is<Area2D>())))
             continue;
@@ -765,6 +775,228 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
     }
     castAgainstTiles(shape.centre, motion, e, &shape, kind, mask, bodies, areas, StartInside::Block, best);
     return best;
+}
+
+// --- Moving platforms ------------------------------------------------------------------------
+
+namespace {
+
+constexpr fx12 CRUSH_DEPTH = 0.25; // px into what pushes it: well past the casts' rounding
+
+WorldShape shifted(WorldShape w, Vector2 by)
+{
+    w.centre += by;
+    for (int i = 0; i < w.pointCount; i++)
+        w.points[i] += by;
+    return w;
+}
+
+// Rounded towards zero, to end at a contact or short of it (as moveAndCollide does).
+Vector2 upTo(Vector2 motion, fx12 t)
+{
+    auto scale = [&](fx12 c) { return fx12::fromRaw(int32_t(int64_t(c.raw()) * t.raw() / fx12::ONE)); };
+    return {scale(motion.x), scale(motion.y)};
+}
+
+bool withinCarry(Vector2 motion)
+{
+    return abs(motion.x) <= PhysicsServer::MAX_CARRY && abs(motion.y) <= PhysicsServer::MAX_CARRY;
+}
+
+} // namespace
+
+// A static body that moved this frame: where its centre was, and its turn since as the "up" vectors of the
+// two frames. Their quotient is the turn whatever their rounded lengths, so over many frames the errors
+// cancel; a cosine and sine rounded each frame would draw a rider towards the pivot.
+struct PhysicsServer::MovedBody
+{
+    const MovedBody *next;
+    const StaticBody2D *body; // world_ is this frame's already
+    Vector2 centre, up;
+
+    bool turned() const { return up != body->world_.up; }
+
+    // How far the body's point that was at `p` moved.
+    Vector2 motionAt(Vector2 p) const
+    {
+        const Vector2 to = body->world_.centre;
+        if (!turned())
+            return to - centre;
+        const Vector2 d = p - centre;
+        const Vector2 r = turn(d);
+        return to + r - p;
+    }
+    Vector2 turn(Vector2 v) const
+    {
+        const Vector2 now = body->world_.up;
+        const int64_t ux = up.x.raw(), uy = up.y.raw(), nx = now.x.raw(), ny = now.y.raw();
+        const int64_t cosine = ux * nx + uy * ny, sine = ux * ny - uy * nx, length = ux * ux + uy * uy;
+        if (length == 0)
+            return v; // scaled to nothing
+        auto nearest = [&](int64_t a) { return fx12::fromRaw(int32_t((a + (a < 0 ? -length : length) / 2) / length)); };
+        return {nearest(v.x.raw() * cosine - v.y.raw() * sine), nearest(v.x.raw() * sine + v.y.raw() * cosine)};
+    }
+};
+
+void PhysicsServer::carryCharacters(BumpAllocator &scratch)
+{
+    if (characterCount_ == 0)
+        return;
+
+    // Every moved body first, so that the characters are tested against this frame's places only.
+    const size_t mark = scratch.used();
+    const MovedBody *moved = nullptr;
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (o->detects_ || o->rides_)
+            continue;
+        const Transform2D &global = o->globalTransform();
+        const bool upright = global.b == 0 && global.c == 0 && global.d > 0 && o->world_.up == Vector2{0, -1};
+        if (upright && global.origin == o->world_.centre)
+            continue; // most bodies
+        const StaticBody2D *body = o->as<StaticBody2D>();
+        if (!body)
+            continue;
+        const Vector2 centre = o->world_.centre, up = o->world_.up;
+        o->world_ = o->computeWorldShape();
+        if (o->world_.centre != centre || o->world_.up != up)
+            moved = scratch.make<MovedBody>(MovedBody{moved, body, centre, up});
+    }
+
+    for (CollisionObject2D *o = first_; o; o = o->next_)
+    {
+        if (!o->rides_ || !pausing::runs(*o))
+            continue;
+        CharacterBody2D &c = static_cast<CharacterBody2D &>(*o);
+        const bool slid = c.slid_;
+        c.slid_ = c.crushed_ = false;
+
+        // Moved since its own last move: by its parent, or put elsewhere by the game.
+        Vector2 before = c.world_.centre;
+        if (c.globalTransform().origin != before)
+            c.world_ = c.computeWorldShape();
+        const Vector2 drift = c.world_.centre - before;
+        if (!withinCarry(drift))
+            before = c.world_.centre;
+
+        const Vector2 start = c.position;
+        const MovedBody *floor = nullptr;
+        for (const MovedBody *m = moved; m && c.floor_; m = m->next)
+            if (m->body == c.floor_)
+                floor = m;
+        if (slid && c.onFloor_)
+        {
+            const Vector2 feet = before - c.floorNormal_ * CollisionObject2D::extentAlong(c.world_, c.shape, -c.floorNormal_);
+            const Vector2 motion = floor ? floor->motionAt(feet) : Vector2{};
+            c.platformVelocity_ = withinCarry(motion) ? motion : Vector2{};
+            // A character that something else moved this frame isn't carried: its parent is the platform or
+            // moves with it, or the game put it somewhere.
+            if (c.platformVelocity_ == Vector2{} || drift != Vector2{})
+                floor = nullptr;
+            else
+                carry(c, *floor);
+        }
+        else
+            floor = nullptr;
+        for (const MovedBody *m = moved; m; m = m->next)
+            if (m != floor && (c.mask & m->body->layer))
+                push(c, before, *m);
+        if (c.position != start)
+            c.tree()->propagateFrom(c);
+    }
+    scratch.rewind(mark);
+}
+
+void PhysicsServer::carry(CharacterBody2D &rider, const MovedBody &floor)
+{
+    const Vector2 motion = rider.platformVelocity_;
+    Vector2 done = shove(rider, motion, *floor.body);
+    bool blocked = done != motion;
+    if (floor.turned())
+    {
+        // The feet aren't quite the point that touches (a box's corner does): set the rider down on the
+        // surface again, or it sinks in a little every frame.
+        constexpr int REACH = 2;
+        const Vector2 normal = floor.turn(rider.floorNormal_);
+        const Vector2 down = normal * -(2 * REACH);
+        const WorldShape above = shifted(rider.world_, normal * REACH);
+        CastHit hit;
+        if (castAgainst(above.centre, down, floor.body->world_, floor.body->shape, &above, rider.shape, hit,
+                        StartInside::Block))
+        {
+            const Vector2 onto = above.centre + upTo(down, hit.t) - rider.world_.centre;
+            done = shove(rider, onto, *floor.body);
+            blocked = blocked || done != onto;
+            rider.floorNormal_ = hit.normal;
+        }
+    }
+    if (blocked && isInside(rider, *floor.body, rider.floorNormal_))
+        rider.crushed_ = true;
+}
+
+void PhysicsServer::push(CharacterBody2D &character, Vector2 before, const MovedBody &mover)
+{
+    // As the mover sees it, it stays put and the character moves: from where the mover's motion would have
+    // taken it, to where it is.
+    // Too far apart for any motion within MAX_CARRY: most pairs, before the turn's 64-bit divisions.
+    if (mover.body->shape != CollisionShape::WorldBoundary)
+    {
+        const Vector2 apart = character.world_.centre - mover.body->world_.centre;
+        const Vector2 reach = CollisionObject2D::boundsHalf(character.world_, character.shape) +
+                              CollisionObject2D::boundsHalf(mover.body->world_, mover.body->shape) +
+                              Vector2{2 * MAX_CARRY, 2 * MAX_CARRY}; // the mover's motion, and the character's since `before`
+        if (abs(apart.x) > reach.x || abs(apart.y) > reach.y)
+            return;
+    }
+    const Vector2 motion = mover.motionAt(before);
+    if (!withinCarry(motion))
+        return;
+    const WorldShape from = shifted(character.world_, before + motion - character.world_.centre);
+    const Vector2 path = character.world_.centre - from.centre;
+    const StaticBody2D &body = *mover.body;
+    if (path == Vector2{} ||
+        !mayReach(from.centre, path, CollisionObject2D::boundsHalf(from, character.shape), body.world_, body.shape))
+        return;
+    CastHit hit;
+    if (!castAgainst(from.centre, path, body.world_, body.shape, &from, character.shape, hit, StartInside::Block))
+        return;
+    const fx12 depth = (upTo(path, hit.t) - path).dot(hit.normal);
+    if (depth <= 0)
+        return;
+    const Vector2 out = hit.normal * depth;
+    if (shove(character, out, body) != out && isInside(character, body, hit.normal))
+        character.crushed_ = true;
+}
+
+// Moves `character` by `motion`, sliding along what is in the way. Returns how far it went.
+Vector2 PhysicsServer::shove(CharacterBody2D &character, Vector2 motion, const CollisionObject2D &mover)
+{
+    constexpr int MOVES = 3;
+    Vector2 done;
+    for (int i = 0; i < MOVES && motion != Vector2{}; i++)
+    {
+        const PhysicsHit hit = castShape(character.world_, character.shape, motion, character.mask, &character, true,
+                                         false, &mover);
+        const Vector2 travel = hit ? upTo(motion, hit.t) : motion;
+        if (travel != Vector2{})
+            character.moveBy(travel);
+        done += travel;
+        if (!hit)
+            break;
+        motion = (motion - travel).slide(hit.normal);
+    }
+    return done;
+}
+
+bool PhysicsServer::isInside(const CharacterBody2D &character, const CollisionObject2D &mover, Vector2 normal)
+{
+    // From outside, back to where it is: the part not reached is the depth.
+    constexpr int REACH = MAX_CARRY;
+    const WorldShape from = shifted(character.world_, normal * REACH);
+    const Vector2 back = normal * -REACH;
+    CastHit hit;
+    return castAgainst(from.centre, back, mover.world_, mover.shape, &from, character.shape, hit, StartInside::Block) &&
+           (fx12(1) - hit.t) * REACH > CRUSH_DEPTH;
 }
 
 // --- What overlaps a circle, a box or a point ------------------------------------------------

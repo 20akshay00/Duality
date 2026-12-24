@@ -43,7 +43,7 @@ frame (melonDS).
 
 Queries can run at any time, `process()` included. `raycast` finds the first body, or area if asked,
 along a segment, and `castShape` moves a shape in a straight line and reports the first contact. They
-see objects where the last overlap pass left them, except bodies that `moveAndCollide` moved since,
+see objects where the last overlap pass left them, except characters that `moveAndCollide` moved since,
 which are seen where they are now. Tile map layers are registered too, and a query tests only the
 cells under its path, so a level of thousands of tiles costs a few cells per move.
 
@@ -98,7 +98,7 @@ returns the contact. `StaticBody2D` stays put. `CharacterBody2D` has `velocity` 
 an up direction and a maximum floor angle (45°), and `moveAndSlide()` makes at most 4 moves, each
 time sliding the velocity and the rest of the motion along the surface it hit. It then reports
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()`. Only bodies block a body, and areas only report
-bodies. While one body moves, the others count as fixed, so there is no pushing. `RayCast2D` asks its
+bodies. While a script moves one body, the others count as fixed. `RayCast2D` asks its
 question when first read in a frame and keeps the answer for the rest of it. `ShapeCast2D` does the same
 with `castShape` and a shape of its own.
 
@@ -107,6 +107,35 @@ model. A glTF node whose name ends in `-col` is drawn and collides, and one endi
 collides, as in Godot's import hints. The converter files the mesh's triangles into a grid of cells
 on the X/Z plane, sized to hold about 8 triangles a cell, and a query tests only the cells under its
 path.
+
+## Moving platforms
+
+A `StaticBody2D` that a tween, a path, an animation, or a script moves carries the `CharacterBody2D`s
+standing on it and pushes those in its way. `PhysicsServer::carryCharacters` does both at the end of
+`SceneTree::propagate()`. By then everything has moved for the frame, and the cameras and the overlap pass
+still follow, so the picture, the view, and the areas all see a rider where its platform took it.
+
+The pass compares each static body with the shape the last overlap pass left. The two centres and "up"
+vectors give the body's motion and turn, so static bodies store nothing for it. For that reason a static body
+that calls `moveAndCollide` itself is seen at its new place only after the next pass. `MovedBody::turn`
+divides by the old vector's squared length, which cancels the rounding from one frame to the next. A rounded
+sine and cosine would pull a rider towards the pivot.
+
+`moveAndSlide` remembers the static body that was its floor. The pass moves the character by the floor's
+motion at its feet, with a shape cast that slides along walls. On a turning floor it then sets the character
+down on the surface again, since the corner of a box touches at another point than the feet. For the bodies
+that aren't its floor, the pass casts the character along the motion as the mover sees it, and moves it out
+along the normal of the contact. The same cast handles one-way platforms. `crushed()` is true when something
+solid stopped either move and the character is more than a quarter of a pixel inside the mover.
+
+A character is carried only in a frame in which it called `moveAndSlide`, so one that climbs a ladder or
+follows an animation stays where its script puts it. One that its parent moved, or that the script placed
+elsewhere after its move, isn't carried either. A mover that goes more than 16 pixels in a frame has jumped to
+a new place and moves nobody. Tile map layers carry nobody.
+
+In melonDS the pass adds 0.64 ms to the worst second of the showcase's `lifts` scene, where five bodies move
+and five characters ride, stand, or are pushed. That is about 0.13 ms a character, close to what its own
+`moveAndSlide` costs.
 
 ## Navigation
 
@@ -138,6 +167,16 @@ one cell looked at by string pulling, costs about 4.4 µs on average in melonDS.
 PC tests predict the DS bit for bit only in fixed point. Their core is a constraint solver for
 stacking and joints, which platformers, top-down games and brick-breakers do not use. Static and
 kinematic bodies cover them. The cost is that there are no rigid bodies.
+
+**Every static body that moves is a platform.** Godot has a separate `AnimatableBody2D` for bodies that carry.
+Here a lift needs no other node type or setting, since a body that stays still costs one comparison a frame.
+The cost is that a door made of a `StaticBody2D` pushes a character in its way, which a game avoids with the
+layers.
+
+**Riders move after the platforms.** Godot carries a character inside its own `move_and_slide`. Tweens run
+after `process()` here, so a rider moved that way would be drawn one step of the platform behind, inside a
+rising lift and above a sinking one. The separate pass has no such lag, and the order of the nodes in the tree
+doesn't matter. The cost is that a rider's subtree is propagated twice.
 
 **No handles between nodes and the server.** Godot's nodes push their state to the server through
 RIDs, so the server can run on another thread. Duality's server reads the nodes directly, which

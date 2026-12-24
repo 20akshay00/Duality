@@ -22,8 +22,9 @@ frame, and the order below is the order in that function.
    due.
 5. Transitions. A fade or slide advances one step, and once its "out" half covers the screen, the
    scene change it waits for is booked for the end of the frame.
-6. Propagation. Each `Node2D`'s global transform and visibility is computed from its parents, and the
-   cameras then follow their targets.
+6. Propagation. Each `Node2D`'s global transform and visibility is computed from its parents. Static
+   bodies that moved then carry and push characters ([physics](physics.md#moving-platforms)), and the
+   cameras follow their targets.
 7. The overlap pass. Areas and bodies that started or stopped overlapping send `areaEntered` and
    `areaExited`.
 8. Frees. The nodes queued with `queueFree()` leave the tree, and their pool slots are freed.

@@ -148,7 +148,7 @@ public:
     bool overlaps(const CollisionObject2D &other) const;
 
     // The shape in world space, as of the last overlap pass or the object's own last
-    // move (moveAndCollide), whichever came later.
+    // move (moveAndCollide, but not a StaticBody2D's), whichever came later.
     struct WorldShape
     {
         Vector2 centre;
@@ -183,6 +183,7 @@ protected:
     void engineExitTree() override;
 
     bool detects_ = false; // only detectors (Area2D) are told about overlaps
+    bool rides_ = false;   // a CharacterBody2D: moving bodies carry and push it (a flag, as a destructor has lost the type)
 
 private:
     friend class PhysicsServer;
