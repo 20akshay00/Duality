@@ -28,7 +28,7 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/exact_case_path.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
         duality/pc_tools/node_values.cpp duality/pc_tools/remote_answers.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp editor/output_log/log_file.cpp editor/output_log/crash_report_folder.cpp \

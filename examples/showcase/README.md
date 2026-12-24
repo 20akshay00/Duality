@@ -58,6 +58,11 @@ the 4-pixel slots of the grate they walk on. B lays a bomb, which finds the slim
 `bodiesInCircle`; A jumps. `replays/quarry_run.txt` catches a slime, is hurt once, and ends in the water. The
 map is made by `python make_quarry_map.py`.
 
+Letters (`letters`, bottom screen) is not in the hub: `run pc letters` or `build START_SCENE=letters
+START_SCENE_OTHER=`. It lists the text files in `files/letters/`, which the build packs into the ROM as they are,
+and reads them with `rom::read`. Left and Right change the letter, and the bottom line shows its size and
+checksum, to compare the PC with the consoles. `replays/letters_read.txt` ends on the lighthouse letter.
+
 Lifts (`lifts`, top screen) is not in the hub: `run pc lifts` or `build START_SCENE=lifts START_SCENE_OTHER=`. Tweens move four
 platforms and a press, all `StaticBody2D`s: one goes across, one up and down, one is one-way, and one rocks.
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who

@@ -98,7 +98,10 @@ void powerButtonHandled() {}
 bool storageAvailable() { return false; }
 int readFile(const char *, uint8_t *, int) { return -1; }
 int readCardFile(const char *, uint32_t, uint8_t *, int) { return -1; }
-bool listCardFolder(const char *, CardEntryFunction, void *) { return false; }
+int readGameFile(const char *, uint32_t, uint8_t *, int) { return -1; }
+int gameFileSize(const char *) { return -1; }
+bool listGameFolder(const char *, FolderEntryFunction, void *) { return false; }
+bool listCardFolder(const char *, FolderEntryFunction, void *) { return false; }
 bool writeCardFile(const char *, const uint8_t *, int) { return false; }
 const char *cardRoot() { return ""; }
 const char *startProgram(const char *) { return "no programs here"; }

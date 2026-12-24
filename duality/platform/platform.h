@@ -178,6 +178,16 @@ int readRomFile(int file, void *to, int bytes); // bytes read (fewer at the end)
 bool seekRomFile(int file, uint32_t offset);    // from the file's start
 void closeRomFile(int file);
 
+// A game's own files in the ROM (platform/rom.h): the project's files/ folder, which the build copies to
+// build/nitrofs/files/. `path` is from that folder ("" is the folder). Each call opens and closes the
+// file itself and takes none of the ROM_FILES above: the engine's music, map and story may hold them all.
+// Reads at most `capacity` bytes from byte `offset`; how many, or -1 (no such file).
+int readGameFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
+int gameFileSize(const char *path); // in bytes, or -1
+// Calls `each` once per entry of the folder (not "." or ".."); false if there's no such folder.
+using FolderEntryFunction = void (*)(const char *name, bool isFolder, void *context);
+bool listGameFolder(const char *path, FolderEntryFunction each, void *context);
+
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
 // VBlanks since start (the DS: counted by its VBlank interrupt; the PC host: one per present,
@@ -256,8 +266,7 @@ bool removeFile(const char *name);                 // true if it's gone, or neve
 int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
 // Calls `each` once per entry of the folder (not "." or ".."), in the card's order; false if
 // there's no such folder.
-using CardEntryFunction = void (*)(const char *name, bool isFolder, void *context);
-bool listCardFolder(const char *path, CardEntryFunction each, void *context);
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context);
 // Creates or replaces the file at `path` (its folder must exist): all of it goes to "<path>.new"
 // first, then the old file is removed and the new one renamed into place. True once it is there.
 // A failed write leaves the old file as it was, and a power cut between the last two steps leaves

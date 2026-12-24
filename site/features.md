@@ -109,6 +109,7 @@ The DS mixes 16 channels in hardware.
 
 - [The clock, the battery, the backlight and the lid](reference/os.md), and starting another program.
 - [Files on the SD card](reference/card-files.md) outside the save.
+- [A game's own files in the ROM](reference/rom-files.md): whatever is in the project's `files/` folder, packed as it is.
 - [The DSi's power button](internals/frame.md#the-dsis-power-button) gives the game a last chance to save before the console turns off.
 - [Idle frames](internals/frame.md#idle-frames) let a calm screen use less battery.
 

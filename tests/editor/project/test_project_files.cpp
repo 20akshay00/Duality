@@ -85,3 +85,11 @@ TEST(project_files_scan_folders_first_and_leave_out_build_output)
     CHECK(projectFileMatches(tree, "ROB") && projectFileMatches(*art, "robot") && !projectFileMatches(*art, "world"));
     std::filesystem::remove_all(root);
 }
+
+TEST(project_files_under_files_are_packed_whatever_their_extension)
+{
+    CHECK(projectFileKind("files/map.png") == ProjectFileKind::Packed);
+    CHECK(projectFileKind("files/old/level.scene.json") == ProjectFileKind::Packed);
+    CHECK(projectAssetName("files/map.png", ProjectFileKind::Packed).empty());
+    CHECK(projectFileKind("art/files/map.png") == ProjectFileKind::Art);
+}

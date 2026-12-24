@@ -26,7 +26,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E6 pushing | medium | E5a (stacks ride on it) | not started |
 | E7 maps that change while the game runs | large | E4 for its tile signals | not started |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
-| E9 a game's own files in the ROM | small | | not started |
+| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
 | E11 editor conveniences | five small pieces | | not started |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
