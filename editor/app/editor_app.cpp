@@ -2230,7 +2230,18 @@ void EditorApp::openProblem(const BuildProblem &problem)
     if (path.rfind(scenes, 0) == 0 && path.size() > scenes.size() + suffix.size() &&
         path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0)
     {
-        openScene(path.substr(scenes.size(), path.size() - scenes.size() - suffix.size()));
+        // A problem inside an instance is in the instanced scene (if that is a scene file: maps and
+        // models are scenes too, without one to open).
+        std::string scene = path.substr(scenes.size(), path.size() - scenes.size() - suffix.size());
+        const std::string inside = problemScene(problem);
+        const bool insideOpens = !inside.empty() && std::filesystem::exists(utf8Path(project_.scenePath(inside)));
+        if (insideOpens)
+            scene = inside;
+        openScene(scene);
+        SceneDocument *doc = scenes_.find(project_.scenePath(scene));
+        if (doc && (inside.empty() || insideOpens))
+            if (const ProblemNode at = problemNode(problem, doc->file()); at.node >= 0)
+                doc->select(at.node, at.inner);
         return;
     }
     if (!std::filesystem::exists(utf8Path(path)))

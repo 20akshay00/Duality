@@ -60,3 +60,35 @@ TEST(build_problems_read_inklecate)
           w->message == "Apparent loose end exists");
     CHECK(!parseBuildProblem("ERROR: something without a place"));
 }
+
+TEST(scene_problems_name_their_node)
+{
+    SceneFile file;
+    std::string error;
+    CHECK(readSceneFile(R"({ "nodes": [ { "name": "World", "type": "Node2D" },
+        { "name": "Level", "instance": "level1", "parent": "." },
+        { "name": "Hud", "type": "CanvasLayer", "parent": "." },
+        { "name": "Hint", "type": "Label", "parent": "Hud" } ],
+      "connections": [ { "from": "Hud/Hint", "signal": "shown", "to": ".", "method": "onShown" } ] })",
+                        file, error));
+    const auto at = [&](const std::string &message) {
+        BuildProblem p;
+        p.message = message;
+        const ProblemNode n = problemNode(p, file);
+        return std::to_string(n.node) + ":" + n.inner;
+    };
+    CHECK(at("Hud/Hint: unknown type 'Lable'") == "3:");
+    CHECK(at("Hud/Hint.position: must be [x, y]") == "3:");
+    CHECK(at("World: needs a \"type\"") == "0:");
+    CHECK(at("World.ground: path 'Gone' doesn't lead to a node") == "0:");
+    CHECK(at("Level/Objects/Coin.speed: must be a number") == "1:Objects/Coin");
+    CHECK(at("nodes[2]: needs a \"name\"") == "2:" && at("nodes[9]: needs a \"name\"") == "-1:");
+    CHECK(at("connections[0]: no signal 'shown'") == "3:" && at("connections[4]: x") == "-1:");
+    CHECK(at("Gone/Node: x") == "-1:" && at("no place at all") == "-1:");
+
+    BuildProblem inside;
+    inside.message = "(in coin) Hud/Hint.text: x";
+    CHECK(problemScene(inside) == "coin" && problemNode(inside, file).node == 3);
+    inside.message = "Hud (in a box): x";
+    CHECK(problemScene(inside).empty());
+}
