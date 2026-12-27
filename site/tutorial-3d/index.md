@@ -5,7 +5,7 @@ night, picking up the five lanterns left in it. A wisp drifts round the well in 
 touches the lamplighter, the game is lost. A button on the bottom screen flares the lamplighter's own
 lantern, which pushes the wisp back for a moment. The fastest time to light all five is saved.
 
-![The courtyard on the top screen, the wisp beside the lamplighter, the flare button below](images/playing.png)
+![The courtyard on the top screen, the wisp beside the lamplighter, the flare button below](images/playing.png){.ds-screens}
 
 Make [Falling Catch](../tutorial/index.md) first. Scenes, scripts, signals, actions, and saves work the same way in
 3D and aren't explained again here. New are the 3D scene itself, a character that walks relative to a camera, an

@@ -5,7 +5,7 @@ Treasure falls past the hinge into the mine on the bottom screen, where you catc
 D-pad or the stylus. Now and then a fireball falls instead, and catching three of those ends the game.
 The best score is saved, so it's still there the next time you switch the DS on.
 
-![The finished game in the PC host: the dragon on the top screen, the cart on the bottom one](images/playing.png)
+![The finished game in the PC host: the dragon on the top screen, the cart on the bottom one](images/playing.png){.ds-screens}
 
 You need the editor running, and it helps to have made [Your first scene](../getting-started/index.md)
 and read [Key concepts](../getting-started/key-concepts.md), which explains nodes, scenes, scripts, and signals

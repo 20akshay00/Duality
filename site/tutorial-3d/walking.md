@@ -244,3 +244,5 @@ behind the lamplighter and looks along the arm at it.
 Press F5. The D-pad walks the lamplighter round the courtyard, Up is always away from the camera,
 and L and R swing the camera round. Walk up to a wall with the camera behind you, and the camera
 moves in front of the wall instead of into it.
+
+![The lamplighter beside the well, with the camera turned to the side](images/walking.png){.ds-screens}

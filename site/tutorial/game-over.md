@@ -193,7 +193,7 @@ The game-over scene can now say how the score compares. Add this at the end of i
             bestLabel->format("Best %d", highScore.best);
 ```
 
-![The game-over screen after a new best](images/game-over.png)
+![The game-over screen after a new best](images/game-over.png){.ds-screens}
 
 Press F5, set a score, close the game, and start it again. The best is still there.
 

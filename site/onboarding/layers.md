@@ -117,6 +117,9 @@ window. A window is at most 255 pixels wide, one short of the screen.
 That's enough for a lantern in a cave. A {doc}`ScreenWindow <../reference/screenwindow>` follows its
 parent like any node, so put one on the player with the shape `Ellipse` and its `insideEffects` off,
 and a ScreenEnvironment's `fade` darkens everything but the lit part.
+
+![The example's garden at night: a round light follows the walker, and the tree and the river are dark](media/window-lantern.png){.ds-screens}
+
 A third lantern would stay dark. A screen has two windows you can shape, duality gives them to the
 first two ScreenWindows in tree order, and the rest are left out and counted by the resource monitor
 (as "windows left out") instead of stopping the game. Shape `Sprites` is the other way. One sprite

@@ -455,7 +455,7 @@ becomes seconds here, where it's shown.
 2. Add the action `again` on Start and A in the Input map.
 3. Press F5 and light all five.
 
-![The end scene after all five lanterns](images/end.png)
+![The end scene after all five lanterns](images/end.png){.ds-screens}
 
 That's the whole game, and `tutorials/lantern_courtyard` has the finished version to compare with.
 In melonDS, an emulator, it keeps 60 frames a second. It draws at most 1460 polygons a frame, and the processor is

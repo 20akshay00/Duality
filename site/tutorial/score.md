@@ -76,6 +76,8 @@ place of its `debug::log` line:
 Save the file. In the Inspector, set `Game`'s `scoreLabel`, `livesLabel` and `bestLabel` to the three labels, and
 press F5. The score climbs with each treasure and the lives drop with each fireball, down past zero for now.
 
+![The score and the lives along the top of the mine, the best score under the dragon](images/score.png){.ds-screens}
+
 ## Faster and faster
 
 The game is as easy at 50 points as at none. Now that there's a score, the falling speed can follow it. In

@@ -11,6 +11,9 @@ file your game already has is left alone, so adding a second view keeps your cha
 All four sit on the bottom screen, and the player can work them with the buttons alone or with the
 stylus alone. Only opening the pause menu always takes a button.
 
+![The title screen, with Continue, Start and Options](media/menus-title.png){.ds-screens}
+![The pause menu over the game, with Resume, Options and Quit to title](media/menus-pause.png){.ds-screens}
+
 ## The title screen
 
 Select the `TitleMenu` node and set its `gameScene` to your first level, and Start opens it. Continue shows up
@@ -47,6 +50,8 @@ your game saves on the way out, connect the signal `quitChosen` to a function th
 
 ## Options
 
+![The options: music, effects, text speed and language](media/menus-options.png){.ds-screens}
+
 The title screen and the pause menu both bring the options menu along: music and effects volumes, text
 speed, and the language if your `strings.csv` has more than one. The volumes and the language take
 effect as the player changes them. The text speed is for text that appears letter by letter, in a
@@ -64,6 +69,8 @@ there. To show a language by its name instead of its code, add a `LANGUAGE_NAME`
 with each column naming itself (`English`, `Français`).
 
 ## Save slots
+
+![The save slots: two saves with their miles, and an empty slot](media/menus-slots.png){.ds-screens}
 
 The save slots view has three slots to choose, copy and erase, and it asks before it copies or erases.
 Your game writes the line that describes each save, in a function connected to the signal `slotShown`:
