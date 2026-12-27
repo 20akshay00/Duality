@@ -6,7 +6,7 @@
                                                     they use outside PREFIX, and who uses PREFIX
     python tools/check_layers.py --why A B          the include lines from folder/file A into B
 
-Rules (edit the tables below; CLAUDE.md "Keeping it navigable" explains them):
+Rules (edit the tables below; AGENTS.md "Keeping it navigable" explains them):
 - LAYERS: a file may include its own layer or a lower one, never a higher one. Layers on one rank are
   siblings: they may not include each other.
 - ORDERS: inside a folder, its subfolders' order; a subfolder includes only itself and earlier ones.
@@ -189,7 +189,7 @@ def main(argv):
     sizes = Counter(os.path.dirname(p) for p in code_files(SCANNED + SIZE_ONLY))
     too_big = [(folder, n) for folder, n in sorted(sizes.items()) if n > FOLDER_LIMIT]
     for folder, n in too_big:
-        print(f"{folder}: holds {n} code files (limit {FOLDER_LIMIT}): split it by subsystem (CLAUDE.md)")
+        print(f"{folder}: holds {n} code files (limit {FOLDER_LIMIT}): split it by subsystem (AGENTS.md)")
     if errors:
         print(f"check_layers: {len(errors)} include(s) against the layers (tools/check_layers.py)")
     if errors or too_big:

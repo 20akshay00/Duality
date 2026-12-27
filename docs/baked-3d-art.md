@@ -204,7 +204,7 @@ one 128 x 128 texture.
 The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. Its scripts:
 `models/clearing_blender.py` (the level, built from a kit of shared modules), `models/wizard_blender.py`
 (a big-headed wizard), `models/sky_blender.py`, `models/lighting.py`. The workflow for adding art in this
-style, and the kit's functions: examples/wizard/CLAUDE.md.
+style, and the kit's functions: examples/wizard/AGENTS.md.
 
 | Per frame | Polygons | Texture memory |
 |---|---|---|

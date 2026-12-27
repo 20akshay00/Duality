@@ -6,7 +6,7 @@ piece of work. Dialogue has its own plan (docs/dialogue-plan.md). Local wireless
 One piece per session. A session reads *Status*, its own piece, and the internals pages the
 piece names. At the end it updates *Status* (one line: date, commit), records decisions on
 its subsystem's internals page (site/internals/), and waits for the owner's approval to commit. Each piece is a whole feature (engine,
-scene file and editor) and follows CLAUDE.md's engine rules: a test for new logic, `///` docs on everything
+scene file and editor) and follows AGENTS.md's engine rules: a test for new logic, `///` docs on everything
 registered, the layer check, and DS costs measured in melonDS before the piece is called done.
 
 The pieces are independent unless *Depends* says so. Suggested order: F1 and F2 first (small, and F3

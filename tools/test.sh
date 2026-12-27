@@ -16,7 +16,7 @@ HOST_CXX="${HOST_CXX:-g++}"
 MAKE="make"
 [ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe
 
-# Includes follow the layers; folders past the size limit are listed (CLAUDE.md "Keeping it navigable").
+# Includes follow the layers; folders past the size limit are listed (AGENTS.md "Keeping it navigable").
 python3 tools/check_layers.py
 python3 tools/check_notes.py
 python3 tools/check_spacing.py

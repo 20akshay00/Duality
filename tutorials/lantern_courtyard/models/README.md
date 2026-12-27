@@ -1,7 +1,7 @@
 # Lantern Courtyard's models
 
 Made by the Blender scripts beside them, which name how to run them. `courtyard_blender.py` uses
-examples/wizard's art kit (examples/wizard/CLAUDE.md explains it). The starter project
+examples/wizard's art kit (examples/wizard/AGENTS.md explains it). The starter project
 (`../../lantern_courtyard_start/models/`) gets copies of the `.glb` and `.import.json` files.
 
 | Model | Script | What it is |

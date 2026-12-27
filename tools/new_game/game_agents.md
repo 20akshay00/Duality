@@ -1,0 +1,121 @@
+# A Nintendo DS game made with duality
+
+duality is a 2D and 3D engine for the Nintendo DS with an editor. Games are C++ scripts and JSON scenes. Its
+nodes, scenes and signals resemble Godot's, but it is a separate engine: **look a name up before using it, and
+don't assume a Godot function exists.**
+
+## Finding things
+
+The engine is in its own folder, called ENGINE here. On Windows its path is in
+`%APPDATA%\duality\editor\engine_folder.txt`, unless `DUALITY_ENGINE` is set. Elsewhere it is the `DUALITY`
+given to make. Read it, and don't change it from a game.
+
+- Node types: `ENGINE/duality/nodes/` (`2d/`, `3d/`, `gui/`, `audio/`, `tree/`). Every property, method and
+  signal has a `///` comment in its header. Search there first.
+- Coming from Godot, name by name: `ENGINE/site/getting-started/from-godot.md`
+- How-to guides (menus, saving, sound, navigation, data): `ENGINE/site/guides/`
+- A small complete game: `ENGINE/tutorials/falling_catch/`. Many features, one per scene:
+  `ENGINE/examples/showcase/`
+
+## The game's files
+
+| Path | Holds |
+|---|---|
+| `project.json` | title, `startScene` (needed once there are several scenes), collision layer names |
+| `input.json` | actions and their buttons |
+| `source/*.h` | scripts, one class per header |
+| `scenes/NAME.scene.json` | scenes |
+| `art/` | `.png` and `.aseprite`, named in scenes by path without extension: `"characters/robot"` |
+| `sounds/`, `fonts/`, `maps/`, `models/`, `data/` | sounds, fonts, Tiled maps, 3D models, data tables |
+| `build/` | generated: never edit or commit it |
+
+There is no `main()`, and scripts need no registration.
+
+## A script and its scene
+
+```cpp
+// source/cart.h
+#pragma once
+
+#include "duality/core/input/input.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/object/node_ref.h"
+
+/// The cart on the bottom screen.
+class Cart : public Area2D
+{
+    DL_NODE(Cart, Area2D)
+
+public:
+    /// How fast it moves, in pixels per frame.
+    fx12 speed = 3;
+    /// Its picture.
+    NodeRef<Sprite2D> sprite;
+
+    void process() override
+    {
+        if (input::held("move_left"))
+            position.x -= speed;
+        if (input::held("move_right"))
+            position.x += speed;
+    }
+};
+```
+
+```json
+{
+  "nodes": [
+    { "name": "Cart", "type": "Cart",
+      "props": { "shape": "Rect", "halfSize": [18, 3], "position": [128, 402], "sprite": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "cart", "screens": "Bottom" } }
+  ]
+}
+```
+
+The first node is the root. Another node's `parent` is its path from the root, and `"."` is the root itself.
+A public member with a `///` comment is a property that scenes can set. Signals are connected in a
+`"connections"` list after `"nodes"`:
+`{ "from": "DropTimer", "signal": "timeout", "to": ".", "method": "dropSomething" }`.
+
+## Rules of the machine
+
+- There is no `delta`. `process()` runs once a frame, 59.83 times a second: speeds are per frame.
+- No `float` or `double` in game code. Use `fx12`, with literals such as `1.5_fx`.
+- No `new`, `malloc` or growing containers during play. Spawn instances from a `ScenePool`.
+- Each screen is 256 x 192. In a scene that covers both, the top screen is y 0 to 191 and the bottom starts
+  at y 256. The stylus works on the bottom screen only.
+- Each screen shows at most 128 sprites.
+- Read input through actions (`input::pressed("jump")`), and write no libnds calls.
+- Animate with tweens (`createTween().tweenProperty(...)`), show text with `Label`, and keep a HUD in a
+  `CanvasLayer`.
+
+## Building and checking
+
+`build pc` builds for this computer, and `build` makes the `.nds` file. Scene mistakes stop a build with
+`file: node: message`. Build after each small step.
+
+Then look at the game with a replay. It opens no window, runs faster than real time, and can be repeated
+exactly:
+
+```
+run replay --input replays/walk.txt --frames 121 --capture 60,120 build/shot --print Cart:position
+```
+
+This saves both screens as `build/shot-60.png` and `build/shot-120.png`, and prints the property when the
+replay ends. Frames count from 0. Exit code 2 means the game panicked, with the reason in the output. Add
+`--scene NAME` to start in another scene. An input script holds one instruction a line, and frame ranges
+include both ends:
+
+```
+0-59     Right
+60       A
+90-150   A Up
+200      touch 128 96
+240-250  touch 40 96 -> 200 96
+```
+
+Open the pictures before saying that something looks right. A replay can't show how fast a real DS runs the
+game or whether its controls feel good, so ask the person to try those on a DS or in melonDS.
+
+The editor may have the same scenes open. Ask before editing a scene the person is working on.

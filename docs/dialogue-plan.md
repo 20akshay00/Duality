@@ -5,7 +5,7 @@ The engine supplies the logic and the drawing parts. A game supplies the look.
 
 **One piece per session.** A session reads *Status*, *Decisions* and its own piece. At the end it updates
 *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and waits for the owner's
-approval to commit. Every piece follows CLAUDE.md's engine rules.
+approval to commit. Every piece follows AGENTS.md's engine rules.
 
 ## Status
 

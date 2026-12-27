@@ -12,7 +12,8 @@ at the end of this page cover that behaviour.
 
 1. `tools/check_layers.py`: includes point down the layers only, and no folder holds more than 25
    code files.
-2. `tools/check_notes.py`: every backticked path in a `CLAUDE.md` still exists.
+2. `tools/check_notes.py`: every backticked path in an `AGENTS.md` still exists, and each
+   `CLAUDE.md` only imports the `AGENTS.md` beside it.
 3. `tools/check_spacing.py`: the editor's gaps and paddings come from its metrics.
 4. The unit tests, `build/tests/host_tests.exe`, built incrementally by `tools/test.mk` from
    `tests/`, whose folders mirror the source folders. They cover the engine, the asset pipeline,
