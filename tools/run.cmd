@@ -9,6 +9,9 @@ rem   run replay ARGS  the PC host with no window, here until it ends: ARGS go t
 rem                    exit code comes back (--input, --frames, --capture, --print, --scene;
 rem                    site/internals/pc-host.md, "Replays"). In PowerShell quote "60,120". Its saves go to
 rem                    build\replay-saves, emptied first, unless DUALITY_SAVE_DIR names a folder.
+rem   run step ARGS    a program plays the game a few frames at a time, with JSON requests on stdin and answers
+rem                    on stdout (site/internals/pc-host.md, "Stepping"): the build's lines go to stderr. ARGS
+rem                    are --scene, --record, --show; saves as in run replay.
 rem Emulators are expected beside the duality folder (dsbrew\emulators\melonDS\melonDS.exe,
 rem dsbrew\emulators\desmume\DeSmuME.exe); set MELONDS / DESMUME to override.
 rem Projects call this through their own run.cmd.
@@ -24,6 +27,7 @@ if not defined HOST_MSYS2 if exist "%~dp0..\toolchain\msys64\usr\bin\bash.exe" s
 if not defined HOST_MSYS2 set "HOST_MSYS2=C:\msys64"
 
 if /i "%~1"=="replay" goto replay
+if /i "%~1"=="step" goto step
 
 set "EMULATOR=%MELONDS%"
 set "TARGET=ds"
@@ -62,6 +66,15 @@ rem %* keeps the commas of --capture 60,120, which %1 %2 and for /f would split:
 set "ALL=%*"
 set "REPLAYARGS=%ALL:*replay=%"
 call "%~dp0build.cmd" pc || exit /b 1
+goto host
+
+rem The build must not read the requests, nor write among the answers.
+:step
+set "ALL=%*"
+set "REPLAYARGS=--step %ALL:*step=%"
+call "%~dp0build.cmd" pc <nul 1>&2 || exit /b 1
+
+:host
 set "PATH=%HOST_MSYS2%\ucrt64\bin;%PATH%"
 for %%f in (build\pc\*.exe) do set "HOST=%%~ff"
 if not defined DUALITY_SAVE_DIR (

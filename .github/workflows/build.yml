@@ -147,6 +147,17 @@ jobs:
           make -f remote_run/dlsend.mk
       - name: PC host (node_tree)
         run: make -C examples/node_tree pc -j"$(nproc)"
+      # The plain class reference (tools/plain_reference.py), which the release job puts in every zip. Made
+      # here because only this job has the libclang that dldoc needs.
+      - name: Class reference
+        run: |
+          make -C examples/node_tree registry
+          build/tools/dldoc --out build/docs.json --engine-root duality
+          python tools/plain_reference.py --docs build/docs.json --registry examples/node_tree/build/registry.json --out reference
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference
+          path: reference
       - name: Package
         run: bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-windows"
       - name: Crash report to source lines
@@ -401,6 +412,19 @@ jobs:
           pattern: full-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: reference
+          path: reference
+      - name: The class reference into every zip
+        run: |
+          for z in dist/duality-*.zip; do
+            folder=$(basename "$z" .zip)
+            folder=${folder%-full}
+            mkdir -p "add/$folder"
+            cp -r reference "add/$folder/"
+            (cd add && zip -qr "../$z" "$folder")
+          done
       # The unstripped editors (docs/crash-reports-plan.md, R3). The macOS job may have failed.
       - uses: actions/download-artifact@v4
         with:

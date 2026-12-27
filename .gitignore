@@ -3,6 +3,7 @@ build/
 *.sav
 site/.venv/
 site/reference/
+/reference/
 __pycache__/
 dist/
 /toolchain/

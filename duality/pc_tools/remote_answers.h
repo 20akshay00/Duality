@@ -1,5 +1,5 @@
-// The PC host's answers to the editor's Remote tree (remote_messages.h): the running node trees,
-// one node's values, and a live edit through the registry's setter. Plain C++ (the tests compile
+// The PC host's answers to the editor's Remote tree and to a program that steps the game
+// (remote_messages.h): the running node trees, nodes' values, and a live edit through the registry's setter. Plain C++ (the tests compile
 // it); remote_link.cpp feeds it the requests between frames.
 #pragma once
 #include "third_party/nlohmann/json.hpp"
