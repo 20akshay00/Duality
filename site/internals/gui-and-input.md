@@ -19,6 +19,14 @@ The microphone is a button too. `Mic` is held while the level stays above a thre
 such as `"blow": ["Mic", "X"]` also works for a player without a microphone. `input::micLevel()`
 gives the loudness from 0 to 1. The [sound](sound.md) page covers recording.
 
+## Players
+
+In a game on several consoles, `input::player(n)` gives one player's actions and stylus
+(`duality/core/input/player_input.h`). Every console runs every player's script, so a script must be
+able to ask about a player whose buttons are on another console; `input::held` and the rest stay this
+console's own. What travels is one bit per action, in the action table's order, so each player keeps
+their own button bindings. Consoles whose tables hold different actions don't find each other.
+
 ## Gestures
 
 `input::gestures()` gives what the stylus did this frame: a tap, a double tap, a long press, a drag
@@ -110,9 +118,24 @@ it to the menu's controls, and a menu that is a focus scope takes the focus as i
 that is paused, such as a command window under the pause menu, keeps its place in the stack and bounds
 nothing until the pause ends.
 
+## Menu views
+
+The title screen, pause menu, options and save slots are templates a game copies in (`templates/menus/`),
+as the dialogue views are. The title screen and the pause menu each hold the options menu as an instance,
+hidden. Labels are drawn in front of every sprite, so a view hides its own page while the options cover it,
+and focuses the Options button again when they close.
+
+Start is part of `ui_accept`, and it is also the pause menu's default button. The GUI pass runs before
+`process()`, so a Start press on Resume closes the menu before the menu's own `process()` reads the same
+press. The menu remembers that one of its buttons answered, or it would pause again at once.
+
+The views report to the game through signals, and the game loads and saves. The save slots view can't
+know the game's `DL_SAVE` struct, so `slotShown` hands the game each used slot's Label to write.
+
 ## Folders
 
 - `duality/core/input/`: the snapshot, actions, gestures, the microphone's level, input scripts
 - `duality/nodes/gui/`: `Control` and the controls; `containers/`: boxes, grids, `ScrollContainer`
 - `duality/nodes/servers/gui_input.*`: the GUI pass, focus and scopes
 - `duality/platform/nds/platform.cpp`, `platform/pc/platform.cpp`: `pollInput` on each platform
+- `templates/menus/`: the menu views a game copies in

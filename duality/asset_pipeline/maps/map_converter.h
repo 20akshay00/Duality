@@ -20,7 +20,7 @@
 // section 1). Each layer uses tiles of one tile set. Flipped tiles keep their
 // flips; rotated ones (Tiled's diagonal flip) are an error: the hardware can't
 // rotate a tile. Layer properties (Tiled's custom properties): "zIndex" (int),
-// "screens" ("Top", "Bottom" or "Both", the default). Fixed-size maps only (not
+// "screens" ("Top", "Bottom" or "Both", the default), "changeableCells" (bool). Fixed-size maps only (not
 // Tiled's "infinite" ones), with layer data as CSV (Tiled's default for JSON).
 //
 // Tile sets: tile animations (frame durations rounded to 1/60 s) and tile
@@ -102,6 +102,7 @@ struct MapLayer
     bool front = false;          // the Front image layer (else Back)
     int zIndex = 0;
     std::string screens = "Both";
+    bool changeableCells = false; // TileMapLayer::changeableCells
 };
 
 struct ConvertedMap

@@ -39,7 +39,8 @@ struct GamePlace
     std::vector<std::string> scenes;          // the main engine's scene, then the sub's; none: built in code
     std::optional<std::array<int, 4>> window; // x, y, width, height on the desktop
     // The PC host's arguments that start it there (--scene, --scene-other, --window).
-    std::vector<std::string> hostArguments() const;
+    // With two players only the window: a restart ends their wireless session, so they begin where Play did.
+    std::vector<std::string> hostArguments(bool twoPlayers = false) const;
 };
 
 class RemoteScene

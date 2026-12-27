@@ -298,6 +298,7 @@ private:
     friend class Node;          // queueFree
     friend class ScenePoolBase; // takes slot memory from scene memory; registers itself
     friend class SceneStage;    // requestScene, cancelRequest
+    friend class TileMapLayer;  // takes a changeable map's cells from scene memory
 
     // changeScene's request for this tree, once the stage (if any) has chosen it.
     void requestScene(const SceneData &scene, const Transition &transition);

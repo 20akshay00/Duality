@@ -19,16 +19,17 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 |---|---|---|---|
 | E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
-| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | not started |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus, and a run on a DSi |
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
 | E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E5b moving platforms, 3D | medium | E5a | not started |
 | E6 pushing | medium | E5a (stacks ride on it) | not started |
-| E7 maps that change while the game runs | large | E4 for its tile signals | not started |
+| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
+| E7b streamed maps that change, and saving changes | medium | E7a | not started |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
-| E9 a game's own files in the ROM | small | | not started |
+| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
-| E11 editor conveniences | five small pieces | | E11a to E11d committed on branch e11-editor-conveniences, not merged; E11e written 2026-12-24; open: the owner tries all five in the editor |
+| E11 editor conveniences | five small pieces | | E11a to E11e committed on branch e11-editor-conveniences, with main merged in; open: the owner tries all five in the editor, then the merge into main |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
@@ -75,6 +76,14 @@ Each has a recommendation. A piece starts once its decisions are made.
 14. E11e: restarting the running game when a script is saved. Decided 2026-12-24 as recommended: a "Restart on
     save" switch in the Play options, off by default. The game returns to its scene with fresh state.
     The time from save to running is measured first.
+15. E7, decided 2026-12-24 as recommended:
+    - The mark is `changeableCells`, since `editable` already means something else in scene files.
+    - `makeEmptyMap(columns, rows)` keeps the tile set of the layer's map, so no new property type is needed.
+    - On a streamed map whose table of changes is full, `setCell` returns false and logs it, because a player
+      who keeps digging reaches the limit in normal play. The default is 1024 cells (E7b).
+    - Saving is a `DL_SAVE` member, `MapChanges<256>`, 4 bytes a cell, for maps of up to 65,536 cells. A
+      generated level saves its seed (E7b).
+    - Agents plan again when a wall crosses their path, or when a wall opens and they had no path.
 
 ## E1 Pausing, hit-stop, and slow motion
 
@@ -131,6 +140,10 @@ controls like the dialogue and item views.
 - Save slots: three slots with a line of the game's choosing, and copy and erase with a question first.
 - Check: each view is added to an empty project through the editor and works with the buttons alone and with
   the stylus alone.
+- Built 2026-12-24 (site/internals/gui-and-input.md, "Menu views"; site/guides/menus.md). `save::exists` and
+  `save::copy` joined the engine for it. The title screen and the pause menu bring the options menu along.
+  The options hold the text speed, but the dialogue and message views don't read it yet: a game sets
+  `revealSpeed` from `gameOptions`.
 
 ## E4 Shape queries, and areas that detect tiles
 
@@ -188,20 +201,21 @@ Bodies stop at each other today, and a rigid-body solver stays out (site/interna
 `TileMapLayer` can read its cells but not change them, which rules out digging, farming, breakable blocks,
 puzzle boards, and generated dungeons.
 
-- `setCell(cell, tile, flipX, flipY)`, `eraseCell(cell)`, and `fillCells(rect, tile)`. Any tile of the layer's
+- `setCell(cell, tile, flipX, flipY)`, `eraseCell(cell)`, and `fillCells(topLeft, columns, rows, tile)`. Any tile of the layer's
   tile set can be placed, since the converter keeps the whole set.
-- E7a, maps in RAM: a layer marked `editable` copies its cells into scene memory when it enters the tree, 2
+- E7a, maps in RAM: a layer marked `changeableCells` copies its cells into scene memory when it enters the tree, 2
   bytes a cell. A 64x64 map takes 8 KB of the default 64 KB. Without the mark, `setCell` stops with a
   message that names it.
 - E7a, an empty map made in code: a size and a tile set, for a generated level.
 - E7b, streamed maps: a table of changed cells, laid over each chunk as it loads. Its size is an engine limit,
   and a full table stops with a message.
-- A change in view writes that cell into the window instead of rebuilding it (a rebuild is about 200 µs).
+- A change in view writes that cell into the window instead of rebuilding it (a rebuild is about
+  2.3 ms).
 - Collision reads the same cells and follows at once. The 2D navigation region updates the cell's bit, and
   agents whose path crosses it plan again.
-- Saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
+- E7b, saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
 - Choosing edge tiles automatically (Tiled's terrains, at run time) is left for a later piece.
-- Check: showcase scenes with a digging game on a streamed map and a generated dungeon.
+- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b).
 
 ## E8 Label wrapping, long text, and text in the world
 

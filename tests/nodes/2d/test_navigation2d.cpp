@@ -61,10 +61,11 @@ struct Level
     NavigationAgent2D agent;
     SceneTree tree;
 
-    Level()
+    explicit Level(bool changeable = false)
     {
         host_platform::reset();
         ground.setName("Ground");
+        ground.changeableCells = changeable;
         ground.setMap(&walledMap);
         root.addChild(ground);
         region.tileMap.setPath("../Ground");
@@ -164,4 +165,71 @@ TEST(navigation_agent_needs_a_body)
     level.root.addChild(loose);
     loose.setTarget({88, 24});
     CHECK_PANICS(level.frames(1));
+}
+
+// --- Maps that change (E7a) -------------------------------------------------------------
+
+TEST(navigation_and_collision_follow_changed_cells)
+{
+    Level level(true);
+    CHECK(level.region.hasGrid());
+    const NavigationGrid &g = level.region.grid();
+    const uint32_t built = level.region.gridsBuilt();
+    const uint32_t added = level.region.wallsAdded();
+    level.frames(1);
+    const auto blockedWay = [&] { return bool(level.tree.physics().raycast({.from = {24, 24}, .to = {88, 24}, .exclude = &level.enemy})); };
+    CHECK(blockedWay());
+    level.ground.setCell({3, 1}, 1); // the wall becomes floor
+    CHECK(!blockedWay());
+    CHECK(level.region.hasGrid() && !g.blocked(3, 1) && level.region.wallsOpened() == 1);
+    level.ground.fillCells({1, 1}, 6, 4, 0);
+    CHECK(level.region.hasGrid() && g.blocked(1, 1) && g.blocked(6, 4) && level.region.wallsAdded() == added + 1);
+    // More changes than are listed: the whole map is read again, by the same grid.
+    for (int i = 0; i < CellChanges::CAPACITY + 4; i++)
+        level.ground.setCell({1 + i % 6, 1 + i / 6 % 4}, i < 24 ? 1 : 0);
+    CHECK(level.region.hasGrid());
+    for (int y = 0; y < 6; y++)
+        for (int x = 0; x < 8; x++)
+            CHECK(g.blocked(x, y) == (level.ground.cellTile({x, y}) == 0));
+    CHECK(level.region.gridsBuilt() == built);
+    level.ground.makeEmptyMap(10, 5); // another size at the same address
+    CHECK(level.region.hasGrid() && g.width() == 10 && !g.blocked(0, 0) && level.region.gridsBuilt() == built + 1);
+}
+
+TEST(navigation_agent_finds_another_way_when_a_wall_crosses_its_path)
+{
+    Level level(true);
+    level.agent.setTarget({88, 24});
+    level.frames(10); // on its way to the gap at (3, 4)
+    level.ground.setCell({3, 1}, 1);
+    level.ground.setCell({3, 4}, 0); // the gap moves to the top
+    level.frames(240);
+    CHECK(reachedCount == 1 && noPathCount == 0);
+}
+
+TEST(navigation_agent_walled_off_sets_out_again_when_a_wall_opens)
+{
+    Level level(true);
+    level.ground.setCell({3, 4}, 0); // no gap
+    level.agent.setTarget({88, 24});
+    level.frames(10);
+    CHECK(noPathCount == 1 && !level.agent.isMoving());
+    level.ground.setCell({7, 3}, 1); // an opening that doesn't help: tried, not told again
+    level.frames(10);
+    CHECK(noPathCount == 1 && !level.agent.isMoving());
+    level.ground.setCell({3, 2}, 1);
+    level.frames(240);
+    CHECK(reachedCount == 1 && noPathCount == 1);
+}
+
+TEST(navigation_agent_stopped_by_code_stays_when_a_wall_opens)
+{
+    Level level(true);
+    level.ground.setCell({3, 4}, 0);
+    level.agent.setTarget({88, 24});
+    level.frames(10);
+    level.agent.stop();
+    level.ground.setCell({3, 2}, 1);
+    level.frames(30);
+    CHECK(!level.agent.isMoving() && reachedCount == 0);
 }

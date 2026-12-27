@@ -31,6 +31,26 @@ std::string windowsPath(std::string path)
 }
 #endif
 
+// Ends a process and, on Windows, everything it started: the build is cmd.exe -> bash -> make ->
+// compilers, and ending cmd.exe alone would leave make running.
+void killTree(SDL_Process *process)
+{
+#ifdef _WIN32
+    const Sint64 pid = SDL_GetNumberProperty(SDL_GetProcessProperties(process), SDL_PROP_PROCESS_PID_NUMBER, 0);
+    if (pid > 0)
+    {
+        const std::string pidText = std::to_string(pid);
+        const char *args[] = {"taskkill.exe", "/T", "/F", "/PID", pidText.c_str(), nullptr};
+        if (SDL_Process *kill = SDL_CreateProcess(args, false))
+        {
+            SDL_WaitProcess(kill, true, nullptr);
+            SDL_DestroyProcess(kill);
+        }
+    }
+#endif
+    SDL_KillProcess(process, true);
+}
+
 } // namespace
 
 LogLevel playLineLevel(const std::string &line)
@@ -73,24 +93,16 @@ void GameRunner::stop()
     if (target_ == PlayTarget::DsiWifi && state_ == State::Running)
         state_ = State::Idle;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!process_)
-        return;
-#ifdef _WIN32
-    // The build is cmd.exe -> bash -> make -> compilers: ending cmd.exe alone would leave
-    // make running. taskkill ends the whole tree.
-    const Sint64 pid = SDL_GetNumberProperty(SDL_GetProcessProperties(process_), SDL_PROP_PROCESS_PID_NUMBER, 0);
-    if (pid > 0)
-    {
-        const std::string pidText = std::to_string(pid);
-        const char *args[] = {"taskkill.exe", "/T", "/F", "/PID", pidText.c_str(), nullptr};
-        if (SDL_Process *kill = SDL_CreateProcess(args, false))
-        {
-            SDL_WaitProcess(kill, true, nullptr);
-            SDL_DestroyProcess(kill);
-        }
-    }
-#endif
-    SDL_KillProcess(process_, true);
+    if (process_)
+        killTree(process_);
+}
+
+void GameRunner::killSecondPlayer()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    secondPlayerOver_ = true;
+    if (secondPlayer_)
+        killTree(secondPlayer_);
 }
 
 void GameRunner::poll(OutputLog &log)
@@ -224,6 +236,61 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
     return stopping_ ? -1 : exitCode;
 }
 
+void GameRunner::runSecondPlayer(const std::vector<std::string> &args, const std::string &folder)
+{
+    std::vector<const char *> argv;
+    for (const std::string &a : args)
+        argv.push_back(a.c_str());
+    argv.push_back(nullptr);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)argv.data());
+    SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, folder.c_str());
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+    SDL_Process *process = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (!process)
+    {
+        addLine(LogLevel::Error, std::string("Couldn't run the second player's game: ") + SDL_GetError());
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        secondPlayer_ = process;
+        if (secondPlayerOver_)
+            killTree(process);
+    }
+    SDL_IOStream *out = SDL_GetProcessOutput(process);
+    std::string text;
+    char buffer[4096];
+    bool ended = false;
+    while (true)
+    {
+        const size_t n = out ? SDL_ReadIO(out, buffer, sizeof buffer) : 0;
+        text.append(buffer, n);
+        for (size_t end; (end = text.find('\n')) != std::string::npos; text.erase(0, end + 1))
+        {
+            std::string line = text.substr(0, end);
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (!line.empty())
+                addLine(playLineLevel(line), "[2] " + line);
+        }
+        if (n > 0)
+            continue;
+        if (ended)
+            break;
+        ended = SDL_WaitProcess(process, false, nullptr);
+        if (!ended)
+            SDL_Delay(15);
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        secondPlayer_ = nullptr;
+    }
+    SDL_DestroyProcess(process);
+}
+
 void GameRunner::work(PlayRequest r)
 {
     const bool exporting = !r.exportFolder.empty();
@@ -313,7 +380,7 @@ void GameRunner::work(PlayRequest r)
 void GameRunner::runGame(const PlayRequest &r)
 {
     const bool pc = r.target == PlayTarget::PcHost;
-    std::vector<std::string> game;
+    std::vector<std::string> game, second; // `second`: empty with one player
     if (pc)
     {
 #ifdef _WIN32
@@ -324,6 +391,12 @@ void GameRunner::runGame(const PlayRequest &r)
         if (!r.scene.empty())
             game.insert(game.end(), {"--scene", r.scene});
         game.insert(game.end(), r.hostArgs.begin(), r.hostArgs.end());
+        if (r.twoPlayers)
+        {
+            second = game;
+            second.insert(second.end(), {"--mute", "--player", "2"});
+            game.insert(game.end(), {"--player", "1"});
+        }
         game.push_back(remote_messages::HOST_FLAG);
     }
     else
@@ -343,8 +416,22 @@ void GameRunner::runGame(const PlayRequest &r)
     }
     state_ = State::Running;
     addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in " + r.emulator.name) +
-                                (r.scene.empty() ? "" : ", scene " + r.scene));
+                                (r.scene.empty() ? "" : ", scene " + r.scene) +
+                                (second.empty() ? "" : ", two players"));
+    std::thread secondPlayer;
+    if (!second.empty())
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        secondPlayerOver_ = false;
+    }
+    if (!second.empty())
+        secondPlayer = std::thread([this, &second, &r] { runSecondPlayer(second, r.projectFolder); });
     const int code = run(game, r.projectFolder, nullptr, {}, pc);
+    if (secondPlayer.joinable())
+    {
+        killSecondPlayer(); // Play is over with the first game
+        secondPlayer.join();
+    }
     if (stopping_)
         addLine(LogLevel::Info, "Play stopped");
     else

@@ -45,6 +45,11 @@ Storage storage_;
 
 Counters &counters() { return counters_; }
 Storage &storage() { return storage_; }
+std::map<std::string, std::vector<uint8_t>> &gameFiles()
+{
+    static std::map<std::string, std::vector<uint8_t>> files;
+    return files;
+}
 Card &card()
 {
     static Card c;
@@ -390,17 +395,61 @@ bool renameFile(const char *from, const char *to)
     return true;
 }
 
-int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+namespace {
+using FilesByPath = std::map<std::string, std::vector<uint8_t>>;
+
+int readPart(const FilesByPath &files, const char *path, uint32_t offset, uint8_t *out, int capacity)
 {
-    host_platform::Card &c = host_platform::card();
-    auto it = c.files.find(path);
-    if (!c.present || it == c.files.end())
+    auto it = files.find(path);
+    if (it == files.end())
         return -1;
     const size_t size = it->second.size();
     int n = 0;
     for (size_t i = offset; i < size && n < capacity; i++)
         out[n++] = it->second[i];
     return n;
+}
+
+bool listFolder(const FilesByPath &files, const char *path, FolderEntryFunction each, void *context)
+{
+    const std::string prefix = path[0] ? std::string(path) + "/" : std::string();
+    std::string last; // a folder is listed once, however many files are in it
+    bool found = prefix.empty();
+    for (const auto &[name, bytes] : files)
+    {
+        if (name.compare(0, prefix.size(), prefix) != 0)
+            continue;
+        found = true;
+        const std::string rest = name.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        const std::string entry = rest.substr(0, slash);
+        if (entry == last)
+            continue;
+        last = entry;
+        each(entry.c_str(), slash != std::string::npos, context);
+    }
+    return found;
+}
+} // namespace
+
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    const host_platform::Card &c = host_platform::card();
+    return c.present ? readPart(c.files, path, offset, out, capacity) : -1;
+}
+
+int readGameFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    return readPart(host_platform::gameFiles(), path, offset, out, capacity);
+}
+int gameFileSize(const char *path)
+{
+    const auto it = host_platform::gameFiles().find(path);
+    return it == host_platform::gameFiles().end() ? -1 : int(it->second.size());
+}
+bool listGameFolder(const char *path, FolderEntryFunction each, void *context)
+{
+    return listFolder(host_platform::gameFiles(), path, each, context);
 }
 
 bool writeCardFile(const char *path, const uint8_t *data, int size)
@@ -444,28 +493,10 @@ const char *setWirelessOn(bool on)
     return nullptr;
 }
 
-bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context)
 {
-    host_platform::Card &c = host_platform::card();
-    if (!c.present)
-        return false;
-    const std::string prefix = path[0] ? std::string(path) + "/" : std::string();
-    std::string last; // a folder is listed once, however many files are in it
-    bool found = prefix.empty();
-    for (const auto &[name, bytes] : c.files)
-    {
-        if (name.compare(0, prefix.size(), prefix) != 0)
-            continue;
-        found = true;
-        const std::string rest = name.substr(prefix.size());
-        const size_t slash = rest.find('/');
-        const std::string entry = rest.substr(0, slash);
-        if (entry == last)
-            continue;
-        last = entry;
-        each(entry.c_str(), slash != std::string::npos, context);
-    }
-    return found;
+    const host_platform::Card &c = host_platform::card();
+    return c.present && listFolder(c.files, path, each, context);
 }
 
 bool removeFile(const char *name)

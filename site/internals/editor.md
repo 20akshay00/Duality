@@ -109,7 +109,8 @@ host's standard input and output, one message per line.
 produce the PC game as well. The old game runs until the new one is linked, and a failed build leaves
 it running. The game reports its scenes and its window's place whenever they change, so the new
 process opens in the same scene and the same spot, without taking the keyboard. The scene starts from
-its beginning: variables and positions are not carried over.
+its beginning: variables and positions are not carried over. Two players begin again where Play began,
+since a restart ends their wireless session.
 
 ## Decisions
 

@@ -35,12 +35,12 @@ bool pathTo(const RemoteNode &node, uint64_t id, std::string &path)
 
 } // namespace
 
-std::vector<std::string> GamePlace::hostArguments() const
+std::vector<std::string> GamePlace::hostArguments(bool twoPlayers) const
 {
     std::vector<std::string> out;
-    if (!scenes.empty())
+    if (!scenes.empty() && !twoPlayers)
         out.insert(out.end(), {"--scene", scenes[0]});
-    if (scenes.size() > 1)
+    if (scenes.size() > 1 && !twoPlayers)
         out.insert(out.end(), {"--scene-other", scenes[1]});
     if (window)
     {

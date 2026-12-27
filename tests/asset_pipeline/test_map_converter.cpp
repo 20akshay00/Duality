@@ -260,3 +260,18 @@ TEST(map_streams_large_layers_in_chunks)
     CHECK(hasError(errors, "'streamed' isn't a map import setting"));
     std::filesystem::remove("build/tests/maps/wide.import.json");
 }
+
+TEST(map_layer_property_makes_its_cells_changeable)
+{
+    const std::string cells = R"("type": "tilelayer", "width": 2, "height": 1, "data": [1, 0])";
+    const std::string path = writeMap("changeable", mapJson(
+        R"({ "name": "walls", )" + cells + R"(, "properties": [
+             { "name": "changeableCells", "type": "bool", "value": true } ] }, { "name": "sky", )" + cells + " }"));
+    std::vector<MapTileSet> sets;
+    std::vector<std::string> errors, warnings;
+    ConvertedMap m;
+    CHECK(convertMapFile("build/tests/maps", path, m, sets, errors, warnings, false) && errors.empty());
+    const nlohmann::json nodes = nlohmann::json::parse(m.sceneJson)["nodes"];
+    CHECK(nodes[1]["props"].value("changeableCells", false));
+    CHECK(!nodes[2]["props"].contains("changeableCells"));
+}

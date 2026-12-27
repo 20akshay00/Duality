@@ -1578,6 +1578,7 @@ PlayRequest EditorApp::playRequest(bool thisScene)
         r.hostArgs.push_back("--monitor");
     if (o.muted)
         r.hostArgs.push_back("--mute");
+    r.twoPlayers = o.twoPlayers;
     if (o.scale > 0)
         r.hostArgs.insert(r.hostArgs.end(), {"--scale", std::to_string(o.scale)});
     return r;
@@ -1896,7 +1897,7 @@ void EditorApp::restartGame()
 {
     // A second save can come before the restarted game has said where it is: it was sent there.
     if (remote_.place())
-        playedPlace_ = remote_.place()->hostArguments();
+        playedPlace_ = remote_.place()->hostArguments(played_.twoPlayers);
     PlayRequest request = played_;
     request.alreadyBuilt = true;
     // "Start paused" is for the first look at a game, not for every save.

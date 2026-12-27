@@ -65,6 +65,9 @@
 /// (`"blow": ["Mic", "X"]`); micLevel() says how loud. It is powered only while the game asks
 /// about it. PC host: the default recording device; holding M is a blow.
 ///
+/// In a game several consoles play together (a LocalSession), a script asks for one player's input,
+/// `input::player(n).held("jump")`; the functions here stay this console's own.
+///
 /// During a scene transition's "out" half, the old scene's input is muted: nothing is held,
 /// pressed or released.
 
@@ -160,6 +163,9 @@ struct Touch
     int dragX() const { return x - startX; }
     /// How far the stylus has moved down since the touch began, in pixels.
     int dragY() const { return y - startY; }
+
+    // The next frame's stylus: works out pressed, released and where the touch began.
+    void moveTo(bool touching, int toX, int toY);
 };
 
 /// The stylus this frame.
@@ -225,6 +231,7 @@ enum class PausableNodes : uint8_t { Run, Held, Paused };
 void updateHeldOver(PausableNodes nodes); // once per update(), after it
 bool hasHeldOver();                       // the two states may differ now
 void useHeldOver(bool on);                // every reading function answers from the second state
+bool usingHeldOver();
 void resetHeldOver();
 
 // The generated input.cpp (dlscene, from the game's input.json) binds the game's
@@ -240,6 +247,14 @@ struct GestureSettingsRegistration
 {
     GestureSettingsRegistration(const GestureSettings &s) { setGestureSettings(s); }
 };
+
+// An action's place in the action table, the same in every console's copy of a game. Panics if there is
+// no such action.
+int actionIndex(Action a);
+// The actions held now, bit i for the table's i-th; muted or not. Panics past 32 actions.
+uint32_t heldActions();
+// Of the actions' names in the table's order: equal when two consoles' heldActions() bits mean the same.
+uint32_t actionTableHash();
 
 void resetActions(); // back to the built-in actions alone (tests)
 

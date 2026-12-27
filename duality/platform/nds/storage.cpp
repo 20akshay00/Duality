@@ -9,6 +9,7 @@
 // file call afterwards: the game runs without saving. readCardFile and listCardFolder
 // read anywhere on the same drive (save/card.h).
 
+#include "duality/platform/file_part.h"
 #include "duality/platform/platform.h"
 
 #include <fat.h>
@@ -123,17 +124,7 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
     if (!storageAvailable() || !cardPath(path, full))
         return -1;
     std::FILE *f = std::fopen(full, "rb");
-    if (!f)
-        return -1;
-    size_t n = 0;
-    bool failed = std::fseek(f, long(offset), SEEK_SET) != 0;
-    if (!failed && capacity > 0)
-    {
-        n = std::fread(out, 1, size_t(capacity), f);
-        failed = std::ferror(f);
-    }
-    std::fclose(f);
-    return failed ? -1 : int(n);
+    return readPartAndClose(f, offset, out, capacity);
 }
 
 const char *cardRoot() { return storageAvailable() ? drive_ : ""; }
@@ -163,7 +154,7 @@ bool writeCardFile(const char *path, const uint8_t *data, int size)
     return std::rename(fresh, full) == 0;
 }
 
-bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+bool listCardFolder(const char *path, FolderEntryFunction each, void *context)
 {
     char full[256];
     if (!storageAvailable() || !cardPath(path, full))

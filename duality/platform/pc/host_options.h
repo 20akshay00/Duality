@@ -20,7 +20,8 @@ struct HostOptions
     bool openMonitor = false; // --monitor: the resource monitor open from the start (F4 toggles)
     int scale = 0;            // --scale N: the window's size, 1 to 4 (0: the default, 3)
     // --window X Y W H: the window where an earlier run's was, opened without taking the keyboard (the
-    // editor restarting the game after a script was saved, while its user types elsewhere).
+    // editor restarting the game after a script was saved, while its user types elsewhere). With --player
+    // only the size counts: the windows stay side by side.
     std::optional<std::array<int, 4>> window;
 
     std::string inputPath;  // --input FILE: an input script (input_script.h) replaces the keyboard and mouse
@@ -30,6 +31,9 @@ struct HostOptions
     std::string capturePath;
     bool showReplay = false; // --show: a replay's window shows (never taking focus) at the DS's speed
     std::vector<std::string> prints; // --print NODE:PROPERTY (repeatable): printed when the host quits
+    int player = 0; // --player N: one of several games side by side on this PC, each a console of its own:
+                    // its owner is "Player N", 1 is on the left and 2 on the right, and from 2 on its
+                    // saves are its own
     bool remote = false; // --remote: the editor asks about the running tree on stdin (pc_tools/remote_messages.h)
 
     // A replay: the host runs on its own, with nobody at the window.

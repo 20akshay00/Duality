@@ -9,8 +9,8 @@
 // Default ARM7 core
 //
 // Altered for duality (README.md): Maxmod always, dswifi with USE_DSWIFI, the libxm7 and
-// DEBUG_LIBS branches removed, and two added calls, dlInstallDsiSystemFifo() and, in the main
-// loop, dlPowerButtonFrame().
+// DEBUG_LIBS branches removed, and three added calls, dlInstallDsiSystemFifo() and, in the main
+// loop, dlPowerButtonFrame() and (with DL_LOCAL_PLAY) dlKeepRadioAwake().
 
 #include <nds.h>
 
@@ -22,6 +22,9 @@
 
 void dlInstallDsiSystemFifo(void); // duality/platform/nds/arm7/dsi_system_arm7.c
 bool dlPowerButtonFrame(void);     // the same file: true when a short press of the power button is due
+#if defined(DL_LOCAL_PLAY)
+void dlKeepRadioAwake(void); // duality/platform/nds/arm7/radio_awake_arm7.c
+#endif
 
 volatile bool exit_loop = false;
 
@@ -95,6 +98,10 @@ int main(void)
 
         if (dlPowerButtonFrame())
             exit_loop = true;
+
+#if defined(DL_LOCAL_PLAY)
+        dlKeepRadioAwake();
+#endif
 
         cothread_yield_irq(IRQ_VBLANK);
     }

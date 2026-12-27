@@ -92,6 +92,9 @@ TEST(a_restart_returns_to_the_scenes_and_window_the_game_last_reported)
     CHECK((remote.place()->hostArguments() ==
            std::vector<std::string>{"--scene", "level2", "--scene-other", "map", "--window", "-1200", "40", "768", "1152"}));
     CHECK(!remote.hasTree()); // not an answer to anything asked
+    // Two players' session ends with the restart, so their scene isn't kept.
+    CHECK((remote.place()->hostArguments(true) ==
+           std::vector<std::string>{"--window", "-1200", "40", "768", "1152"}));
 
     remote.receive(R"({"scenes":["level3"],"window":[0,0,0,0]})"); // sent before the window opened
     CHECK((remote.place()->hostArguments() == std::vector<std::string>{"--scene", "level3"}));

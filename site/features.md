@@ -19,7 +19,7 @@ The DS draws 2D with sprites and up to four image layers a screen, and the engin
 
 - [Sprite2D](reference/sprite2d.md) and [AnimatedSprite2D](reference/animatedsprite2d.md) draw a picture or a strip of frames.
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.
-- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts.
+- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels.
 - [Camera2D](reference/camera2d.md) scrolls, and [Parallax2D](reference/parallax2d.md) scrolls far layers slower than near ones.
 - [CanvasLayer](tutorial/score.md#labels-on-a-canvaslayer) keeps a HUD in place while the camera moves.
 - [Particles2D](reference/particles2d.md) makes dust, sparks and explosions from up to 64 small pictures.
@@ -70,6 +70,7 @@ Controls are drawn by the 2D hardware and work with the buttons and the stylus a
 - [Button](reference/button.md), [TextureButton](reference/texturebutton.md), [HSlider](reference/hslider.md) and [TextureProgressBar](reference/textureprogressbar.md) for menus and HUDs.
 - [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](reference/scrollcontainer.md) scrolls a list too long for its box.
 - [Focus scopes](reference/control.md) keep the buttons in the menu on top, as a command window over a party window.
+- [Menus to copy in](guides/menus.md): a title screen, a pause menu, options and save slots, yours to restyle.
 - [Gestures](reference/input.md) report taps, long presses, drags and flicks with the stylus.
 - [Keyboard](reference/keyboard.md) is text entry on the touch screen.
 
@@ -108,6 +109,7 @@ The DS mixes 16 channels in hardware.
 
 - [The clock, the battery, the backlight and the lid](reference/os.md), and starting another program.
 - [Files on the SD card](reference/card-files.md) outside the save.
+- [A game's own files in the ROM](reference/rom-files.md): whatever is in the project's `files/` folder, packed as it is.
 - [The DSi's power button](internals/frame.md#the-dsis-power-button) gives the game a last chance to save before the console turns off.
 - [Idle frames](internals/frame.md#idle-frames) let a calm screen use less battery.
 

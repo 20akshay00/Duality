@@ -10,6 +10,7 @@
 //   *.scene.json                   scenes/         (no subfolders: the build reads none)
 //   *.h, *.hpp, *.cpp              source/
 //   anything else                  the folder it was dropped on
+//   anything dropped on files/     there, under its own name (the game reads it by that name)
 //
 // Dropped on a folder of the FileSystem panel, a file goes there if that folder is under
 // its kind's home ("art/characters" for art), else to the home. A dropped folder brings

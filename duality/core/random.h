@@ -76,6 +76,10 @@ public:
     // A game that wants its own sequence (a seeded dungeon) keeps a Random of its own and passes it.
     static Random &game();
 
+    // Where the generator is in its sequence. Lockstep's state checksum (nodes/lockstep) hashes it:
+    // two consoles that drew a different number of times then differ, even before any result shows.
+    constexpr uint64_t state() const { return state_; }
+
 private:
     // Uniform in [0, n), n > 0 (Lemire's nearly divisionless method).
     constexpr uint32_t below(uint32_t n)

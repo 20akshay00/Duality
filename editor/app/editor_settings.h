@@ -23,6 +23,7 @@ struct PlayOptions
     bool muted = false;
     bool monitor = false; // the resource monitor open from the start (F4 in the game)
     bool restartOnSave = false; // a saved script rebuilds the running game and restarts it in its scene
+    bool twoPlayers = false; // two games in two windows, which find each other (LocalSession)
     int scale = 0;       // the window's size, 1 to 4; 0: the host's default (3)
 };
 

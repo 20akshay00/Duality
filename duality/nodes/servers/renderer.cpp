@@ -1193,7 +1193,7 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
 // display_state.h): crossing into another cell (each 8 pixels) writes the column or row
 // entering the window and blanks the one leaving, about 130 us in melonDS against 2.6 ms
 // for the whole window. A turned or scaled one is rebuilt when the cells around the turned
-// screen change.
+// screen change. A map whose cells change (TileMapLayer::setCell) has those cells written again.
 bool Renderer::imageWindow(const Transform2D &global, int shiftX, int shiftY, int w, int h,
                            const ScreenLayout &layout, ImageWindow &out)
 {
@@ -1472,7 +1472,14 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         CellRect &last = imageRects_[s][layer];
         uint64_t rowsChanged = 0, colsChanged = 0;
         const int dc = rect.col0 - last.col0, dr = rect.row0 - last.row0;
-        if (key != imageKeys_[s][layer] || (ring && (std::abs(dc) > RING_STEP_MAX || std::abs(dr) > RING_STEP_MAX)))
+        // Cells the game changed since this window was last drawn. Too many to list, or a picture
+        // repeated across the map: the whole window.
+        const CellChanges *changes = tiles ? tiles->map()->changes() : nullptr;
+        const uint32_t changesDrawn = imageChanges_[s][layer];
+        const bool cellsChanged = changes && changes->latest() != changesDrawn;
+        const bool redraw = cellsChanged && (whole == 2 || !changes->knownSince(changesDrawn));
+        imageChanges_[s][layer] = changes ? changes->latest() : 0;
+        if (redraw || key != imageKeys_[s][layer] || (ring && (std::abs(dc) > RING_STEP_MAX || std::abs(dr) > RING_STEP_MAX)))
         {
             // Another picture, or a jump: blank the last window, fill the new one.
             imageKeys_[s][layer] = key;
@@ -1480,19 +1487,35 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             rowsChanged = mapRows(last) | mapRows(rect);
             fill(rect);
         }
-        else if (ring && (dc || dr))
+        else
         {
-            // A scroll: blank the columns and rows leaving the window, then fill those entering it.
-            const CellRect leavingCols{dc > 0 ? last.col0 : last.col0 + last.cols + dc, last.row0, std::abs(dc), last.rows};
-            const CellRect leavingRows{last.col0, dr > 0 ? last.row0 : last.row0 + last.rows + dr, last.cols, std::abs(dr)};
-            const CellRect enteringCols{dc > 0 ? rect.col0 + rect.cols - dc : rect.col0, rect.row0, std::abs(dc), rect.rows};
-            const CellRect enteringRows{rect.col0, dr > 0 ? rect.row0 + rect.rows - dr : rect.row0, rect.cols, std::abs(dr)};
-            blankCells(leavingCols, map);
-            blankCells(leavingRows, map);
-            fill(enteringCols);
-            fill(enteringRows);
-            colsChanged = mapCols(leavingCols) | mapCols(enteringCols);
-            rowsChanged = mapRows(leavingRows) | mapRows(enteringRows);
+            if (ring && (dc || dr))
+            {
+                // A scroll: blank the columns and rows leaving the window, then fill those entering it.
+                const CellRect leavingCols{dc > 0 ? last.col0 : last.col0 + last.cols + dc, last.row0, std::abs(dc), last.rows};
+                const CellRect leavingRows{last.col0, dr > 0 ? last.row0 : last.row0 + last.rows + dr, last.cols, std::abs(dr)};
+                const CellRect enteringCols{dc > 0 ? rect.col0 + rect.cols - dc : rect.col0, rect.row0, std::abs(dc), rect.rows};
+                const CellRect enteringRows{rect.col0, dr > 0 ? rect.row0 + rect.rows - dr : rect.row0, rect.cols, std::abs(dr)};
+                blankCells(leavingCols, map);
+                blankCells(leavingRows, map);
+                fill(enteringCols);
+                fill(enteringRows);
+                colsChanged = mapCols(leavingCols) | mapCols(enteringCols);
+                rowsChanged = mapRows(leavingRows) | mapRows(enteringRows);
+            }
+            if (cellsChanged)
+                changes->forEachSince(changesDrawn, [&](const MapCellRect &c) {
+                    // The part of the change in the window, in image cells.
+                    const int k = tiles->map()->tileSet().cellsPerTile();
+                    const int c0 = std::max(c.col * k, rect.col0), c1 = std::min((c.col + c.cols) * k, rect.col0 + rect.cols);
+                    const int r0 = std::max(c.row * k, rect.row0), r1 = std::min((c.row + c.rows) * k, rect.row0 + rect.rows);
+                    if (c0 >= c1 || r0 >= r1)
+                        return;
+                    const CellRect part{c0, r0, c1 - c0, r1 - r0, rect.baseCol, rect.baseRow};
+                    blankCells(part, map);
+                    fill(part);
+                    rowsChanged |= mapRows(part);
+                });
         }
         ImageLayerState &state = out.images[layer];
         if (rowsChanged || colsChanged)

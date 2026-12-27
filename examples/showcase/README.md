@@ -58,10 +58,21 @@ the 4-pixel slots of the grate they walk on. B lays a bomb, which finds the slim
 `bodiesInCircle`; A jumps. `replays/quarry_run.txt` catches a slime, is hurt once, and ends in the water. The
 map is made by `python make_quarry_map.py`.
 
+Letters (`letters`, bottom screen) is not in the hub: `run pc letters` or `build START_SCENE=letters
+START_SCENE_OTHER=`. It lists the text files in `files/letters/`, which the build packs into the ROM as they are,
+and reads them with `rom::read`. Left and Right change the letter, and the bottom line shows its size and
+checksum, to compare the PC with the consoles. `replays/letters_read.txt` ends on the lighthouse letter.
+
 Lifts (`lifts`, top screen) is not in the hub: `run pc lifts` or `build START_SCENE=lifts START_SCENE_OTHER=`. Tweens move four
 platforms and a press, all `StaticBody2D`s: one goes across, one up and down, one is one-way, and one rocks.
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
 starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
+
+Harbour (`harbour`, bottom screen) is not in the hub: `run pc harbour` or `build START_SCENE=harbour
+START_SCENE_OTHER=`. It joins the title screen and the save slots of the editor's Templates > Menus, and a
+slot opens `voyage`, where a boat counts miles and Start opens the pause menu. Quit saves the miles in the
+slot. `replays/harbour_buttons.txt` and `replays/harbour_stylus.txt` go through all of it with the buttons
+alone and with the stylus alone (but for the Start that pauses).
 
 Pond (`pond`, bottom screen) is not in the hub: `run pc pond` or `build START_SCENE=pond
 START_SCENE_OTHER=title` (without the title, the hub's menu above takes the buttons too), with headphones.
@@ -74,6 +85,12 @@ right (an `AudioStreamPlayer` whose `pan` a tween moves), and Up and Down change
 Clash (`clash`, top screen) is not in the hub: `run pc clash`. The hero runs across the large map while
 sixteen damage numbers rise around them, past a sign, with a name tag underneath: all `WorldLabel2D`s. The text
 in the corner is a `Label` that wraps at its `width`. `replays/clash_run.txt` runs in every direction.
+
+Warren (`warren`, top screen) is not in the hub: `run pc warren` or `build START_SCENE=warren START_SCENE_OTHER=`.
+Rooms and tunnels are dug from a seed into an empty map (`TileMapLayer::makeEmptyMap`). A breaks the rock ahead,
+B puts rock there, and X digs another warren. Two moles follow the digger with `NavigationAgent2D`s: walled off,
+they stop, and they set out again when a way opens. `replays/warren_dig.txt` closes the tunnel to the first room
+and opens it again. The tile set is made by `python make_warren_map.py`.
 
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).

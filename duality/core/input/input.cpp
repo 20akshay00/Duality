@@ -2,6 +2,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/input/gesture_recognizer.h"
+#include "duality/core/input/held_over.h"
+#include "duality/core/input/player_input.h"
 #include "duality/core/memory/engine_limits.h" // DL_INPUT_ACTIONS
 
 namespace input {
@@ -12,18 +14,10 @@ uint32_t held_ = 0;
 uint32_t heldBefore_ = 0; // last frame's held_: the edges are what differs
 Touch touch_;
 
-// The pausable nodes' state (updateHeldOver): as above, one step per frame they run.
-struct HeldOver
-{
-    uint32_t held = 0, heldBefore = 0;
-    uint32_t pressed = 0; // since they last ran
-    uint32_t ignored = 0; // down on the last paused frame: held for them, but not newly pressed
-    Touch touch;
-    bool touchPressed = false, touchIgnored = false;
-    bool differs = false;    // from the console's own: hasHeldOver
-    bool ranBefore = true;
-};
+// The pausable nodes' state (updateHeldOver).
 HeldOver heldOver_;
+bool heldOverDiffers_ = false; // from the console's own
+bool playersDiffer_ = false;   // a player's two states (player_input.h) differ
 bool useHeldOver_ = false;
 
 uint32_t heldNow() { return useHeldOver_ ? heldOver_.held : held_; }
@@ -168,6 +162,46 @@ void bind(Action a, uint32_t buttonBits)
 uint32_t buttons(Action a) { return actionBits(a); }
 bool hasAction(Action a) { return findAction(a.id) != nullptr; }
 
+int actionIndex(Action a)
+{
+    actionBits(a); // panics if there is none
+    return int(findAction(a.id) - actions_.entries);
+}
+
+uint32_t heldActions()
+{
+    DL_ASSERT(actions_.count <= 32, "input: %d actions; a game consoles play together can share 32", actions_.count);
+    uint32_t bits = 0;
+    for (int i = 0; i < actions_.count; i++)
+        if (held_ & actions_.entries[i].buttons)
+            bits |= 1u << i;
+    return bits;
+}
+
+uint32_t actionTableHash()
+{
+    uint32_t hash = 2166136261u; // FNV-1a's step, a word at a time
+    for (int i = 0; i < actions_.count; i++)
+        hash = (hash ^ actions_.entries[i].id) * 16777619u;
+    return hash;
+}
+
+void Touch::moveTo(bool touching, int toX, int toY)
+{
+    pressed = touching && !held;
+    released = !touching && held;
+    held = touching;
+    if (!touching)
+        return; // the position stays
+    x = toX;
+    y = toY;
+    if (pressed)
+    {
+        startX = x;
+        startY = y;
+    }
+}
+
 void resetActions()
 {
     actions_ = builtinTable();
@@ -243,21 +277,7 @@ void update(const RawInput &raw)
     powerBefore_ = power_;
     power_ = raw.powerPressed;
 
-    bool wasTouching = touch_.held;
-    touch_.held = raw.touching;
-    touch_.pressed = raw.touching && !wasTouching;
-    touch_.released = !raw.touching && wasTouching;
-
-    if (raw.touching)
-    {
-        touch_.x = raw.touchX;
-        touch_.y = raw.touchY;
-        if (touch_.pressed)
-        {
-            touch_.startX = touch_.x;
-            touch_.startY = touch_.y;
-        }
-    }
+    touch_.moveTo(raw.touching, raw.touchX, raw.touchY);
 
     if (muted_)
         gestures_.cancel();
@@ -267,50 +287,28 @@ void update(const RawInput &raw)
 
 void updateHeldOver(PausableNodes nodes)
 {
+    playersDiffer_ = updatePlayersHeldOver(nodes);
     HeldOver &h = heldOver_;
-    if (nodes == PausableNodes::Paused)
+    h.update(nodes, held_, heldBefore_, touch_);
+    if (nodes != PausableNodes::Run)
     {
-        h.pressed = 0;
-        h.touchPressed = false;
-        h.ignored = held_;
-        h.touchIgnored = touch_.held;
-        heldOverGestures_.cancel(); // a touch from before the pause isn't a tap when it ends in the menu
-        h.differs = true;
-        h.ranBefore = false;
+        if (nodes == PausableNodes::Paused)
+            heldOverGestures_.cancel(); // a touch from before the pause isn't a tap when it ends in the menu
+        heldOverDiffers_ = true;
         return;
     }
-    h.pressed |= held_ & ~heldBefore_;
-    h.touchPressed |= touch_.pressed;
-    if (nodes == PausableNodes::Held)
-    {
-        h.differs = true;
-        h.ranBefore = false;
-        return;
-    }
-
-    // They run: the state steps once. A button pressed and let go meanwhile is down for this one frame,
-    // and one let go and pressed again counts as pressed.
-    h.heldBefore = (h.held | h.ignored) & ~h.pressed;
-    h.held = held_ | h.pressed;
-    const bool touchedBefore = h.touch.held || h.touchIgnored;
-    h.touch = touch_;
-    h.touch.held = touch_.held || h.touchPressed;
-    h.touch.pressed = h.touchPressed;
-    h.touch.released = !h.touch.held && touchedBefore;
-    h.pressed = h.ignored = 0;
-    h.touchPressed = h.touchIgnored = false;
     if (muted_)
         heldOverGestures_.cancel();
     else
         heldOverGestures_.update(h.touch);
-    // The same again once they ran twice in a row and no touch is left that began while they were held
-    // (its gesture is still counted in their frames).
-    if (h.ranBefore && !h.touch.held && !h.touch.released)
-        h.differs = false;
-    h.ranBefore = true;
+    // The same again once they ran twice in a row, the buttons agree, and no touch is left that began
+    // while they were held (its gesture is still counted in their frames).
+    if (h.ranBefore && !h.touch.held && !h.touch.released && h.sameAs(held_, heldBefore_, touch_))
+        heldOverDiffers_ = false;
 }
 
-bool hasHeldOver() { return heldOver_.differs; }
+bool hasHeldOver() { return heldOverDiffers_ || playersDiffer_; }
+bool usingHeldOver() { return useHeldOver_; }
 void useHeldOver(bool on) { useHeldOver_ = on; }
 
 void resetHeldOver()
@@ -319,6 +317,8 @@ void resetHeldOver()
     heldOver_.held = held_;
     heldOver_.heldBefore = heldBefore_;
     heldOver_.touch = touch_;
+    heldOverDiffers_ = playersDiffer_ = false;
+    resetPlayersHeldOver();
     heldOverGestures_.cancel();
     useHeldOver_ = false;
 }

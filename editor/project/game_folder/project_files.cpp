@@ -85,6 +85,8 @@ ProjectFileKind projectFileKind(const std::string &path)
 {
     const std::string name = lower(path.substr(path.rfind('/') + 1));
     const std::string ext = extension(path);
+    if (startsWith(path, "files/"))
+        return ProjectFileKind::Packed;
     if (endsWith(name, ".scene.json"))
         return ProjectFileKind::Scene;
     if (endsWith(name, ".font.json") || ext == ".bdf")

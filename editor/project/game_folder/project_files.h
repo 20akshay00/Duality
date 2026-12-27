@@ -9,8 +9,9 @@
 //   sounds/music/theme.xm           Music    "music/theme"
 //   fonts/ark10.font.json           Font     "ark10"              (a Font property)
 //   source/walker.h                 Script
+//   files/letters/harbour.txt       Packed   (read by scripts: rom::read("letters/harbour.txt", ...))
 //
-// Kinds follow the extension; a name only inside the asset's folder (a PNG outside art/
+// Kinds follow the extension, except under files/, whose files the build doesn't look into; a name only inside the asset's folder (a PNG outside art/
 // is no texture). Left out: build/, names starting with '.', ROMs and save files.
 //
 // Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
@@ -37,6 +38,7 @@ enum class ProjectFileKind
     Input,   // input.json
     Story,   // an ink story (.ink): directly in dialogue/ a story, in a subfolder a part stories INCLUDE
     Text,    // other .json, .md, .txt
+    Packed,  // anything under files/: packed into the ROM as it is (platform/rom.h)
     Other,
 };
 

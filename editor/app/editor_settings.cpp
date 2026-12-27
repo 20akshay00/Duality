@@ -103,6 +103,7 @@ void EditorSettings::load()
         playOptions_.monitor = o.value("monitor", false);
         playOptions_.muted = o.value("muted", false);
         playOptions_.restartOnSave = o.value("restartOnSave", false);
+        playOptions_.twoPlayers = o.value("twoPlayers", false);
         playOptions_.scale = std::clamp(o.value("scale", 0), 0, 4);
     }
     if (doc.is_object() && doc.contains("uiScale") && doc["uiScale"].is_number())
@@ -192,6 +193,7 @@ void EditorSettings::save() const
                           {"monitor", playOptions_.monitor},
                           {"muted", playOptions_.muted},
                           {"restartOnSave", playOptions_.restartOnSave},
+                          {"twoPlayers", playOptions_.twoPlayers},
                           {"scale", playOptions_.scale}};
     doc["uiScale"] = uiScale_;
     doc["layoutScale"] = layoutScale_;
