@@ -13,6 +13,9 @@ name="duality-$1"
 rm -rf "dist/$name" "dist/$name.zip"
 mkdir -p "dist/$name/build/editor" "dist/$name/build/tools"
 git archive HEAD | tar -x -C "dist/$name"
+# The people who unzip it make games: a coding agent gets short notes that say how to start one, in place of
+# the long ones for changing the engine.
+cp tools/new_game/release_agents.md "dist/$name/AGENTS.md"
 
 shopt -s nullglob
 # (Checked by the .exe name first: on Windows "duality-editor" also finds duality-editor.exe.)

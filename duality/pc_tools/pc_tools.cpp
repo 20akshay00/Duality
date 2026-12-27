@@ -12,6 +12,7 @@
 #include "duality/pc_tools/remote_answers.h"
 #include "duality/pc_tools/remote_link.h"
 #include "duality/pc_tools/scene_files.h"
+#include "duality/pc_tools/step_session.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
@@ -215,6 +216,7 @@ void install()
     h.effectStarted = effectStarted;
     h.effectStopped = effectStopped;
     h.quitting = quitting;
+    h.nextStep = step_session::next;
     if (hostOptions().remote)
     {
         remote_link::start();

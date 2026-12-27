@@ -31,6 +31,7 @@ fi
 ./build/tests/host_tests.exe
 # A replay of the look test in the PC host, end to end (needs its PC build).
 bash tools/replay_test.sh
+python3 tools/plain_reference.py --test
 # The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).
 if [ -f ./build/tests/dldoc_tests.exe ]; then
     ./build/tests/dldoc_tests.exe

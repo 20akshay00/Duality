@@ -22,6 +22,9 @@ converters), below `editor/`.
 - The editor's Remote tree (F12b, `--remote`; docs/archive/architecture.md, "The Remote tree"): `remote_messages.h` the
   messages (the editor includes it), `remote_link` reads stdin on a thread and answers between frames
   (the `answerEditor` hook), `remote_answers` the answers and live edits (plain C++, tested).
+- `step_session` (`--step`): a program plays, a few frames at a time. The `nextStep` hook answers requests
+  from stdin, on the game's thread, until one asks for frames. It uses `remote_answers` for all that reads or
+  changes nodes. Only answers may reach stdout: it sends the rest of the host's output to stderr.
 
 ## Invariants
 
@@ -29,5 +32,5 @@ converters), below `editor/`.
   never kept by the engine for it.
 - The monitor reads the engine after the frame is built and never changes the game, apart from the
   console stand-ins it is meant to set (`platform/pc/pc_console.h`: battery, mic blow).
-- The Remote tree's live edits are the one change to the game's nodes from here: made between frames,
+- Live edits (the Remote tree's and a stepping program's `set`) are the one change to the game's nodes from here: made between frames,
   on the game's thread, through registry setters, never kept past the run.
