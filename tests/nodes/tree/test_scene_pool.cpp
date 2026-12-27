@@ -155,6 +155,74 @@ TEST(pool_spawns_instances_into_slots_from_scene_memory)
     CHECK_PANICS(spawner.pool.spawn(shots)); // full: 3 of 3
 }
 
+TEST(pool_without_a_capacity_grows_and_reuses_its_slots)
+{
+    SceneTree tree;
+    Spawner &spawner = load(tree);
+    ScenePool<Shot> pool;
+    const size_t before = tree.sceneMemory().used();
+    pool.init(spawner, shotScene());
+    CHECK(pool.capacity() == 0 && !pool.full());
+    CHECK(tree.sceneMemory().used() == before); // nothing until the first spawn
+
+    // Past the first batch: the instances already there stay where they are.
+    std::vector<Shot *> shots{pool.spawn(spawner)};
+    const int firstBatch = pool.capacity();
+    CHECK(firstBatch >= 1);
+    while (int(shots.size()) < firstBatch + 1)
+        shots.push_back(pool.spawn(spawner));
+    CHECK(pool.capacity() > firstBatch && pool.active() == firstBatch + 1);
+    for (Shot *s : shots)
+        CHECK(s->damage == 4 && s->parent() == &spawner);
+
+    // Freed slots of both batches are used again: no more memory, however many are spawned.
+    const size_t grown = tree.sceneMemory().used();
+    const int destroyed = Shot::destroyed;
+    for (int round = 0; round < 50; round++)
+    {
+        for (Shot *&s : shots)
+            s->queueFree();
+        tree.applyFrees();
+        CHECK(pool.active() == 0);
+        for (Shot *&s : shots)
+            s = pool.spawn(spawner);
+    }
+    CHECK(Shot::destroyed == destroyed + 50 * int(shots.size()));
+    CHECK(tree.sceneMemory().used() == grown);
+}
+
+TEST(growing_pool_is_full_when_scene_memory_is)
+{
+    SceneTree tree(Engine::Main, 8 * 1024, 4 * 1024);
+    Spawner &spawner = load(tree);
+    ScenePool<Shot> pool;
+    pool.init(spawner, shotScene());
+    while (!pool.full() && pool.active() < 1000)
+        pool.spawn(spawner); // never panics while full() is false
+    CHECK(pool.active() > 0 && pool.active() < 1000);
+    CHECK(pool.active() == pool.capacity());
+    CHECK_PANICS(pool.spawn(spawner));
+
+    // A freed slot is enough to go on.
+    spawner.findNode("shot")->queueFree();
+    tree.applyFrees();
+    CHECK(!pool.full());
+    pool.spawn(spawner);
+    CHECK(pool.full());
+}
+
+TEST(pool_with_a_capacity_is_full_at_it)
+{
+    SceneTree tree;
+    Spawner &spawner = load(tree);
+    for (int i = 0; i < 3; i++)
+    {
+        CHECK(!spawner.pool.full());
+        spawner.pool.spawn(spawner);
+    }
+    CHECK(spawner.pool.full() && spawner.pool.capacity() == 3);
+}
+
 TEST(spawned_nodes_have_their_global_transform_in_ready)
 {
     SceneTree tree;
@@ -250,6 +318,9 @@ TEST(pool_and_queue_free_mistakes_are_reported)
 
     ScenePool<Shot> notInTree;
     CHECK_PANICS(notInTree.init(loose, shotScene(), 2));
+
+    ScenePool<Shot> noCapacity;
+    CHECK_PANICS(noCapacity.init(spawner, shotScene(), 0)); // 0 isn't "grow": leave the number out
 
     ScenePool<Shot> twice;
     twice.init(spawner, shotScene(), 1);

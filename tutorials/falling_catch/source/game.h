@@ -39,8 +39,8 @@ public:
     void ready() override
     {
         save::load(highScore); // with no save yet, highScore keeps its defaults
-        treasures_.init(*this, *treasureScene, 12);
-        fireballs_.init(*this, *fireballScene, 6);
+        treasures_.init(*this, *treasureScene);
+        fireballs_.init(*this, *fireballScene);
         showHud();
     }
 
@@ -52,8 +52,6 @@ public:
         Random &rng = Random::game();
         const bool fireball = rng.chance(1, 4);
         ScenePool<Falling> &pool = fireball ? fireballs_ : treasures_;
-        if (pool.active() == pool.capacity())
-            return;
         Falling *thing = pool.spawn(*things);
         thing->position = {rng.range(16, 240), -16};
         // Faster as the score grows, up to 3 pixels a frame.
