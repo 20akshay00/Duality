@@ -109,11 +109,12 @@ public:
 
     // Animations, against a clock that counts ticks (1/60 s; the renderer's): the tile a
     // cell with `tile` shows at `clock`, and the tick at which any animated tile last
-    // changed (the renderer rebuilds a layer when this does; 0 without animations).
+    // changed (the renderer redraws the animated tiles when this does; 0 without animations).
     bool animated() const { return tables_.animationCount > 0; }
     int animationCount() const { return tables_.animationCount; }
     const TileAnimation &animation(int i) const { return tables_.animations[i]; }
     int shownTile(int tile, uint32_t clock) const;
+    bool isAnimated(int tile) const;
     uint32_t lastAnimationChange(uint32_t clock) const;
 
     // Custom data layers: by name (nullptr if there is none).

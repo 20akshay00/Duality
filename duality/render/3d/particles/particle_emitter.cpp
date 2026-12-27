@@ -63,7 +63,7 @@ void ParticleEmitter::step(const Transform3D &spawnFrom, bool emitting)
     int kept = 0;
     for (int i = 0; i < alive_; i++)
     {
-        Particle p = particles_[i];
+        Particle &p = particles_[i];
         const uint32_t age = uint32_t(p.age) + p.ageStep;
         if (age > 0xFFFF)
             continue;
@@ -74,7 +74,9 @@ void ParticleEmitter::step(const Transform3D &spawnFrom, bool emitting)
         if (drag)
             p.velocity *= dragFactor_;
         p.position += perFrame(p.velocity);
-        particles_[kept++] = p;
+        if (kept != i)
+            particles_[kept] = p;
+        kept++;
     }
     alive_ = kept;
 
@@ -177,18 +179,6 @@ void ParticleEmitter::spawn(Particle &p, const Transform3D &spawnFrom)
     p.ageStep = uint16_t(step > 0xFFFF ? 0xFFFF : step < 1 ? 1 : step);
     p.ticks = 0;
     p.frame = uint8_t(d.randomFirstFrame && d.frameCount > 1 ? random_.range(0, d.frameCount) : 0);
-}
-
-uint16_t ParticleEmitter::colourOf(const Particle &p) const
-{
-    const uint32_t c = data_->colour.colourAt(p.age);
-    const uint32_t t = overrides.tint;
-    if (t == 0x7FFF)
-        return uint16_t(c);
-    uint32_t out = 0;
-    for (int shift = 0; shift < 15; shift += 5) // (c x (t + 1)) / 32: a tint of 31 leaves c as it is
-        out |= ((((c >> shift) & 31) * (((t >> shift) & 31) + 1)) >> 5) << shift;
-    return uint16_t(out);
 }
 
 int ParticleEmitter::frameOf(const Particle &p) const

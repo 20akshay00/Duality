@@ -207,6 +207,10 @@ struct TypeInfo
     // one entry instead of walking `base` (the renderers ask several times per node per frame).
     const TypeInfo *const *ancestors;
     int depth;
+    // Which of the node types a renderer handles this one is, as bits of the renderer's own (nodes/servers/);
+    // 0 until a node of it is first drawn. A walk then reads one word for each node instead of asking a dozen
+    // type questions, nearly all of them answered no.
+    mutable uint16_t drawnKinds2D = 0, drawnKinds3D = 0;
 
     // Is this type `other` or derived from it?
     bool inherits(const TypeInfo &other) const { return depth >= other.depth && ancestors[other.depth] == &other; }

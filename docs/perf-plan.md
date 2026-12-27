@@ -7,8 +7,7 @@ The owner reviews the branch before merging.
 
 ## Status
 
-Pass 3 (branch `perf-3`, 2026-12-24, not in main): pieces A to D below, under "Pass 3". The
-table is pass 1's.
+Passes 1 to 4 are in main. Pass 4 (2026-12-27) is under "Pass 4". The table is pass 1's.
 
 | Piece | State |
 |---|---|
@@ -229,7 +228,7 @@ Other measurements, wizard and looktest:
 
 ## Pass 3 (2026-12-24)
 
-Branch `perf-3`, the four pieces the owner approved on 2026-12-24. Not in main. DS figures are from
+Branch `perf-3`, the four pieces the owner approved on 2026-12-24, merged that day. DS figures are from
 melonDS (DS mode), worst second unless named, each read off the replay ROM's overlay.
 
 | Piece | Commits | Result |
@@ -278,3 +277,53 @@ melonDS (DS mode), worst second unless named, each read off the replay ROM's ove
   worker; nothing should break).
 - On the DSi, the showcase: the hub's tune playing on through every vignette.
 
+## Pass 4: a sampling profile of the DS (2026-12-27)
+
+Branch `perf-4`. Measured in melonDS (DS mode). A scratch profiler (not committed) sampled the running
+instruction 4,200 times a second with timer 3 and wrote the counts to the emulated SD card. It showed where a
+whole frame goes, which the hand-placed timers of the earlier passes could not.
+
+| | wizard before | after | crowd before | after |
+|---|---|---|---|---|
+| render, worst second | 4376 µs | 3184 | 2426 | 2079 |
+| physics, worst second | 31 µs | 29 | 696 | 625 |
+| slowest frame | 6.6 ms | 5.2 | 8.7 | 4.9 |
+| busy, worst second | 362 ms/s | 287 | | 237 |
+
+The crowd's "before" was read with the profiler on, which adds a little, and its worst second is not the same
+second before and after. The profiler's own mean for its frame went from 4.54 to 3.81 ms before the tile
+animation change. 120 pictures from 15 replays on the PC host are identical to main's.
+
+### What changed
+
+- **3D pictures a frame late, fixed.** This was the unexplained 9 ms "3d send". A list that ended just after a
+  VBlank held the geometry engine until the next one, so the next list ended late too, for the rest of the
+  scene. The picture was a frame behind the 2D layers and the input, and no mesh was culled. In the wizard's
+  replay all 500 sends after the first were late, and now 3 are (`platform/three_d/late_swap.h`). Not with
+  dual-screen 3D or SubViewports, whose pictures come in turn.
+- **Particle quads.** A quad with a polygon ID of its own is written in one call, camera-facing quads skip the
+  products with constant axes, and the list's counters stay in registers. `GeometryList::add` likewise.
+- **Software divisions and 64-bit products.** The skeleton and animation files are ARM, and the mesh casts use the
+  hardware divider.
+- **No 3D pass without 3D nodes.** `SceneTree` counts them. The three walks cost a 2D game with 84 nodes 0.44 ms a
+  frame.
+- **One question per node type.** The renderers keep which of their node types a type is in its `TypeInfo`, in
+  place of a dozen tests per node per walk. This takes most of what typed node lists would have saved.
+- **Animated tiles** are drawn again alone when they step. The whole window was rebuilt, up to 4 ms, which was the
+  crowd's slow frame 48.
+- **Areas on tiles**: nothing is compared while no area listens.
+
+The earlier suspects (`SpringArm3D`, `BoneAttachment3D`, and `updateCameras`) are not among the wizard's larger costs.
+
+### Open after pass 4
+
+- The wizard's process (1.0 ms) is mostly the character's collisions with the level's triangles, spread over many
+  functions. No single one stands out.
+- `forEachCamera` still walks the tree, 40 µs in the wizard.
+- The hub's return from Paint is unchanged: 23.6 ms once, 18.7 of it the scene change.
+- On the PC host the platformer's `crowd` scene no longer loads: it needs 67,102 bytes of scene memory and has
+  65,536. The DS's smaller pointers still fit.
+
+### Owner checks (pass 4)
+
+- On a DSi: the wizard replay ROM. "3d send" should read about 1.5 ms, not about 10.

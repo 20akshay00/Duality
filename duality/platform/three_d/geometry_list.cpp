@@ -34,18 +34,20 @@ inline void GeometryList::push(uint32_t word)
 
 inline void GeometryList::pack(GxCommand command, const uint32_t *parameters, int n)
 {
+    uint32_t *out = words_ + count_; // not count_ itself: it would be stored and read again at every word
     if (slot_ == 4) // a new group: its command word first
     {
         if (!lastHasParameters_)
-            words_[count_++] = 0; // the last group ended on a command without parameters: its dummy parameter
-        header_ = count_;
-        words_[count_++] = 0;
-        slot_ = 0;
+            *out++ = 0; // the last group ended on a command without parameters: its dummy parameter
+        header_ = int(out - words_);
+        *out++ = uint32_t(command);
+        slot_ = 1;
     }
-    words_[header_] |= uint32_t(command) << (8 * slot_);
-    slot_++;
+    else
+        words_[header_] |= uint32_t(command) << (8 * slot_++);
     for (int i = 0; i < n; i++)
-        words_[count_++] = parameters[i];
+        *out++ = parameters[i];
+    count_ = int(out - words_);
     lastHasParameters_ = n > 0;
     commands_++;
 }
@@ -73,29 +75,91 @@ void GeometryList::add(GxCommand command, const uint32_t *parameters)
     pack(command, parameters, n);
 }
 
-void GeometryList::colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8])
+namespace {
+
+// pack() for commands that all have parameters, its state in registers: through the members, every word
+// written could be one of them as far as the compiler knows, so it stores and reloads them each time.
+struct GroupWriter
+{
+    uint32_t *out;
+    uint32_t *header; // the open group's command word, written when the group is full
+    uint32_t group;
+    int slot;
+
+    DL_HOT_HELPER inline void command(GxCommand c)
+    {
+        if (slot == 4)
+        {
+            *header = group;
+            header = out++;
+            group = 0;
+            slot = 0;
+        }
+        group |= uint32_t(c) << (8 * slot);
+        slot++;
+    }
+};
+
+} // namespace
+
+void GeometryList::colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8],
+                                const uint32_t *newAttributes)
 {
     DL_ASSERT(!finished_, "3D command list: a command after finish() (SWAP_BUFFERS ends the frame's list)");
-    DL_ASSERT(inPrimitive_, "3D command list: a vertex outside Begin .. End");
     needRoom(COLOURED_QUAD_WORDS);
-    const uint32_t colour = rgb & 0x7FFFu;
-    pack(GxCommand::Color, &colour, 1);
+    if (newAttributes)
+    {
+        // Closing one quad, the common case: closePrimitive() without its divisions.
+        if (inPrimitive_ && primitive_ == GxPrimitive::Quads && primitiveVertices_ == 4)
+            polygons_++;
+        else
+            closePrimitive();
+    }
+    else
+        DL_ASSERT(inPrimitive_, "3D command list: a vertex outside Begin .. End");
+    if (slot_ == 4) // open the first group here, so that the writer always has one
+    {
+        if (!lastHasParameters_)
+            words_[count_++] = 0;
+        header_ = count_;
+        words_[count_++] = 0;
+        slot_ = 0;
+    }
+    GroupWriter w{words_ + count_, words_ + header_, words_[header_], slot_};
+    if (newAttributes)
+    {
+        w.command(GxCommand::PolygonAttributes);
+        *w.out++ = *newAttributes;
+        w.command(GxCommand::Begin);
+        *w.out++ = uint32_t(GxPrimitive::Quads);
+        inPrimitive_ = true;
+        primitive_ = GxPrimitive::Quads;
+        primitiveVertices_ = 0;
+        commands_ += 2;
+    }
+    w.command(GxCommand::Color);
+    *w.out++ = rgb & 0x7FFFu;
     for (int k = 0; k < 4; k++)
     {
-        pack(GxCommand::TexCoord, &texCoords[k], 1);
-        pack(GxCommand::Vertex16, &corners[2 * k], 2);
+        w.command(GxCommand::TexCoord);
+        *w.out++ = texCoords[k];
+        w.command(GxCommand::Vertex16);
+        *w.out++ = corners[2 * k];
+        *w.out++ = corners[2 * k + 1];
     }
+    *w.header = w.group;
+    count_ = int(w.out - words_);
+    header_ = int(w.header - words_);
+    slot_ = w.slot;
+    lastHasParameters_ = true;
+    commands_ += 9;
     primitiveVertices_ += 4;
     vertices_ += 4;
 }
 
 void GeometryList::addMatrix(GxCommand command, const int32_t *words)
 {
-    uint32_t parameters[16];
-    const int n = gxParameterCount(command);
-    for (int i = 0; i < n; i++)
-        parameters[i] = uint32_t(words[i]);
-    add(command, parameters);
+    add(command, reinterpret_cast<const uint32_t *>(words)); // the same bits
 }
 
 void GeometryList::screenView(const GxMatrix4x4 &projection)
