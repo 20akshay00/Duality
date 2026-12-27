@@ -149,6 +149,47 @@ void start()
     registry::verify(); // duplicate type/property/texture IDs stop here, with names
 }
 
+// run()'s scenes, one for each screen or one alone.
+void loadStartScenes(const char *sceneName, const char *otherScene)
+{
+    const SceneData *scene = scenes::find(sceneName);
+    DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);
+    stage_.loadScene(*scene); // a Single scene on its file's screen
+    if (otherScene && *otherScene)
+    {
+        const SceneData *other = scenes::find(otherScene);
+        DL_ASSERT(other, "app::run: there is no scene '%s'", otherScene);
+        const bool bothSingle = sceneSettings(*scene).layout == SceneLayout::Single &&
+                                sceneSettings(*other).layout == SceneLayout::Single;
+        DL_ASSERT(bothSingle,
+                  "app::run: a start scene for each screen needs two one-screen scenes (\"layout\": \"Single\"): "
+                  "'%s' and '%s'", sceneName, otherScene);
+        const Screen screen = sceneSettings(*scene).screen == Screen::Top ? Screen::Bottom : Screen::Top;
+        stage_.loadScene(*other, screen);
+    }
+}
+
+// startOver's request, carried out between two frames.
+const char *nextScene_ = nullptr, *nextOther_ = nullptr;
+
+void applyStartOver()
+{
+    audio::stopMusic();
+    stage_.unload();
+    pausing::reset();
+    Random::game() = Random();
+    loadStartScenes(nextScene_, nextOther_);
+    nextScene_ = nullptr;
+    replayFrame_ = 0;
+    replayEnded_ = false;
+    watch_ = FrameWatch();
+    navigationWorst_ = navigationTotal_ = {};
+    navigationBestNsPerUnit_ = 0;
+    showTimes_ = false;
+    clearFrameTimes();
+    idle_frames::requestFrame();
+}
+
 [[noreturn]] void loop()
 {
     FrameTimes times; // this frame's, published to frameTimes_ when it's complete
@@ -307,6 +348,8 @@ void start()
                 debug::printAt(OVERLAY_ROWS + 1, 0, "%s", result);
             }
         }
+        if (nextScene_)
+            applyStartOver();
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();
         shownTimes_ = showTimes_;
@@ -331,7 +374,19 @@ int cpuPercent() { return cpuPercent_; }
 uint32_t droppedFrames() { return watch_.dropped(); }
 int idleFramesLastSecond() { return idleLastSecond_; }
 void showFrameTimes(bool on) { showTimes_ = on; }
-void playReplay(const InputReplay &replay) { replay_ = replay; }
+void playReplay(const InputReplay &replay)
+{
+    replay_ = replay;
+    replayFrame_ = 0;
+    replayEnded_ = false;
+}
+void startOver(const char *sceneName, const char *otherScene, const InputReplay &replay)
+{
+    playReplay(replay);
+    nextScene_ = sceneName;
+    nextOther_ = otherScene;
+}
+const FrameWatch &frameWatch() { return watch_; }
 const FrameTimes &frameTimes() { return frameTimes_; }
 
 void run(Node &root)
@@ -351,21 +406,7 @@ void run(const char *sceneName, const char *otherScene)
         run(empty);
     }
     start();
-    const SceneData *scene = scenes::find(sceneName);
-    DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);
-    stage_.loadScene(*scene); // a Single scene on its file's screen
-    if (otherScene && *otherScene)
-    {
-        const SceneData *other = scenes::find(otherScene);
-        DL_ASSERT(other, "app::run: there is no scene '%s'", otherScene);
-        const bool bothSingle = sceneSettings(*scene).layout == SceneLayout::Single &&
-                                sceneSettings(*other).layout == SceneLayout::Single;
-        DL_ASSERT(bothSingle,
-                  "app::run: a start scene for each screen needs two one-screen scenes (\"layout\": \"Single\"): "
-                  "'%s' and '%s'", sceneName, otherScene);
-        const Screen screen = sceneSettings(*scene).screen == Screen::Top ? Screen::Bottom : Screen::Top;
-        stage_.loadScene(*other, screen);
-    }
+    loadStartScenes(sceneName, otherScene);
     loop();
 }
 

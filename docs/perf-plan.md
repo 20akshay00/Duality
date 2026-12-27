@@ -324,8 +324,6 @@ The earlier suspects (`SpringArm3D`, `BoneAttachment3D`, and `updateCameras`) ar
   functions. No single one stands out.
 - `forEachCamera` still walks the tree, 40 µs in the wizard.
 - The hub's return from Paint is unchanged: 23.6 ms once, 18.7 of it the scene change.
-- On the PC host the platformer's `crowd` scene no longer loads: it needs 67,102 bytes of scene memory and has
-  65,536. The DS's smaller pointers still fit.
 
 ### Owner checks (pass 4)
 
