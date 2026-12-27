@@ -12,8 +12,12 @@
 ///     { "name": "Floor", "type": "StaticBody3D",
 ///       "props": { "shape": "Box", "halfSize": [8, 0.5, 8], "position": [0, -0.5, 0] } }
 ///
-/// Code may still move it by setting `position` (a door sliding open); it doesn't push the bodies it
-/// moves into. Each static body is one more object that every query and every area looks at.
+/// It may still be moved: by a tween, a `PathFollow3D` above it, an animation, or its own code setting
+/// `position` or `rotation`. It then carries the `CharacterBody3D`s standing on it and pushes those in its
+/// way (a lift, a sliding door, a press). A move of more than 1 metre in one frame is a jump to a new place,
+/// and carries and pushes nobody.
+///
+/// Each static body is one more object that every query and every area looks at.
 class StaticBody3D : public PhysicsBody3D
 {
     DL_NODE(StaticBody3D, PhysicsBody3D)

@@ -6,24 +6,9 @@
 #pragma once
 
 #include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/object/platform_on_leave.h"
 
 class StaticBody2D;
-
-/// What a character keeps of a moving platform's speed when it jumps or walks off.
-enum class PlatformOnLeave : uint8_t
-{
-    /// All of it.
-    Add,
-    /// All but a downward part, so a sinking lift doesn't shorten a jump.
-    AddUpward,
-    /// Nothing.
-    DoNothing,
-};
-
-DL_ENUM(PlatformOnLeave,
-        DL_ENUM_VALUE(PlatformOnLeave, Add),
-        DL_ENUM_VALUE(PlatformOnLeave, AddUpward),
-        DL_ENUM_VALUE(PlatformOnLeave, DoNothing))
 
 /// A body moved by its code with a velocity, sliding along what it touches (a player, an enemy).
 ///

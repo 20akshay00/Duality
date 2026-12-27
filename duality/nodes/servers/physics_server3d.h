@@ -5,6 +5,9 @@
 // raycast and castShape (a sphere or capsule moving in a straight line: what moveAndCollide uses).
 // They see every object where the last pass left it, except bodies moved since by moveAndCollide.
 // Only PhysicsBody3Ds block a moving shape; a ray hits them, and areas if asked.
+//
+// Moving platforms (carryCharacters): PhysicsServer's rules, with CharacterBody3D's push-out in place of the
+// casts (site/internals/physics.md, "Moving platforms").
 
 #pragma once
 
@@ -15,6 +18,8 @@
 #include <cstdint>
 
 class Area3D;
+class BumpAllocator;
+class CharacterBody3D;
 class PhysicsBody3D;
 
 // What a query hit. `collider` is valid until the end of the frame.
@@ -77,11 +82,16 @@ public:
     // `capacity` (at most DL_NEAR_PIECES).
     int piecesNear(Vector3 lo, Vector3 hi, int mask, const CollisionObject3D *exclude, NearPiece *out,
                    int capacity) const;
+    // The same for one body, whatever its layer.
+    static int piecesOf(CollisionObject3D &object, Vector3 lo, Vector3 hi, NearPiece *out, int capacity);
 
     void add(CollisionObject3D &object);
     // Tells the objects that detected it (unless `notify` is false: the object is being destroyed).
     void remove(CollisionObject3D &object, bool notify = true);
     void update(); // the per-frame pass
+    // Moves characters with the static bodies that moved this frame. `scratch` is given back.
+    void carryCharacters(BumpAllocator &scratch);
+    static constexpr int MAX_CARRY = 1; // metres a frame on x, y or z; more is a jump to a new place
 
     // Counts overlap passes (frames): a RayCast3D keeps its answer for one.
     uint32_t step() const { return step_; }
@@ -105,7 +115,11 @@ private:
     void erase(int index);
     static void emit(const OverlapPair &p, bool entered);
 
+    struct MovedBody;
+    static void push(CharacterBody3D &character, Vector3 before, const MovedBody &mover);
+
     CollisionObject3D *first_ = nullptr, *last_ = nullptr;
+    int characterCount_ = 0; // CharacterBody3Ds among them
     uint32_t nextSerial_ = 0;
     OverlapPair pairs_[DL_OVERLAPS]; // current overlaps, sorted by registration order
     int count_ = 0;

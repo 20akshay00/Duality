@@ -9,6 +9,9 @@
 #pragma once
 
 #include "duality/nodes/3d/physics/physics_body3d.h"
+#include "duality/nodes/object/platform_on_leave.h"
+
+class StaticBody3D;
 
 /// A body moved by its code with a velocity, sliding along what it touches (a player, an enemy).
 ///
@@ -35,6 +38,11 @@
 /// fast fall can't pass through a floor; a long move costs more steps. It reports at most 4 contacts a
 /// frame, and at most 48 bodies and mesh triangles may lie near one frame's path (more panics). It stops
 /// at other bodies rather than pushing them; a Mesh body it meets must be scaled the same along x, y and z.
+///
+/// Standing on a `StaticBody3D` that moves or turns, it moves along with it, and one that moves into it
+/// pushes it, as long as moveAndSlide() is called every frame. It keeps facing the way it did on a floor that
+/// turns. `platformVelocity()` is the speed of what it stands on, `platformOnLeave` what a jump keeps of it,
+/// and `crushed()` tells when it was pushed against something solid.
 class CharacterBody3D : public PhysicsBody3D
 {
     DL_NODE(CharacterBody3D, PhysicsBody3D)
@@ -42,7 +50,11 @@ class CharacterBody3D : public PhysicsBody3D
 public:
     static constexpr int MAX_SLIDES = 4;
 
-    CharacterBody3D() { shape = CollisionShape3D::Capsule; }
+    CharacterBody3D()
+    {
+        shape = CollisionShape3D::Capsule;
+        rides_ = true;
+    }
 
     /// How far moveAndSlide() moves it each frame, in metres per frame. Sliding takes away the part
     /// into what it hits.
@@ -64,6 +76,11 @@ public:
     /// @range 0 2 0.01
     /// @group Floor
     fx12 floorSnapLength = 0.1;
+    /// What it keeps of a moving floor's speed when it leaves it: added to `velocity` once, at the end of the
+    /// moveAndSlide() that left the floor. A script that sets `velocity.x` and `velocity.z` every frame
+    /// overwrites the sideways part; add platformVelocity() there to keep it.
+    /// @group Floor
+    PlatformOnLeave platformOnLeave = PlatformOnLeave::Add;
 
     /// Moves the body by `velocity` (metres per frame; call it once a frame), sliding along what it
     /// touches; true if it touched anything.
@@ -86,6 +103,13 @@ public:
     /// not on the floor.
     Vector3 floorNormal() const { return floorNormal_; }
 
+    /// How far the floor it stands on moved in the last frame, at its feet, in metres; zero on a floor that is
+    /// still. In the air, that of the last floor it stood on.
+    Vector3 platformVelocity() const { return platformVelocity_; }
+    /// Whether a moving body pushed it against something solid in the last frame, and is now more than 2 cm
+    /// into it. What follows is up to the game.
+    bool crushed() const { return crushed_; }
+
     /// How many contacts the last moveAndSlide() had (0 to 4).
     int slideCollisionCount() const { return slideCount_; }
     /// The last moveAndSlide()'s contact `i`, from 0 to slideCollisionCount() - 1, in the order they
@@ -93,8 +117,21 @@ public:
     const KinematicCollision3D &slideCollision(int i) const;
 
 private:
+    friend class PhysicsServer3D; // carryCharacters
+
+    // For carryCharacters. Moves the body by `motion`, pushed out of everything but `mover` on the way;
+    // returns how far it went.
+    Vector3 shove(Vector3 motion, const CollisionObject3D &mover);
+    // The push out of `mover` that the body would get by coming along `path` to where it is.
+    Vector3 pushAlong(Vector3 path, CollisionObject3D &mover) const;
+    bool isInside(CollisionObject3D &mover) const; // deep enough to be crushed
+
     bool onFloor_ = false, onWall_ = false, onCeiling_ = false;
     Vector3 floorNormal_;
     KinematicCollision3D slides_[MAX_SLIDES];
     int slideCount_ = 0;
+    bool slid_ = false; // moveAndSlide() ran since the last carryCharacters: without it, no carrying
+    bool crushed_ = false;
+    const StaticBody3D *floor_ = nullptr; // what it stands on; the server clears it when the body leaves the tree
+    Vector3 platformVelocity_;
 };
