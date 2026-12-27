@@ -2,9 +2,8 @@
 
 2D is complete enough for games. This list gathers what was deferred or left open, so nothing is
 lost while 3D is built. Each line points at where the detail lives (section names of docs/archive/architecture.md, archived 2026-12-22).
-None of it blocks 3D. Remove an entry when it's done. Sound panning, the
-DSi cameras, and Unicode text are now pieces of docs/engine-pieces-plan.md (2026-12-24). Large maps and the scrolling list are now
-pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d (F7 checked them).
+None of it blocks 3D. Remove an entry when it's done. The DSi cameras and Unicode text are pieces of
+docs/engine-pieces-plan.md, and local wireless play is in docs/console-plan.md.
 
 ## Video
 
@@ -16,8 +15,6 @@ pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d
   out of tiles.
 - **16-bit (direct colour) bitmaps**: need more than one bank.
 - **Overbright `modulate`** (>1): impossible with palettes; possible with 3D quads (see docs/3d-plan.md, piece 3D-8).
-- **Maps larger than 512x512** (streaming the map with the camera); incremental ring-buffer window
-  rebuild ("Phase 6", "Later").
 
 ## Text
 
@@ -32,15 +29,12 @@ pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d
 
 - **Furnace music** (plan F1-F4 in "TODO: not yet designed").
 - **7b**: MP3 effects.
-- Chip sounds: in the resource monitor's Audio panel; panning ("Phase 17", "Not yet").
+- Chip sounds: in the resource monitor's Audio panel ("Phase 17", "Not yet").
 - Microphone: pitch detection; recordings in the monitor's Sound tab; 12-/16-bit samples ("Phase 18").
-- `AudioStreamPlayer2D` (panning from screen x).
 
 ## Console
 
 - DSi: bigger default scene / frame memory; RAM as a whole in the resource monitor ("The console: DS or DSi").
-- DSi power button callback (a last chance to save; ARM7 code). Cameras (DSi only).
-- Local wireless (DS to DS) and DSi Wi-Fi play from the editor (editor step 3h): each its own design.
 
 ## Games and checks
 
@@ -58,12 +52,9 @@ pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d
 Rule: an app feature enters the engine only when a real program needs it, as a node or a reachable
 lower-level call.
 
-- **Scrolling list + D-pad focus**: scroll container, item list, focus moved by the D-pad. Needed by
-  the launcher's library picker.
 - **Unicode text** beyond Latin (banner titles are UTF-16, often Japanese); joins multi-line wrapping
   above. Needed by the launcher.
 - **Card reads that don't stall the frame**: spread over frames or in the background. Needed by
   folder paging and image streaming.
-- **Idle frame mode**: run logic only on input or a timer, to save battery. Needed by the launcher.
 - Later, on demand only: text editing (cursor, selection), drag-scroll and long press, PNG/WAV/MP3
   decoded from the card, INI/JSON helpers. Out of scope: HTTP/TLS, undo/clipboard, document formats.
