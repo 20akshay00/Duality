@@ -107,8 +107,9 @@ This saves both screens as `build/shot-60.png` and `build/shot-120.png`, and pri
 replay ends. `--print` takes a node's path as `parent` does, so `.` is the root. Frames count from 0. The
 command builds the game first. Without `run.cmd`, start the program in `build/pc/` from the game's folder
 with the same arguments. Exit code 2 means the game panicked, with the reason in the output. Add `--scene
-NAME` to start in another scene. An input script holds one instruction a line, and frame ranges include both
-ends:
+NAME` to start in another scene. `run replay` starts with no saved data and never touches the person's saves;
+set `DUALITY_SAVE_DIR` to a folder to test loading a save. An input script holds one instruction a line, and
+frame ranges include both ends:
 
 ```
 0-59     Right

@@ -1041,7 +1041,7 @@ $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) 
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
 # however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
-PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
+PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libiconv-2.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
 pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP)
