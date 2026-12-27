@@ -118,5 +118,7 @@ The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides
 
 - [The PC host](getting-started/index.md) runs the same game on your desktop, through a model of the DS hardware.
 - [Replays](internals/pc-host.md#replays) play recorded input back without a window, for tests and for timing a scene on the DS.
+- [Stepping](internals/pc-host.md#stepping) lets a program play a few frames at a time and read the nodes in between.
+- [Notes for coding agents](guides/coding-agents.md) can go into a new game, and tell an agent how to write, build and check it.
 - [Logs and checks](reference/debug.md) for development, and [crash reports](internals/releases.md#logs-and-crash-reports) from players.
 - [The DS onboarding course](onboarding/index.md) explains what the hardware costs, chapter by chapter.

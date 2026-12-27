@@ -13,6 +13,7 @@
 #include <cstdint>
 
 class DisplayEmulator;
+class InputScript;
 
 struct PcToolHooks
 {
@@ -26,6 +27,9 @@ struct PcToolHooks
     // Between frames, and while F6 holds the game: the editor's requests since are answered, its live
     // edits applied (--remote, the editor's Remote tree).
     void (*answerEditor)() = nullptr;
+    // --step: asked before `frame` when the last step's frames have run. True: `script` holds the input up to
+    // `lastFrame`. False: the host quits.
+    bool (*nextStep)(int frame, InputScript &script, int &lastFrame) = nullptr;
     // Drawing over the frame's two pictures (screens[0] the main engine's), before they are shown.
     void (*drawOver)(uint32_t *screens[2], const DisplayState &state) = nullptr;
     // The frame was shown; displayMicros: the display emulator's time for it.

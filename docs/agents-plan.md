@@ -15,10 +15,10 @@ A session reads *Status*, *Decisions* and its own piece, and updates *Status* at
 | Piece | State |
 |---|---|
 | A1 engine notes for any agent | merged 2026-12-27; the owner's rules are in `dsbrew/CLAUDE.md` |
-| A2 notes in new games, and `run replay` | merged 2026-12-27; the guide on the docs site and the tutorials' notes wait for A3 |
+| A2 notes in new games, and `run replay` | merged 2026-12-27; the guide (site/guides/coding-agents.md) and the tutorials' notes written 2026-12-28 |
 | A3 trial with a fresh agent | run 2026-12-27, findings below; its fixes are merged |
 | A4 a `check` command | outline; A3 showed little need |
-| A5 stepping a running game | outline; A3 showed the most need: next |
+| A5 stepping a running game | merged 2026-12-28 |
 | A6 art recipes | outline; not needed for 2D in A3, 3D not tried |
 
 ## Decisions
@@ -77,8 +77,10 @@ nothing. `launcher/` and `familiar/` are private and can follow whenever they ar
    names `C:\msys64` even when the build used the toolchain from the full zip. Fix both here.
 3. `--capture` with a frame the replay never reaches fails with a message. Today `--frames 120 --capture
    120` saves nothing and exits with 0, because frames count from 0.
-4. The release zip does not carry the generated class reference: the headers in it hold the same `///` text,
-   and the Linux release job has no libclang to make it with. A3 shows whether agents miss it.
+4. The release zips carry the class reference in a plain form (`tools/plain_reference.py`, `reference/`): an
+   index with a line per type, and a file per type about 40% shorter than its header. The site's own pages
+   are no shorter than the headers. The Windows job makes it, and the release job adds it to every zip. The
+   zips' `AGENTS.md` is a short one for people making games (tools/new_game/release_agents.md).
 5. `duality-editor --new-game FOLDER TITLE [--agent-notes]` makes the same game with no window, so an agent
    can start one by itself. The root notes tell an agent that opens the engine's folder to use it.
 6. A short guide on the docs site: what the files are, how to add them to an older game, and what to ask
@@ -111,7 +113,9 @@ What went wrong, all fixed since:
 
 What it did without:
 
-- The generated class reference. It read the headers, falling_catch and a few site pages.
+- The generated class reference. It read the headers, falling_catch and a few site pages: 171,000 characters
+  before it wrote anything, 25,000 of them the engine's own notes and README. The owner asked for less
+  reading and less reinventing, which led to A2's item 4 and the notes' "Use what is there".
 - Help with 2D art. It drew the art with a Python script and checked it by eye.
 
 What cost it the most: testing the difficulty. It added logging to the game, predicted where things would
@@ -125,8 +129,8 @@ Left as they are: `--print` on a missing node says so but exits with 0, and the 
 
 - **A4, `check`**: one command that builds for the PC, reports every scene error, runs a few frames of each
   scene that can start alone, saves a picture, and exits with a code. Useful to people and to CI too.
-- **A5, stepping a running game**: the Remote tab's messages (`duality/pc_tools/remote_messages.h`) already
-  give the tree, a node's values, and edits as JSON lines. Add "hold this input for N frames", "capture"
-  and "quit", so an agent can play and look without writing a replay for every question.
+- **A5, stepping a running game**: `run step` and `--step` (`duality/pc_tools/step_session.h`; described in
+  site/internals/pc-host.md, "Stepping", with its decision). A 40-line bot played A3's game through it, its
+  source untouched: 50 seconds of play in 11.
 - **A6, art recipes**: a general starting point drawn from examples/wizard's Blender kit, the 2D scripts in
   tutorials/falling_catch, and docs/baked-3d-art.md. The largest piece.
