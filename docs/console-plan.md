@@ -15,7 +15,7 @@ costs measured in melonDS. The DSi is touched only in RAM and on its SD card, ne
 |---|---|
 | C1 idle frames | merged 2026-12-22 (307316ae); 3D picture stays (melonDS; DSi not checked); launcher home screen in melonDS: 257 ms of CPU a second off, 76 ms on (45 of 60 frames idle) |
 | C2 save on the DSi's power button | merged 2026-12-22; 1306 tests pass, DS/PC/editor build. Seen on the DSi: a debug build's tap reaches every node and returns to dlrun (the handler goes in when the ARM9 asks: installed at start-up it kept Wi-Fi from joining). Not yet seen: a release build's press, and a game's own save in `onPowerButton()` |
-| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; step 4a, `LocalLink` fitted to the radio, done 2026-12-24; steps 4b (the build), 4c (the radio) and 4d (5 minutes in melonDS) done 2026-12-24; next: step 4e, on the DSi and the 3DS, which needs the owner. Open: what a session does in a debug build (4b) |
+| C3a local wireless play | step 1 probe run in melonDS 2026-12-22 (results under Steps; DSi and 3DS runs open, they set D); step 2 checksum and test done 2026-12-24 (branch c3a-plan); step 3a, the input exchange and the PC's UDP link, done 2026-12-24; step 3b, `LocalSession` and `input::player(n)`, done 2026-12-24, played by two PC programs; step 3c, the lobby template and two-player Play in the editor, done 2026-12-24; step 4a, `LocalLink` fitted to the radio, done 2026-12-24; steps 4b (the build), 4c (the radio) and 4d (5 minutes in melonDS) done 2026-12-24; step 5a, the example game `examples/pond_hockey`, written 2026-12-27 and played by two PC programs (branch c3a-air-hockey); next: 5b, its sounds and two melonDS windows, and step 4e, on the DSi and the 3DS, which needs the owner. Open: what a session does in a debug build (4b) |
 | C3b internet play | planned 2026-12-19; after C3a, only when a game needs it |
 
 ## Decisions for the owner
@@ -319,7 +319,16 @@ A new example game uses it.
      console did before. melonDS, 3,600 frames with hit-stops, slow motion and pauses: equal checksums, 60 fps.
    - **4e. The DSi and the 3DS** (needs the owner): the probe first, which sets the default `inputDelay` and the
      packet sizes, then 4d's game.
-5. The example game. Checks in two melonDS windows, then the DSi and the New 3DS.
+5. The example game, `examples/pond_hockey`: air hockey on a frozen pond, one table over both screens.
+   **Decided 2026-12-27:** alone, a player meets a simple computer opponent; the paddle follows the stylus
+   only; the table is rendered a second time from player 1's side, so that shadows fall the same way on both
+   consoles and one set of sprites fits both.
+   - **5a, written 2026-12-27.** Every console holds the same table, and `PondView` (group `local_view`) shows it
+     from its own player's side. The lobby is the template with a row for the computer, which also takes
+     over from a player who leaves. Checked with two PC programs: the puck came to rest at the same place on both,
+     and each side can leave. melonDS, one console against the computer: no frame dropped, 87 ms of CPU a
+     second.
+   - **5b, open.** Sounds. Two melonDS windows, then the DSi and the New 3DS (with 4e).
 
 **Read for ideas only** (name them in CREDITS.md's "Referenced" when the code lands): dswifi's
 `local_multiplayer` example in the BlocksDS SDK, Doom's `d_net.c` (linuxdoom-1.10), "1500 Archers on a

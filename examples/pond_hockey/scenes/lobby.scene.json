@@ -1,0 +1,34 @@
+{
+  // The lobby (source/lobby.h, which says how to connect it): host or join a game over local wireless,
+  // see who is in it, and start it. Set the Session's gameScene to the scene to play. The window is
+  // drawn in the image; copy Row5 for more rows. The texts sit on 8-pixel rows: two labels whose rows
+  // meet in one cut each other.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Lobby", "type": "Lobby" },
+    { "name": "Session", "type": "LocalSession", "parent": ".", "props": { "gameScene": "match", "maxPlayers": 2 } },
+    { "name": "Window", "type": "Background2D", "parent": ".",
+      "props": { "texture": "lobby/window", "layer": "Back" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Pond hockey", "position": [16, 8], "color": "#e6d296" } },
+    { "name": "Status", "type": "Label", "parent": ".", "props": { "font": "ark10", "position": [16, 24] } },
+    { "name": "Row0", "type": "Button", "parent": ".", "props": { "position": [134, 54], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row0", "props": { "position": [-100, -6] } },
+    { "name": "Row1", "type": "Button", "parent": ".", "props": { "position": [134, 70], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row1", "props": { "position": [-100, -6] } },
+    { "name": "Row2", "type": "Button", "parent": ".", "props": { "position": [134, 86], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row2", "props": { "position": [-100, -6] } },
+    { "name": "Row3", "type": "Button", "parent": ".", "props": { "position": [134, 102], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row3", "props": { "position": [-100, -6] } },
+    { "name": "Row4", "type": "Button", "parent": ".", "props": { "position": [134, 118], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row4", "props": { "position": [-100, -6] } },
+    { "name": "Row5", "type": "Button", "parent": ".", "props": { "position": [134, 134], "size": [204, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Row5", "props": { "position": [-100, -6] } },
+    { "name": "Start", "type": "Button", "parent": ".", "props": { "position": [66, 166], "size": [68, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Start", "props": { "text": "Start", "position": [-32, -6] } },
+    { "name": "Back", "type": "Button", "parent": ".", "props": { "position": [202, 166], "size": [68, 16] } },
+    { "name": "Text", "type": "Label", "parent": "Back", "props": { "text": "Back", "position": [-32, -6] } },
+    { "name": "Cursor", "type": "Sprite2D", "parent": ".", "props": { "texture": "lobby/cursor" } }
+  ]
+}
