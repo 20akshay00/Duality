@@ -267,12 +267,14 @@ private:
     // image, flipped with the tile.
     // `clock`: the tick that animated tiles are shown at (TileSet::shownTile).
     static void fillTiles(const TileMapData &data, uint16_t add, const CellRect &r, uint32_t clock, ImageMap &map);
+    // Calls f(const MapCellRect &) for each animated tile of the map in a rectangle of image cells.
+    template <class F> static void forEachAnimatedTile(const TileMapData &data, const CellRect &r, F f);
 
     // What an image layer's window was built from, to skip rebuilding it.
     struct ImageWindowSource
     {
         const void *source = nullptr; // the Texture or the Keyboard
-        uint32_t version = 0;         // a Keyboard's cells change without moving; so do animated tiles
+        uint32_t version = 0;         // a Keyboard's cells change without moving
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
         int cols = 0, rows = 0;                            // its size
         int whole = 0; // 0: the part the screen sees; 1: the whole image (a LayerEffect's); 2: repeated
@@ -284,6 +286,8 @@ private:
     CellRect imageRects_[ENGINE_COUNT][IMAGE_LAYERS];        // where each window is now
     // The last change drawn of a map whose cells change (CellChanges); 0: none.
     uint32_t imageChanges_[ENGINE_COUNT][IMAGE_LAYERS] = {};
+    // When the animated tiles last drawn began to show (TileSet::lastAnimationChange).
+    uint32_t imageAnimationSteps_[ENGINE_COUNT][IMAGE_LAYERS] = {};
     // A ring scrolled further than this in a frame is refilled whole (strips that wide cost as much).
     static constexpr int RING_STEP_MAX = 8;
     // How far around its window a streamed map's chunks are read ahead, in image cells (64 px).

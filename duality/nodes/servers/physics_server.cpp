@@ -216,7 +216,7 @@ void PhysicsServer::update()
     }
     std::sort(scratch_, scratch_ + now, before);
 
-    findTouchedTiles(); // from the same shapes, before a handler can move anything
+    const bool tilesToTell = findTouchedTiles(); // from the same shapes, before a handler can move anything
 
     // 2. Compare with last frame's (both sorted): what ended, what began.
     int ended = 0, began = 0;
@@ -260,8 +260,11 @@ void PhysicsServer::update()
         insert(p);
         emit(p, true);
     }
-    tellTouchedTiles(false);
-    tellTouchedTiles(true);
+    if (tilesToTell) // on most frames of most games, no area has
+    {
+        tellTouchedTiles(false);
+        tellTouchedTiles(true);
+    }
 }
 
 // --- Queries ------------------------------------------------------------------------------
@@ -627,8 +630,9 @@ bool PhysicsServer::touchesTiles(const Area2D &area, const TileMapLayer &layer, 
     return skipped && before;
 }
 
-void PhysicsServer::findTouchedTiles()
+bool PhysicsServer::findTouchedTiles()
 {
+    bool toTell = false;
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
         Area2D *area = o->detects_ ? o->as<Area2D>() : nullptr;
@@ -640,10 +644,20 @@ void PhysicsServer::findTouchedTiles()
             continue;
         }
         const bool listening = area->tilesEntered.connectionCount() || area->tilesExited.connectionCount();
+        if (!listening && !area->touched_.any())
+        {
+            area->touching_ = {};
+            continue;
+        }
         for (int l = 0; l < tileLayerCount_; l++)
-            area->touching_.set(l, listening && detectsTiles(*area, *tileLayers_[l]) &&
-                                       touchesTiles(*area, *tileLayers_[l], area->touched_.get(l)));
+        {
+            const bool before = area->touched_.get(l);
+            const bool now = listening && detectsTiles(*area, *tileLayers_[l]) && touchesTiles(*area, *tileLayers_[l], before);
+            area->touching_.set(l, now);
+            toTell = toTell || now != before;
+        }
     }
+    return toTell;
 }
 
 void PhysicsServer::tellTouchedTiles(bool entered)

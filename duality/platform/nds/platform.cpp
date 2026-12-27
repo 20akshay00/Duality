@@ -2,6 +2,7 @@
 
 #include "duality/platform/three_d/geometry_list.h"
 #include "duality/platform/three_d/gx_command.h"
+#include "duality/platform/three_d/late_swap.h"
 #include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/vram_recipe.h"
@@ -40,6 +41,7 @@ namespace {
 // The display draws 263 scanlines per frame: 192 visible, then 71 of VBlank.
 // REG_VCOUNT is the line currently being drawn, so it doubles as a clock.
 constexpr int LINES_PER_FRAME = 263;
+constexpr uint32_t FRAME_TICKS = 355 * 6 * LINES_PER_FRAME; // at BUS_CLOCK: 355 dots a line, 6 ticks each
 constexpr int VBLANK_START = 192;
 constexpr uint32_t BUTTON_BITS = 0x0FFF; // KEY_A ... KEY_Y
 
@@ -300,6 +302,12 @@ volatile uint32_t lastSendTicks = 0;    // the last finished send (platform::geo
 // A sent list's SWAP_BUFFERS holds the geometry engine until the next VBlank: tests sent meanwhile would
 // wait behind it (runGeometryTests). Set when a send ends, cleared by VBlank.
 volatile bool swapWaiting = false;
+// For LateSwap: when VBlank last began, and how long the engine worked on the last list (from the send's
+// start or, for one held up by the last swap, from the VBlank that let it go).
+volatile uint32_t lastVBlankTicks = 0;
+volatile uint32_t lastEngineTicks = 0;
+LateSwap lateSwap;
+bool listLeftOut = false; // this frame's list wasn't sent: the next frame must run, to show its picture
 // platform::threeDLoad's readings: RAM_COUNT when a send ends (the counters reset just after the
 // next VBlank, too soon to read there), RDLINES_COUNT and DISP3DCNT's flags in VBlank.
 volatile uint16_t keptPolygons = 0, keptVertices = 0;
@@ -372,7 +380,9 @@ void geometrySegmentSent()
 {
     if (!geometrySending || startNextSegment())
         return;
-    lastSendTicks = cpuGetTiming() - sendStart;
+    const uint32_t now = cpuGetTiming(), whole = now - sendStart, sinceVBlank = now - lastVBlankTicks;
+    lastSendTicks = whole;
+    lastEngineTicks = sinceVBlank < whole ? sinceVBlank : whole;
     keptPolygons = GFX_POLYGON_RAM_USAGE;
     keptVertices = GFX_VERTEX_RAM_USAGE;
     swapWaiting = true;
@@ -678,6 +688,7 @@ void vblankLines()
 {
     vblanks = vblanks + 1; // (one writer: no read-modify-write on volatile, deprecated in C++20)
     swapWaiting = false;   // the swap happens now
+    lastVBlankTicks = cpuGetTiming();
     const int set = publishedSet;
     armedSet = set;
     dmaStopSafe(BACKDROP_DMA);
@@ -1382,7 +1393,7 @@ void presentIdle()
 #endif
 }
 
-bool needsEveryFrame() { return captures.mainBank >= 0; }
+bool needsEveryFrame() { return captures.mainBank >= 0 || listLeftOut; }
 
 void present(const DisplayState &state)
 {
@@ -1471,6 +1482,14 @@ void present(const DisplayState &state)
         // With a capture each frame, captureFrame (the VBlank interrupt) learns whose picture is on its way: the
         // queue and the send's start in one step, so the interrupt never sees one without the other.
         waitForGeometryDma(); // (nothing to wait for; never with the interrupts off)
+        // (Not with captures: their pictures come in turn, and each is shown for a set number of frames.)
+        const uint32_t passed = cpuGetTiming() - lastVBlankTicks;
+        listLeftOut = captures.mainBank < 0 &&
+                      lateSwap.leaveOut(swapWaiting, lastEngineTicks, passed < FRAME_TICKS ? FRAME_TICKS - passed : 0,
+                                        BUS_CLOCK / 1000);
+    }
+    if (threeDOn && threeD.geometry && threeD.geometry->finished() && !listLeftOut)
+    {
         const uint32_t ime = REG_IME;
         REG_IME = 0;
         if (captures.mainBank >= 0)

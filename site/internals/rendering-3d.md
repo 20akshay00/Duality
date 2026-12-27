@@ -24,6 +24,14 @@ took. The PC host reads the same words into its own model of the geometry and re
 (`platform/pc/ds_display/geometry_engine.*`), which follows GBATEK's rules and truncates where the
 hardware truncates.
 
+A list ends by swapping the picture buffers, which halts the geometry engine until the next VBlank. After
+one late list the next waits behind that swap and is late too, and so is every list after it. When a list
+has had time to finish before VBlank for four frames in a row, `present()` leaves one out
+(`platform/three_d/late_swap.h`). The last picture stays for one more frame, and the lists after it are on
+time. A scene whose frame and list together take longer than a frame keeps the overlap, because without it the
+scene would show 30 pictures a second. With dual-screen 3D or SubViewports no list is left out, since their
+pictures come in turn.
+
 ## What the renderer sends
 
 `SceneStage::render()` runs the 3D renderer (`nodes/servers/renderer_3d.h`) on the main engine's

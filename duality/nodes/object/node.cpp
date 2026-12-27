@@ -169,6 +169,7 @@ void Node::enterTree(SceneTree &tree)
     if (tree.singleScreen())
         tree.pinScreens(*this); // before tree_: outside the tree, setting screens uploads nothing
     tree_ = &tree;
+    tree.countNodeKind(*this, 1);
     const bool runGame = !tree.editorMode(); // the editor's preview runs no game code
     engineEnterTree();
     if (runGame)
@@ -224,5 +225,6 @@ void Node::exitTree()
         tweensOnExit(); // the tweens it owns stop
     if (ownsCoroutines_)
         coroutinesOnExit(); // and its coroutines
+    tree_->countNodeKind(*this, -1);
     tree_ = nullptr;
 }

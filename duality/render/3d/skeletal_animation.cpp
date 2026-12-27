@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per bone: blended poses, 64-bit products
+
 // SkeletonData and AnimationData: their lookups and their entries' lists (skeleton_data.h,
 // animation_data.h).
 
@@ -64,7 +67,7 @@ BonePose AnimationData::pose(int bone, fx12 frame) const
     int sample = raw >> 12;
     const int32_t fraction = raw & 0xFFF;
     if (sample >= frameCount)
-        sample = loop ? sample % frameCount : frameCount - 1;
+        sample = loop ? sample - hw::div32(sample, frameCount) * frameCount : frameCount - 1;
     const BonePose &a = poses[sample * boneCount + bone];
     if (fraction == 0)
         return a;

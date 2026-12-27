@@ -84,7 +84,8 @@ Per screen and image layer, the renderer shows the last `Background2D` or `TileM
 that overlaps the screen. It keeps a window of the 33x25 cells the screen sees, plus a fine scroll of
 0 to 7 pixels and a matrix for turning and scaling. An unturned image that crosses into another cell
 writes only the column or row entering the window, about 130 µs in melonDS. Another picture, a jump, or a
-turned image crossing a cell rebuilds the window, about 2.3 ms for a tile map. The window carries a version
+turned image crossing a cell rebuilds the window, about 2.3 ms for a tile map. When animated tiles show their
+next frame, the renderer draws those tiles again and nothing else. The window carries a version
 number, so the platform copies it into VRAM only when it changed.
 
 Art with more than 1023 distinct tiles becomes a bitmap of at most 256x256 and 224 colours. All

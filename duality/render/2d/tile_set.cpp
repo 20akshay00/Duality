@@ -93,6 +93,14 @@ int TileSet::shownTile(int tile, uint32_t clock) const
     return tile;
 }
 
+bool TileSet::isAnimated(int tile) const
+{
+    for (int i = 0; i < tables_.animationCount; i++)
+        if (tables_.animations[i].tile == tile)
+            return true;
+    return false;
+}
+
 int TileSet::collisionShapes(int tile, const TileCollisionShape *&first) const
 {
     if (!tables_.shapes || tile < 0 || tile >= tileCount_)

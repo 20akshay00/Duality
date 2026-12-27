@@ -612,29 +612,74 @@ template <class T> const T *asType(const Node &node, const TypeInfo &type)
     return Node::typeIs<T>(type) ? static_cast<const T *>(&node) : nullptr;
 }
 
+// TypeInfo::drawnKinds2D's bits. A type can have several (a Particles2D is a Sprite2D).
+namespace kind2D {
+enum : uint16_t
+{
+    KNOWN = 1 << 0, // the others are worked out
+    CANVAS_LAYER = 1 << 1,
+    PARALLAX = 1 << 2,
+    NODE_2D = 1 << 3,
+    LABEL = 1 << 4,
+    WORLD_LABEL = 1 << 5,
+    BACKGROUND = 1 << 6,
+    TILE_LAYER = 1 << 7,
+    SCREEN_WINDOW = 1 << 8,
+    EFFECT = 1 << 9, // LayerEffect, ScreenEffect or RawLineEffect
+    KEYBOARD = 1 << 10,
+    PARTICLES = 1 << 11,
+    SPRITE = 1 << 12,
+    GUI_PICTURE = 1 << 13, // TextureButton, TextureProgressBar or NinePatchRect
+};
+
+template <class T> uint16_t bitIf(const TypeInfo &type, int bit) { return uint16_t(Node::typeIs<T>(type) ? bit : 0); }
+
+uint16_t of(const TypeInfo &type)
+{
+    if (type.drawnKinds2D == 0)
+        type.drawnKinds2D = uint16_t(
+            KNOWN | bitIf<CanvasLayer>(type, CANVAS_LAYER) | bitIf<Parallax2D>(type, PARALLAX) |
+            bitIf<Node2D>(type, NODE_2D) | bitIf<Label>(type, LABEL) | bitIf<WorldLabel2D>(type, WORLD_LABEL) |
+            bitIf<Background2D>(type, BACKGROUND) | bitIf<TileMapLayer>(type, TILE_LAYER) |
+            bitIf<ScreenWindow>(type, SCREEN_WINDOW) | bitIf<LayerEffect>(type, EFFECT) |
+            bitIf<ScreenEffect>(type, EFFECT) | bitIf<RawLineEffect>(type, EFFECT) | bitIf<Keyboard>(type, KEYBOARD) |
+            bitIf<Particles2D>(type, PARTICLES) | bitIf<Sprite2D>(type, SPRITE) |
+            bitIf<TextureButton>(type, GUI_PICTURE) | bitIf<TextureProgressBar>(type, GUI_PICTURE) |
+            bitIf<NinePatchRect>(type, GUI_PICTURE));
+    return type.drawnKinds2D;
+}
+} // namespace kind2D
+
+// node as a T if `kinds` has the bit for it.
+template <class T> const T *ifKind(const Node &node, uint16_t kinds, int bit)
+{
+    return kinds & bit ? static_cast<const T *>(&node) : nullptr;
+}
+
 } // namespace
 
 void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
 {
-    // About a dozen type questions per node: type() (a virtual call) read once.
     const TypeInfo &type = node.type();
+    const uint16_t kinds = kind2D::of(type);
     int order = treeOrder_++;
     int z = parentZ;
-    if (Node::typeIs<CanvasLayer>(type))
+    if (kinds & kind2D::CANVAS_LAYER)
         factor = {};
-    else if (const Parallax2D *p = asType<Parallax2D>(node, type))
+    else if (const Parallax2D *p = ifKind<Parallax2D>(node, kinds, kind2D::PARALLAX))
         factor = {factor.x * p->scrollScale.x, factor.y * p->scrollScale.y};
-    if (const Node2D *n2 = asType<Node2D>(node, type))
+    const Node2D *n2 = ifKind<Node2D>(node, kinds, kind2D::NODE_2D);
+    if (n2)
         z = std::clamp(n2->zAsRelative ? parentZ + n2->zIndex : n2->zIndex, -32768, 32767);
-    const Label *label = asType<Label>(node, type);
-    const WorldLabel2D *worldLabel = label ? asType<WorldLabel2D>(node, type) : nullptr;
+    const Label *label = ifKind<Label>(node, kinds, kind2D::LABEL);
+    const WorldLabel2D *worldLabel = ifKind<WorldLabel2D>(node, kinds, kind2D::WORLD_LABEL);
     if (label && !worldLabel)
     {
         DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d Labels in the tree "
                   "(Project Settings > Engine limits > Labels)", MAX_LABELS);
         labels_[labelCount_++] = label;
     }
-    if (const Background2D *background = asType<Background2D>(node, type))
+    if (const Background2D *background = ifKind<Background2D>(node, kinds, kind2D::BACKGROUND))
     {
         DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree "
                   "(Project Settings > Engine limits > Background2Ds)", MAX_BACKGROUNDS);
@@ -646,7 +691,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             backgrounds_[backgroundCount_++] = background;
         }
     }
-    if (const TileMapLayer *tiles = asType<TileMapLayer>(node, type))
+    if (const TileMapLayer *tiles = ifKind<TileMapLayer>(node, kinds, kind2D::TILE_LAYER))
     {
         DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "more than %d TileMapLayer nodes in the tree "
                   "(Project Settings > Engine limits > TileMapLayers)", MAX_TILE_LAYERS);
@@ -658,7 +703,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             tileLayerFactor_[tileLayerCount_++] = factor;
         }
     }
-    if (const ScreenWindow *window = asType<ScreenWindow>(node, type))
+    if (const ScreenWindow *window = ifKind<ScreenWindow>(node, kinds, kind2D::SCREEN_WINDOW))
     {
         DL_ASSERT(screenWindowCount_ < MAX_SCREEN_WINDOWS, "more than %d ScreenWindow nodes in the tree "
                   "(Project Settings > Engine limits > ScreenWindows)",
@@ -669,14 +714,15 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             screenWindows_[screenWindowCount_++] = window;
         }
     }
-    if (const LayerEffect *effect = asType<LayerEffect>(node, type))
+    const bool lineEffect = kinds & kind2D::EFFECT;
+    if (const LayerEffect *effect = lineEffect ? asType<LayerEffect>(node, type) : nullptr)
     {
         DL_ASSERT(layerEffectCount_ < MAX_LINE_EFFECTS, "more than %d LayerEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree() && effect->parent())
             layerEffects_[layerEffectCount_++] = effect;
     }
-    if (const ScreenEffect *effect = asType<ScreenEffect>(node, type))
+    if (const ScreenEffect *effect = lineEffect ? asType<ScreenEffect>(node, type) : nullptr)
     {
         DL_ASSERT(screenEffectCount_ < MAX_LINE_EFFECTS, "more than %d ScreenEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)",
@@ -684,14 +730,14 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         if (effect->isVisibleInTree() && effect->parent())
             screenEffects_[screenEffectCount_++] = effect;
     }
-    if (const RawLineEffect *effect = asType<RawLineEffect>(node, type))
+    if (const RawLineEffect *effect = lineEffect ? asType<RawLineEffect>(node, type) : nullptr)
     {
         DL_ASSERT(rawEffectCount_ < MAX_LINE_EFFECTS, "more than %d RawLineEffect nodes in the tree "
                   "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree())
             rawEffects_[rawEffectCount_++] = effect;
     }
-    if (const Keyboard *keyboard = asType<Keyboard>(node, type))
+    if (const Keyboard *keyboard = ifKind<Keyboard>(node, kinds, kind2D::KEYBOARD))
     {
         DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree "
                   "(Project Settings > Engine limits > Keyboards)", MAX_KEYBOARDS);
@@ -709,18 +755,25 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         const Color modulate = n.drawnModulate();
         if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || (modulate.opacity16() == 0 && !window))
             return;
-        CollectedSprite item{&n,       texture, frame, screens, 0, z, factor, false, {}, modulate,
-                             uint8_t(n.drawnMosaic()), window, drawAs};
+        const Transform2D &global = n.globalTransform();
+        CollectedSprite &item = items_[count_]; // written in place, and kept only if it can be drawn
+        item.affine = !piece && !global.isTranslation();
+        if (item.affine && !hardwareMatrix(global, item.matrix))
+            return;
+        item.node = &n;
+        item.texture = texture;
+        item.frame = frame;
+        item.screens = screens;
+        item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
+        item.z = z;
+        item.factor = factor;
+        item.modulate = modulate;
+        item.mosaic = uint8_t(n.drawnMosaic());
+        item.window = window;
+        item.drawAs = drawAs;
         item.offsetX = int16_t(offsetX);
         item.offsetY = int16_t(offsetY);
-        const Transform2D &global = n.globalTransform();
-        item.affine = !piece && !global.isTranslation();
-        bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
-        if (drawable)
-        {
-            item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
-            items_[count_++] = item;
-        }
+        count_++;
     };
     if (worldLabel)
     {
@@ -733,7 +786,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
                           offset.x.roundToInt(), offset.y.roundToInt());
             }
     }
-    else if (const Particles2D *particles = asType<Particles2D>(node, type))
+    else if (const Particles2D *particles = ifKind<Particles2D>(node, kinds, kind2D::PARTICLES))
     {
         // One unrotated sprite per living particle, at its offset from the node; each takes the next walk
         // order, so the sort keeps them oldest behind newest every frame (std::sort isn't stable). The
@@ -771,12 +824,14 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
         }
     }
-    else if (const Sprite2D *sprite = asType<Sprite2D>(node, type))
+    else if (const Sprite2D *sprite = ifKind<Sprite2D>(node, kinds, kind2D::SPRITE))
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
                   sprite->screens(), sprite->drawAs, sprite->asWindow);
     }
+    else if (!(kinds & kind2D::GUI_PICTURE))
+        ;
     else if (const TextureButton *button = asType<TextureButton>(node, type))
         addSprite(*button, button->texture(), button->shownFrame(), button->screens(), button->drawAs);
     else if (const TextureProgressBar *bar = asType<TextureProgressBar>(node, type))
@@ -795,7 +850,6 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
 
-    const Node2D *n2 = asType<Node2D>(node, type);
     if (!n2 || !n2->ySortEnabled)
     {
         for (const Node &child : node.children())
@@ -1424,11 +1478,8 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
                             ring ? 0 : window.row0};
         ImageWindowSource key{t,           0,      ring ? 0 : rect.col0, ring ? 0 : rect.row0, t ? t->tiles(screen).value : -1,
                               palette,     rect.cols, rect.rows,           whole,                ring};
-        if (tiles) // the map, not just its image, decides the cells; animations change them
-        {
+        if (tiles) // the map, not just its image, decides the cells
             key.source = tiles->map();
-            key.version = tiles->map()->tileSet().lastAnimationChange(animationClock_);
-        }
         // A streamed map (F8b): its chunks under the window load now, those within MAP_PREFETCH_CELLS
         // around it ahead of the camera, a few a frame, so a scroll finds them loaded.
         if (tiles && tiles->map()->streamed() && rect.cols > 0)
@@ -1477,8 +1528,13 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         const CellChanges *changes = tiles ? tiles->map()->changes() : nullptr;
         const uint32_t changesDrawn = imageChanges_[s][layer];
         const bool cellsChanged = changes && changes->latest() != changesDrawn;
-        const bool redraw = cellsChanged && (whole == 2 || !changes->knownSince(changesDrawn));
+        // Its animated tiles show another frame. A map has few of them: they alone are drawn again.
+        const uint32_t animationStep = tiles ? tiles->map()->tileSet().lastAnimationChange(animationClock_) : 0;
+        const bool animationStepped = animationStep != imageAnimationSteps_[s][layer];
+        const bool redraw = (cellsChanged && (whole == 2 || !changes->knownSince(changesDrawn))) ||
+                            (animationStepped && whole == 2);
         imageChanges_[s][layer] = changes ? changes->latest() : 0;
+        imageAnimationSteps_[s][layer] = animationStep;
         if (redraw || key != imageKeys_[s][layer] || (ring && (std::abs(dc) > RING_STEP_MAX || std::abs(dr) > RING_STEP_MAX)))
         {
             // Another picture, or a jump: blank the last window, fill the new one.
@@ -1503,19 +1559,22 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
                 colsChanged = mapCols(leavingCols) | mapCols(enteringCols);
                 rowsChanged = mapRows(leavingRows) | mapRows(enteringRows);
             }
+            // Draws again the part of the window that shows these cells of the map.
+            auto refill = [&](const MapCellRect &c) {
+                const int k = tiles->map()->tileSet().cellsPerTile();
+                const int c0 = std::max(c.col * k, rect.col0), c1 = std::min((c.col + c.cols) * k, rect.col0 + rect.cols);
+                const int r0 = std::max(c.row * k, rect.row0), r1 = std::min((c.row + c.rows) * k, rect.row0 + rect.rows);
+                if (c0 >= c1 || r0 >= r1)
+                    return;
+                const CellRect part{c0, r0, c1 - c0, r1 - r0, rect.baseCol, rect.baseRow};
+                blankCells(part, map);
+                fill(part);
+                rowsChanged |= mapRows(part);
+            };
             if (cellsChanged)
-                changes->forEachSince(changesDrawn, [&](const MapCellRect &c) {
-                    // The part of the change in the window, in image cells.
-                    const int k = tiles->map()->tileSet().cellsPerTile();
-                    const int c0 = std::max(c.col * k, rect.col0), c1 = std::min((c.col + c.cols) * k, rect.col0 + rect.cols);
-                    const int r0 = std::max(c.row * k, rect.row0), r1 = std::min((c.row + c.rows) * k, rect.row0 + rect.rows);
-                    if (c0 >= c1 || r0 >= r1)
-                        return;
-                    const CellRect part{c0, r0, c1 - c0, r1 - r0, rect.baseCol, rect.baseRow};
-                    blankCells(part, map);
-                    fill(part);
-                    rowsChanged |= mapRows(part);
-                });
+                changes->forEachSince(changesDrawn, refill);
+            if (animationStepped && tiles)
+                forEachAnimatedTile(*tiles->map(), rect, refill);
         }
         ImageLayerState &state = out.images[layer];
         if (rowsChanged || colsChanged)
@@ -1579,6 +1638,31 @@ void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, ui
     }
 }
 
+template <class F>
+void Renderer::forEachAnimatedTile(const TileMapData &data, const CellRect &r, F f)
+{
+    const TileSet &set = data.tileSet();
+    const int k = set.cellsPerTile(), shift = k == 4 ? 2 : k - 1;
+    const int x0 = std::max(r.col0, 0) >> shift, x1 = std::min((r.col0 + r.cols + k - 1) >> shift, data.width());
+    const int y0 = std::max(r.row0, 0) >> shift, y1 = std::min((r.row0 + r.rows + k - 1) >> shift, data.height());
+    int last = -1; // neighbours mostly hold the same tile: its answer is kept
+    bool animated = false;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            const int tile = tile_cell::tile(data.cell(x, y));
+            if (tile < 0)
+                continue;
+            if (tile != last)
+            {
+                last = tile;
+                animated = set.isAnimated(tile);
+            }
+            if (animated)
+                f(MapCellRect{x, y, 1, 1});
+        }
+}
+
 void Renderer::fillTiles(const TileMapData &data, uint16_t add, const CellRect &r, uint32_t clock, ImageMap &map)
 {
     constexpr int M = IMAGE_MAP_CELLS - 1;
@@ -1592,18 +1676,25 @@ void Renderer::fillTiles(const TileMapData &data, uint16_t add, const CellRect &
     {
         const int ty = cy >> shift, sy = cy & (k - 1);
         uint16_t *dst = map.cells[(cy - r.baseRow) & M];
-        for (int cx = c0; cx < c1; cx++)
+        for (int cx = c0; cx < c1;)
         {
-            const uint16_t cell = data.cell(cx >> shift, ty);
+            const int tx = cx >> shift, end = std::min((tx + 1) << shift, c1);
+            const uint16_t cell = data.cell(tx, ty);
             if (!cell)
+            {
+                cx = end;
                 continue;
+            }
             // A flipped tile: its cells in mirrored order, each one flipped too.
             const bool fx = cell & tile_cell::FLIP_X, fy = cell & tile_cell::FLIP_Y;
-            const int sx = cx & (k - 1);
+            const uint16_t flips = uint16_t((fx ? FX : 0) | (fy ? FY : 0));
             const int tile = set.animated() ? set.shownTile(tile_cell::tile(cell), clock) : tile_cell::tile(cell);
-            const uint16_t e = set.cell(tile, fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy);
-            if (e)
-                dst[(cx - r.baseCol) & M] = uint16_t((e ^ (fx ? FX : 0) ^ (fy ? FY : 0)) + add);
+            for (; cx < end; cx++) // the tile's cells in this row
+            {
+                const int sx = cx & (k - 1);
+                if (const uint16_t e = set.cell(tile, fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy))
+                    dst[(cx - r.baseCol) & M] = uint16_t((e ^ flips) + add);
+            }
         }
     }
 }

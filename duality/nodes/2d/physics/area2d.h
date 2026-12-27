@@ -89,6 +89,13 @@ private:
             const uint32_t bit = 1u << (i & 31);
             words[i >> 5] = on ? words[i >> 5] | bit : words[i >> 5] & ~bit;
         }
+        bool any() const
+        {
+            for (uint32_t w : words)
+                if (w)
+                    return true;
+            return false;
+        }
     };
     TileLayerBits touched_;  // told about: tilesEntered without its tilesExited yet
     TileLayerBits touching_; // found by this frame's pass

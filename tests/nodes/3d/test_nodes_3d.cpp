@@ -8,6 +8,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/servers/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/tree/tween.h"
@@ -259,6 +260,28 @@ TEST(geometry_list_append_packed_closes_the_open_group)
     CHECK(list.wordCount() == 2 + plane.wordCount + 2);
 }
 
+TEST(tree_counts_its_3d_nodes)
+{
+    // SceneStage leaves out the 3D pass of a tree without any.
+    Node2D root;
+    SceneTree tree;
+    tree.setRoot(root);
+    CHECK(tree.nodes3D() == 0 && tree.subViewports() == 0);
+    Node3D place;
+    Camera3D camera; // a type derived from Node3D counts
+    Node2D sprite;
+    SubViewport viewport;
+    place.addChild(camera);
+    place.addChild(sprite);
+    root.addChild(place);
+    root.addChild(viewport);
+    CHECK(tree.nodes3D() == 2 && tree.subViewports() == 1);
+    root.removeChild(place); // with what is under it
+    CHECK(tree.nodes3D() == 0 && tree.subViewports() == 1);
+    root.removeChild(viewport);
+    CHECK(tree.subViewports() == 0);
+}
+
 TEST(geometry_list_coloured_quad_writes_what_nine_adds_write)
 {
     // From every slot of an open group, and after a group ending without parameters (MatrixIdentity).
@@ -268,8 +291,10 @@ TEST(geometry_list_coloured_quad_writes_what_nine_adds_write)
         st[k] = gxTexCoord(s16[k], t16[k]);
     const uint32_t corners[8] = {gxVertex16XY(-100, 100), gxVertex16Z(-50), gxVertex16XY(100, 100), gxVertex16Z(-50),
                                  gxVertex16XY(100, -100), gxVertex16Z(-50), gxVertex16XY(-100, -100), gxVertex16Z(-50)};
-    for (int before = 0; before < 5; before++)
+    for (int run = 0; run < 10; run++)
     {
+        const int before = run % 5;
+        const uint32_t attributes = 0x3F1F00C0; // the second five runs: a quad with attributes of its own
         uint32_t wordsA[64] = {}, wordsB[64] = {};
         GeometryList a(wordsA, 64), b(wordsB, 64);
         for (GeometryList *list : {&a, &b})
@@ -280,12 +305,20 @@ TEST(geometry_list_coloured_quad_writes_what_nine_adds_write)
             for (int i = 0; i < before && i < 3; i++)
                 list->textureImage(0);
         }
-        a.colouredQuad(0xFFFF, st, corners); // the top bit isn't a colour's
-        b.color(0xFFFF);
-        for (int k = 0; k < 4; k++)
+        for (int quad = 0; quad < 2; quad++)
         {
-            b.texCoord(s16[k], t16[k]);
-            b.add(GxCommand::Vertex16, &corners[2 * k]);
+            a.colouredQuad(0xFFFF, st, corners, run >= 5 ? &attributes : nullptr); // the top bit isn't a colour's
+            if (run >= 5)
+            {
+                b.add(GxCommand::PolygonAttributes, &attributes);
+                b.begin(GxPrimitive::Quads);
+            }
+            b.color(0xFFFF);
+            for (int k = 0; k < 4; k++)
+            {
+                b.texCoord(s16[k], t16[k]);
+                b.add(GxCommand::Vertex16, &corners[2 * k]);
+            }
         }
         a.end();
         b.end();
