@@ -1,0 +1,101 @@
+# Working with coding agents (plan, 2026-12-27)
+
+Many people now write games by directing a coding agent. This plan makes duality usable that way, for any
+agent, and keeps it optional: a person who never uses one sees at most a few extra text files.
+
+There are two audiences, and their notes must not mix:
+
+- **Games**: an agent working in a game's folder, with a released duality somewhere else on the disk.
+- **The engine**: an agent changing duality itself, in this repository.
+
+A session reads *Status*, *Decisions* and its own piece, and updates *Status* at the end.
+
+## Status
+
+| Piece | State |
+|---|---|
+| A1 engine notes for any agent | not started |
+| A2 notes in new games, and `run replay` | draft of the notes written (tools/new_game/game_agents.md), not wired in |
+| A3 trial with a fresh agent | not started; needs A2 |
+| A4 a `check` command | outline; A3 may change it |
+| A5 stepping a running game | outline; A3 may change it |
+| A6 art recipes | outline; A3 may change it |
+
+## Decisions
+
+Agreed 2026-12-27: notes are written for any agent, in `AGENTS.md` (https://agents.md), and games and the
+engine get separate notes. No chat panel in the editor, and no MCP server for now: commands and files work
+with every agent, and a server could wrap A5 later.
+
+Decided 2026-12-27:
+
+1. **How Claude Code finds the notes.** It reads `AGENTS.md` by itself only when no `CLAUDE.md` exists in
+   the working folder or above it, and older versions don't read it at all. So beside each `AGENTS.md` is a
+   `CLAUDE.md` holding the one line `@AGENTS.md`. Symlinks were rejected because Git on Windows checks them
+   out as plain text files unless it is set up for them.
+2. **New games don't get the notes by default.** The New game dialog has a tick for them, off until the
+   person turns it on.
+3. **The owner's own rules go in `dsbrew/CLAUDE.md`**, one folder above the repository. Claude Code reads
+   it for every worktree, and it is in no repository.
+
+## A1: engine notes for any agent
+
+The repository has 15 `CLAUDE.md` files. A search for the owner, Claude, and machine paths found them in
+two: the root's and examples/wizard's. The other 13 need only the rename.
+
+1. Rename every `CLAUDE.md` to `AGENTS.md` with `git mv`, and add the one-line `CLAUDE.md` files.
+2. Sort the root notes' lines by whom they are for:
+
+| In the root notes now | Goes to |
+|---|---|
+| Layers, map, rules, commands, tests, navigation | stays |
+| "The owner wants to understand the hardware", explaining concepts, small steps | `dsbrew/CLAUDE.md` |
+| Commit only with the owner's approval, the `Co-Authored-By` line | `dsbrew/CLAUDE.md` |
+| The owner runs the emulators and a DSi; no focus stealing | `dsbrew/CLAUDE.md`; what stays: never claim a result on hardware that nobody has seen |
+| Work in a worktree, because the games build against this folder | `dsbrew/CLAUDE.md` |
+| `..\emulators\`, `C:\MinGW64` | `dsbrew/CLAUDE.md`; the `MELONDS` and `DESMUME` variables stay |
+| "Never build from Claude's Bash tool: it has no TMP" | stays, reworded: GCC fails in a shell without `TMP` |
+
+3. In examples/wizard's notes, replace "the owner" with the person, and the Blender path with "Blender 4.4".
+4. `tools/check_notes.py` looks for files named `CLAUDE.md`: change it to `AGENTS.md`, and make it fail on
+   a `CLAUDE.md` that holds anything but the import, so the two can't drift apart.
+5. Update the live mentions (`tools/check_layers.py`, `tools/test.sh`, `site/internals/testing.md`,
+   `site/guides/baked-3d-art.md`, `configuration_warnings.h`, the lantern courtyard's files, open plans).
+   Archived pages and the phase log keep the old name.
+
+Done when the tests' note check passes and a search for "the owner" or "Claude" in any `AGENTS.md` finds
+nothing. `launcher/` and `familiar/` are private and can follow whenever they are next worked on.
+
+## A2: notes in new games, and `run replay`
+
+1. With its tick on (off by default), New game copies tools/new_game/game_agents.md into the game as `AGENTS.md`, with the one-line
+   `CLAUDE.md`, the way it copies icon.bmp. The file has another name in the engine so that no agent takes
+   it for notes about the engine. Extend `tests/editor/project/test_new_game.cpp`.
+2. `run replay ARGS` builds for the PC and runs the replay in the foreground, passing its arguments and
+   exit code on. Today `run pc` takes only a scene name and starts the game detached. Started directly, the
+   program exits with code 127 and no message unless the toolchain's DLLs are on the PATH, and `run pc`
+   names `C:\msys64` even when the build used the toolchain from the full zip. Fix both here.
+3. `--capture` with a frame the replay never reaches fails with a message. Today `--frames 120 --capture
+   120` saves nothing and exits with 0, because frames count from 0.
+4. The release zip carries the class reference: `tools/package_release.sh` runs
+   `tools/make_reference.py`, since `site/reference/` is generated and never committed.
+5. A short guide on the docs site: what the files are, how to add them to an older game, and what to ask
+   for. The existing games in tutorials/ get the notes too.
+
+## A3: trial with a fresh agent
+
+A fresh agent gets an unpacked release zip, a new game from A2, and one request for a small game. It must
+not see this repository or `dsbrew/`, whose notes would be loaded from the parent folder, so the trial
+runs in a folder elsewhere. Record every place it guessed wrong, searched long, or gave up. The findings
+go here and decide what A4 to A6 contain. One run is enough to start. A second with another company's
+agent would test the claim that the notes suit any agent.
+
+## Later pieces, in outline
+
+- **A4, `check`**: one command that builds for the PC, reports every scene error, runs a few frames of each
+  scene that can start alone, saves a picture, and exits with a code. Useful to people and to CI too.
+- **A5, stepping a running game**: the Remote tab's messages (`duality/pc_tools/remote_messages.h`) already
+  give the tree, a node's values, and edits as JSON lines. Add "hold this input for N frames", "capture"
+  and "quit", so an agent can play and look without writing a replay for every question.
+- **A6, art recipes**: a general starting point drawn from examples/wizard's Blender kit, the 2D scripts in
+  tutorials/falling_catch, and docs/baked-3d-art.md. The largest piece.
