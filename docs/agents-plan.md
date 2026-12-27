@@ -15,7 +15,7 @@ A session reads *Status*, *Decisions* and its own piece, and updates *Status* at
 | Piece | State |
 |---|---|
 | A1 engine notes for any agent | merged 2026-12-27; the owner's rules are in `dsbrew/CLAUDE.md` |
-| A2 notes in new games, and `run replay` | merged 2026-12-27; the guide on the docs site and the tutorials' notes wait for A3 |
+| A2 notes in new games, and `run replay` | merged 2026-12-27; the guide (site/guides/coding-agents.md) and the tutorials' notes written 2026-12-28 |
 | A3 trial with a fresh agent | run 2026-12-27, findings below; its fixes are merged |
 | A4 a `check` command | outline; A3 showed little need |
 | A5 stepping a running game | merged 2026-12-28 |
