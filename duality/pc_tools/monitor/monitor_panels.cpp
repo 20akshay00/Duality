@@ -867,7 +867,7 @@ void memory(const MonitorPanelInput &in)
     else if (ImGui::BeginTable("pools", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
     {
         ImGui::TableSetupColumn("scene", ImGuiTableColumnFlags_WidthStretch, 2.0f);
-        ImGui::TableSetupColumn("live / capacity", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+        ImGui::TableSetupColumn("live / slots", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("reserved", ImGuiTableColumnFlags_WidthStretch, 1.0f);
         ImGui::TableHeadersRow();
         for (const PoolRow &p : in.snapshot.pools)
@@ -877,8 +877,11 @@ void memory(const MonitorPanelInput &in)
             ImGui::TextUnformatted(p.scene);
             ImGui::TableNextColumn();
             char text[48];
-            std::snprintf(text, sizeof text, "%d / %d", p.active, p.capacity);
-            monoText(in, text, fillColour(p.active, p.capacity));
+            std::snprintf(text, sizeof text, "%d / %d%s", p.active, p.capacity, p.grows ? ", grows" : "");
+            if (p.grows)
+                monoText(in, text);
+            else
+                monoText(in, text, fillColour(p.active, p.capacity));
             ImGui::TableNextColumn();
             formatBytes(text, sizeof text, double(p.bytes));
             monoText(in, text);

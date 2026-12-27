@@ -34,9 +34,9 @@ frame. A game with too much to do slows down.
 **Numbers with a fraction are `fx12`.** The DS has no hardware for `float`. `fx12` is a fixed point
 number in steps of 1/4096. The course shows [what that means](../onboarding/machine.md#no-floats).
 
-**Instances come from a pool.** Memory isn't allocated while a game plays. In place of
-`scene.instantiate()`, a script holds a `const SceneData *` and a `ScenePool` with room for as many
-instances as you choose, and calls `spawn()`. The first tutorial [builds one](../tutorial/falling.md#dropping-them).
+**Instances come from a pool.** In place of `scene.instantiate()`, a script holds a `const SceneData *`
+and a `ScenePool`, and calls `spawn()`. The pool uses the memory of freed instances again. The first
+tutorial [builds one](../tutorial/falling.md#dropping-them).
 
 **There are two screens.** A scene covers both, or each screen has a scene of its own. A sprite or background
 says which screens it may appear on, because each screen has [its own video memory](../onboarding/screens.md).

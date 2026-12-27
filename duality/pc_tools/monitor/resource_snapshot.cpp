@@ -681,7 +681,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
     for (int t = 0; t < ENGINE_COUNT; t++)
     for (const ScenePoolBase *p = stage.tree(Engine(t)).firstPool(); p; p = p->nextPool())
         out.pools.push_back({p->scene() ? p->scene()->name : "?", p->active(), p->capacity(),
-                             p->slotBytes() * size_t(p->capacity())});
+                             p->slotBytes() * size_t(p->capacity()), p->grows()});
 
     // --- Audio ---
     PlayingEffect playing[EFFECT_CHANNELS];

@@ -111,8 +111,8 @@ public:
 
     void ready() override
     {
-        treasures_.init(*this, *treasureScene, 12);
-        fireballs_.init(*this, *fireballScene, 6);
+        treasures_.init(*this, *treasureScene);
+        fireballs_.init(*this, *fireballScene);
     }
 
     /// Connected to the timer's timeout: drops treasure, or one time in four a fireball.
@@ -121,8 +121,6 @@ public:
         Random &rng = Random::game();
         const bool fireball = rng.chance(1, 4);
         ScenePool<Falling> &pool = fireball ? fireballs_ : treasures_;
-        if (pool.active() == pool.capacity())
-            return;
         Falling *thing = pool.spawn(*things);
         thing->position = {rng.range(16, 240), -16};
         thing->speed = rng.fx(1_fx, 1.5_fx);
@@ -137,22 +135,21 @@ private:
 ```
 
 A copy of a scene in the running game is called an **instance**, and each one needs memory. The DS has 4 MB of
-it for the whole game, so duality doesn't allocate any while a game plays. A `ScenePool` sets the room aside
-beforehand. `ready()` runs once as the scene starts, and its two `init` calls reserve places for 12 pieces of
-treasure and 6 fireballs.
+it for the whole game, so a `ScenePool` uses the same places over and over. `ready()` runs once as the scene
+starts, and its two `init` calls tell each pool which scene to make instances of. A pool takes more places from
+the scene's memory when all of its own are in use.
 
 Each call to `dropSomething` then does the following:
 
 - `rng.chance(1, 4)` is true one time in four, and that decides which pool to use.
-- If all the pool's places are taken, the function returns without dropping anything. Asking a full pool for
-  one more would stop the game with an error that names the pool.
 - `spawn` makes an instance in a free place and adds it under `Things`.
 - The new thing starts at a random x, 16 pixels above the top screen, with a random speed between 1 and 1.5
   pixels a frame. The `_fx` makes a number an `fx12`.
 - Treasure gets a random frame of its picture. `range(0, 3)` gives 0, 1 or 2, because the upper end isn't
   included.
 
-When a thing calls `queueFree()`, its place in the pool is free again at the end of that frame.
+When a thing calls `queueFree()`, its place in the pool is free again at the end of that frame. A game that
+never frees its things runs out of memory in the end, and stops with an error that lists its pools.
 
 Save `game.h`, and set the three new fields of `Game` in the Inspector. A `const SceneData *` field is a scene,
 chosen from a list of the project's scenes:
