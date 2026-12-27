@@ -14,7 +14,7 @@ A session reads *Status*, *Decisions* and its own piece, and updates *Status* at
 
 | Piece | State |
 |---|---|
-| A1 engine notes for any agent | done 2026-12-27 on branch agent-notes, not merged; the owner's rules are in `dsbrew/CLAUDE.md` |
+| A1 engine notes for any agent | merged 2026-12-27; the owner's rules are in `dsbrew/CLAUDE.md` |
 | A2 notes in new games, and `run replay` | draft of the notes written (tools/new_game/game_agents.md), not wired in |
 | A3 trial with a fresh agent | not started; needs A2 |
 | A4 a `check` command | outline; A3 may change it |

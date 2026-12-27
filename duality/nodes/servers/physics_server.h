@@ -201,7 +201,7 @@ private:
     static bool detectsTiles(const Area2D &area, const TileMapLayer &layer);
     static bool touchesAreaTile(const Area2D &area, const TileMapLayer &layer, MapCell cell);
     static bool touchesTiles(const Area2D &area, const TileMapLayer &layer, bool before);
-    void findTouchedTiles();
+    bool findTouchedTiles(); // whether some area has something to be told
     void tellTouchedTiles(bool entered);
     int tileLayerIndex(const TileMapLayer &layer) const; // in tileLayers_, or -1
     // The Ts (bodies or areas) on `mask` overlapping `shape`.

@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per attachment: a transform product and its angles
+
 #include "duality/nodes/3d/skeleton/bone_attachment3d.h"
 
 #include "duality/core/assert.h"

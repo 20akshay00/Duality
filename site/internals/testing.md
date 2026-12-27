@@ -52,6 +52,12 @@ never drops a frame.
   the slowest single frame. `examples/platformer/replays/crowd_run.txt` (a busy 2D frame),
   `examples/showcase/replays/hub_tour.txt` (scene changes) and the wizard's
   `replays/burn_and_keep_casting.txt` (3D) are the ones measured in docs/perf-plan.md.
+- `build PROFILE=1 REPLAY=replays/FILE.txt` makes a ROM that plays the script and also samples which
+  instruction is running, 4,200 times a second. It writes `duality_profile.bin` to the card, and
+  `python tools/ds_profile.py duality_profile.bin build/ds-profile/NAME.elf` lists the functions by their time a
+  frame. `--function NAME` shows one function by instruction, and `--thumb` lists the costliest Thumb code. In
+  melonDS, the tool also reads the card's image. The stage times say which part of a frame is slow, and the
+  profile says why. Use it before changing code for speed. Other ROMs hold none of it.
 - The DSi runs its ARM9 at 134 MHz against the DS's 67 MHz, so a frame that fits on a DSi may
   drop frames on a DS. melonDS and DeSmuME run at the DS's speed by default.
 

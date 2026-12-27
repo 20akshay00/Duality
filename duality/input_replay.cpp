@@ -21,6 +21,8 @@ std::vector<std::string> &problems()
     return p;
 }
 const char *name_ = "";
+void (*startProfile_)() = nullptr;
+const char *(*finishProfile_)(int frames) = nullptr;
 
 void applyReplay(int frame, input::RawInput &raw)
 {
@@ -30,9 +32,13 @@ void applyReplay(int frame, input::RawInput &raw)
         for (int f = 0; f <= script().lastFrame(); f++)
             DL_ASSERT(!script().lidClosedAt(f), "replay %s: frame %d closes the lid, which a replay on the DS "
                                                 "can't open again", name_, f);
+        if (startProfile_)
+            startProfile_();
     }
     script().apply(frame, raw);
 }
+
+const char *replayEnded() { return finishProfile_ ? finishProfile_(script().lastFrame() + 1) : nullptr; }
 
 } // namespace
 
@@ -40,6 +46,13 @@ bool startReplay(const char *scriptText, const char *name)
 {
     name_ = name;
     InputScript::parse(scriptText, script(), problems());
-    app::playReplay({applyReplay, script().lastFrame(), name});
+    app::playReplay({applyReplay, script().lastFrame(), name, replayEnded});
+    return true;
+}
+
+bool profileReplay(void (*start)(), const char *(*finish)(int frames))
+{
+    startProfile_ = start;
+    finishProfile_ = finish;
     return true;
 }

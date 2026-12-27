@@ -322,7 +322,8 @@ void present(const DisplayState &state);
 void presentIdle();
 
 // Whether every frame must run: the 3D picture is captured each frame (dual-screen 3D, SubViewports,
-// multipass), and the captures alternate between pictures, so a left-out frame would freeze half of them.
+// multipass), and the captures alternate between pictures, so a left-out frame would freeze half of them. Also
+// the frame after a 3D list that wasn't sent (three_d/late_swap.h), whose picture would never be shown.
 bool needsEveryFrame();
 
 } // namespace platform

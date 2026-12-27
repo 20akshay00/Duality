@@ -4,6 +4,8 @@
 #include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
+#include "duality/nodes/3d/node3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/gui/screen_anchor2d.h"
 
 #include "duality/audio/audio.h"
@@ -276,6 +278,15 @@ void SceneTree::pinScreens(Node &node) const
         return;
     const int32_t value = int32_t(screensOf(engine_)); // enum properties are set as int32
     p->set(node, &value);
+}
+
+void SceneTree::countNodeKind(const Node &node, int step)
+{
+    const TypeInfo &type = node.type();
+    if (Node::typeIs<Node3D>(type))
+        nodes3D_ += step;
+    else if (Node::typeIs<SubViewport>(type))
+        subViewports_ += step;
 }
 
 // --- Process pass ----------------------------------------------------------------

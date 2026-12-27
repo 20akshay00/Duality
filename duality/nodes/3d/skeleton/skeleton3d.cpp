@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // per bone: quaternion products, 64-bit
+
 #include "duality/nodes/3d/skeleton/skeleton3d.h"
 
 #include "duality/core/assert.h"

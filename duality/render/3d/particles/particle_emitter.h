@@ -64,7 +64,17 @@ public:
     bool burstDone() const { return burstDone_; }
 
     // The colour a particle is drawn with: the curve at its age times the tint.
-    uint16_t colourOf(const Particle &p) const;
+    uint16_t colourOf(const Particle &p) const
+    {
+        const uint32_t c = data_->colour.colourAt(p.age);
+        const uint32_t t = overrides.tint;
+        if (t == 0x7FFF)
+            return uint16_t(c);
+        uint32_t out = 0;
+        for (int shift = 0; shift < 15; shift += 5) // (c x (t + 1)) / 32: a tint of 31 leaves c as it is
+            out |= ((((c >> shift) & 31) * (((t >> shift) & 31) + 1)) >> 5) << shift;
+        return uint16_t(out);
+    }
     // Its frame, counted from the layer's first.
     int frameOf(const Particle &p) const;
 

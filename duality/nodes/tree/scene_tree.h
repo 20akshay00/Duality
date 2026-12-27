@@ -215,6 +215,12 @@ public:
     // entering the tree gets it set (Node::enterTree). Nodes without `screens`: unchanged.
     void pinScreens(Node &node) const;
 
+    // How many of its nodes are Node3Ds, and SubViewports: a tree without them needs no 3D pass
+    // (SceneStage::render), which walks every node several times. Each node entering or leaving counts itself.
+    int nodes3D() const { return nodes3D_; }
+    int subViewports() const { return subViewports_; }
+    void countNodeKind(const Node &node, int step);
+
     // Editor mode (the editor's preview, docs/editor-plan.md, section 4.5): nodes
     // enter the tree as usual for the engine (textures upload, cameras register),
     // but the game's hooks never run: no onEnterTree(), ready() or onExitTree(), and
@@ -330,6 +336,7 @@ private:
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;
+    int nodes3D_ = 0, subViewports_ = 0;
     bool editorMode_ = false;
     bool single_ = false;           // the loaded scene is a Single one
     Engine engine_ = Engine::Main;

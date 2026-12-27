@@ -381,6 +381,44 @@ TEST(tile_animation_swaps_the_tile_a_cell_shows)
     CHECK(v2 != v1);
 }
 
+TEST(tile_animation_draws_only_the_animated_tiles_again)
+{
+    // Animated tiles in the first and the last row of tiles, one of them flipped; the middle row has none.
+    static const uint16_t cells[] = {make(0), make(1), make(1), 0, make(1, true), make(0, true, true)};
+    static TileMapData map("test/animated_rows", animatedSet, 2, 3, cells);
+    Scene scene;
+    TileMapLayer layer;
+    layer.setMap(&map);
+    scene.root.addChild(layer);
+    const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
+    const ImageLayerState &state = scene.display[Engine::Main].images[int(ImageLayer::Back)];
+    uint32_t seen = 0;
+    int steps = 0;
+    for (uint32_t clock = 1; clock <= 12; clock++) // the renderer's clock counts builds
+    {
+        const ImageMap &m = scene.frame();
+        for (int r = 0; r < 6; r++)
+            for (int c = 0; c < 4; c++)
+            {
+                const uint16_t cell = cells[r / 2 * 2 + c / 2];
+                const bool fx = cell & tile_cell::FLIP_X, fy = cell & tile_cell::FLIP_Y;
+                const int tile = cell ? animatedSet.shownTile(tile_cell::tile(cell), clock) : -1;
+                const int n = tile < 0 ? 0 : animatedSet.cell(tile, fx ? 1 - c % 2 : c % 2, fy ? 1 - r % 2 : r % 2);
+                CHECK(m.cells[r][c] == (n ? bgEntry(first + n - 1, p, fx, fy) : 0));
+            }
+        const bool step = clock > 1 && animatedSet.lastAnimationChange(clock) == clock;
+        if (step)
+        {
+            steps++;
+            CHECK(imageMapCopy(state, seen).rows == 0b110011 && imageMapCopy(state, seen).cols == 0);
+        }
+        else if (clock > 1)
+            CHECK(state.version == seen);
+        seen = state.version;
+    }
+    CHECK(steps == 5); // at 2, 5, 7, 10 and 12
+}
+
 TEST(tile_data_reads_custom_data)
 {
     Scene scene;

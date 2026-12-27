@@ -164,7 +164,7 @@ constexpr uint16_t bgEntry(int tile, int palette, bool flipX = false, bool flipY
     return uint16_t(tile | (flipX ? 1 << 10 : 0) | (flipY ? 1 << 11 : 0) | (palette << 12));
 }
 
-struct BgMap
+struct alignas(4) BgMap // (compared a word at a time: platform.cpp, sameMap)
 {
     uint16_t cells[BG_ROWS][BG_COLS] = {}; // 0: tile 0, which duality keeps blank
 };

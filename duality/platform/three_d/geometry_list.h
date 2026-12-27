@@ -108,10 +108,13 @@ public:
     // One coloured, textured corner after another, four times (inside Begin(Quads) .. End): COLOR, then
     // TEXCOORD and VTX_16 per corner, the words add() would write. One check of the room for all nine
     // commands: a particle system writes hundreds a frame. `texCoords` are gxTexCoord() words, `corners`
-    // two words each (gxVertex16XY, gxVertex16Z).
-    DL_HOT void colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8]);
-    // At most the words colouredQuad() writes: 13 parameters, 3 command words and a dummy parameter.
-    static constexpr int COLOURED_QUAD_WORDS = 17;
+    // two words each (gxVertex16XY, gxVertex16Z). With `newAttributes` (gxPolygonAttributes()),
+    // POLYGON_ATTR and BEGIN(Quads) go first: they take effect at a BEGIN, and translucent quads that
+    // overlap need polygon IDs that differ, so most particles have attributes of their own.
+    DL_HOT void colouredQuad(uint16_t rgb, const uint32_t texCoords[4], const uint32_t corners[8],
+                             const uint32_t *newAttributes = nullptr);
+    // At most the words colouredQuad() writes: 15 parameters, 3 command words and a dummy parameter.
+    static constexpr int COLOURED_QUAD_WORDS = 19;
     // Room left, in words (a frame's list has DL_GEOMETRY_WORDS).
     int wordsLeft() const { return capacity_ - count_; }
 

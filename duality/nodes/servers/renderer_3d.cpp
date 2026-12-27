@@ -65,20 +65,59 @@ struct Scene3D
     const Sky3D *sky = nullptr;             // the last visible one in tree order
 };
 
+// TypeInfo::drawnKinds3D's bits. A type can have several.
+namespace kind3D {
+enum : uint16_t
+{
+    KNOWN = 1 << 0, // the others are worked out
+    NODE_3D = 1 << 1,
+    ENVIRONMENT = 1 << 2,
+    REAR_PLANE = 1 << 3,
+    SKY = 1 << 4,
+    LIGHT = 1 << 5,
+    MESH = 1 << 6,
+    PARTICLES = 1 << 7,
+    SPRITE = 1 << 8,
+    SHADOW_VOLUME = 1 << 9,
+};
+
+template <class T> uint16_t bitIf(const TypeInfo &type, int bit) { return uint16_t(Node::typeIs<T>(type) ? bit : 0); }
+
+uint16_t of(const Node &node)
+{
+    const TypeInfo &type = node.type();
+    if (type.drawnKinds3D == 0)
+        type.drawnKinds3D = uint16_t(
+            KNOWN | bitIf<Node3D>(type, NODE_3D) | bitIf<ScreenEnvironment>(type, ENVIRONMENT) |
+            bitIf<RearPlane3D>(type, REAR_PLANE) | bitIf<Sky3D>(type, SKY) | bitIf<DirectionalLight3D>(type, LIGHT) |
+            bitIf<MeshInstance3D>(type, MESH) | bitIf<Particles3D>(type, PARTICLES) | bitIf<Sprite3D>(type, SPRITE) |
+            bitIf<ShadowVolume3D>(type, SHADOW_VOLUME));
+    return type.drawnKinds3D;
+}
+
+// node as a T if `kinds` has the bit for it.
+template <class T> const T *as(const Node &node, uint16_t kinds, int bit)
+{
+    return kinds & bit ? static_cast<const T *>(&node) : nullptr;
+}
+} // namespace kind3D
+
 void survey(const Node &node, Scene3D &scene)
 {
-    if (const ScreenEnvironment *env = node.as<ScreenEnvironment>(); env && env->appliesTo(Engine::Main))
+    const uint16_t kinds = kind3D::of(node);
+    if (const ScreenEnvironment *env = kind3D::as<ScreenEnvironment>(node, kinds, kind3D::ENVIRONMENT);
+        env && env->appliesTo(Engine::Main))
         scene.environment = env; // the last in tree order wins, as for the 2D effects
-    if (const RearPlane3D *plane = node.as<RearPlane3D>())
+    if (const RearPlane3D *plane = kind3D::as<RearPlane3D>(node, kinds, kind3D::REAR_PLANE))
         scene.rearPlane = plane;
-    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+    if (const Node3D *n3 = kind3D::as<Node3D>(node, kinds, kind3D::NODE_3D); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
-    if (const Sky3D *sky = node.as<Sky3D>())
+    if (const Sky3D *sky = kind3D::as<Sky3D>(node, kinds, kind3D::SKY))
         scene.sky = sky;
-    if (const DirectionalLight3D *light = node.as<DirectionalLight3D>())
+    if (const DirectionalLight3D *light = kind3D::as<DirectionalLight3D>(node, kinds, kind3D::LIGHT))
         if (scene.lightCount < DirectionalLight3D::MAX_LIGHTS)
             scene.lights[scene.lightCount++] = light;
-    if (const MeshInstance3D *mesh = node.as<MeshInstance3D>(); mesh && mesh->mesh)
+    if (const MeshInstance3D *mesh = kind3D::as<MeshInstance3D>(node, kinds, kind3D::MESH); mesh && mesh->mesh)
         for (int i = 0; i < mesh->mesh->surfaceCount; i++)
         {
             const ShadingMode mode = mesh->material(i).shadingMode;
@@ -411,11 +450,12 @@ void drawSky(const Sky3D &sky, const ViewPoint &camera, bool wBuffer, const Walk
 
 void addMeshes(const Node &node, const Walk &walk)
 {
-    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+    const uint16_t kinds = kind3D::of(node);
+    if (const Node3D *n3 = kind3D::as<Node3D>(node, kinds, kind3D::NODE_3D); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
-    if (node.as<Sky3D>())
+    if (kinds & kind3D::SKY)
         return; // drawn by drawSky
-    if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
+    if (const MeshInstance3D *instance = kind3D::as<MeshInstance3D>(node, kinds, kind3D::MESH))
     {
         MeshMatrix matrix;
         const Skeleton3D *skeleton = nullptr;
@@ -439,7 +479,8 @@ void addMeshes(const Node &node, const Walk &walk)
                 drawInstance(*instance, skeleton, matrix, walk);
         }
     }
-    else if (const Particles3D *particles = node.as<Particles3D>(); particles && particles->aliveCount() > 0)
+    else if (const Particles3D *particles = kind3D::as<Particles3D>(node, kinds, kind3D::PARTICLES);
+             particles && particles->aliveCount() > 0)
     {
         // Ordered by its origin; translucent layers among the translucent meshes, opaque (Cutout) ones now.
         const fx12 depth = (walk.view.inverseRotation * (particles->globalPosition() - walk.view.origin)).z;
@@ -449,7 +490,7 @@ void addMeshes(const Node &node, const Walk &walk)
         else if (later.count < MAX_SORTED_TRANSLUCENT)
             later.meshes[later.count++] = DeferredMesh{nullptr, nullptr, nullptr, particles, depth, false};
     }
-    else if (const Sprite3D *sprite = node.as<Sprite3D>())
+    else if (const Sprite3D *sprite = kind3D::as<Sprite3D>(node, kinds, kind3D::SPRITE))
     {
         // Opaque ones together after the walk, see-through ones among the translucent meshes by the pivot;
         // past either list's room, drawn now on their own.
@@ -469,7 +510,7 @@ void addMeshes(const Node &node, const Walk &walk)
             countSprites(writer, walk);
         }
     }
-    else if (const ShadowVolume3D *volume = node.as<ShadowVolume3D>())
+    else if (const ShadowVolume3D *volume = kind3D::as<ShadowVolume3D>(node, kinds, kind3D::SHADOW_VOLUME))
     {
         MeshMatrix matrix;
         Later &later = *walk.later;

@@ -253,8 +253,9 @@ void SceneStage::applyFrees()
 renderer_3d::Frame3D SceneStage::build3D(Node &root, ThreeDState &out)
 {
     const CaptureBanks &capture = screen_plan::vram().capture;
-    const renderer_3d::ViewportTextures viewports =
-        renderer_3d::collectViewports(root, capture.viewports() ? capture.viewportSlot : -1);
+    renderer_3d::ViewportTextures viewports;
+    if (const SceneTree *tree = root.tree(); !tree || tree->subViewports() > 0)
+        viewports = renderer_3d::collectViewports(root, capture.viewports() ? capture.viewportSlot : -1);
     int chosen = -1;
     if (capture.viewports() && !viewportFrame_ && viewports.count > 0)
         for (int k = 0; k < viewports.count && chosen < 0; k++)
@@ -292,7 +293,16 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         display.threeD.viewport = -1;
         for (SceneTree &t : trees_)
             if (t.root() && t.geometry() == &geometry_) // the 3D engine's tree: its 3D nodes, after any raw commands
-                frame3D_ = build3D(*t.root(), display.threeD);
+            {
+                if (t.nodes3D() > 0 || t.subViewports() > 0 || !geometry_.empty())
+                    frame3D_ = build3D(*t.root(), display.threeD);
+                else // what build3D gives a scene without a camera
+                {
+                    display.threeD.control = gx_control::DEFAULT;
+                    display.threeD.clearColor = 0;
+                    viewportFrame_ = false;
+                }
+            }
         if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/learning/3d.html 5i)
         {
             const ThreeDState &raw = rawThreeD_.registers;
