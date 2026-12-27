@@ -20,7 +20,7 @@ Select the `TitleMenu` node and set its `gameScene` to your first level, and Sta
 only when there's a save. The menu can't know what is in your save, so it sends a
 [signal](../getting-started/key-concepts.md#signals) when the player chooses, and a script of yours loads the
 save. Here `title` is a `NodeRef<TitleMenu>`, and `progress` is your save struct (as in
-[Falling Catch](../tutorial/game-over.md#saving-the-best-score)):
+[Saving the game](saving.md)):
 
 ```{code-block} cpp
 :caption: source/title.h

@@ -52,6 +52,8 @@ at its line in the story.
 
 ## Save data
 
+The guide [Saving the game](../guides/saving.md) shows how a game uses it.
+
 A game lists the members of a plain struct to save with `DL_SAVE(Progress, best, musicOn, name)`
 (`save/save.h`). Each member is written as a record named by the hash of its member's name. A record
 with no matching member is skipped, a member with no record keeps its default, and arrays and strings
