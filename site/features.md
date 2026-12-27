@@ -52,13 +52,13 @@ Each screen has its own scene tree, and a game chooses how the two share the DS'
 
 ## Timing and animation
 
-The game runs in frames, about 60 a second, and these count in frames or seconds for you.
+The game runs in frames, about 60 a second, and these count in frames or seconds for you. The guide [Timing and animation](guides/timing.md) helps you choose between them.
 
 - [Tweens](tutorial/score.md#a-sound-and-a-squash) animate a property along an easing curve.
 - [Timer](tutorial/falling.md#dropping-them) fires a signal after a delay, once or repeating.
-- [Coroutines](reference/coroutines.md) let a function wait for a signal, for frames or for a condition, then carry on.
-- [Keyframe animations](reference/animationplayer.md) move any node's properties and call its methods, for doors and cutscenes.
-- [State machines](reference/statemachine.md) keep a script's states as an enum, with each state's code in its own methods.
+- [Coroutines](guides/timing.md#steps-in-order-with-a-coroutine) let a function wait for a signal, for frames or for a condition, then carry on.
+- [Keyframe animations](guides/timing.md#a-keyframe-animation) move any node's properties and call its methods, for doors and cutscenes.
+- [State machines](guides/timing.md#one-state-at-a-time) keep a script's states as an enum, with each state's code in its own methods.
 - [Paths](tutorial-3d/lanterns.md#the-wisp-on-a-path) move a node along a curve, with [Path2D](reference/path2d.md) and [Path3D](reference/path3d.md).
 - [Pausing](reference/pausing.md) stops the world while a menu runs, holds it for a hit-stop, and slows it down.
 - [ScenePool](tutorial/falling.md#dropping-them) creates instances of a scene while the game runs, without allocating.

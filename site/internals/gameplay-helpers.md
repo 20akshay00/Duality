@@ -2,7 +2,8 @@
 
 These helpers spread a game's logic over time: timers, coroutines, keyframe animations, state
 machines, paths and 2D particles. They count whole frames, because the engine runs one fixed step a
-frame, and none of them allocates on the heap. Tweens are covered on the [frame](frame.md) page.
+frame, and none of them allocates on the heap. Tweens are covered on the [frame](frame.md) page. The
+guide [Timing and animation](../guides/timing.md) shows how a game uses them.
 
 ## Timer
 

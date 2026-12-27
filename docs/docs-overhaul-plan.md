@@ -23,7 +23,8 @@ wait for the owner's approval to commit.
 | V-3c feature list and internals | done 2026-12-27: Godot stays in the internals only where a decision compares with it. What a game author needs (column types, signals, defaults, costs) is in the guides, and the internals link there. The internals' index is grouped by subject. Owner to look at the index |
 | V-4 styling and pictures | done 2026-12-27: one frame for every picture of a game (`.ds-screens`, owner approved the look), and new pictures on 9 pages, the lit garden in chapter 7 among them. Code captions and sidebar headings needed no change. Open: the owner's editor screenshots, listed under V-4 |
 | V-5a menus and touch | done 2026-12-27 (site/guides/menus-and-touch.md); its first menu was run on the PC host as written. Owner to read it and build that menu in the editor |
-| V-5b to V-5d new guides | |
+| V-5b timing and animation | done 2026-12-27 (site/guides/timing.md); its own code samples were compiled and run on the PC host. Owner to read it and make a keyframe animation in the editor |
+| V-5c and V-5d new guides | |
 
 V-1 to V-4 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
 owner's word.
