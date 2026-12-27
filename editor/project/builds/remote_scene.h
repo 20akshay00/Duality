@@ -8,6 +8,7 @@
 // NODE_MILLIS for the selected node's values, so a slow or paused game is never flooded.
 #pragma once
 #include "third_party/nlohmann/json.hpp"
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -32,6 +33,16 @@ struct RemoteNodeValues
     std::string error;              // why the last live edit was refused, "" when it was set
 };
 
+// Where the running game is: what a restart returns to.
+struct GamePlace
+{
+    std::vector<std::string> scenes;          // the main engine's scene, then the sub's; none: built in code
+    std::optional<std::array<int, 4>> window; // x, y, width, height on the desktop
+    // The PC host's arguments that start it there (--scene, --scene-other, --window).
+    // With two players only the window: a restart ends their wireless session, so they begin where Play did.
+    std::vector<std::string> hostArguments(bool twoPlayers = false) const;
+};
+
 class RemoteScene
 {
 public:
@@ -51,6 +62,9 @@ public:
     // A live edit of the selected node, sent with the next requests().
     void set(const std::string &property, const nlohmann::ordered_json &value);
 
+    // Where the game last said it was; nullopt until it has.
+    const std::optional<GamePlace> &place() const { return place_; }
+
     bool hasTree() const { return hasTree_; }
     const std::vector<RemoteNode> &roots() const { return roots_; }
     // The selected node's values once the game has answered for it.
@@ -61,6 +75,7 @@ public:
 private:
     std::vector<RemoteNode> roots_;
     bool hasTree_ = false;
+    std::optional<GamePlace> place_;
     uint64_t selected_ = 0;
     std::optional<RemoteNodeValues> values_;
     std::vector<std::string> edits_; // set requests not yet sent

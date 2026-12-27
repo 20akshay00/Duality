@@ -48,6 +48,7 @@ public:
     StandardMaterial3D *materialOverride = nullptr;
     /// Which lights light it: a DirectionalLight3D lights it when its lightCullMask shares a bit with
     /// these.
+    /// @flags meshLayers
     int layers = 1;
 
     // The material a surface is drawn with: materialOverride, else the surface's own (a converted

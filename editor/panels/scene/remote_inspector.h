@@ -4,7 +4,7 @@
 // game at once, through the registry's setter (no undo, nothing saved: it ends with Play).
 // Resources and node paths are shown greyed: the game resolves them when a scene loads.
 #pragma once
-#include "editor/panels/scene/property_editor.h"
+#include "editor/widgets/property_fields/property_editor.h"
 #include "editor/project/builds/remote_scene.h"
 #include "editor/project/node_types/type_catalog.h"
 #include "imgui.h"

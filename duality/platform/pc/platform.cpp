@@ -280,22 +280,36 @@ void init()
     if (!hostOptions().recordPath.empty())
         h.recorder = std::make_unique<InputRecorder>(int(input::micThreshold().raw()));
     // A replay never takes the keyboard from the desktop: hidden, or shown without focus (--show).
+    // A restarted game (--window) opens hidden, takes its old place, then shows without the keyboard.
+    const bool placed = hostOptions().window && !hostOptions().replaying();
+    if (placed)
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE |
-                                        (hostOptions().headless() ? SDL_WINDOW_HIDDEN : 0) |
+                                        (hostOptions().headless() || placed ? SDL_WINDOW_HIDDEN : 0) |
                                         (hostOptions().replaying() ? SDL_WINDOW_NOT_FOCUSABLE : 0);
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
                                           VIEW_H * startScale(), windowFlags, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
+    if (placed)
+    {
+        const auto [x, y, width, height] = *hostOptions().window;
+        SDL_SetWindowSize(h.window, width, height);
+        SDL_SetWindowPosition(h.window, x, y);
+    }
 
     // Two games side by side: 1 left of the screen's middle, 2 right of it.
     SDL_Rect desktop;
     if (player > 0 && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &desktop))
     {
         constexpr int HALF_GAP = 8;
-        const int width = SCREEN_W * startScale(), middle = desktop.x + desktop.w / 2;
+        int width = 0, height = 0;
+        SDL_GetWindowSize(h.window, &width, &height); // --window may have set another than the scale's
+        const int middle = desktop.x + desktop.w / 2;
         const int x = player % 2 == 1 ? middle - HALF_GAP - width : middle + HALF_GAP;
-        SDL_SetWindowPosition(h.window, x, desktop.y + std::max(0, (desktop.h - VIEW_H * startScale()) / 2));
+        SDL_SetWindowPosition(h.window, x, desktop.y + std::max(0, (desktop.h - height) / 2));
     }
+    if (placed)
+        SDL_ShowWindow(h.window);
 
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
     SDL_SetRenderLogicalPresentation(h.renderer, SCREEN_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);

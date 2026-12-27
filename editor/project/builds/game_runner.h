@@ -52,6 +52,7 @@ struct PlayRequest
     std::vector<std::string> hostArgs; // the PC host's debug options ("--shapes" ...; PcHost only)
     bool twoPlayers = false;   // the game twice, as two consoles side by side (PcHost only)
     std::string dsiMac;        // the DSi this project sent to last, "" for none (DsiWifi only)
+    bool alreadyBuilt = false; // run what the last build made (a restart after a script was saved; PcHost only)
     std::string exportFolder;  // not "": build the ROM (the start scene) and copy it there, no run
 };
 
@@ -109,6 +110,7 @@ public:
 
 private:
     void work(PlayRequest request);
+    void runGame(const PlayRequest &request);   // after the build, on the worker: until the game ends
     void sendToDsi(const PlayRequest &request); // after the build, on the worker
     // Asks the app, and waits for the answer; false when stopped or given up.
     bool ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode);

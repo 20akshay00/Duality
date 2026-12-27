@@ -5,8 +5,17 @@
 
 #include <algorithm>
 
+std::string ReparentToNewNodeCommand::pathAfter(const std::string &path) const
+{
+    std::string at = path;
+    for (const auto &[from, to] : moves_)
+        at = scene_paths::moved(at, from, to);
+    return at;
+}
+
 void ReparentToNewNodeCommand::change(SceneFile &file)
 {
+    moves_.clear();
     std::vector<int> nodes = scene_paths::outermost(file, nodes_);
     nodes.erase(std::remove(nodes.begin(), nodes.end(), 0), nodes.end()); // not the root
     if (nodes.empty())
@@ -37,7 +46,11 @@ void ReparentToNewNodeCommand::change(SceneFile &file)
     {
         const int node = scene_paths::find(file, path), into = scene_paths::find(file, newPath);
         if (node > 0 && into >= 0)
-            MoveNodeCommand(node, into).apply(file); // (its own snapshot is unused: this one reverts all)
+        {
+            MoveNodeCommand move(node, into);
+            move.apply(file); // (its own snapshot is unused: this one reverts all)
+            moves_.push_back({path, move.pathAfter(path)});
+        }
     }
     selectAfter_ = scene_paths::find(file, newPath);
 }

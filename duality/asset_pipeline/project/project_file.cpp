@@ -13,8 +13,17 @@ namespace {
 using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
-                                    "startSceneOther", "icon", "console", "lowProcessorMode", "collisionLayers", "screenPlan",
+                                    "startSceneOther", "icon", "console", "lowProcessorMode", "collisionLayers", "meshLayers", "screenPlan",
                                     "vramRecipe", "link", "limits"};
+
+// The lists of layer names, by key: read, checked and written alike.
+struct LayerNames
+{
+    const char *key;
+    std::vector<std::string> ProjectFile::*names;
+};
+const LayerNames LAYER_NAMES[] = {{"collisionLayers", &ProjectFile::collisionLayers},
+                                  {"meshLayers", &ProjectFile::meshLayers}};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -151,22 +160,24 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
                     out.limits[it.key()] = it.value().get<int>();
             }
     }
-    if (doc.contains("collisionLayers"))
-    {
-        const json &layers = doc["collisionLayers"];
-        if (!layers.is_array() || layers.size() > size_t(MAX_COLLISION_LAYERS))
-            errors.push_back("\"collisionLayers\": a list of at most 32 names");
-        else
-            for (const json &l : layers)
-            {
-                if (!l.is_string())
+    for (const LayerNames &list : LAYER_NAMES)
+        if (doc.contains(list.key))
+        {
+            const json &layers = doc[list.key];
+            const std::string quotedKey = std::string("\"") + list.key + "\"";
+            if (!layers.is_array() || layers.size() > size_t(MAX_LAYER_NAMES))
+                errors.push_back(quotedKey + ": a list of at most 32 names");
+            else
+                for (const json &l : layers)
                 {
-                    errors.push_back("\"collisionLayers\": each layer is a name in quotes (\"\" for an unnamed one)");
-                    break;
+                    if (!l.is_string())
+                    {
+                        errors.push_back(quotedKey + ": each layer is a name in quotes (\"\" for an unnamed one)");
+                        break;
+                    }
+                    (out.*list.names).push_back(l.get<std::string>());
                 }
-                out.collisionLayers.push_back(l.get<std::string>());
-            }
-    }
+        }
     return errors.empty();
 }
 
@@ -177,8 +188,9 @@ void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
     for (const std::string &part : {p.title, p.subtitle, p.author})
         if (part.find(';') != std::string::npos || part.find('"') != std::string::npos)
             errors.push_back("'" + part + "': no ';' or '\"' (the DS menu's title is \"title;subtitle;author\")");
-    if (p.collisionLayers.size() > size_t(MAX_COLLISION_LAYERS))
-        errors.push_back("\"collisionLayers\": a list of at most 32 names");
+    for (const LayerNames &list : LAYER_NAMES)
+        if ((p.*list.names).size() > size_t(MAX_LAYER_NAMES))
+            errors.push_back(std::string("\"") + list.key + "\": a list of at most 32 names");
     if (p.title.empty())
         errors.push_back("\"title\" is empty");
     if (p.console != "DS" && p.console != "DSi")
@@ -220,12 +232,14 @@ std::string writeProjectFile(const ProjectFile &p)
         optional("console", p.console);
     if (p.lowProcessorMode)
         out += ",\n  \"lowProcessorMode\": true";
-    std::vector<std::string> layers = p.collisionLayers;
-    while (!layers.empty() && layers.back().empty())
-        layers.pop_back();
-    if (!layers.empty())
+    for (const LayerNames &list : LAYER_NAMES)
     {
-        out += ",\n  \"collisionLayers\": ["; // on one line: they read as a list of bits
+        std::vector<std::string> layers = p.*list.names;
+        while (!layers.empty() && layers.back().empty())
+            layers.pop_back();
+        if (layers.empty())
+            continue;
+        out += std::string(",\n  \"") + list.key + "\": ["; // on one line: they read as a list of bits
         for (size_t i = 0; i < layers.size(); ++i)
             out += (i ? ", " : "") + quoted(layers[i]);
         out += "]";

@@ -404,6 +404,8 @@ void TransformGizmo3D::begin(Gizmo3DHandle handle, bool localAxes, const OrbitCa
 {
     handle_ = handle;
     start_ = local_;
+    localAxes_ = localAxes;
+    degrees_ = 0;
     const bool scale = handle >= Gizmo3DHandle::ScaleX;
     axes(scale || localAxes, dragAxes_);
     Vec3f from, direction;
@@ -483,7 +485,7 @@ Transform3DValues TransformGizmo3D::drag(const OrbitCamera &camera, float width,
         // Counter-clockwise on the screen turns counter-clockwise about an axis facing the viewer.
         const Vec3f toViewer = camera.orthogonal ? camera.axes().back : camera.eye() - origin_;
         const float sign = dot(rotateAxis_, toViewer) >= 0 ? 1.0f : -1.0f;
-        const float degrees = snapped(turned_ * sign / RADIANS, snap.degrees, snap.on);
+        const float degrees = degrees_ = snapped(turned_ * sign / RADIANS, snap.degrees, snap.on);
         // The world's axis seen from the parent; the turn goes before the node's own rotation.
         const Vec3f axis = unit(toParent * rotateAxis_, rotateAxis_);
         v.rotation = (Matrix3f::fromAxisAngle(axis, degrees) * Matrix3f::fromEulerDegrees(start_.rotation)).eulerDegrees();
@@ -512,6 +514,43 @@ Transform3DValues TransformGizmo3D::drag(const OrbitCamera &camera, float width,
     case Gizmo3DHandle::None: break;
     }
     return rounded(v);
+}
+
+Transform3DValues TransformGizmo3D::follow(const Affine3f &parent, const Transform3DValues &start,
+                                           const Transform3DValues &now) const
+{
+    Transform3DValues v = start;
+    const Matrix3f toParent = parent.linear.inverse();
+    if (handle_ >= Gizmo3DHandle::ScaleX)
+    {
+        auto ratio = [](float a, float b) { return a == 0 ? 1.0f : b / a; };
+        v.scale = {start.scale.x * ratio(start_.scale.x, now.scale.x), start.scale.y * ratio(start_.scale.y, now.scale.y),
+                   start.scale.z * ratio(start_.scale.z, now.scale.z)};
+    }
+    else if (handle_ >= Gizmo3DHandle::RotateX)
+    {
+        if (degrees_ == 0)
+            return start;
+        Vec3f axis = rotateAxis_;
+        if (localAxes_ && handle_ != Gizmo3DHandle::RotateView)
+            axis = unit((parent.linear * Affine3f::of(start).linear).column(handleAxis(handle_)), rotateAxis_);
+        axis = unit(toParent * axis, axis);
+        v.rotation = (Matrix3f::fromAxisAngle(axis, degrees_) * Matrix3f::fromEulerDegrees(start.rotation)).eulerDegrees();
+    }
+    else
+        v.position = start.position + toParent * (parent_.linear * (now.position - start_.position));
+    return rounded(v);
+}
+
+Vec3f groundStep(const OrbitCamera &camera, int right, int forward)
+{
+    // The camera never rolls, so its right lies on the ground; forward is a quarter turn from it, which
+    // also holds looking straight down.
+    const Vec3f r = camera.axes().right;
+    const Vec3f along = std::fabs(r.x) >= std::fabs(r.z) ? Vec3f{r.x < 0 ? -1.0f : 1.0f, 0, 0}
+                                                         : Vec3f{0, 0, r.z < 0 ? -1.0f : 1.0f};
+    const Vec3f ahead{along.z, 0, -along.x};
+    return along * float(right) + ahead * float(forward);
 }
 
 Transform3DValues TransformGizmo3D::rounded(const Transform3DValues &v)

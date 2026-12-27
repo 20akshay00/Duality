@@ -22,4 +22,10 @@ public:
     virtual std::string label() const = 0; // for menus: "Undo Set position"
     // The node to select once applied (a new or moved node), -1: leave the selection.
     virtual int selectAfter() const { return -1; }
+
+    // For commands that move or rename nodes: whether this is one, and, once applied, where the node
+    // that was at `path` (from the root, "" the root) is now. NodeRef values follow by it
+    // (tree_edits/follow_node_refs_command.h).
+    virtual bool movesNodes() const { return false; }
+    virtual std::string pathAfter(const std::string &path) const { return path; }
 };

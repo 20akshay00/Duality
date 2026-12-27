@@ -4,21 +4,25 @@
 
 #include <algorithm>
 
+std::string MakeSceneRootCommand::pathAfter(const std::string &path) const
+{
+    if (newRoot_.empty())
+        return path;
+    if (path == newRoot_)
+        return "";
+    if (scene_paths::isInside(path, newRoot_))
+        return path.substr(newRoot_.size() + 1);
+    return path.empty() ? oldRoot_ : oldRoot_ + "/" + path;
+}
+
 void MakeSceneRootCommand::change(SceneFile &file)
 {
+    newRoot_.clear();
     const int count = int(file.nodes.size());
     if (node_ <= 0 || node_ >= count)
         return;
-    const std::string root = scene_paths::pathOf(file, node_);
-    const std::string oldRoot = scene_paths::uniqueChildName(file, node_, scene_paths::nameOf(file, 0));
-    // A path ("" the root) in the new tree.
-    auto remap = [&](const std::string &q) -> std::string {
-        if (q == root)
-            return "";
-        if (scene_paths::isInside(q, root))
-            return q.substr(root.size() + 1);
-        return q.empty() ? oldRoot : oldRoot + "/" + q;
-    };
+    newRoot_ = scene_paths::pathOf(file, node_);
+    oldRoot_ = scene_paths::uniqueChildName(file, node_, scene_paths::nameOf(file, 0));
 
     // The new order: the new root and what's under it, then the old root and the rest.
     std::vector<int> order = scene_paths::subtree(file, node_);
@@ -30,7 +34,7 @@ void MakeSceneRootCommand::change(SceneFile &file)
     for (int i : order)
     {
         SceneFileEntry e = file.nodes[size_t(i)];
-        const std::string to = remap(scene_paths::pathOf(file, i));
+        const std::string to = pathAfter(scene_paths::pathOf(file, i));
         if (to.empty())
             e.value.erase("parent");
         else
@@ -47,7 +51,7 @@ void MakeSceneRootCommand::change(SceneFile &file)
             if (c.value.contains(key) && c.value[key].is_string())
             {
                 const std::string q = c.value[key].get<std::string>();
-                const std::string to = remap(q == "." ? "" : q);
+                const std::string to = pathAfter(q == "." ? "" : q);
                 c.value[key] = to.empty() ? "." : to;
             }
     selectAfter_ = 0;

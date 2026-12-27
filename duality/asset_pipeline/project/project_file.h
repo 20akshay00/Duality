@@ -12,6 +12,7 @@
 //       "icon": "icon.bmp",                 // optional: 32x32 BMP or PNG, 16 colours; default duality's
 //       "lowProcessorMode": true,           // optional: skip frames where nothing changes (idle_frames.h)
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
+//       "meshLayers": ["world", "cave"],    // optional: the same for meshes and the lights that light them
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
 //       "link": "receiver",                   // optional: dlrun only (docs/learning/remote-run.html, R3b)
@@ -38,6 +39,7 @@ struct ProjectFile
     // (scene_stage.h); "" for none.
     std::string startSceneOther;
     std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
+    std::vector<std::string> meshLayers;      // MeshInstance3D.layers' and DirectionalLight3D.lightCullMask's
     // "console": "DS" (the default: runs on a DS and a DSi, sized for the DS's 4 MB) or "DSi"
     // (DSi only: the program and its data may use the DSi's 16 MB).
     std::string console = "DS";
@@ -57,7 +59,7 @@ struct ProjectFile
     std::string leadingComment;              // the text before '{', kept as written ("" for none)
 };
 
-constexpr int MAX_COLLISION_LAYERS = 32;
+constexpr int MAX_LAYER_NAMES = 32; // a layer list is one number's bits
 
 // Reads project.json's text. False, with every problem in `errors`, if it isn't valid.
 bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std::string> &errors);

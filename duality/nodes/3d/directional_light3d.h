@@ -45,6 +45,7 @@ public:
     /// @range 0 1
     fx12 lightEnergy = 1;
     /// Which meshes it lights: those whose `layers` share a bit with this (all: -1).
+    /// @flags meshLayers
     int lightCullMask = -1;
 
     // The colour sent to the hardware: lightColor scaled by lightEnergy (clamped to 0..1).

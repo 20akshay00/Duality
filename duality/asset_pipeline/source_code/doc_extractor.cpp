@@ -381,9 +381,9 @@ bool parseHint(const std::string &line, std::map<std::string, std::string> &hint
     }
     else if (tag == "flags")
     {
-        if (rest != "layers")
+        if (rest != "layers" && rest != "meshLayers")
         {
-            problem = "@flags knows only \"layers\" (the project's collision layers): \"" + line + "\"";
+            problem = "@flags knows \"layers\" (the project's collision layers) and \"meshLayers\": \"" + line + "\"";
             return false;
         }
     }

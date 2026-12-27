@@ -38,12 +38,12 @@ void RegistryRefresh::abandon()
         worker_.detach();
 }
 
-std::string RegistryRefresh::command()
+std::string RegistryRefresh::command() const
 {
 #ifdef _WIN32
-    return "build.cmd registry";
+    return builtGame_ ? "build.cmd registry pc" : "build.cmd registry";
 #else
-    return "make registry";
+    return builtGame_ ? "make registry pc" : "make registry";
 #endif
 }
 
@@ -88,11 +88,15 @@ void RegistryRefresh::start()
     running_ = true;
     result_ = std::make_shared<BuildResult>();
     const std::string folder = folder_;
-    const std::vector<std::string> args = gameBuildCommand(engine_, {"registry"});
+    builtGame_ = buildsGame_;
+    std::vector<std::string> targets = {"registry"};
+    if (builtGame_)
+        targets.push_back("pc");
+    const std::vector<std::string> args = gameBuildCommand(engine_, targets);
     const EnvironmentChanges environment = environment_;
-    worker_ = std::thread([result = result_, folder, args, environment] {
+    worker_ = std::thread([result = result_, folder, args, environment, shown = command()] {
         ProcessResult run = runProcess(args, "", folder, environment);
-        std::string output = run.started ? std::move(run.output) : "couldn't run " + command() + ": " + run.output;
+        std::string output = run.started ? std::move(run.output) : "couldn't run " + shown + ": " + run.output;
         {
             std::lock_guard<std::mutex> lock(result->mutex);
             result->output = std::move(output);

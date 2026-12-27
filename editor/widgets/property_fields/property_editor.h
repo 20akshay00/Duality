@@ -33,6 +33,7 @@ struct InspectorChoices
 {
     std::vector<std::string> textures, fonts, sounds, scenes, tileMaps, meshes, materials, collisionMeshes;
     std::vector<std::string> layerNames; // the project's collision layers (bit 1 first)
+    std::vector<std::string> meshLayerNames; // its mesh layers (@flags meshLayers)
     std::vector<std::string> screenLayers; // the scene's screen plan's Image and Bitmap layers (@screenLayer)
     std::vector<std::string> animations;   // the selected AnimationPlayer's model's animations (@animation)
     std::vector<std::string> bones;        // the selected node's parent Skeleton3D's bones (@bone)
@@ -54,6 +55,9 @@ class PropertyEditor
 public:
     std::optional<OrderedJson> draw(const CatalogMember &member, const OrderedJson &value, const TypeCatalog &catalog,
                                     const InspectorChoices &choices);
+    // A list to pick from, by itself (a material's shading mode): `shown` are the texts of `names`.
+    std::optional<OrderedJson> pick(const OrderedJson &value, const std::vector<std::string> &names,
+                                    const std::vector<std::string> &shown, bool allowNone);
 
 private:
     std::optional<OrderedJson> number(const CatalogMember &m, const OrderedJson &value, bool angle, bool integer);
@@ -63,9 +67,9 @@ private:
     std::optional<OrderedJson> text(const OrderedJson &value, bool multiline,
                                     const std::vector<std::pair<std::string, std::string>> *keys = nullptr);
     std::optional<OrderedJson> colour(const OrderedJson &value);
-    std::optional<OrderedJson> layerFlags(const OrderedJson &value, const InspectorChoices &choices);
-    std::optional<OrderedJson> pick(const OrderedJson &value, const std::vector<std::string> &names,
-                                    const std::vector<std::string> &shown, bool allowNone);
+    // `names`: the layers' (bit 1 first); `tab`: where Project settings has them.
+    std::optional<OrderedJson> layerFlags(const OrderedJson &value, const std::vector<std::string> &names,
+                                          const char *tab);
     std::optional<OrderedJson> json(const OrderedJson &value);
 
     // A drag or text edit in progress: its value until the field lets go.
