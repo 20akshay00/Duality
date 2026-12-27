@@ -1,6 +1,6 @@
 # Scenes, scene files, instances and the scene stage
 
-A scene is a tree of nodes stored as data, as in Godot. A person or the editor writes it as a JSON
+A scene is a tree of nodes stored as data. A person or the editor writes it as a JSON
 file, `scenes/NAME.scene.json`. The build checks each file against the game's type registry and
 compiles it to a compact binary that goes into the ROM. At run time the loader builds the nodes from
 that binary in a block of memory reserved for the scene, and a `SceneTree` runs them. The DS never
@@ -8,7 +8,7 @@ parses JSON, and the same loader runs on the DS and in the PC host.
 
 ## Scene files
 
-A scene file has the shape of Godot's `.tscn` in JSON syntax. It holds a flat list of nodes and,
+A scene file is JSON. It holds a flat list of nodes and,
 optionally, a list of signal connections:
 
 ```json
@@ -74,8 +74,7 @@ therefore outlive its nodes, which arrays in the ROM do.
 
 ## Instances
 
-A node with `"instance"` in place of `"type"` places another scene here, as Godot's instanced scenes
-do:
+A node with `"instance"` in place of `"type"` places another scene here:
 
 ```json
 { "name": "Coin1", "instance": "coin", "parent": ".",
@@ -84,7 +83,7 @@ do:
 ```
 
 `"props"` apply to the instance's root and `"overrides"` to its other nodes, by path. When the first
-node of a file is an instance, the file extends that scene, as Godot's inherited scenes do. Later
+node of a file is an instance, the file extends that scene. Later
 nodes, `NodeRef`s and connections may name nodes inside an instance (`"Coin1/Sprite"`). A scene that
 contains itself, directly or through others, is an error.
 
@@ -127,8 +126,7 @@ the transition's closing half covers the screen, loads the new scene, and opens 
 
 ## Spawning at run time
 
-`ScenePool<T>` creates instances of a scene while the game runs, as Godot's
-`PackedScene.instantiate()` does:
+`ScenePool<T>` creates instances of a scene while the game runs:
 
 ```cpp
 ScenePool<Fruit> pool;

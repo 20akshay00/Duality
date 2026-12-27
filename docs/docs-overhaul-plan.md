@@ -20,11 +20,12 @@ wait for the owner's approval to commit.
 | V-3a course chapters | the course's index and chapters 1, 2, 4 done 2026-12-24, d2f1fe5e (3 was V-1's sample); 5, 6, 7 done, 994b7384; 8 to 11 done: the course is finished. DSi measurements for 5 and 8 pending |
 | Falling Catch's new look (added by the owner) | done 2026-12-24: a dragon's hoard and a mine cart instead of the orchard and basket. Art rendered in Blender by `tutorials/falling_catch/make_art.py`; nodes, scenes, scripts and art files renamed (Cart, Treasure, Fireball, Cavern, Mine), sprites bigger; the Labels use the Alagard font from the project's `fonts/` (one more setting, agreed with the owner); the names and numbers updated in site/tutorial and Key concepts, the prose otherwise untouched (V-3b). Owner to look at it on a DS |
 | V-3b tutorials and existing guides | done 2026-12-27: both tutorials and the 5 guides (menus.md came with E3). Tutorial code compared line by line with the finished games. Owner to read them and follow one tutorial in the editor |
-| V-3c feature list and internals | |
+| V-3c feature list and internals | done 2026-12-27: Godot stays in the internals only where a decision compares with it. What a game author needs (column types, signals, defaults, costs) is in the guides, and the internals link there. The internals' index is grouped by subject. Owner to look at the index |
 | V-4 styling and pictures | |
 | V-5a to V-5d new guides | |
 
-Work happens on branch `docs-overhaul` in `../duality-prs`. Nothing is pushed without the owner's word.
+V-1 to V-3 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
+owner's word.
 
 ## What was found (2026-12-24)
 

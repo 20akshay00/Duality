@@ -9,26 +9,35 @@ These pages describe the design as it stands, the reasons behind it, and the alt
 rejected. They are written for people changing the engine. People writing games should start with
 the [getting started](../getting-started/index.md) guide instead.
 
-Planned pages, in writing order:
+## The core of the engine
 
-1. [Layers and include rules](layers.md), and how `tools/check_layers.py` enforces them
-2. [Nodes, the type registry, properties and signals](nodes.md)
-3. [Scenes, scene files, instances and the scene stage](scenes.md)
-4. [The asset pipeline and memory](assets-and-memory.md), from source files to what the ROM holds
-5. [The frame](frame.md), from input through `process()` and physics to VBlank
-6. [2D rendering](rendering-2d.md): the screen plan, VRAM recipes, sprites, backgrounds and the compositor
-7. [3D rendering](rendering-3d.md)
-8. [Sound and streamed music](sound.md)
-9. [The PC host and its models of the DS hardware](pc-host.md)
-10. [The editor](editor.md): the document, commands and the live preview
-11. [Testing, measuring and the hardware rules](testing.md)
-12. [Decisions that span several subsystems](decisions.md)
-13. [Gameplay helpers](gameplay-helpers.md): timers, coroutines, keyframe animations, state machines, paths and 2D particles
-14. [Physics, collision and navigation](physics.md)
-15. [GUI and input](gui-and-input.md): controls, focus, lists, gestures and input actions
-16. [Text, dialogue and localization](text-and-dialogue.md)
-17. [Game data and saves](game-data.md): items, data tables, flags and save data
-18. [Releases](releases.md): Linux builds, toolchain packages and crash reports
+- [Layers and include rules](layers.md), and how `tools/check_layers.py` enforces them
+- [Nodes, the type registry, properties and signals](nodes.md)
+- [Scenes, scene files, instances and the scene stage](scenes.md)
+- [The frame](frame.md), from input through `process()` and physics to VBlank
+- [The asset pipeline and memory](assets-and-memory.md), from source files to what the ROM holds
+- [Decisions that span several subsystems](decisions.md)
+
+## Pictures and sound
+
+- [2D rendering](rendering-2d.md): the screen plan, VRAM recipes, sprites, backgrounds and the compositor
+- [3D rendering](rendering-3d.md)
+- [Sound and streamed music](sound.md)
+
+## What games are made of
+
+- [Physics, collision and navigation](physics.md)
+- [Gameplay helpers](gameplay-helpers.md): timers, coroutines, keyframe animations, state machines, paths and 2D particles
+- [GUI and input](gui-and-input.md): controls, focus, lists, gestures and input actions
+- [Text, dialogue and localization](text-and-dialogue.md)
+- [Game data and saves](game-data.md): items, data tables, flags and save data
+
+## Tools
+
+- [The editor](editor.md): the document, commands and the live preview
+- [The PC host and its models of the DS hardware](pc-host.md)
+- [Testing, measuring and the hardware rules](testing.md)
+- [Releases](releases.md): Linux builds, toolchain packages and crash reports
 
 ```{toctree}
 :hidden:
@@ -36,19 +45,19 @@ Planned pages, in writing order:
 layers
 nodes
 scenes
-assets-and-memory
 frame
+assets-and-memory
+decisions
 rendering-2d
 rendering-3d
 sound
-pc-host
-editor
-testing
-decisions
-gameplay-helpers
 physics
+gameplay-helpers
 gui-and-input
 text-and-dialogue
 game-data
+editor
+pc-host
+testing
 releases
 ```

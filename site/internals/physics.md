@@ -104,7 +104,7 @@ with `castShape` and a shape of its own.
 
 The 3D nodes mirror the 2D ones in `nodes/3d/physics/`, in metres. A level's collision comes from its
 model. A glTF node whose name ends in `-col` is drawn and collides, and one ending in `-colonly` only
-collides, as in Godot's import hints. The converter files the mesh's triangles into a grid of cells
+collides. The converter files the mesh's triangles into a grid of cells
 on the X/Z plane, sized to hold about 8 triangles a cell, and a query tests only the cells under its
 path.
 
@@ -139,13 +139,15 @@ and five characters ride, stand, or are pushed. That is about 0.13 ms a characte
 
 ## Navigation
 
+The guide [Enemies that find their way](../guides/navigation.md) covers what a game sets up, and what the
+search costs in time and memory.
+
 `core/navigation/` is plain integer C++. `NavigationGrid` holds one bit a cell, with 8 neighbours,
 costs of 10 and 14, and no cutting of corners. `PathSearch` is A* with a binary heap. Its
 `step(budget)` gives the same path however the work is split over frames. `StringPull` then turns
-the cells into at most 32 straight runs. `NavigationQueue` serves the requests of a region's agents
-in order within a budget of `expansionsPerFrame`, 200 by default, which keeps navigation under 1 ms
-of the frame. The search memory, 16 bytes a cell of the largest region, is allocated when a region
-builds its grid on its first frame and only grows when a larger map loads.
+the cells into straight runs. `NavigationQueue` serves the requests of a region's agents
+in order within a budget of `expansionsPerFrame`. All regions share one search memory. It is allocated
+when a region builds its grid on its first frame and only grows when a larger map loads.
 
 `NavigationRegion2D` builds its grid from a `TileMapLayer`, where a tile whose shape is on a layer in
 `collisionMask` blocks. `NavigationAgent2D` steers its parent `CharacterBody2D` and plans again when
@@ -168,8 +170,7 @@ instead.
 
 `PathSearch::step` runs from ITCM as 32-bit ARM code, with everything it calls inlined, and the
 grid's rows are a power of two apart, so a cell's x and y come from a mask and a shift. The ARM9 has
-no divide instruction, and division had been a fifth of the cost. A unit of work, one expansion or
-one cell looked at by string pulling, costs about 4.4 µs on average in melonDS.
+no divide instruction, and division had been a fifth of the cost.
 
 ## Decisions
 

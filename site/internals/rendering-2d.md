@@ -62,7 +62,7 @@ Each frame the renderer goes through these steps for sprites:
    (`std::stable_sort` would take a buffer from the heap).
 3. It sorts by z. The hardware draws the sprite with the lowest index in the object attribute memory
    (OAM, the sprite list) on top, so higher z goes first, and for equal z the later node in the walk
-   goes on top, as in Godot. Each sprite's hardware priority comes from its z compared with the z of
+   goes on top. Each sprite's hardware priority comes from its z compared with the z of
    what the image layers show.
 4. For each screen, it skips sprites outside the screen. A turned or scaled sprite gets an affine
    matrix and double size, so its corners are not clipped, and identical matrices are shared.

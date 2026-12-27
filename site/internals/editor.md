@@ -1,7 +1,7 @@
 # The editor: the document, commands and the live preview
 
-The editor is one PC program for every game, an SDL3 window drawn with Dear ImGui's docking branch
-and laid out like Godot's. It links the engine, the PC host's display emulator and the asset
+The editor is one PC program for every game, an SDL3 window drawn with Dear ImGui's docking branch.
+It links the engine, the PC host's display emulator and the asset
 pipeline's converters, so its preview of a scene is the real engine's picture of it. It never runs
 a game's own code. Builds, the PC host and the emulators run as child processes, and their output
 comes back to the Output panel through pipes.

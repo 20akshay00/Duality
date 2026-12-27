@@ -76,8 +76,7 @@ if (monster)
 
 The draws come from `Random::game()`, the game's own generator. It's seeded from the clock when the
 game starts, and in a replay it's seeded the same way every run, so the replay meets the same
-monsters each time. The weights are whole numbers for the same reason: the DS and the PC draw the
-same rows from the same seed, with no rounding to differ.
+monsters each time.
 
 The loot's `items` is a table with a special job.
 
