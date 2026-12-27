@@ -8,7 +8,7 @@ scene opens.
 The files are yours from then on. Redraw the art in `art/menus/`, move things about, or change the scripts. A
 file your game already has is left alone, so adding a second view keeps your changes.
 
-All four sit on the bottom screen, and the player can work them with the buttons alone or with the
+For a menu of your own, see [Menus and touch](menus-and-touch.md). All four views sit on the bottom screen, and the player can work them with the buttons alone or with the
 stylus alone. Only opening the pause menu always takes a button.
 
 ![The title screen, with Continue, Start and Options](media/menus-title.png){.ds-screens}

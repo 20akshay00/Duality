@@ -3,7 +3,8 @@
 Input is sampled once a frame into a snapshot, so every node that asks during one frame gets the same
 answer. Buttons are reached through named actions, the stylus is a position plus the gestures
 recognized from it, and the microphone is a button and a level. The GUI is a small family of
-`Control` nodes, driven by the GUI pass at the start of each frame, before `process()`.
+`Control` nodes, driven by the GUI pass at the start of each frame, before `process()`. The guide
+[Menus and touch](../guides/menus-and-touch.md) shows how a game builds menus and reads gestures.
 
 ## Actions
 
