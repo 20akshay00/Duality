@@ -5,10 +5,8 @@ editor, write its scripts in C++, and press Play to run it on an emulator, on a 
 your PC. If you know Godot, start with
 [what's the same and what isn't](getting-started/from-godot.md).
 
-:::{container} home-games
-![Falling Catch: treasure falls from a dragon's hoard on the top screen towards a mine cart on the bottom one](tutorial/images/playing.png)
-![Lantern Courtyard: a 3D courtyard at night on the top screen, a lantern button on the bottom one](tutorial-3d/images/playing.png)
-:::
+![Falling Catch: treasure falls from a dragon's hoard on the top screen towards a mine cart on the bottom one](tutorial/images/playing.png){.ds-screens}
+![Lantern Courtyard: a 3D courtyard at night on the top screen, a lantern button on the bottom one](tutorial-3d/images/playing.png){.ds-screens}
 
 These are the games you make in the two tutorials, Falling Catch and Lantern Courtyard.
 

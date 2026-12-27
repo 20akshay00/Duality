@@ -21,10 +21,10 @@ wait for the owner's approval to commit.
 | Falling Catch's new look (added by the owner) | done 2026-12-24: a dragon's hoard and a mine cart instead of the orchard and basket. Art rendered in Blender by `tutorials/falling_catch/make_art.py`; nodes, scenes, scripts and art files renamed (Cart, Treasure, Fireball, Cavern, Mine), sprites bigger; the Labels use the Alagard font from the project's `fonts/` (one more setting, agreed with the owner); the names and numbers updated in site/tutorial and Key concepts, the prose otherwise untouched (V-3b). Owner to look at it on a DS |
 | V-3b tutorials and existing guides | done 2026-12-27: both tutorials and the 5 guides (menus.md came with E3). Tutorial code compared line by line with the finished games. Owner to read them and follow one tutorial in the editor |
 | V-3c feature list and internals | done 2026-12-27: Godot stays in the internals only where a decision compares with it. What a game author needs (column types, signals, defaults, costs) is in the guides, and the internals link there. The internals' index is grouped by subject. Owner to look at the index |
-| V-4 styling and pictures | |
+| V-4 styling and pictures | done 2026-12-27: one frame for every picture of a game (`.ds-screens`, owner approved the look), and new pictures on 9 pages, the lit garden in chapter 7 among them. Code captions and sidebar headings needed no change. Open: the owner's editor screenshots, listed under V-4 |
 | V-5a to V-5d new guides | |
 
-V-1 to V-3 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
+V-1 to V-4 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
 owner's word.
 
 ## What was found (2026-12-24)
@@ -108,6 +108,9 @@ These replace the Godot-related lines of docs-site-plan.md's *Writing rules*. Th
   signal, script, Inspector.
 - **Tutorials and guides go step by step:** what to do, a screenshot when the step is in the editor, the
   code, then why it works. Every code block names its file.
+- **A picture of a game** is a PC host capture put through `site/frame_screens.py`, with the class
+  `{.ds-screens}`. It shows the game at the page's own stage: a tutorial chapter doesn't show what a later one
+  adds. Set `DUALITY_SAVE_DIR` for the capture, or a replay writes into the owner's saves.
 - **Course chapters keep the casual voice and the widgets.** They get a number in the title and a link
   to their example project under it.
 
@@ -185,6 +188,14 @@ Read: site/_static/site.css, site/conf.py, site/_static/widgets/kit.css.
   screenshots are listed for the owner, because the editor can't capture itself.
 
 Agree each visible choice in words first, then show it on one page before applying it everywhere.
+
+Editor screenshots wanted from the owner:
+
+- guides/navigation.md: the showcase's `chase` scene with the region selected and a test path drawn
+- guides/navigation.md: the look test's `play` scene with the region's coloured cells in the 3D view
+- guides/conversations.md: the Story panel with `talk.ink` open and a play-through running
+- tutorial/falling.md: the Signals tab while `timeout` is being connected
+- tutorial-3d/lanterns.md: the wisp's path and its handles in the 3D view
 
 ### V-5 New guides
 

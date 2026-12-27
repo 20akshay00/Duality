@@ -178,6 +178,8 @@ Press F5. Treasure and fireballs drop from the top of the screen, pass behind th
 and out of the picture. Every play is different, because duality seeds `Random::game()` from the clock when the
 game starts.
 
+![Treasure and fireballs falling past both screens](images/falling.png){.ds-screens}
+
 ## Catching
 
 Everything still falls straight through the cart, because an Area2D looks for nothing until you tell it what to

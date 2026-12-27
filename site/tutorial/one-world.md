@@ -110,3 +110,5 @@ screen's edges.
 
 Press F5 and move the cart with the arrow keys, which stand in for the D-pad, or drag it with the mouse on the
 bottom screen. It slides from edge to edge, with nothing to catch yet.
+
+![The dragon on the top screen, and the cart alone in the mine below](images/one-world.png){.ds-screens}

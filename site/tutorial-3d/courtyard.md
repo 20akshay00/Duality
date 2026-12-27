@@ -104,5 +104,7 @@ Nothing shows until there's a camera. Add a {doc}`Camera3D <../reference/camera3
 Press F5, call the scene `play`, and press Use play. The courtyard appears on the top screen with the sky round it,
 and the bottom screen stays empty for now.
 
+![The top screen: the empty courtyard with its well, under a violet sky](images/courtyard.png){.ds-screens}
+
 Press F4 in the game to open the resource monitor. The DS can draw 2048 polygons in a frame. The courtyard takes
 about 730 of them and the sky 128, which leaves room for a lamplighter.

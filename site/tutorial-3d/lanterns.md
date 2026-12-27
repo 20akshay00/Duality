@@ -224,6 +224,8 @@ Press F5. The wisp drifts round the well, 14.4 metres a lap at 1.2 metres a seco
 shrinks away with a chime, and the editor's Output panel counts it. Let the wisp touch the lamplighter, and the
 courtyard fades and starts again.
 
+![The lamplighter among the lanterns, with the wisp by the well](images/lanterns.png){.ds-screens}
+
 You may wonder why the lanterns don't glow as the wisp does. All the Particles3D in the game share 384 particles,
 handed out in blocks of 32 to each layer of an effect, and a layer that finds none left draws nothing. Five more
 glows would have left none for the wisp.

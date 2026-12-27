@@ -78,6 +78,8 @@ The draws come from `Random::game()`, the game's own generator. It's seeded from
 game starts, and in a replay it's seeded the same way every run, so the replay meets the same
 monsters each time.
 
+![The encounter scene: a step in the forest met a wolf, which dropped a potion](media/encounter.png){.ds-screens}
+
 The loot's `items` is a table with a special job.
 
 ## Items
@@ -111,6 +113,8 @@ DL_SAVE(SatchelSave, items, flags)
 their `max` or the bag has no room for another kind. `remove`, `count` and `has` do what they say.
 `max` is the only rule the engine knows. Slots, weight limits, equipment and shops differ too much
 between genres, so they stay in your game, using `tags` and your own columns.
+
+![The inventory view: potions, a key and a pebble in a grid of slots, with the chosen item's description](media/inventory.png){.ds-screens}
 
 To show the bag, choose Templates > Items > Inventory in the editor. It copies a scene, its art and a script into your
 game, and from then on they're yours to restyle. Put the scene in your own, tell it which bag to show, and connect its

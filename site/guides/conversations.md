@@ -14,7 +14,7 @@ The examples come from the `talk` scene in `examples/showcase`. A box walks to a
 speech bubble over it, and a dialogue box on the bottom screen shows the rest of the conversation and its choices.
 
 ![The talk scene on the PC host: the Guide's line in the dialogue box, with name plate and
-portrait](media/talk-box.png)
+portrait](media/talk-box.png){.ds-screens}
 
 ## A first story
 
@@ -115,7 +115,7 @@ follows the box's place on screen every frame. It takes the lines whose `#speake
 the text starts to appear, so the bubble never grows in the middle of a word. The dialogue box takes
 every other line, and leaves a line alone when a bubble on either screen speaks for its speaker.
 
-![The Box's line in its speech bubble, over the box walking in 3D](media/talk-bubble.png)
+![The Box's line in its speech bubble, over the box walking in 3D](media/talk-bubble.png){.ds-screens}
 
 ## Changing its look
 
@@ -184,7 +184,7 @@ taps one. The template has four rows, and a story that offers more stops the gam
 saying so. Copy the last row one row lower for each one you need, up to eight. While the box offers the
 choices, the bubble keeps the question showing.
 
-![The choices in the dialogue box](media/talk-choices.png)
+![The choices in the dialogue box](media/talk-choices.png){.ds-screens}
 
 A view of your own reads the choices from the runner. `choicesOffered` gives the count,
 `choiceText(i)` each text, and `choose(i)` takes one, the first being 0.

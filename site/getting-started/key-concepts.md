@@ -4,7 +4,7 @@ Every duality game is made of the same few parts: nodes, scenes, scripts and sig
 Falling Catch, the game you make in the [first tutorial](../tutorial/index.md). Treasure falls from
 a dragon's hoard, and you catch it in a mine cart.
 
-![Falling Catch: a dragon on its hoard on the top screen, falling treasure, and a mine cart on the bottom screen](../tutorial/images/playing.png){.pixel-art}
+![Falling Catch: a dragon on its hoard on the top screen, falling treasure, and a mine cart on the bottom screen](../tutorial/images/playing.png){.ds-screens}
 
 ## Nodes
 

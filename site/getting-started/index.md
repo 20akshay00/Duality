@@ -35,7 +35,7 @@ If this is your first build, it compiles the whole engine and can take ten minut
 much quicker. Then the game opens in a window with both
 screens:
 
-![The two screens, with the text Hello, DS! on the top one](images/hello.png){.pixel-art}
+![The two screens, with the text Hello, DS! on the top one](images/hello.png){.ds-screens}
 
 Close the window, or press F8 in the editor, to stop the game.
 
