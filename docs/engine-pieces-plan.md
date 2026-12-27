@@ -29,7 +29,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
-| E11 editor conveniences | five small pieces | | E11a to E11e committed on branch e11-editor-conveniences, with main merged in; open: the owner tries all five in the editor, then the merge into main |
+| E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
