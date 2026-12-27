@@ -79,6 +79,8 @@ struct InputReplay
     void (*apply)(int frame, input::RawInput &raw) = nullptr;
     int lastFrame = -1;
     const char *name = "";
+    // Called once after the last frame; a line to log and show under the times, or nullptr.
+    const char *(*ended)() = nullptr;
 };
 void playReplay(const InputReplay &replay); // before run()
 

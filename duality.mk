@@ -190,8 +190,19 @@ endif
 # the end (duality/input_replay.h). Only one generated file differs, so the game and engine objects are
 # shared. Its ROM, build/ds-replay/NAME.nds (ds-debug-replay with DEBUG=1, for the DSi's Wi-Fi log), is
 # never the release ROM.
+# With PROFILE=1 the ROM also counts which code the replay runs, and writes the counts to the card for
+# tools/ds_profile.py (duality/platform/nds/sampling_profiler.h): build/ds-profile/NAME.nds.
+PROFILE ?=
+ifeq ($(PROFILE),1)
+    ifeq ($(strip $(REPLAY)),)
+        $(error duality.mk: PROFILE=1 profiles a replay: add REPLAY=replays/FILE.txt)
+    endif
+    ifeq ($(DEBUG),1)
+        $(error duality.mk: PROFILE=1 needs hardware timer 3, which the Wi-Fi link of DEBUG=1 has)
+    endif
+endif
 ifneq ($(strip $(REPLAY)),)
-    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-replay
+    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-$(if $(filter 1,$(PROFILE)),profile,replay)
     ELF           := $(DS_REPLAY_DIR)/$(NAME).elf
     MAP           := $(DS_REPLAY_DIR)/$(NAME).map
     ROM           := $(DS_REPLAY_DIR)/$(NAME).nds
@@ -854,7 +865,9 @@ $(REPLAY_CPP): FORCE
 	   printf '#include "duality/input_replay.h"\n\nstatic const char script[] = R"dlreplay('; \
 	   cat "$(REPLAY)"; \
 	   printf ')dlreplay";\nstatic const bool started = startReplay(script, "%s");\n' \
-	       "$(notdir $(REPLAY))"; } > $@.tmp
+	       "$(notdir $(REPLAY))"; \
+	   $(if $(filter 1,$(PROFILE)),printf '\n#include "duality/platform/nds/sampling_profiler.h"\nstatic const bool profiled = profileReplay(sampling_profiler::start, sampling_profiler::finish);\n';) \
+	   } > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(REPLAY_OBJ): $(REPLAY_CPP)

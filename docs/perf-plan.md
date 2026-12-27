@@ -279,7 +279,7 @@ melonDS (DS mode), worst second unless named, each read off the replay ROM's ove
 
 ## Pass 4: a sampling profile of the DS (2026-12-27)
 
-Branch `perf-4`. Measured in melonDS (DS mode). A scratch profiler (not committed) sampled the running
+Branch `perf-4`. Measured in melonDS (DS mode). A profiler (then a scratch file, now `build PROFILE=1`) sampled the running
 instruction 4,200 times a second with timer 3 and wrote the counts to the emulated SD card. It showed where a
 whole frame goes, which the hand-placed timers of the earlier passes could not.
 
@@ -312,6 +312,9 @@ animation change. 120 pictures from 15 replays on the PC host are identical to m
 - **Animated tiles** are drawn again alone when they step. The whole window was rebuilt, up to 4 ms, which was the
   crowd's slow frame 48.
 - **Areas on tiles**: nothing is compared while no area listens.
+- **Comparing the text maps in `present()`**, found by the first run of the finished profiler (`build PROFILE=1`,
+  tools/ds_profile.py). The C library's `memcmp` goes byte by byte and took 1.5 ms of every frame, in every game,
+  outside the stages that `FrameWatch` times. It is now a word loop in ITCM.
 
 The earlier suspects (`SpringArm3D`, `BoneAttachment3D`, and `updateCameras`) are not among the wizard's larger costs.
 

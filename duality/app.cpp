@@ -301,6 +301,11 @@ void start()
             debug::log("replay %s: %s", replay_.name, line);
             showTimes_ = true;
             drawFrameTimes(watch_.worstSecond(), "worst (us)");
+            if (const char *result = replay_.ended ? replay_.ended() : nullptr)
+            {
+                debug::log("%s", result);
+                debug::printAt(OVERLAY_ROWS + 1, 0, "%s", result);
+            }
         }
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();

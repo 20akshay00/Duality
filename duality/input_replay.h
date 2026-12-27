@@ -13,3 +13,7 @@
 // Reads the script; its first frame panics if the script has a mistake, or closes the lid (a DS
 // would sleep with nothing to open it). Always true (for the generated file's static initializer).
 bool startReplay(const char *scriptText, const char *name);
+
+// `build PROFILE=1 REPLAY=FILE`: the generated file then hands over the sampling profiler
+// (platform/nds/sampling_profiler.h), to run from the replay's first frame to its last. Always true.
+bool profileReplay(void (*start)(), const char *(*finish)(int frames));
