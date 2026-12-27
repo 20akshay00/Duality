@@ -1,12 +1,12 @@
 // The PC host's entry point.
 //
 //   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute] [--card DIR]
-//                 [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
+//                 [--window X Y W H] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
 // game runs. It starts in --scene, or the Makefile's START_SCENE, or the only
-// scene there is. The last four are debug options (host_options.h), which the editor's
+// scene there is. The options after --scenes are debug options (host_options.h), which the editor's
 // Play passes; --mute plays no sound (SDL's dummy audio driver); --card names a folder standing
 // in for the SD card (save/card.h; or DUALITY_CARD_DIR). The replay options (host_options.h):
 // --input plays an input script (platform/pc/input_script/), --frames quits after N frames,
@@ -23,6 +23,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h> // lets SDL adapt main() where a platform needs it
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +89,15 @@ int main(int argc, char **argv)
             hostOptions().remote = true;
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
             hostOptions().scale = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--window") == 0 && i + 4 < argc)
+        {
+            std::array<int, 4> window;
+            for (int &number : window)
+                number = std::atoi(argv[++i]);
+            if (window[2] <= 0 || window[3] <= 0)
+                fail("--window needs a position and a size above 0: X Y W H");
+            hostOptions().window = window;
+        }
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else if (std::strcmp(argv[i], "--input") == 0 && i + 1 < argc)
@@ -120,7 +130,7 @@ int main(int argc, char **argv)
         else
             fail(std::string("unknown argument '") + argv[i] +
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
-                 "[--scale N] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
+                 "[--scale N] [--window X Y W H] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
                  "[--record FILE] [--print NODE:PROPERTY]");
     }
     if (hostOptions().replaying())

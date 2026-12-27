@@ -160,6 +160,9 @@ void EditorApp::drawPlayButtons()
         changed |= editor_checkbox::draw("Start paused (F6 resume, F7 step)", &o.paused);
         changed |= editor_checkbox::draw("Resource monitor (F4)", &o.monitor);
         changed |= editor_checkbox::draw("Muted", &o.muted);
+        changed |= editor_checkbox::draw("Restart on save", &o.restartOnSave);
+        ImGui::SetItemTooltip("Saving a script in source/ rebuilds the running game, then restarts it in the scene "
+                              "it was in, from that scene's beginning. If the build fails, the game keeps running.");
         const char *scales[] = {"Window: default (3x)", "Window: 1x", "Window: 2x", "Window: 3x", "Window: 4x"};
         ImGui::SetNextItemWidth(ImGui::CalcTextSize(scales[0]).x + ImGui::GetFrameHeight() * 2);
         changed |= ImGui::Combo("##scale", &o.scale, scales, 5);

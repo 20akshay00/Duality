@@ -35,6 +35,22 @@ bool pathTo(const RemoteNode &node, uint64_t id, std::string &path)
 
 } // namespace
 
+std::vector<std::string> GamePlace::hostArguments() const
+{
+    std::vector<std::string> out;
+    if (!scenes.empty())
+        out.insert(out.end(), {"--scene", scenes[0]});
+    if (scenes.size() > 1)
+        out.insert(out.end(), {"--scene-other", scenes[1]});
+    if (window)
+    {
+        out.push_back("--window");
+        for (int number : *window)
+            out.push_back(std::to_string(number));
+    }
+    return out;
+}
+
 std::vector<std::string> RemoteScene::requests(uint64_t now)
 {
     std::vector<std::string> out;
@@ -82,6 +98,18 @@ void RemoteScene::receive(const std::string &answer)
         hasTree_ = true;
         treeOut_ = false;
         treeAnswered_ = treeAsked_;
+        return;
+    }
+    if (a.contains("scenes") && a["scenes"].is_array())
+    {
+        GamePlace place;
+        for (const OrderedJson &name : a["scenes"])
+            if (name.is_string())
+                place.scenes.push_back(name.get<std::string>());
+        if (a.contains("window") && a["window"].is_array() && a["window"].size() == 4 &&
+            a["window"][2].is_number_integer() && a["window"][2] > 0) // no width: the window wasn't open yet
+            place.window = a["window"].get<std::array<int, 4>>();
+        place_ = std::move(place);
         return;
     }
     if (!a.contains("node"))

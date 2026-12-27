@@ -234,6 +234,11 @@ void GameRunner::work(PlayRequest r)
     }
     const bool pc = r.target == PlayTarget::PcHost;
     const bool dsi = r.target == PlayTarget::DsiWifi;
+    if (r.alreadyBuilt)
+    {
+        runGame(r);
+        return;
+    }
     // The build, as `build pc` / `build [DEBUG=1] START_SCENE=...` in the game's folder.
     std::vector<std::string> makeArguments;
     if (pc)
@@ -302,7 +307,12 @@ void GameRunner::work(PlayRequest r)
         sendToDsi(r);
         return;
     }
+    runGame(r);
+}
 
+void GameRunner::runGame(const PlayRequest &r)
+{
+    const bool pc = r.target == PlayTarget::PcHost;
     std::vector<std::string> game;
     if (pc)
     {

@@ -328,6 +328,16 @@ void reloadCurrent()
         }
 }
 
+std::vector<std::string> running()
+{
+    std::vector<std::string> out;
+    for (Engine engine : {Engine::Main, Engine::Sub})
+        for (const SceneFile &f : files)
+            if (app::stage().tree(engine).currentScene() == &f.data)
+                out.push_back(f.name);
+    return out;
+}
+
 std::vector<std::string> errors()
 {
     std::vector<std::string> out;

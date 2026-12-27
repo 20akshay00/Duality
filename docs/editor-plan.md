@@ -393,7 +393,8 @@ when the build finishes.
 
   The game runs as its own process, muted if you choose, beside the editor. Saving a scene while
   it runs hot-reloads it (exists). The editor can tell the host directly on save instead of the
-  host polling files.
+  host polling files. Saving a script rebuilds and restarts it in its scene, with "Restart on save"
+  ticked (E11e, 2026-12-24).
 - **v1:** **Play on DS:** build the ROM and launch melonDS on it. The emulator's path is set in
   editor settings; the DS or DSi mode follows the project.
   - "Play this scene" works the same way: the build passes a start scene override.

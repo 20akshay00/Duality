@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | not started |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
-| E11 editor conveniences | five small pieces | | E11a to E11d committed on branch e11-editor-conveniences, not merged; open: the owner tries all four in the editor; E11e not started |
+| E11 editor conveniences | five small pieces | | E11a to E11d committed on branch e11-editor-conveniences, not merged; E11e written 2026-12-24; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
@@ -280,6 +280,10 @@ Five small pieces, each its own commit. Known limitations are in docs/editor-pla
 - E11e, code changes without losing your place: after a rebuild the PC game starts again in the same scene.
   Measure the time from save to running first. Swapping code inside the running game (docs/roadmap.md) is
   worth its own design only if the build itself turns out to be the short part.
+  Measured 2026-12-24 on showcase, with other builds running on the PC: `build registry` then `build pc`
+  took 27.5 s, both in one make 14.2 s, and the restarted game reported its scene 0.3 s later. A build with
+  nothing to do takes about 13 s, nearly all of it make reading `duality.mk` and the dependency files, so
+  that is what to shorten next; swapping code in the running game would not avoid it.
 
 ## E12 Art loaded per scene
 

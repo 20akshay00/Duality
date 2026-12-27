@@ -22,6 +22,7 @@ struct PlayOptions
     bool paused = false; // stop after the first frame (F6 resumes, F7 steps)
     bool muted = false;
     bool monitor = false; // the resource monitor open from the start (F4 in the game)
+    bool restartOnSave = false; // a saved script rebuilds the running game and restarts it in its scene
     int scale = 0;       // the window's size, 1 to 4; 0: the host's default (3)
 };
 

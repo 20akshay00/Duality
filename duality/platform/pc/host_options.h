@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,9 @@ struct HostOptions
     bool startPaused = false; // --paused: stop after the first frame (F6 resumes, F7 steps)
     bool openMonitor = false; // --monitor: the resource monitor open from the start (F4 toggles)
     int scale = 0;            // --scale N: the window's size, 1 to 4 (0: the default, 3)
+    // --window X Y W H: the window where an earlier run's was, opened without taking the keyboard (the
+    // editor restarting the game after a script was saved, while its user types elsewhere).
+    std::optional<std::array<int, 4>> window;
 
     std::string inputPath;  // --input FILE: an input script (input_script.h) replaces the keyboard and mouse
     std::string recordPath; // --record FILE: the play written as an input script when the host quits

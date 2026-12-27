@@ -73,7 +73,9 @@ cannot include a layer above it, so it calls hooks (`platform/pc/pc_tool_hooks.h
 - F2 draws collision shapes, F3 opens and closes the lid, F5 restarts, F6 pauses and F7 steps
   one frame. The engine runs a fixed step, so a step is exact.
 - The Remote tree (`--remote`): the editor reads the running game's tree over the host's
-  standard input and output, and live edits go through the registry's setters between frames.
+  standard input and output, and live edits go through the registry's setters between frames. The host
+  also reports its scenes and its window's place, which the editor passes back (`--scene`,
+  `--scene-other`, `--window X Y W H`) when it restarts the game after a script is saved.
 
 ## Replays
 

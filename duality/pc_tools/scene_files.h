@@ -37,6 +37,7 @@ int loadAll(const std::string &dir, const std::string &mapDir = "maps", const st
 
 std::vector<std::string> names(); // scenes that converted at least once
 bool hasErrors(const std::string &name);
+std::vector<std::string> running(); // the main engine's scene, then the sub's (none: left out)
 
 void poll();          // once per frame (platform/pc, through pc_tools.cpp); checks every ~1/4 s
 void reloadCurrent(); // F5: convert the running scene's file again and restart it

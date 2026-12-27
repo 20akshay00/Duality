@@ -107,7 +107,8 @@ property the editor can set.
 
 To run the game on the PC instead, pick PC host in the list beside the Play button. It runs the same
 code at the same frame rate, with a debugger and a resource monitor (F4) that shows what the game
-uses of each of the DS's limits.
+uses of each of the DS's limits. With "Restart on save" ticked in the same list, saving a script
+rebuilds the running game and restarts it in the scene it was in.
 
 ## Where next
 

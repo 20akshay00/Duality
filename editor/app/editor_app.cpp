@@ -601,6 +601,10 @@ void EditorApp::reloadTypes()
 
 void EditorApp::pollRegistry()
 {
+    const auto gameRuns = [this] {
+        return runner_.state() == GameRunner::State::Running && runner_.target() == PlayTarget::PcHost;
+    };
+    registry_.setBuildsGame(gameRuns() && settings_.playOptions().restartOnSave && toolchain_.chosen());
     std::string output;
     switch (registry_.poll(output))
     {
@@ -609,17 +613,23 @@ void EditorApp::pollRegistry()
     case RegistryRefresh::Event::Started:
         log_.info(std::string(registry_.startedForEngine() ? "The engine is newer than the game's list of types"
                                                            : "Source changed") +
-                  ": updating the game's types (" + RegistryRefresh::command() + ")");
+                  (registry_.builtGame() ? ": rebuilding the running game (" : ": updating the game's types (") +
+                  registry_.command() + ")");
         break;
     case RegistryRefresh::Event::Succeeded:
         problemsPanel_.set("Types", parseBuildProblems(output));
         reloadTypes();
         log_.info("Game types updated");
+        // Not when it was stopped meanwhile, or Play was pressed (that build comes next).
+        if (registry_.builtGame() && gameRuns() && !pendingPlay_)
+            restartGame();
         break;
     case RegistryRefresh::Event::Failed:
     {
         // The compiler's messages, one per line; errors first in the log's colours.
-        log_.error("The game's types couldn't be updated: " + RegistryRefresh::command() + " failed");
+        log_.error((registry_.builtGame() ? "The game couldn't be rebuilt, so it keeps running as it was: "
+                                          : "The game's types couldn't be updated: ") +
+                   registry_.command() + " failed");
         problemsPanel_.set("Types", parseBuildProblems(output));
         size_t from = 0;
         while (from < output.size())
@@ -1620,7 +1630,7 @@ void EditorApp::pollRemote()
     if (runner_.state() != GameRunner::State::Running || runner_.target() != PlayTarget::PcHost)
     {
         treePanel_.remote = nullptr;
-        if (remote_.hasTree() || remote_.selected())
+        if (remote_.hasTree() || remote_.selected() || remote_.place())
             remote_.clear(); // Play ended: so did the game's edits
         return;
     }
@@ -1871,6 +1881,29 @@ void EditorApp::play(bool thisScene)
         log_.info("Play: waiting for the game's types to update");
         return;
     }
+    startPlay(request);
+}
+
+void EditorApp::startPlay(const PlayRequest &request)
+{
+    played_ = request;
+    playedPlace_.clear();
+    remote_.clear(); // a game still running ends here, with its nodes
+    runner_.play(request);
+}
+
+void EditorApp::restartGame()
+{
+    // A second save can come before the restarted game has said where it is: it was sent there.
+    if (remote_.place())
+        playedPlace_ = remote_.place()->hostArguments();
+    PlayRequest request = played_;
+    request.alreadyBuilt = true;
+    // "Start paused" is for the first look at a game, not for every save.
+    std::erase(request.hostArgs, "--paused");
+    request.hostArgs.insert(request.hostArgs.end(), playedPlace_.begin(), playedPlace_.end());
+    remote_.clear(); // its nodes are the old process's
+    log_.info("Play: restarting the game with the saved scripts");
     runner_.play(request);
 }
 
@@ -2488,7 +2521,7 @@ void EditorApp::frame()
         pollRegistry();
     if (pendingPlay_ && !registry_.running())
     {
-        runner_.play(*pendingPlay_);
+        startPlay(*pendingPlay_);
         pendingPlay_.reset();
     }
     runner_.poll(log_);

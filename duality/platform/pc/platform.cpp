@@ -277,12 +277,23 @@ void init()
     if (!hostOptions().recordPath.empty())
         h.recorder = std::make_unique<InputRecorder>(int(input::micThreshold().raw()));
     // A replay never takes the keyboard from the desktop: hidden, or shown without focus (--show).
+    // A restarted game (--window) opens hidden, takes its old place, then shows without the keyboard.
+    const bool placed = hostOptions().window && !hostOptions().replaying();
+    if (placed)
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE |
-                                        (hostOptions().headless() ? SDL_WINDOW_HIDDEN : 0) |
+                                        (hostOptions().headless() || placed ? SDL_WINDOW_HIDDEN : 0) |
                                         (hostOptions().replaying() ? SDL_WINDOW_NOT_FOCUSABLE : 0);
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
                                           VIEW_H * startScale(), windowFlags, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
+    if (placed)
+    {
+        const auto [x, y, width, height] = *hostOptions().window;
+        SDL_SetWindowSize(h.window, width, height);
+        SDL_SetWindowPosition(h.window, x, y);
+        SDL_ShowWindow(h.window);
+    }
 
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
     SDL_SetRenderLogicalPresentation(h.renderer, SCREEN_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);

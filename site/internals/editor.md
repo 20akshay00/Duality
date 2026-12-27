@@ -105,6 +105,12 @@ reloads `registry.json` and refreshes the Inspector. A new property in a script 
 without a restart of the editor. When the game runs in the PC host, the editor talks to it over the
 host's standard input and output, one message per line.
 
+"Restart on save", in the list beside the Play button and off by default, makes that same build
+produce the PC game as well. The old game runs until the new one is linked, and a failed build leaves
+it running. The game reports its scenes and its window's place whenever they change, so the new
+process opens in the same scene and the same spot, without taking the keyboard. The scene starts from
+its beginning: variables and positions are not carried over.
+
 ## Decisions
 
 **The editor links the engine.** The preview is the engine's own loader, renderer and display

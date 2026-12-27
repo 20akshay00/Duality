@@ -108,3 +108,9 @@ TEST(a_remote_node_that_left_the_tree_is_gone)
     CHECK(a["gone"] == true);
     CHECK(ask({&level, nullptr}, json("nonsense"))["error"] == "not a request");
 }
+
+TEST(the_games_place_names_its_scenes_and_its_window)
+{
+    const json place = json::parse(remote_answers::place({"level2", "map"}, {10, 20, 768, 1152}));
+    CHECK((place == json{{"scenes", {"level2", "map"}}, {"window", {10, 20, 768, 1152}}}));
+}

@@ -142,6 +142,7 @@ private:
     SceneDocument *openSceneIn(const std::string &path);
     // Play (section 5.13): save the open scenes, build, run on the chosen target.
     void play(bool thisScene);
+    void startPlay(const PlayRequest &request); // every Play but an export and a restart
     PlayRequest playRequest(bool thisScene);
     // Settings without an emulator list: melonDS's and DeSmuME's default paths filled in.
     void fillDefaultEmulatorPaths();
@@ -336,6 +337,9 @@ private:
     bool dsiQuestionShown_ = false;
     ProjectWatcher watcher_;
     void pollOutsideChanges(); // files changed outside the editor: reload what shows them
+    PlayRequest played_;                  // the last Play, for a restart
+    std::vector<std::string> playedPlace_; // the host's arguments for where its last restart began
+    void restartGame();                   // the game just rebuilt, in the scene it was in
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
     std::optional<std::string> chosenExportFolder_; // guarded by dialogMutex_
 
