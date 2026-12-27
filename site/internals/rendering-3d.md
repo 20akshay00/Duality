@@ -71,7 +71,12 @@ A `StandardMaterial3D` maps onto the hardware's lighting in one of three ways:
   same screen conflict, and the losers are drawn as Lambert.
 
 Materials are resources, `materials/NAME.material.json` with Godot's keys, shared like Godot's. The
-3D engine reads textures in seven formats (`platform/three_d/texel_format.h`), from 2 bits a texel
+editor's Inspector edits the selected file: it changes only that key's text, so comments stay, and puts
+the new values into the loaded material (`RuntimeMaterials::replace`) without converting every asset
+again. A mesh's `layers` and a light's `lightCullMask` take their names from `meshLayers` in
+`project.json`, a list apart from the collision layers'.
+
+The 3D engine reads textures in seven formats (`platform/three_d/texel_format.h`), from 2 bits a texel
 with 4 colours up to 16-bit direct colour, plus a compressed format of 4x4 blocks at about 3 bits a
 texel. Texture memory is up to four 128 KB slots, whichever ones the VRAM recipe gives to 3D, and
 `platform/three_d/texture_memory.h` keeps the books. A compressed texture needs its texels in slot 0

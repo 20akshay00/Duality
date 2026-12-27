@@ -194,6 +194,10 @@ bool EditorApp::init()
     }
     if (crashTest_)
         crash_handler::crashTestNullWrite();
+    scenes_.setNodeRefSource({[this](const std::string &type, const std::string &property) {
+                                  return assets_.catalog().isNodeRef(type, property);
+                              },
+                              [this](const std::string &name) { return sceneText(name); }});
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         log_.error(std::string("SDL_Init failed: ") + SDL_GetError());
@@ -577,6 +581,14 @@ void EditorApp::swapAssets(ConvertedAssets converted)
     }
 }
 
+bool EditorApp::previewMaterial(const ConvertedMaterial &material)
+{
+    if (assetLoader_.busy())
+        return false; // about to be replaced by assets read before this edit
+    unloadPreviews(); // their nodes hold the old one's texture; syncPreview builds the scene again
+    return assets_.replaceMaterial(material);
+}
+
 void EditorApp::reloadTypes()
 {
     ++typesVersion_; // the warnings follow the new types
@@ -589,6 +601,10 @@ void EditorApp::reloadTypes()
 
 void EditorApp::pollRegistry()
 {
+    const auto gameRuns = [this] {
+        return runner_.state() == GameRunner::State::Running && runner_.target() == PlayTarget::PcHost;
+    };
+    registry_.setBuildsGame(gameRuns() && settings_.playOptions().restartOnSave && toolchain_.chosen());
     std::string output;
     switch (registry_.poll(output))
     {
@@ -597,17 +613,23 @@ void EditorApp::pollRegistry()
     case RegistryRefresh::Event::Started:
         log_.info(std::string(registry_.startedForEngine() ? "The engine is newer than the game's list of types"
                                                            : "Source changed") +
-                  ": updating the game's types (" + RegistryRefresh::command() + ")");
+                  (registry_.builtGame() ? ": rebuilding the running game (" : ": updating the game's types (") +
+                  registry_.command() + ")");
         break;
     case RegistryRefresh::Event::Succeeded:
         problemsPanel_.set("Types", parseBuildProblems(output));
         reloadTypes();
         log_.info("Game types updated");
+        // Not when it was stopped meanwhile, or Play was pressed (that build comes next).
+        if (registry_.builtGame() && gameRuns() && !pendingPlay_)
+            restartGame();
         break;
     case RegistryRefresh::Event::Failed:
     {
         // The compiler's messages, one per line; errors first in the log's colours.
-        log_.error("The game's types couldn't be updated: " + RegistryRefresh::command() + " failed");
+        log_.error((registry_.builtGame() ? "The game couldn't be rebuilt, so it keeps running as it was: "
+                                          : "The game's types couldn't be updated: ") +
+                   registry_.command() + " failed");
         problemsPanel_.set("Types", parseBuildProblems(output));
         size_t from = 0;
         while (from < output.size())
@@ -685,6 +707,7 @@ void EditorApp::refreshChoices()
     c.materials = assets_.materialNames();
     std::sort(c.materials.begin(), c.materials.end());
     c.layerNames = project_.settings().collisionLayers;
+    c.meshLayerNames = project_.settings().meshLayers;
     // The project's screen plan's layers (a scene with its own plan has its own: the inspector).
     const ScreenPlanSpec plan = project_.settings().hasScreenPlan ? project_.settings().screenPlan : ScreenPlanSpec{};
     for (int bg = 0; bg < BG_COUNT; bg++)
@@ -1176,6 +1199,27 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
             fileSystem_.reveal(relative);
         break;
     }
+    case Kind::NewMaterial:
+    {
+        // Plain white and lit, every key at its default (the Inspector's material editor makes the rest).
+        const std::string relative = action.path + "/" + action.name + ".material.json";
+        const std::filesystem::path file = utf8Path(projectPath(relative));
+        std::error_code ec;
+        if (std::filesystem::exists(file, ec))
+        {
+            log_.warning("New material: " + relative + " exists already.");
+            break;
+        }
+        std::filesystem::create_directories(file.parent_path(), ec);
+        std::ofstream out(file, std::ios::binary);
+        out << "{\n}\n";
+        out.close();
+        if (!out)
+            log_.warning("New material: can't write " + relative);
+        else
+            fileSystem_.reveal(relative);
+        break;
+    }
     case Kind::Rename:
     case Kind::Move:
     {
@@ -1587,7 +1631,7 @@ void EditorApp::pollRemote()
     if (runner_.state() != GameRunner::State::Running || runner_.target() != PlayTarget::PcHost)
     {
         treePanel_.remote = nullptr;
-        if (remote_.hasTree() || remote_.selected())
+        if (remote_.hasTree() || remote_.selected() || remote_.place())
             remote_.clear(); // Play ended: so did the game's edits
         return;
     }
@@ -1838,6 +1882,29 @@ void EditorApp::play(bool thisScene)
         log_.info("Play: waiting for the game's types to update");
         return;
     }
+    startPlay(request);
+}
+
+void EditorApp::startPlay(const PlayRequest &request)
+{
+    played_ = request;
+    playedPlace_.clear();
+    remote_.clear(); // a game still running ends here, with its nodes
+    runner_.play(request);
+}
+
+void EditorApp::restartGame()
+{
+    // A second save can come before the restarted game has said where it is: it was sent there.
+    if (remote_.place())
+        playedPlace_ = remote_.place()->hostArguments(played_.twoPlayers);
+    PlayRequest request = played_;
+    request.alreadyBuilt = true;
+    // "Start paused" is for the first look at a game, not for every save.
+    std::erase(request.hostArgs, "--paused");
+    request.hostArgs.insert(request.hostArgs.end(), playedPlace_.begin(), playedPlace_.end());
+    remote_.clear(); // its nodes are the old process's
+    log_.info("Play: restarting the game with the saved scripts");
     runner_.play(request);
 }
 
@@ -2231,7 +2298,18 @@ void EditorApp::openProblem(const BuildProblem &problem)
     if (path.rfind(scenes, 0) == 0 && path.size() > scenes.size() + suffix.size() &&
         path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0)
     {
-        openScene(path.substr(scenes.size(), path.size() - scenes.size() - suffix.size()));
+        // A problem inside an instance is in the instanced scene (if that is a scene file: maps and
+        // models are scenes too, without one to open).
+        std::string scene = path.substr(scenes.size(), path.size() - scenes.size() - suffix.size());
+        const std::string inside = problemScene(problem);
+        const bool insideOpens = !inside.empty() && std::filesystem::exists(utf8Path(project_.scenePath(inside)));
+        if (insideOpens)
+            scene = inside;
+        openScene(scene);
+        SceneDocument *doc = scenes_.find(project_.scenePath(scene));
+        if (doc && (inside.empty() || insideOpens))
+            if (const ProblemNode at = problemNode(problem, doc->file()); at.node >= 0)
+                doc->select(at.node, at.inner);
         return;
     }
     if (!std::filesystem::exists(utf8Path(path)))
@@ -2342,9 +2420,16 @@ void EditorApp::drawProjectWindows()
     {
         ImGui::Begin("Inspector");
         if (std::optional<FileSystemAction> file = assetInspector_.draw(
-                *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_))
+                *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_,
+                inspectorChoices_, fonts_.sansBold))
             fileAction(*file, open);
-        if (const std::vector<std::string> written = assetInspector_.takeWrittenFiles(); !written.empty())
+        if (const std::optional<ConvertedMaterial> material = assetInspector_.takeChangedMaterial())
+            materialPreviewed_ = previewMaterial(*material);
+        std::vector<std::string> written = assetInspector_.takeWrittenFiles();
+        // A material the assets don't hold as written: left to the watcher, which converts them again.
+        if (!materialPreviewed_ || assetLoader_.busy())
+            std::erase_if(written, [](const std::string &p) { return projectFileKind(p) == ProjectFileKind::Material; });
+        if (!written.empty())
             watcher_.markSeen(written);
         inspectorAnimating_ = assetInspector_.animating();
         outlineFocusedPanel();
@@ -2437,7 +2522,7 @@ void EditorApp::frame()
         pollRegistry();
     if (pendingPlay_ && !registry_.running())
     {
-        runner_.play(*pendingPlay_);
+        startPlay(*pendingPlay_);
         pendingPlay_.reset();
     }
     runner_.poll(log_);

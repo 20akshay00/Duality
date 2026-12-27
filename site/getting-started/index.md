@@ -84,6 +84,8 @@ comment is the tooltip. Set it to 2 and press F5 to see the text hurry.
 ## Look around
 
 - While the game runs on the PC, F4 shows how much of the DS's memory and time it uses.
+- With Restart on save ticked in the list beside the Play button, saving a script rebuilds the game running on the
+  PC and restarts it in the scene it was in.
 - F1 in the editor opens the class reference, the same text as this site's [reference](../reference/index.md).
 - Ctrl+Shift+P finds any command by name.
 - To see a finished game, open one of the folders in `examples/`. `examples/showcase` uses most of what duality

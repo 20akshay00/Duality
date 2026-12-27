@@ -29,7 +29,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
-| E11 editor conveniences | five small pieces | | not started |
+| E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
@@ -67,6 +67,15 @@ Each has a recommendation. A piece starts once its decisions are made.
 10. E12: which assets leave RAM first. Decide after E12a's numbers.
 11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
     whose letters change shape (Arabic, Hindi) stay out.
+12. E11c: several nodes in the 3D view. Decided 2026-12-24 as recommended: a move shifts them together, and
+    each turns or scales about its own origin. Arrow keys nudge along the two ground axes closest to the
+    view by 0.1 m, or by the snap step with Shift; Page Up and Page Down nudge up and down.
+13. E11d: materials. Decided 2026-12-24 as recommended: edited in the Inspector when the file is selected in
+    FileSystem, with the 3D view following. Mesh layer names are a `meshLayers` list in `project.json`,
+    apart from the collision layers'.
+14. E11e: restarting the running game when a script is saved. Decided 2026-12-24 as recommended: a "Restart on
+    save" switch in the Play options, off by default. The game returns to its scene with fresh state.
+    The time from save to running is measured first.
 15. E7, decided 2026-12-24 as recommended:
     - The mark is `changeableCells`, since `editable` already means something else in scene files.
     - `makeEmptyMap(columns, rows)` keeps the tile set of the layer's map, so no new property type is needed.
@@ -276,7 +285,8 @@ fits only the DSi's 16 MB.
 Five small pieces, each its own commit. Known limitations are in docs/editor-plan.md, section 12.
 
 - E11a, a Problems panel: errors from the compiler and the converters as a list. A click opens the file at
-  the line, or selects the node in its scene.
+  the line, or selects the node in its scene. (The panel existed when this plan was written; only the
+  node's selection was missing.)
 - E11b, `NodeRef` values that follow a renamed or moved node, in one undo step. Connections do already.
 - E11c, the 3D view: handles move every selected node, arrow keys nudge, and a box selects.
 - E11d, a material inspector: edit `materials/*.material.json` with the 3D view as preview, and name the mesh
@@ -284,6 +294,10 @@ Five small pieces, each its own commit. Known limitations are in docs/editor-pla
 - E11e, code changes without losing your place: after a rebuild the PC game starts again in the same scene.
   Measure the time from save to running first. Swapping code inside the running game (docs/roadmap.md) is
   worth its own design only if the build itself turns out to be the short part.
+  Measured 2026-12-24 on showcase, with other builds running on the PC: `build registry` then `build pc`
+  took 27.5 s, both in one make 14.2 s, and the restarted game reported its scene 0.3 s later. A build with
+  nothing to do takes about 13 s, nearly all of it make reading `duality.mk` and the dependency files, so
+  that is what to shorten next; swapping code in the running game would not avoid it.
 
 ## E12 Art loaded per scene
 

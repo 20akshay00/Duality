@@ -124,6 +124,10 @@ struct GizmoShape
     std::vector<bool> nearSide;
 };
 
+// An arrow key's step along the ground in the world, one metre long: `right` and `forward` are -1, 0 or
+// 1 as seen from the camera, along the x and z axes closest to its view.
+Vec3f groundStep(const OrbitCamera &camera, int right, int forward);
+
 class TransformGizmo3D
 {
 public:
@@ -141,6 +145,10 @@ public:
     // The node's values with the mouse at `mouse`, rounded as the file writes them.
     Transform3DValues drag(const OrbitCamera &camera, float width, float height, CanvasPoint mouse,
                            const Snap3D &snap);
+    // Another selected node taken along by the drag that gave `now`: its values from its parent's
+    // global transform and its own values at the start. A move shifts it as far in the world; a turn or a
+    // scale is about its own origin, along its own axes where the drag was along the main node's.
+    Transform3DValues follow(const Affine3f &parent, const Transform3DValues &start, const Transform3DValues &now) const;
     bool dragging() const { return handle_ != Gizmo3DHandle::None; }
     Gizmo3DHandle handle() const { return handle_; }
     const Transform3DValues &startValues() const { return start_; }
@@ -168,6 +176,8 @@ private:
     Transform3DValues start_;
     Vec3f dragAxes_[3];
     Vec3f rotateAxis_;          // in the world
+    float degrees_ = 0;         // the turn about it so far, snapped
+    bool localAxes_ = false;    // the drag is along the node's own axes
     float startAlong_ = 0;      // an axis drag: the nearest point's distance along the axis at the start
     Vec3f startOnPlane_;        // a plane drag: where the ray met the plane at the start
     bool startHit_ = false;     // ... and whether it did

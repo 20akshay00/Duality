@@ -16,9 +16,11 @@ constexpr ToolbarHelpEntry ENTRIES[] = {
     {"view.source", "Canvas", "Source", "", "The scene file, as Save writes it. It can't be edited here."},
     {"tool.select", "Canvas", "Select", "Q",
      "Click to select, drag to move. Shift+click adds or removes a node; a drag on empty space draws a box "
-     "around what to select. Alt+click picks the next thing under the cursor, the one covered."},
+     "around what to select. In 2D, Alt+click picks the next thing under the cursor, the one covered. In 3D "
+     "the box takes what shows in it."},
     {"tool.move", "Canvas", "Move", "W",
-     "Drag the arrows to move. In 3D an arrow moves along its axis and a square across its plane."},
+     "Drag the arrows to move. In 3D an arrow moves along its axis and a square across its plane; "
+     "the arrow keys nudge along the ground by 0.1 m (Shift: the snap step), Page Up and Page Down up and down."},
     {"tool.rotate", "Canvas", "Rotate", "E",
      "Drag the ring to turn. Shift turns in 15 degree steps. In 3D a ring turns about its axis, and the outer "
      "one about the line of sight."},
@@ -53,7 +55,8 @@ constexpr ToolbarHelpEntry ENTRIES[] = {
      "in the console's language."},
     {"play.target", "Play", "Play target", "",
      "Where Play runs the game. An emulator: the game starts in it. DSi (Wi-Fi): a debug "
-     "build, sent to a DSi running dlrun (docs/learning/remote-run.html)."},
+     "build, sent to a DSi running dlrun (docs/learning/remote-run.html). On the PC host, Restart on save "
+     "rebuilds the running game when a script is saved and restarts it in the same scene."},
     {"animation.pin", "Animation", "Pin", "",
      "Keeps this player when another AnimationPlayer is selected. Unpinned, the panel shows the player "
      "selected last, and keeps it while other nodes are selected."},

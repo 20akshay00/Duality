@@ -99,6 +99,9 @@ private:
     void drawProjectWindows(); // the open game's panels and canvas
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
+    // The preview with a material as the Inspector is editing it. False: it needs the assets reloaded.
+    bool previewMaterial(const ConvertedMaterial &material);
+    bool materialPreviewed_ = false; // the last edited one is in the assets
     void loadAssets();  // starts converting the project's art, fonts, maps and models (assetLoader_)
     void swapAssets(ConvertedAssets converted); // a finished conversion registered, the preview rebuilt
     void unloadPreviews(); // the previews' nodes use the assets: before the assets change
@@ -139,6 +142,7 @@ private:
     SceneDocument *openSceneIn(const std::string &path);
     // Play (section 5.13): save the open scenes, build, run on the chosen target.
     void play(bool thisScene);
+    void startPlay(const PlayRequest &request); // every Play but an export and a restart
     PlayRequest playRequest(bool thisScene);
     // Settings without an emulator list: melonDS's and DeSmuME's default paths filled in.
     void fillDefaultEmulatorPaths();
@@ -333,6 +337,9 @@ private:
     bool dsiQuestionShown_ = false;
     ProjectWatcher watcher_;
     void pollOutsideChanges(); // files changed outside the editor: reload what shows them
+    PlayRequest played_;                  // the last Play, for a restart
+    std::vector<std::string> playedPlace_; // the host's arguments for where its last restart began
+    void restartGame();                   // the game just rebuilt, in the scene it was in
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
     std::optional<std::string> chosenExportFolder_; // guarded by dialogMutex_
 

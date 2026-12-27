@@ -13,6 +13,11 @@
 //                                                     "readOnly":["texture", ...]}  or  {"node":N,"gone":true}
 //   {"ask":"set","id":N,"property":"speed",          the node's answer as above, with "edited":"speed", and
 //    "value":3}                                        "error":"why" when the value wasn't set
+//   (unasked, whenever it changes)                   {"scenes":["level2","map"],"window":[X,Y,W,H]}
+//
+// The last one is what a restart needs to come back to the same place (--scene, --scene-other,
+// --window): the scenes running, the main engine's first, and the game window's place on the desktop.
+// Unasked, so the editor has it even when the game has since panicked and answers nothing.
 //
 // N is the node's address in the host: stable while the node lives; once it is freed the id is
 // "gone", unless a new node took its memory, which then answers for it (its type says so).

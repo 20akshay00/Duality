@@ -25,7 +25,11 @@
 //
 // With the Move, Rotate or Scale tool the selected 3D node gets its handles (transform_gizmo_3d.h,
 // 3D-13): a drag changes the preview's live node as the mouse moves and, when it ends, hands back
-// the scene file's values for one undoable step. A click on a handle never picks.
+// the scene file's values for one undoable step. A click on a handle never picks. The other
+// selected nodes follow the drag (TransformGizmo3D::follow).
+//
+// A drag from empty space with the Select tool, or with Shift, draws a box: it picks what shows inside
+// it (the meshes that drew its pixels, and markers), so what is hidden behind them isn't picked.
 
 #pragma once
 
@@ -54,16 +58,21 @@ struct View3DTools
     bool localAxes = false;  // move and rotate along the node's own axes
     Snap3D snap;             // Ctrl while dragging already applied
     bool editable = false;   // the selection may be changed (not locked)
+    std::vector<const Node *> alsoSelected; // the selected nodes besides the main one: outlined
+    std::vector<Node3D *> followers;        // those of them the handles take along
 };
 
 // What a frame of the 3D view did.
 struct View3DResult
 {
     std::optional<Node *> picked; // a click: the node picked (nullptr: empty space)
+    std::optional<std::vector<Node *>> boxed; // a box was drawn: what shows in it
+    bool adds = false; // Shift: the picked or boxed nodes go in or out of the selection
     // A handle's drag ended: the scene file's values that changed (empty: none) and the step's name.
     bool gizmoFinished = false;
     OrderedJson changes;
     std::string label;
+    std::vector<OrderedJson> followerChanges; // the same for each of View3DTools::followers
 };
 
 class Viewport3D
@@ -78,8 +87,10 @@ public:
     // ground (y = 0) in front, else 5 m ahead; x and z snapped to the step when `snap.on`.
     Vec3f dropPoint(const OrbitCamera &camera, CanvasPoint origin, CanvasPoint size, CanvasPoint mouse,
                     const Snap3D &snap) const;
-    bool dragging() const { return gizmo_.dragging(); }
-    void cancelDrag(PreviewScene &preview); // the node back as it was
+    bool dragging() const { return gizmo_.dragging() || boxing_; }
+    void cancelDrag(PreviewScene &preview); // the nodes back as they were
+    // The position (as the file writes it) of `node` moved by `step` metres in the world.
+    static OrderedJson movedPosition(const Node3D &node, Vec3f step);
     // Shows `node` (and what is under it) whole; the whole scene for nullptr.
     static void frame(OrbitCamera &camera, const PreviewScene &preview, const Node *node);
     // The view a scene opens with: from the front right, the whole scene framed.
@@ -100,8 +111,12 @@ private:
     std::optional<OrbitView> drawCompass(const OrbitCamera &camera, CanvasPoint origin, CanvasPoint size,
                                          CanvasPoint mouse);
     // Markers for 3D nodes without a mesh; the one under `mouse` (within a few pixels) in `under`.
-    void drawMarkers(const OrbitCamera &camera, const Node &root, const Node *selected, CanvasPoint origin,
-                     CanvasPoint size, CanvasPoint mouse, Node *&under, float &underDistance);
+    // `boxed`: takes those inside the box (nullptr: no box to fill).
+    void drawMarkers(const OrbitCamera &camera, const Node &root, const std::vector<const Node *> &selected,
+                     CanvasPoint origin, CanvasPoint size, CanvasPoint mouse, Node *&under, float &underDistance,
+                     std::vector<Node *> *boxed);
+    // The box from boxFrom_ to `mouse` on the screen, its corners sorted.
+    void boxCorners(CanvasPoint mouse, CanvasPoint origin, CanvasPoint &mn, CanvasPoint &mx) const;
     void drawSelectedGizmo(const OrbitCamera &camera, const Node &selected, CanvasPoint origin, CanvasPoint size,
                            bool withAxes);
     View3DResult drawFreeView(OrbitCamera &camera, PreviewScene &preview, Node *selected, const View3DTools &tools,
@@ -122,6 +137,7 @@ private:
         const Node *root = nullptr;
         uint64_t changes = 0;
         const Node *selected = nullptr;
+        std::vector<const Node *> alsoSelected;
         int width = 0, height = 0;
         const uint8_t *textures = nullptr;
         renderer_3d::ViewPoint view;
@@ -144,4 +160,13 @@ private:
     Transform3DValues gizmoValues_; // its values now
     CanvasPoint gizmoFrom_;         // where the mouse went down
     bool gizmoMoved_ = false;       // gone far enough to count as a drag
+    struct Follower
+    {
+        Node3D *node; // the preview's
+        Affine3f parent;
+        Transform3DValues start;
+    };
+    std::vector<Follower> followers_; // taken along by the drag
+    bool boxing_ = false, boxAdds_ = false;
+    CanvasPoint boxFrom_; // from the view's corner
 };

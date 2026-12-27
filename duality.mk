@@ -970,7 +970,7 @@ IMGUI_SRCS     := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_table
 # (third_party/sdl3/sdl3.mk; editor.mk builds the same library in the same place).
 SDL3_ROOT := $(DUALITY)
 include $(DUALITY)/third_party/sdl3/sdl3.mk
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
     SDL_CFLAGS := $(SDL3_CFLAGS)
     SDL_LIBS   := $(SDL3_LIBS)
     # Windows sockets, for local wireless between games on one PC (platform/pc/local_link/).
@@ -991,7 +991,7 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
                  -I$(DUALITY)/third_party/maxmod/source
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
     PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
 endif
 
@@ -1061,6 +1061,9 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
 	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
 	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
+	@# Windows can't overwrite a running program but can rename it: the game running now (the editor's
+	@# Restart on save) keeps running under the other name.
+	@if [ -f $@ ]; then mv -f $@ $@.previous || true; fi
 	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(PC_SOCKET_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
@@ -1121,7 +1124,7 @@ $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	$(FINISH_OBJECT)
 
 # The converters below run only when their inputs changed, as for the DS (converterInputs).
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
 $(call converterInputs,$(PCDIR)/fonts,$(DUALITY)/fonts $(FONTDIR),$(FONTS),$(PC_FONTS_CPP))
 $(call converterInputs,$(PCDIR)/art,$(ARTDIR),$(ARTDIR),$(PC_ART_CPP))
 $(call converterInputs,$(PCDIR)/sound,$(SOUNDDIR),$(SOUNDDIR) $(MMUTIL_NATIVE) $(ROMFS_DIR),$(PC_SOUND_CPP))

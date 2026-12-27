@@ -52,6 +52,7 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
                         c.rangeStep = h["range"].size() > 2 ? h["range"][2].get<double>() : 0;
                     }
                     c.layerFlags = str(h, "flags") == "layers";
+                    c.meshLayerFlags = str(h, "flags") == "meshLayers";
                     c.multiline = h.contains("multiline");
                     c.screenLayer = h.contains("screenLayer");
                     c.animation = h.contains("animation");
@@ -215,6 +216,15 @@ bool TypeCatalog::isA(const std::string &type, const std::string &base) const
     for (const CatalogType *t = find(type); t && steps++ < types_.size(); t = find(t->base))
         if (t->name == base)
             return true;
+    return false;
+}
+
+bool TypeCatalog::isNodeRef(const std::string &type, const std::string &property) const
+{
+    for (const CatalogType *t : chain(type))
+        for (const CatalogMember &p : t->properties)
+            if (p.name == property)
+                return p.type == "NodePath";
     return false;
 }
 

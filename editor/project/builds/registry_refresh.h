@@ -10,6 +10,10 @@
 // When it succeeds the app reloads the types (the inspector and the add-node dialog
 // show the new field); when it fails its output goes to the Output panel.
 //
+// While the PC host runs with Play's "Restart on save", the same build makes the PC game too
+// (setBuildsGame): one make reads the makefile and its thousands of dependencies once, which takes longer
+// than compiling a script.
+//
 // One build at a time; a file saved during a build starts another when it ends. The
 // process runs on a thread of its own, so the editor never waits for it. On quit the app
 // waits for one that's running (showing so), as a build cut off can leave a truncated
@@ -42,6 +46,10 @@ public:
                std::filesystem::file_time_type engineBuiltAt = std::filesystem::file_time_type::min());
     // The toolchain the builds use (toolchainEnvironment); the next build takes it.
     void setBuildEnvironment(const EnvironmentChanges &environment) { environment_ = environment; }
+    // Whether the next builds make the PC game as well (`build registry pc`).
+    void setBuildsGame(bool on) { buildsGame_ = on; }
+    // Whether the last build started did.
+    bool builtGame() const { return builtGame_; }
     // Why the last build started: the game's sources changed, or the engine is newer.
     bool startedForEngine() const { return forEngine_; }
 
@@ -59,8 +67,8 @@ public:
     bool building() const { return running_ && result_ && !result_->finished; }
     // Quitting without waiting: the build goes on in its own process, its messages lost.
     void abandon();
-    // The build's command line, for the log.
-    static std::string command();
+    // The last build's command line, for the log.
+    std::string command() const;
 
 private:
     bool scan();  // true if a source file changed since the last scan
@@ -74,6 +82,7 @@ private:
     std::chrono::steady_clock::time_point lastScan_{}, changedAt_{};
     bool pending_ = false; // a change not built yet
     bool forEngine_ = false; // the pending build is for a newer engine
+    bool buildsGame_ = false, builtGame_ = false;
 
     // What the worker thread writes. Shared, so an abandoned thread outlives this object
     // safely.

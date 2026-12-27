@@ -19,7 +19,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   its play-through on the engine's own `LoadedStory`, with a scratch bag over data/items.json (`registered_item_table.h`) and scratch flags over data/flags.json (`registered_flag_table.h`); `strings/`: strings.csv as the Strings panel edits it
   (`string_sheet.h`) and a key's rename into the scenes (`key_rename.h`). The six don't include each other.
 - `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, `text_match` (a filter's match), pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
-  payloads, the screen plan's fields, and `AppCommandList` (named commands with shortcuts, drawn as menu
+  payloads, the screen plan's fields, `property_fields/` (a property's field by its type, for the Inspector, the Animation panel and materials), and `AppCommandList` (named commands with shortcuts, drawn as menu
   items). Above `project/` because the icons read the type catalog.
 - `canvas/`: `preview/` (the scene in the real engine, `preview_platform.cpp`; textures made from its art;
   the language it shows, `preview_language.h`)
@@ -27,7 +27,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   `view_3d/` (the free 3D view drawn by the PC's models of the DS 3D engines; it reuses view_2d's
   `CanvasPoint`). `canvas_panel.h`, loose at the top, puts the tabs together.
 - `panels/`: `scene/` (scene tree, inspector, signals, groups, the Animation panel's timeline and the dialogs that act on nodes), `assets/`
-  (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi), `story/` (an ink story's text editor, vendored ImGuiColorTextEdit, and its play-through), `strings/` (the
+  (FileSystem, asset inspector, chip sounds, materials, quick open), `output/` (Output, Problems, DSi), `story/` (an ink story's text editor, vendored ImGuiColorTextEdit, and its play-through), `strings/` (the
   Strings panel); Docs, project settings and the project list (shown while no game is open) at the top. The
   five don't include each other.
 - `app/`: `EditorApp` (start here: `editor_app.h`), `editor_app.cpp` frame and life cycle,

@@ -210,6 +210,11 @@ std::string setFromJson(Node &node, const Property &p, const json &v)
     }
 }
 
+std::string place(const std::vector<std::string> &scenes, const std::array<int, 4> &window)
+{
+    return line(json{{"scenes", scenes}, {"window", window}});
+}
+
 std::string answer(const SceneRoots &roots, std::string_view request)
 {
     const json r = json::parse(request, nullptr, false);

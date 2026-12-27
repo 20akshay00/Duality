@@ -90,7 +90,8 @@ void ProjectSettingsWindow::open(const std::string &projectFolder)
     const std::optional<std::string> projectText = readText(folder_ + "/project.json");
     if (!projectText || !readProjectFile(*projectText, project_, errors))
         projectError_ = "project.json: " + (projectText ? errors.front() : std::string("can't be read"));
-    project_.collisionLayers.resize(MAX_COLLISION_LAYERS);
+    project_.collisionLayers.resize(MAX_LAYER_NAMES);
+    project_.meshLayers.resize(MAX_LAYER_NAMES);
     savedProject_ = project_;
 
     errors.clear();
@@ -131,7 +132,19 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
             }
             if (ImGui::BeginTabItem("Collision layers"))
             {
-                saved |= drawCollisionLayers(log);
+                saved |= drawLayerNames(project_.collisionLayers,
+                                        "Names for the bits of a collision object's layer and mask. The inspector shows "
+                                        "them; game code uses the bits.",
+                                        log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Mesh layers"))
+            {
+                saved |= drawLayerNames(project_.meshLayers,
+                                        "Names for the bits of a mesh's layers and a light's cull mask: a light lights "
+                                        "the meshes that share a layer with it. The inspector shows them; game code uses "
+                                        "the bits.",
+                                        log);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Screen plan"))
@@ -263,17 +276,16 @@ bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNam
     return changed && saveProject(log);
 }
 
-// --- Collision layers ----------------------------------------------------------------------------
+// --- Layer names ----------------------------------------------------------------------------
 
-bool ProjectSettingsWindow::drawCollisionLayers(OutputLog &log)
+bool ProjectSettingsWindow::drawLayerNames(std::vector<std::string> &names, const char *help, OutputLog &log)
 {
     if (!projectError_.empty())
     {
         problems({projectError_});
         return false;
     }
-    ImGui::TextWrapped("Names for the bits of a collision object's layer and mask. The inspector shows them; game code "
-                       "uses the bits.");
+    ImGui::TextWrapped("%s", help);
     ImGui::Spacing();
     bool changed = false;
     if (ImGui::BeginTable("##layers", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV,
@@ -284,7 +296,7 @@ bool ProjectSettingsWindow::drawCollisionLayers(OutputLog &log)
         ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableHeadersRow();
-        for (int i = 0; i < MAX_COLLISION_LAYERS; ++i)
+        for (int i = 0; i < MAX_LAYER_NAMES; ++i)
         {
             ImGui::PushID(i);
             ImGui::TableNextRow();
@@ -295,7 +307,7 @@ bool ProjectSettingsWindow::drawCollisionLayers(OutputLog &log)
             ImGui::TextDisabled("%u", 1u << i);
             ImGui::TableNextColumn();
             ImGui::SetNextItemWidth(-1);
-            changed |= field("##name", project_.collisionLayers[size_t(i)], "unnamed");
+            changed |= field("##name", names[size_t(i)], "unnamed");
             ImGui::PopID();
         }
         ImGui::EndTable();

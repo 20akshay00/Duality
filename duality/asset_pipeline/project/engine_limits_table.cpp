@@ -1,6 +1,6 @@
 #include "duality/asset_pipeline/project/engine_limits_table.h"
 
-#include "duality/asset_pipeline/project/project_file.h" // MAX_COLLISION_LAYERS
+#include "duality/asset_pipeline/project/project_file.h" // MAX_LAYER_NAMES
 #include "duality/core/memory/engine_limits.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
@@ -177,7 +177,7 @@ const std::vector<HardwareLimit> &hardwareLimits()
         {"Directional lights", DirectionalLight3D::MAX_LIGHTS, "The 3D engine has four light slots."},
         {"SubViewport pictures", SubViewport::MAX_VIEWPORTS, "What the ViewportCapture VRAM bank holds."},
         {"Sound channels", 16, "The sound hardware mixes 16 channels; music and effects share them."},
-        {"Collision layers", MAX_COLLISION_LAYERS, "A layer and mask are one 32-bit number each."},
+        {"Collision layers", MAX_LAYER_NAMES, "A layer and mask are one 32-bit number each."},
     };
     return limits;
 }

@@ -1,10 +1,11 @@
 // RenameNodeCommand: a new name for a node. Its descendants' "parent" paths and
 // the connections naming it or them follow (they are paths from the root).
-// NodeRef properties (relative paths like "../sun") are not rewritten yet.
+// NodeRef values follow too, by pathAfter (follow_node_refs_command.h).
 // Check SceneDocument::renameProblem before making one.
 
 #pragma once
 
+#include "editor/document/scene_queries/scene_paths.h"
 #include "editor/document/undo/scene_command.h"
 
 class RenameNodeCommand : public SceneCommand
@@ -15,6 +16,11 @@ public:
     void apply(SceneFile &file) override;
     void revert(SceneFile &file) override;
     std::string label() const override { return "Rename to " + newName_; }
+    bool movesNodes() const override { return true; }
+    std::string pathAfter(const std::string &path) const override
+    {
+        return scene_paths::moved(path, oldPath_, newPath_);
+    }
 
 private:
     // Renames node_ to `to`, moving every path under `fromPath` to `toPath`.
