@@ -14,7 +14,7 @@ dlscene decides the kind of each file in `sounds/` at build time:
 
 A sound's name is its path under `sounds/` without the extension, such as `"music/dark"`. Games play
 sounds with `audio::play(name)` for one-off effects, `audio::playMusic(name, frames)` for music, or
-an `AudioStreamPlayer` node.
+an `AudioStreamPlayer` node. The guide [Sound effects and music](../guides/sound.md) shows how.
 
 ## Effects and modules
 

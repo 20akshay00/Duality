@@ -92,15 +92,15 @@ A game's data lives in tables the build checks, and its progress in a save file.
 - [Data tables](guides/game-data.md#a-first-table) in `data/` become typed structs, and [tables can point at other tables](guides/game-data.md#tables-that-point-at-tables).
 - [Items](guides/game-data.md#items) and a bag that holds them.
 - [Flags](guides/game-data.md#flags) record what the player has done.
-- [Save data](tutorial/game-over.md#saving-the-best-score) is a plain struct kept on the SD card, and [it can all be saved together](guides/game-data.md#saving-it-all).
+- [Save data](guides/saving.md) is a plain struct kept on the SD card, and [it can all be saved together](guides/game-data.md#saving-it-all).
 
 ## Sound
 
-The DS mixes 16 channels in hardware.
+The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides/sound.md) starts with a file and ends with both.
 
 - [Sound effects](tutorial/score.md#a-sound-and-a-squash) and music, played by [AudioStreamPlayer](reference/audiostreamplayer.md) nodes.
-- Sounds from a place in the world, panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
-- Separate music and effects volumes for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
+- [Sounds from a place in the world](guides/sound.md#sounds-that-come-from-somewhere), panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
+- [Separate music and effects volumes](guides/sound.md#the-players-volumes) for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
 - [Streamed music](onboarding/sound.md) from recordings longer than ten seconds.
 - [Chip sounds](onboarding/sound.md), tones and noise described by a few numbers and made by the DS's own channels.
 - [The microphone](reference/input.md) is input, so blowing can be an action.

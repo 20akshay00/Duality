@@ -24,9 +24,9 @@ wait for the owner's approval to commit.
 | V-4 styling and pictures | done 2026-12-27: one frame for every picture of a game (`.ds-screens`, owner approved the look), and new pictures on 9 pages, the lit garden in chapter 7 among them. Code captions and sidebar headings needed no change. Open: the owner's editor screenshots, listed under V-4 |
 | V-5a menus and touch | done 2026-12-27 (site/guides/menus-and-touch.md); its first menu was run on the PC host as written. Owner to read it and build that menu in the editor |
 | V-5b timing and animation | done 2026-12-27 (site/guides/timing.md); its own code samples were compiled and run on the PC host. Owner to read it and make a keyframe animation in the editor |
-| V-5c and V-5d new guides | |
+| V-5c sound, V-5d saving | done 2026-12-27 (site/guides/sound.md, saving.md); their code samples were compiled and run on the PC host, an old save loaded into a changed struct among them. Owner to read them and make a chip sound in the editor |
 
-V-1 to V-4 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
+V-1 to V-5 were merged into main on 2026-12-27. The next pieces start from main. Nothing is pushed without the
 owner's word.
 
 ## What was found (2026-12-24)
