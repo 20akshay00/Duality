@@ -15,7 +15,7 @@ A session reads *Status*, *Decisions* and its own piece, and updates *Status* at
 | Piece | State |
 |---|---|
 | A1 engine notes for any agent | merged 2026-12-27; the owner's rules are in `dsbrew/CLAUDE.md` |
-| A2 notes in new games, and `run replay` | draft of the notes written (tools/new_game/game_agents.md), not wired in |
+| A2 notes in new games, and `run replay` | merged 2026-12-27; the guide on the docs site and the tutorials' notes wait for A3 |
 | A3 trial with a fresh agent | not started; needs A2 |
 | A4 a `check` command | outline; A3 may change it |
 | A5 stepping a running game | outline; A3 may change it |
@@ -77,9 +77,11 @@ nothing. `launcher/` and `familiar/` are private and can follow whenever they ar
    names `C:\msys64` even when the build used the toolchain from the full zip. Fix both here.
 3. `--capture` with a frame the replay never reaches fails with a message. Today `--frames 120 --capture
    120` saves nothing and exits with 0, because frames count from 0.
-4. The release zip carries the class reference: `tools/package_release.sh` runs
-   `tools/make_reference.py`, since `site/reference/` is generated and never committed.
-5. A short guide on the docs site: what the files are, how to add them to an older game, and what to ask
+4. The release zip does not carry the generated class reference: the headers in it hold the same `///` text,
+   and the Linux release job has no libclang to make it with. A3 shows whether agents miss it.
+5. `duality-editor --new-game FOLDER TITLE [--agent-notes]` makes the same game with no window, so an agent
+   can start one by itself. The root notes tell an agent that opens the engine's folder to use it.
+6. A short guide on the docs site: what the files are, how to add them to an older game, and what to ask
    for. The existing games in tutorials/ get the notes too.
 
 ## A3: trial with a fresh agent

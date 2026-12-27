@@ -171,6 +171,13 @@ void startReplay()
             h.lastFrame = f > h.lastFrame ? f : h.lastFrame;
         h.lastFrame = h.lastFrame < 0 ? 0 : h.lastFrame;
     }
+    for (int f : o.captureFrames)
+        if (f > h.lastFrame)
+        {
+            std::fprintf(stderr, "--capture %d: the replay's last frame is %d (--frames %d, counted from 0)\n", f,
+                         h.lastFrame, o.frames);
+            std::exit(1);
+        }
 }
 
 // --capture: both screens as the console shows them (top above bottom) in one 256x384 PNG.

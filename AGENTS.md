@@ -4,6 +4,11 @@ A small, Godot-shaped 2D and 3D engine for the Nintendo DS (node tree, scenes, `
 Dear ImGui editor. These notes are for anyone changing the engine, a person or a coding agent. Build in small,
 runnable steps, and put a real design decision to the maintainer with a recommendation before building on it.
 
+**To make a game with duality, don't work in this folder.** Run
+`build/editor/duality-editor --new-game FOLDER "Game title" --agent-notes`: it opens no window, makes the game
+in a folder of its own inside FOLDER and prints its path. Then follow the `AGENTS.md` in that folder. In a
+clone without a built editor, `tools\editor.cmd` takes the same arguments and builds it first.
+
 **site/internals/** holds the design as it stands, one page per subsystem with its decisions
 (`site/internals/index.md` lists them; `decisions.md` has the cross-cutting ones). Read the subsystem's page
 before changing a design, and update it in the same change, following docs/writing-guide.md. The roadmap is
