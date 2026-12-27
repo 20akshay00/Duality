@@ -1,0 +1,3 @@
+# The blocks scene (E6): the first block goes right by whole cells until the second stops it, three cells on.
+# PC: build\pc\showcase.exe --scene blocks --input replays/blocks_push.txt --frames 200 --print Block1:position
+10-180    Right

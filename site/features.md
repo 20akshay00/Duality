@@ -6,6 +6,7 @@ A script says where a body wants to go, and duality moves it, stops it at walls,
 
 - [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
 - [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` or a [StaticBody3D](reference/staticbody3d.md) moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed.
+- [Crates](reference/characterbody2d.md): a character with a `pushStrength` pushes those with a `weight`, up to four in a row, and they stack and ride lifts. Templates > Crates in the editor adds a crate, or a block that moves by whole cells (2D).
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
 - [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line, and [ShapeCast2D](reference/shapecast2d.md) does it for a shape as wide as you like.
 - [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.

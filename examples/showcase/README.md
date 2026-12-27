@@ -68,6 +68,11 @@ platforms and a press, all `StaticBody2D`s: one goes across, one up and down, on
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
 starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
 
+Crates (`crates`, top screen) is not in the hub: `run pc crates` or `build START_SCENE=crates START_SCENE_OTHER=`.
+The porter pushes two crates over a ledge, one of them onto a button, and a stack of three rides a lift.
+`replays/crates_push.txt` does it. Blocks (`blocks`, top screen) is a room seen from above with blocks that move by
+whole cells (`replays/blocks_push.txt`). The crate and the block are copies of duality's `templates/crates/`.
+
 Hoists (`hoists`, top screen) is the same in 3D, and not in the hub either: `run pc hoists` or `build
 START_SCENE=hoists START_SCENE_OTHER=`. One platform goes across, one up and down, one spins, and one rocks,
 each with a passenger. `replays/hoists_ride.txt` rides the first and is crushed once by the press.

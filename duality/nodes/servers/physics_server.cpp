@@ -754,7 +754,7 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 
 PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                                     const CollisionObject2D *exclude, bool bodies, bool areas,
-                                    const CollisionObject2D *alsoExclude) const
+                                    const CollisionObject2D *alsoExclude, bool passRiders) const
 {
     DL_ASSERT(kind != CollisionShape::WorldBoundary, "castShape: a world boundary can't move");
     PhysicsHit best;
@@ -762,6 +762,8 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
         if (o == exclude || o == alsoExclude || !(mask & o->layer))
+            continue;
+        if (passRiders && o->rides_ && static_cast<const CharacterBody2D *>(o)->floor_ == exclude)
             continue;
         if (!((bodies && o->is<PhysicsBody2D>()) || (areas && o->is<Area2D>())))
             continue;
@@ -789,13 +791,6 @@ WorldShape shifted(WorldShape w, Vector2 by)
     for (int i = 0; i < w.pointCount; i++)
         w.points[i] += by;
     return w;
-}
-
-// Rounded towards zero, to end at a contact or short of it (as moveAndCollide does).
-Vector2 upTo(Vector2 motion, fx12 t)
-{
-    auto scale = [&](fx12 c) { return fx12::fromRaw(int32_t(int64_t(c.raw()) * t.raw() / fx12::ONE)); };
-    return {scale(motion.x), scale(motion.y)};
 }
 
 bool withinCarry(Vector2 motion)
@@ -848,6 +843,8 @@ void PhysicsServer::carryCharacters(BumpAllocator &scratch)
     const MovedBody *moved = nullptr;
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
+        if (o->rides_)
+            static_cast<CharacterBody2D *>(o)->unsettled_ = true;
         if (o->detects_ || o->rides_)
             continue;
         const Transform2D &global = o->globalTransform();
@@ -864,47 +861,83 @@ void PhysicsServer::carryCharacters(BumpAllocator &scratch)
     }
 
     for (CollisionObject2D *o = first_; o; o = o->next_)
+        if (o->rides_)
+            settle(static_cast<CharacterBody2D &>(*o), moved);
+    scratch.rewind(mark);
+}
+
+void PhysicsServer::settle(CharacterBody2D &c, const MovedBody *moved)
+{
+    if (!c.unsettled_)
+        return;
+    c.unsettled_ = false;
+    // From the bottom of a stack up, so that the top one follows a lift in the same frame.
+    CharacterBody2D *crate = c.floor_ && c.floor_->rides_
+                                 ? static_cast<CharacterBody2D *>(const_cast<PhysicsBody2D *>(c.floor_))
+                                 : nullptr;
+    if (crate)
+        settle(*crate, moved);
+    if (!pausing::runs(c))
     {
-        if (!o->rides_ || !pausing::runs(*o))
-            continue;
-        CharacterBody2D &c = static_cast<CharacterBody2D &>(*o);
-        const bool slid = c.slid_;
-        c.slid_ = c.crushed_ = false;
+        c.floorAt_ = crate ? crate->world_.centre : Vector2{};
+        return;
+    }
+    const bool slid = c.slid_;
+    c.slid_ = c.crushed_ = false;
 
-        // Moved since its own last move: by its parent, or put elsewhere by the game.
-        Vector2 before = c.world_.centre;
-        if (c.globalTransform().origin != before)
-            c.world_ = c.computeWorldShape();
-        const Vector2 drift = c.world_.centre - before;
-        if (!withinCarry(drift))
-            before = c.world_.centre;
+    // Moved since its own last move: by its parent, or put elsewhere by the game.
+    Vector2 before = c.world_.centre;
+    if (c.globalTransform().origin != before)
+        c.world_ = c.computeWorldShape();
+    const Vector2 drift = c.world_.centre - before;
+    if (!withinCarry(drift))
+        before = c.world_.centre;
 
-        const Vector2 start = c.position;
-        const MovedBody *floor = nullptr;
+    const Vector2 start = c.position;
+    const MovedBody *floor = nullptr;
+    if (slid && c.onFloor_ && crate && drift == Vector2{})
+    {
+        const Vector2 motion = c.followed_ + follow(c);
+        c.platformVelocity_ = withinCarry(motion) ? motion : Vector2{};
+    }
+    else if (slid && c.onFloor_)
+    {
         for (const MovedBody *m = moved; m && c.floor_; m = m->next)
             if (m->body == c.floor_)
                 floor = m;
-        if (slid && c.onFloor_)
-        {
-            const Vector2 feet = before - c.floorNormal_ * CollisionObject2D::extentAlong(c.world_, c.shape, -c.floorNormal_);
-            const Vector2 motion = floor ? floor->motionAt(feet) : Vector2{};
-            c.platformVelocity_ = withinCarry(motion) ? motion : Vector2{};
-            // A character that something else moved this frame isn't carried: its parent is the platform or
-            // moves with it, or the game put it somewhere.
-            if (c.platformVelocity_ == Vector2{} || drift != Vector2{})
-                floor = nullptr;
-            else
-                carry(c, *floor);
-        }
-        else
+        const Vector2 feet = before - c.floorNormal_ * CollisionObject2D::extentAlong(c.world_, c.shape, -c.floorNormal_);
+        const Vector2 motion = floor ? floor->motionAt(feet) : Vector2{};
+        c.platformVelocity_ = withinCarry(motion) ? motion : Vector2{};
+        // A character that something else moved this frame isn't carried: its parent is the platform or
+        // moves with it, or the game put it somewhere.
+        if (c.platformVelocity_ == Vector2{} || drift != Vector2{})
             floor = nullptr;
-        for (const MovedBody *m = moved; m; m = m->next)
-            if (m != floor && (c.mask & m->body->layer))
-                push(c, before, *m);
-        if (c.position != start)
-            c.tree()->propagateFrom(c);
+        else
+            carry(c, *floor);
     }
-    scratch.rewind(mark);
+    if (crate)
+        c.floorAt_ = crate->world_.centre; // whatever wasn't followed now never is
+    c.followed_ = {};
+    for (const MovedBody *m = moved; m; m = m->next)
+        if (m != floor && (c.mask & m->body->layer))
+            push(c, before, *m);
+    if (c.position != start)
+        c.tree()->propagateFrom(c);
+}
+
+// Moves a character with the one it stands on, by how far that went since it last did. Returns how far.
+Vector2 PhysicsServer::follow(CharacterBody2D &c)
+{
+    if (!c.floor_ || !c.floor_->rides_)
+        return {};
+    const Vector2 motion = c.floor_->world_.centre - c.floorAt_;
+    c.floorAt_ = c.floor_->world_.centre;
+    if (motion == Vector2{} || !withinCarry(motion))
+        return {};
+    c.world_ = c.computeWorldShape(); // its script may have moved it since
+    if (shove(c, motion, *c.floor_) != motion && isInside(c, *c.floor_, c.floorNormal_))
+        c.crushed_ = true;
+    return motion;
 }
 
 void PhysicsServer::carry(CharacterBody2D &rider, const MovedBody &floor)
@@ -924,7 +957,7 @@ void PhysicsServer::carry(CharacterBody2D &rider, const MovedBody &floor)
         if (castAgainst(above.centre, down, floor.body->world_, floor.body->shape, &above, rider.shape, hit,
                         StartInside::Block))
         {
-            const Vector2 onto = above.centre + upTo(down, hit.t) - rider.world_.centre;
+            const Vector2 onto = above.centre + down.scaledTowardZero(hit.t) - rider.world_.centre;
             done = shove(rider, onto, *floor.body);
             blocked = blocked || done != onto;
             rider.floorNormal_ = hit.normal;
@@ -960,7 +993,7 @@ void PhysicsServer::push(CharacterBody2D &character, Vector2 before, const Moved
     CastHit hit;
     if (!castAgainst(from.centre, path, body.world_, body.shape, &from, character.shape, hit, StartInside::Block))
         return;
-    const fx12 depth = (upTo(path, hit.t) - path).dot(hit.normal);
+    const fx12 depth = (path.scaledTowardZero(hit.t) - path).dot(hit.normal);
     if (depth <= 0)
         return;
     const Vector2 out = hit.normal * depth;
@@ -976,8 +1009,8 @@ Vector2 PhysicsServer::shove(CharacterBody2D &character, Vector2 motion, const C
     for (int i = 0; i < MOVES && motion != Vector2{}; i++)
     {
         const PhysicsHit hit = castShape(character.world_, character.shape, motion, character.mask, &character, true,
-                                         false, &mover);
-        const Vector2 travel = hit ? upTo(motion, hit.t) : motion;
+                                         false, &mover, /*passRiders=*/true);
+        const Vector2 travel = hit ? motion.scaledTowardZero(hit.t) : motion;
         if (travel != Vector2{})
             character.moveBy(travel);
         done += travel;
