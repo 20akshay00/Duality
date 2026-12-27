@@ -2,12 +2,12 @@
 
 Input is sampled once a frame into a snapshot, so every node that asks during one frame gets the same
 answer. Buttons are reached through named actions, the stylus is a position plus the gestures
-recognized from it, and the microphone is a button and a level. The GUI is a reduced form of Godot's
-`Control` family, driven by the GUI pass at the start of each frame, before `process()`.
+recognized from it, and the microphone is a button and a level. The GUI is a small family of
+`Control` nodes, driven by the GUI pass at the start of each frame, before `process()`.
 
 ## Actions
 
-An action is a name for a set of buttons, as in Godot's input map, and a game asks about it like a
+An action is a name for a set of buttons, and a game asks about it like a
 button: `input::pressed("jump")`. The name is hashed at compile time. An action is held while any of
 its buttons is down, pressed on the frame the first goes down, and released on the frame the last
 goes up. The built-in actions `ui_accept`, `ui_cancel` and `ui_up` to `ui_right` drive the GUI. A
@@ -121,7 +121,8 @@ nothing until the pause ends.
 ## Menu views
 
 The title screen, pause menu, options and save slots are templates a game copies in (`templates/menus/`),
-as the dialogue views are. The title screen and the pause menu each hold the options menu as an instance,
+as the dialogue views are. The guide [Title screens, pause menus and save slots](../guides/menus.md)
+shows how a game uses them. The title screen and the pause menu each hold the options menu as an instance,
 hidden. Labels are drawn in front of every sprite, so a view hides its own page while the options cover it,
 and focuses the Options button again when they close.
 

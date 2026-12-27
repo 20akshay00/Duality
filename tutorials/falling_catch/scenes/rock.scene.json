@@ -1,7 +1,0 @@
-{
-  "nodes": [
-    { "name": "Rock", "type": "Falling",
-      "props": { "bad": true, "shape": "Circle", "radius": 6, "layer": 2, "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "rock", "screens": "Both" } }
-  ]
-}

@@ -70,3 +70,5 @@ Sounds in the examples and tests are CC0 and credited even though that isn't req
 - "Dark 8bit song" by sauer2, from [OpenGameArt](https://opengameart.org/content/dark-8bit-song).
 
 See [examples/catcher/sounds/README.md](examples/catcher/sounds/README.md).
+
+The Falling Catch tutorial's font is [Alagard](https://opengameart.org/content/pixel-fonts-by-pix3m) by Hewett Tsoi (Pix3M), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), converted to BDF. See [tutorials/falling_catch/fonts/README.md](tutorials/falling_catch/fonts/README.md).

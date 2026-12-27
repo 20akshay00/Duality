@@ -1,4 +1,4 @@
-# Holds Right for a second, then drags the basket slowly back and forth for a minute.
+# Holds Right for a second, then drags the cart slowly back and forth for a minute.
 0-59 Right
 120-719 touch 240 150 -> 16 150
 720-1319 touch 16 150 -> 240 150

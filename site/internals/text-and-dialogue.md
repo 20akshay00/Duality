@@ -55,40 +55,39 @@ and for the end. Lines are laid out when the text, font or width change (`render
 so a word never moves in the middle of a reveal. A reveal draws only the new characters and uploads
 only the tile rows they touch.
 
-Markup is written in tags like BBCode (`[color]`, `[wait]`, `[speed]`, `[event]`) and baked on the
+Markup is written in [tags](../guides/conversations.md#changing-its-look) like BBCode and baked on the
 PC into codes below 0x20 (`render/text/markup_codes.h`), by the scene converter for a
 RichTextLabel's text and by dlstory for an ink story. A bad tag is a build error. A markup colour
 costs bitmap colours. A palette covers an 8x8 cell and letters of two colours share cells, so each
-text palette keeps `DL_MARKUP_COLORS` (3 by default, at most 12) more entries, which bitmaps lose.
+text palette keeps `DL_MARKUP_COLORS` more entries, which bitmaps lose.
 
 ## Dialogue
+
+The guide [Conversations](../guides/conversations.md) shows how a game writes, plays, draws and saves a
+story, and [what that costs](../guides/conversations.md#what-it-costs).
 
 Writers use ink, inkle's language for branching stories. inkcpp, a C++ runtime for ink, is vendored
 in `third_party/inkcpp/` with local fixes and its limits as `DL_INK_*` settings. The build runs
 inklecate, ink's compiler, to JSON and then `tools/dlstory`, inkcpp's compiler, to
-`dialogue/NAME.bin` in the ROM's files. The runtime adds about 118 KB of ARM9 code to a game that
-plays a story, and the linker drops it from one that does not.
+`dialogue/NAME.bin` in the ROM's files. The linker drops the runtime from a game
+without a story.
 
 The engine holds each story (`duality/story/`, a layer beside audio and save data). `story::load`
-makes inkcpp's globals and runner, the file plus about 20 KB, the first time a runner enters the tree
+makes inkcpp's globals and runner the first time a runner enters the tree
 with that story, and keeps them until the game unloads it, so variables and the place in the story
-survive scene changes. At most `DL_STORIES` (2 by default) are loaded at once. Playing a story
-allocates nothing.
+survive scene changes. At most `DL_STORIES` are loaded at once.
 
-`DialogueRunner` (`nodes/dialogue/`) plays a story and draws nothing. It emits `lineShown`, `tagged`
-for each ink tag before its line, `choicesOffered` and `ended`, and the game calls `advance()` and
-`choose(i)`. A line can cost 3.6 ms on the DSi, so `advance()` runs the fetch in slices of at most
-2 ms a frame until the line is complete. Nothing is fetched ahead, so variables and tags never run
+`DialogueRunner` (`nodes/dialogue/`) plays a story and draws nothing. Fetching a line can take more
+time than a busy frame has left, so `advance()` runs the fetch in slices, one a frame, until the line is
+complete. Nothing is fetched ahead, so variables and tags never run
 ahead of the line on screen. A save writes the story's state into a byte array in the game's save
-data without allocating, and a restore makes new globals and a new runner, so it belongs in a scene
-load.
+data without allocating, and a restore makes new globals and a new runner, which allocates.
 
 The views that draw a conversation are templates a game copies in and owns
 (`templates/dialogue/`): a `DialogueBox` with a frame, name plate, portrait, revealing text and
 choice buttons, and a `SpeechBubble` that follows its speaker with a `ScreenAnchor2D`. A view finds
-its runner by story name with `DialogueRunner::playing(story)`, on either screen, so a box in a
-bottom-screen scene serves a runner in the top one. Frames are `NinePatchRect`s, one hardware sprite
-per piece. Their edges repeat in pieces of 64, 32, 16 and 8 pixels and never stretch.
+its runner by story name, so the two can be in the trees of different screens. Frames are
+`NinePatchRect`s, one hardware sprite per piece.
 
 ## The message log
 
@@ -112,8 +111,7 @@ largest table, the only allocation. `setLanguage(code)` takes effect at the star
 so no node reads a half-changed table. A Label's text is its key, and the Label keeps a pointer into
 the table with the revision it was looked up at. Whatever reads the text looks it up again if the
 revision moved, so a stale pointer is never read. Every node gets `engineLanguageChanged()` and then
-the game's `onLanguageChanged()`, in a pass before `process()`. A story translates as a file beside
-it, `dialogue/NAME.fr.ink`, and a loaded story keeps its language until the game reloads it.
+the game's `onLanguageChanged()`, in a pass before `process()`.
 
 The scene converter, dlstory and the strings run turn UTF-8 into Latin-1 before baking markup, and a
 character outside Latin-1 is a build error that names it. A Label's text shaped like a key that is
@@ -138,7 +136,7 @@ picture, in the worst second), although the Labels stayed put on the screen whil
 cost is one of the 128 sprites per label, its sprite memory, and a limit of 64x32 pixels.
 
 **Ink and inkcpp.** Writers get an established language and inkle's tools, and duality defines no
-dialogue format of its own. The cost is 118 KB of ARM9 code in a game with a story, and a .NET
+dialogue format of its own. The cost is the runtime's ARM9 code in a game with a story, and a .NET
 program, inklecate, in the build.
 
 **Views as templates.** The engine has no dialogue box node. A game copies in a view and changes its

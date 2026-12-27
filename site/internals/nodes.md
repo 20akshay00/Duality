@@ -1,6 +1,6 @@
 # Nodes, the type registry, properties and signals
 
-A running game is a tree of nodes, as in Godot. `Node` holds a name, a parent and children, and the
+A running game is a tree of nodes. `Node` holds a name, a parent and children, and the
 lifecycle calls that a game overrides. The type registry gives C++ classes what scene files and the
 editor need at run time: a name to construct a class by, and a list of the properties, signals and
 methods that data may refer to. Signals connect nodes without either knowing the other's class.
@@ -26,7 +26,7 @@ stops the game with a message naming the node, the path, and the missing child o
 
 ## The lifecycle
 
-The game overrides four calls, with the same meaning as Godot's:
+The game overrides four calls:
 
 | Call | When | Order |
 |---|---|---|

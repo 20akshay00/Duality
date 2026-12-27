@@ -4,8 +4,8 @@ The DS has one 3D engine. Its geometry engine takes commands (matrices, lights, 
 through a queue, transforms and lights the vertices, and stores the frame's polygons. Its rendering
 engine then draws those polygons line by line, during the next frame, into the main 2D engine's BG0
 layer. Duality builds each frame's commands on the CPU into one list, the `GeometryList`, and sends
-the whole list by direct memory access (DMA) at the end of the frame. The 3D nodes follow Godot's
-names, units and axes, and all their maths is fixed point (`fx12`, 1/4096 of a metre).
+the whole list by direct memory access (DMA) at the end of the frame. The 3D nodes
+work in metres with y up, and all their maths is fixed point (`fx12`, 1/4096 of a metre).
 
 ## The command list
 
@@ -70,7 +70,7 @@ A `StandardMaterial3D` maps onto the hardware's lighting in one of three ways:
   replaces or is added to the colour. A screen has one table, so Toon and Highlight materials on the
   same screen conflict, and the losers are drawn as Lambert.
 
-Materials are resources, `materials/NAME.material.json` with Godot's keys, shared like Godot's. The
+Materials are resources, `materials/NAME.material.json`, and the meshes that use one share it. The
 editor's Inspector edits the selected file: it changes only that key's text, so comments stay, and puts
 the new values into the loaded material (`RuntimeMaterials::replace`) without converting every asset
 again. A mesh's `layers` and a light's `lightCullMask` take their names from `meshLayers` in
@@ -126,7 +126,7 @@ in CREDITS.md.
 **Bases rebuilt every frame.** A node rebuilds its basis from position, Euler angles and scale each
 frame and never accumulates turns. A fixed-point rotation is good to about 0.1 %, and accumulating
 turns would add that error up frame after frame. Euler angles are integers in binary radians, in
-Godot's YXZ order, and the editor shows degrees.
+YXZ order, and the editor shows degrees.
 
 **Dual-screen 3D without swapping screens.** Each 2D engine keeps its screen and runs its own 2D at
 60 frames a second while the 3D alternates. Swapping the engines' screens every frame, as Nitro

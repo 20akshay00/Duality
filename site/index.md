@@ -1,41 +1,81 @@
 # duality
 
-duality is a game engine for the Nintendo DS, modelled on [Godot](https://godotengine.org): a node
-tree, scenes, signals and an editor, with scripts in C++. The same game also runs on the PC, through
-a model of the DS hardware, for debugging.
+duality is an engine and editor for making Nintendo DS games. You build a game from scenes in the
+editor, write its scripts in C++, and press Play to run it on an emulator, on a real console, or on
+your PC. If you know Godot, start with
+[what's the same and what isn't](getting-started/from-godot.md).
 
-- **New to duality?** Start with [Getting started](getting-started/index.md), then make a whole
-  game in the tutorial [Falling Catch](tutorial/index.md), and a 3D one in
-  [Lantern Courtyard](tutorial-3d/index.md).
-- **Enemies that chase the player around walls?** The guide
-  [Enemies that find their way](guides/navigation.md) sets up navigation in 2D and 3D.
-- **Monsters, items and quest progress?** [Monsters, items and flags](guides/game-data.md) keeps a
-  game's data in tables and its progress in the save.
-- **Characters who talk?** [Conversations](guides/conversations.md) plays an ink story through a
-  dialogue box and speech bubbles you copy in and restyle.
-- **3D levels that don't look flat?** [3D art that looks good on a DS](guides/baked-3d-art.md) bakes
-  the light in Blender and spends the DS's polygons and texture memory on one area.
-- **New to the DS?** The [DS onboarding course](onboarding/index.md) explains what the hardware can
-  do and what it costs: video memory, sprites, palettes, layers, 3D and sound.
-- **What can it do?** The [feature map](features.md) lists every feature with the page that shows it.
-- **Looking something up?** The [Reference](reference/index.md) lists every node type, property,
-  signal and function.
-- **Working on the engine itself?** The [internals](internals/index.md) describe how it is built
-  and why.
+:::{container} home-games
+![Falling Catch: treasure falls from a dragon's hoard on the top screen towards a mine cart on the bottom one](tutorial/images/playing.png)
+![Lantern Courtyard: a 3D courtyard at night on the top screen, a lantern button on the bottom one](tutorial-3d/images/playing.png)
+:::
+
+These are the games you make in the two tutorials, Falling Catch and Lantern Courtyard.
+
+## Where to start
+
+**Make a game.** [Install duality](getting-started/install.md), read the [key concepts](getting-started/key-concepts.md) and
+make [your first scene](getting-started/index.md). Then build
+[Falling Catch](tutorial/index.md), a whole 2D game in four short chapters.
+
+**Learn how the DS works.** [The DS course](onboarding/index.md) explains the two screens, video memory,
+sprites, 3D and sound, with demonstrations you can try on the page.
+
+**Look something up.** [What duality can do](features.md) lists every feature and where it is explained.
+The [class reference](reference/index.md) has every node, property, signal and function.
+
+To work on the engine itself, read the [internals](internals/index.md).
 
 ```{toctree}
 :hidden:
+:caption: Get started
 
+features
+getting-started/install
+getting-started/key-concepts
 getting-started/index
-tutorial/index
-tutorial-3d/index
+getting-started/from-godot
+```
+
+```{toctree}
+:hidden:
+:caption: Tutorials
+
+Your first 2D game: Falling Catch <tutorial/index>
+Your first 3D game: Lantern Courtyard <tutorial-3d/index>
+```
+
+```{toctree}
+:hidden:
+:caption: Guides
+
 guides/navigation
 guides/game-data
 guides/menus
 guides/conversations
 guides/baked-3d-art
-features
-onboarding/index
+```
+
+```{toctree}
+:hidden:
+:caption: How the DS works
+
+The DS course <onboarding/index>
+onboarding/numbers
+onboarding/glossary
+```
+
+```{toctree}
+:hidden:
+:caption: Reference
+
+Class reference <reference/index>
+```
+
+```{toctree}
+:hidden:
+:caption: Contributing
+
 internals/index
-reference/index
+widget-kit
 ```

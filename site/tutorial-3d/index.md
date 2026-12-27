@@ -1,21 +1,20 @@
 # Lantern Courtyard
 
-The second tutorial is a small 3D game. A lamplighter walks round a courtyard on a floating island at
+A lamplighter walks round a courtyard on a floating island at
 night, picking up the five lanterns left in it. A wisp drifts round the well in the middle, and if it
 touches the lamplighter, the game is lost. A button on the bottom screen flares the lamplighter's own
 lantern, which pushes the wisp back for a moment. The fastest time to light all five is saved.
 
 ![The courtyard on the top screen, the wisp beside the lamplighter, the flare button below](images/playing.png)
 
-This one assumes you have made [Falling Catch](../tutorial/index.md). Scenes, scripts, signals, actions
-and the save work the same way in 3D, so the chapters spend their time on what is new: a 3D scene and
-its VRAM recipe, a character moving relative to a camera, areas and paths in 3D, and a separate scene
-on each screen, which talk to each other.
+Make [Falling Catch](../tutorial/index.md) first. Scenes, scripts, signals, actions, and saves work the same way in
+3D and aren't explained again here. New are the 3D scene itself, a character that walks relative to a camera, an
+enemy on a path, and a separate scene on each screen.
 
 ## The starter project
 
-Copy `tutorials/lantern_courtyard_start` from the duality folder and open the copy with File > Open
-project. Everything in it is art:
+Copy the folder `tutorials/lantern_courtyard_start` from the duality folder to wherever you keep your games, and
+open the copy with File > Open project. It holds the art and the sounds:
 
 | Folder | What it is |
 |---|---|

@@ -2,7 +2,7 @@
 
 ## Moving and colliding
 
-Bodies and areas work as they do in Godot, with positions in fixed point.
+A script says where a body wants to go, and duality moves it, stops it at walls, and tells the script what it touched.
 
 - [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
 - [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed (2D).
@@ -11,7 +11,7 @@ Bodies and areas work as they do in Godot, with positions in fixed point.
 - [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.
 - [Spikes, water, and ladders](reference/area2d.md) painted into a map in Tiled tell an `Area2D` when it touches them.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
-- [Input actions](tutorial/one-world.md#a-basket-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
+- [Input actions](tutorial/one-world.md#a-cart-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 
 ## Pictures in 2D
 

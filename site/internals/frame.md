@@ -254,7 +254,7 @@ off by default. Detecting idle frames with the mode always on was rejected, beca
 changes a node in `process()` without the engine seeing it would stop drawing, and that bug is hard
 to find. Parts ask for the frame they next need, rather than keeping every frame awake while they
 run, so a screen with a slow animation (the launcher's fox) is idle between its pictures. The
-switch is a project setting, as in Godot. A setting per scene was rejected because the mode is
+switch is a project setting. A setting per scene was rejected because the mode is
 global and the two screens can show scenes that disagree.
 
 **One follow-up frame after each frame that ran for a reason (C1).** `process()` interleaves engine
