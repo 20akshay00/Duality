@@ -99,6 +99,20 @@ bool holdsText(int s, int bg) { return plans[s].roles[bg] == LayerRole::Debug ||
 
 // What each map in VRAM holds now, so present() copies only maps that changed.
 BgMap shownMaps[ENGINE_COUNT][BG_LAYERS];
+
+// Whether two maps are equal, 16 bytes a turn. present() asks for four maps every frame, nearly always equal,
+// and libnds's memcmp goes byte by byte: that took 1.5 ms a frame in melonDS.
+DL_HOT bool sameMap(const BgMap &a, const BgMap &b);
+bool sameMap(const BgMap &a, const BgMap &b)
+{
+    static_assert(sizeof(BgMap) % 16 == 0);
+    typedef uint32_t __attribute__((may_alias)) Word; // the cells are 16-bit
+    const Word *x = reinterpret_cast<const Word *>(&a), *y = reinterpret_cast<const Word *>(&b);
+    for (const Word *end = x + sizeof(BgMap) / 4; x < end; x += 4, y += 4)
+        if ((x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3]))
+            return false;
+    return true;
+}
 uint32_t shownImageVersions[ENGINE_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
 
 
@@ -1441,7 +1455,7 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < BG_LAYERS; layer++)
         {
             const BgMap &map = state.screens[s].bg[layer];
-            changed[s][layer] = std::memcmp(&map, &shownMaps[s][layer], sizeof(BgMap)) != 0;
+            changed[s][layer] = !sameMap(map, shownMaps[s][layer]);
             if (changed[s][layer])
                 shownMaps[s][layer] = map;
         }

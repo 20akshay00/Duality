@@ -39,7 +39,7 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
 - VRAM ignores 8-bit writes, and `memset` may use them: write 16 bits at a time (`clearVram`).
 - The ARM7 writes main RAM behind the ARM9's cache (the microphone's buffer): invalidate before reading.
 - Timers: 0 is Maxmod's stream, 1 and 2 the `platform::ticks` cascade, 3 dswifi's in link
-  builds and during local wireless play.
+  builds and during local wireless play, and the sampling profiler's in `PROFILE=1` replay ROMs.
 
 ## Gotchas
 
