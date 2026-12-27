@@ -92,20 +92,23 @@ A public member with a `///` comment is a property that scenes can set. Signals 
 
 ## Building and checking
 
-`build pc` builds for this computer, and `build` makes the `.nds` file. Scene mistakes stop a build with
-`file: node: message`. Build after each small step.
+On Windows, `.\build pc` builds for this computer and `.\build` makes the `.nds` file. Elsewhere they are
+`make DUALITY=ENGINE pc` and `make DUALITY=ENGINE`. Scene mistakes stop a build with `file: node: message`.
+Build after each small step.
 
 Then look at the game with a replay. It opens no window, runs faster than real time, and can be repeated
 exactly:
 
 ```
-run replay --input replays/walk.txt --frames 121 --capture 60,120 build/shot --print Cart:position
+.\run replay --input replays/walk.txt --frames 121 --capture "60,120" build/shot --print .:position
 ```
 
 This saves both screens as `build/shot-60.png` and `build/shot-120.png`, and prints the property when the
-replay ends. Frames count from 0. Exit code 2 means the game panicked, with the reason in the output. Add
-`--scene NAME` to start in another scene. An input script holds one instruction a line, and frame ranges
-include both ends:
+replay ends. `--print` takes a node's path as `parent` does, so `.` is the root. Frames count from 0. The
+command builds the game first. Without `run.cmd`, start the program in `build/pc/` from the game's folder
+with the same arguments. Exit code 2 means the game panicked, with the reason in the output. Add `--scene
+NAME` to start in another scene. An input script holds one instruction a line, and frame ranges include both
+ends:
 
 ```
 0-59     Right

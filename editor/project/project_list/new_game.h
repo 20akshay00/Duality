@@ -26,5 +26,7 @@ std::string newGameName(const std::string &typed);
 // project.json, input.json, icon.bmp (a copy of the engine's tools/icon.bmp, for the user to edit),
 // source/, scenes/, Makefile, build.cmd, run.cmd. "" when made, `gameFolder` then its folder ('/'
 // separators); else why not, and nothing is left behind. An existing folder is never touched.
+// `agentNotes` adds notes for coding agents: AGENTS.md (a copy of the engine's
+// tools/new_game/game_agents.md) and a CLAUDE.md that imports it, for Claude Code.
 std::string createGame(const std::string &parentFolder, const std::string &typed, const std::string &engineFolder,
-                       std::string &gameFolder);
+                       bool agentNotes, std::string &gameFolder);
