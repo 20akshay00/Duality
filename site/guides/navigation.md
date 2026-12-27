@@ -1,30 +1,33 @@
 # Enemies that find their way
 
-In Godot you'd give a level a NavigationRegion3D, bake a navigation mesh from its floors, and put a
-NavigationAgent3D under each enemy. duality has nodes with the same names and the same split, and
-you'll recognise most of their properties. Three things work differently, and each one comes from
-what the DS can afford.
+An enemy that walks straight at the player gets stuck on the first wall. To go round it, the enemy needs to know
+where it can walk and search that for a way through. In duality two nodes do this. A **region** knows which places
+in the level are open, and an **agent**, one inside each enemy, asks the region for a path and follows it.
 
-The level is a grid of square cells instead of a mesh of polygons. A cell is open or closed, plus a
-floor height in 3D, so a path search on it is plain integer work for the DS's main processor (the
-ARM9, which has no floating-point unit), and the editor can show you every cell. A 3D grid is baked
-when you build the game, so the DS only loads the result. And paths aren't
-found the moment an enemy asks. Every request joins a queue that the region works through a few
-at a time, so when ten enemies spot you at once the game doesn't slow down, and the last of them
-sets off a few frames late instead.
+The region is a grid of square cells, each open or closed, with a floor height in 3D. A search over a grid is
+whole-number work, which the DS is quick at, and the editor can show you every cell. Still, a search takes time. If
+ten enemies spot the player at once, ten searches in one frame would make the game stutter, so the region puts them in
+a queue and does a little each frame. The last enemy sets off a few frames late, and nobody notices.
 
-The 2D nodes show the idea with less to set up, so we'll start there.
+A 2D level needs less setting up, so we'll start there.
 
 ## A chase on a tile map
 
-The showcase's `chase` scene (in `examples/showcase`) is a top-down room of walls with a player and
-three enemies. Its navigation is two kinds of node. A
-{doc}`NavigationRegion2D <../reference/navigationregion2d>` sits beside the level's
-{doc}`TileMapLayer <../reference/tilemaplayer>`, with its `tileMap` pointing at the layer. Under
-each enemy's {doc}`CharacterBody2D <../reference/characterbody2d>` is a
-{doc}`NavigationAgent2D <../reference/navigationagent2d>` whose `targetNode` is the player:
+The `chase` scene in `examples/showcase` is a room of walls seen from above, with a player and three enemies. To
+set up the same in your own level:
 
-```json
+1. Add a {doc}`NavigationRegion2D <../reference/navigationregion2d>` beside the level's
+   {doc}`TileMapLayer <../reference/tilemaplayer>`, the node that shows the map, and set its `tileMap` to that layer.
+2. Under each enemy, which is a {doc}`CharacterBody2D <../reference/characterbody2d>`, add a
+   {doc}`NavigationAgent2D <../reference/navigationagent2d>`.
+3. Set the agent's `speed` in pixels per second, and its `stoppingDistance`, how near is near enough.
+4. If the enemy should always chase the player, set the agent's `targetNode` to the player.
+
+In the scene file, the showcase's two kinds of node look like this:
+
+```{code-block} json
+:caption: examples/showcase/scenes/chase.scene.json
+
 { "name": "Navigation", "type": "NavigationRegion2D", "parent": ".", "props": { "tileMap": "../Level/Walls" } },
 { "name": "Agent", "type": "NavigationAgent2D", "parent": "Enemy1", "props": { "speed": 50, "stoppingDistance": 12 } }
 ```
@@ -37,12 +40,16 @@ and the corners it kept. You can drag both ends around to try other routes.
 
 The agent does the walking for you. It finds a path, sets its body's `velocity` toward the next
 corner at `speed` (pixels per second), and calls `moveAndSlide()`. When the target moves more than
-`replanDistance` tiles away from where the path leads, it asks for a new path. The showcase's
-enemies change their minds with a state machine, and the navigation part of that is two lines:
+`replanDistance` tiles away from where the path leads, it asks for a new path.
 
-```cpp
-agent->targetNode = hero;   // chase: follow the player wherever they go
-agent->setTarget(post_);    // give up: walk back to a position
+The showcase's enemies only chase a player they can see, and go home when they lose sight of it. So their script sets
+the target, and the scene doesn't:
+
+```{code-block} cpp
+:caption: examples/showcase/source/chase.h
+
+agent->targetNode = hero; // in chaseEnter(): the agent follows the node wherever it goes
+agent->setTarget(post_);  // in returnEnter(): walk back to a position
 ```
 
 That's all a top-down 2D level needs. A 3D level has floors at different heights, stairs and ledges,
@@ -50,14 +57,15 @@ so its grid needs more information than "wall or not".
 
 ## A 3D level
 
-The look test's `play` scene (in `examples/looktest`) has two enemies chasing the wizard around a
-ruin, and its {doc}`NavigationRegion3D <../reference/navigationregion3d>` covers the 8 by 8 metre
-ruin. The region's position is the grid's corner with the lowest x and z. From there the grid runs
-`columns` cells along x and `rows` along z, each `cellSize` metres square, so the look test's
-32 by 32 cells of 0.25 m make 8 metres each way. Rotation and scale are ignored.
+The example `examples/looktest` has two enemies chasing a wizard around a ruin, in its scene `play`. A
+{doc}`NavigationRegion3D <../reference/navigationregion3d>` covers the ruin, which is 8 by 8 metres. The
+region's position is the grid's corner with the lowest x and z. From there the grid runs `columns` cells along x
+and `rows` along z, each `cellSize` metres square, so the look test's 32 by 32 cells of 0.25 m make 8 metres
+each way. Rotation and scale are ignored.
 
-When you build, each cell gets a ray cast straight down its middle, and the first floor the ray
-finds that's no steeper than `maxSlope` becomes the cell's floor. A cell is walkable when there's
+The cells are worked out when you build the game, which is called **baking**, so the DS only loads the result.
+For each cell, the build looks straight down its middle, and the first floor it finds that's no steeper than
+`maxSlope` becomes the cell's floor. A cell is walkable when there's
 `agentHeight` of room above that floor and no wall within `agentRadius` of the cell's middle. Two
 neighbouring cells connect when their floors differ by at most `maxStep`, which is how stairs work
 and a ledge doesn't. Only {doc}`StaticBody3D <../reference/staticbody3d>`s on the region's
@@ -100,7 +108,7 @@ build applies after the bake.
 Each {doc}`NavigationAgent3D <../reference/navigationagent3d>` has a `mode`. A walker (`Walk`, the
 default) stays on the floor, goes up the ramps and stairs the region allows, and falls by its own
 `gravity`, because {doc}`CharacterBody3D <../reference/characterbody3d>` adds none. A flier (`Fly`)
-heads for the region's `flyHeight` and keeps it, crossing walls lower than that. The bake marks
+heads for the region's `flyHeight` and keeps to it, crossing walls lower than that. The bake marks
 each cell for both kinds, so one region serves both.
 
 The look test shows the difference. The wizard can stand on a ledge 1.2 m high, which is far more
@@ -109,15 +117,21 @@ flies at 2 m and goes straight over.
 
 ## When the level changes
 
-Only static bodies are baked, so the grid doesn't know about anything that moves or disappears while
+In 2D, the region follows the tile map. If your game changes the map's tiles while it runs (see `changeableCells`
+on {doc}`TileMapLayer <../reference/tilemaplayer>`), an agent whose way is walled up finds another, and one that had
+no way tries again when a wall opens.
+
+In 3D, only static bodies are baked, so the grid doesn't know about anything that moves or disappears while
 the game runs. Put such bodies on a physics layer outside the region's `collisionMask`, so the bake
 ignores them, and close their cells yourself with `setBlocked()`. The next search sees the change.
 
 The look test's brambles do this. They cover the foot of the steps until the wizard burns them. Their
 body is on layer 2, and the region bakes from layer 1, so the cells under them are closed when the
-scene starts and opened when they burn:
+scene starts and opened when they burn. This is the part of their script that does it:
 
-```cpp
+```{code-block} cpp
+:caption: examples/looktest/source/bramble.h, shortened
+
 void ready() override
 {
     // The cells under the body's box, from its lowest corner to its highest.
@@ -144,7 +158,9 @@ when hit or stand still to attack. Turn `drivesBody` off and the agent only says
 go. Your script reads `desiredVelocity()` (pixels or metres per frame, like the body's `velocity`)
 and moves the body itself:
 
-```cpp
+```{code-block} cpp
+:caption: source/guard.h
+
 void process() override
 {
     velocity = agent->desiredVelocity() + knockBack;
@@ -158,7 +174,9 @@ The agent tells you how it went through two signals. `reached` fires once when i
 stuck twice at the same place (it tries one new path after `stuckTime` without moving), and the
 agent stops:
 
-```cpp
+```{code-block} cpp
+:caption: source/guard.h
+
 void ready() override { agent->noPath.connect<&Guard::onNoPath>(this); }
 void onNoPath() { brain.change(GuardState::Return); }   // give up and go home
 ```
@@ -210,7 +228,9 @@ Open `examples/looktest` and play the `play` scene. Select the Navigation node t
 burn the brambles and watch the walker take the steps while the wisp floats over the ledge. To watch
 the same run every time, build the PC version (`build pc`) and run the replay:
 
-```text
+```{code-block} text
+:caption: in examples/looktest
+
 build\pc\looktest.exe --input replays\walk_up_the_steps.txt --print Wizard:position
 ```
 

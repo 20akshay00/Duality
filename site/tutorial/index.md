@@ -7,19 +7,16 @@ The best score is saved, so it's still there the next time you switch the DS on.
 
 ![The finished game in the PC host: the dragon on the top screen, the cart on the bottom one](images/playing.png)
 
-The game is small, but it goes through the way you'll build every duality game: a tree of nodes in
-scenes, scripts that are C++ classes, signals between them, actions for the buttons, and the
-build-and-run loop. Each chapter ends with something that runs, and each step links to the
-reference page of the node it uses.
-
-You should have the editor running and have made the first project in
-[Your first scene](../getting-started/index.md). The art and the sounds are ready-made, so we can
-spend the time on the game.
+You need the editor running, and it helps to have made [Your first scene](../getting-started/index.md)
+and read [Key concepts](../getting-started/key-concepts.md), which explains nodes, scenes, scripts, and signals
+with this same game. The art and the sounds are ready-made. Each chapter ends with something you can play.
 
 ## The starter project
 
-Copy `tutorials/falling_catch_start` from the duality folder to wherever you keep your games and
-open the copy with File > Open project. It has four things in it:
+1. Copy the folder `tutorials/falling_catch_start` from the duality folder to wherever you keep your games.
+2. In the editor, choose File > Open project and open the copy.
+
+It has four things in it:
 
 | File | What it is |
 |---|---|
@@ -29,8 +26,7 @@ open the copy with File > Open project. It has four things in it:
 | `sounds/` | a catch, a thud for the fireball and a jingle for the end |
 
 `art/treasure.import.json` tells the build that `treasure.png` is three 32x32 frames side by side, so a
-sprite can show any one of them. The finished game is in `tutorials/falling_catch`, if you want
-to compare at any point.
+sprite can show any one of them. The finished game is in `tutorials/falling_catch`, if you want to compare.
 
 ```{toctree}
 :maxdepth: 1

@@ -1,25 +1,28 @@
 # Conversations
 
-Godot has no dialogue system of its own, so a Godot game that talks usually adds one, such as
-Dialogic. duality ships one, and splits it into three parts. A writer writes the story in ink,
-inkle's language for branching dialogue. A {doc}`DialogueRunner <../reference/dialoguerunner>` plays
-the story and draws nothing. It hands out lines and choices as signals and waits for the game. The
-views that draw a conversation, a text box and a speech bubble, are scenes and scripts your game
-copies in and then owns, so you restyle them like any scene and script of your own.
+The player walks up to someone and presses A. A box opens with a face and a name, the text appears letter by letter,
+and a question offers three answers, each leading somewhere else. A conversation like that has three parts in duality:
 
-Everything below uses the showcase's `talk` scene (in `examples/showcase`). A box walks to and fro in
-3D on the top screen with a speech bubble over it, and a dialogue box on the bottom screen shows the
-rest of the conversation and its choices.
+- The **story** is what everyone says and which answer leads where. You write it as text, in a language called ink
+  made for branching dialogue.
+- The **runner**, a {doc}`DialogueRunner <../reference/dialoguerunner>` node, plays the story. It hands out one line
+  at a time, and waits when there's a choice.
+- The **views** draw it: a dialogue box and a speech bubble. The editor copies them into your game as ordinary
+  scenes, for you to restyle.
+
+The examples come from the `talk` scene in `examples/showcase`. A box walks to and fro in 3D on the top screen with a
+speech bubble over it, and a dialogue box on the bottom screen shows the rest of the conversation and its choices.
 
 ![The talk scene on the PC host: the Guide's line in the dialogue box, with name plate and
 portrait](media/talk-box.png)
 
 ## A first story
 
-A story is a file in your game's `dialogue/` folder. Here is the start of the showcase's
-`dialogue/talk.ink`:
+A story is a file in your game's `dialogue/` folder whose name ends in `.ink`. The showcase's starts like this:
 
-```text
+```{code-block} text
+:caption: examples/showcase/dialogue/talk.ink
+
 VAR asked = 0
 
 -> start
@@ -36,37 +39,41 @@ player never sees. The views read `#speaker` to decide who says the line, and yo
 of your own. Ink's own documentation, *Writing with Ink* on inkle's site, covers the language; the
 showcase uses a small part of it.
 
-When you build, the build runs inklecate (ink's compiler) and then duality's `dlstory`, and the story
-goes into the ROM's files as `dialogue/talk.bin`. A mistake in the ink stops the build with the
-file and line, and so does a tag in square brackets that duality doesn't know.
+The build puts the story into the game. A mistake in the ink stops it with the file and line, and so does a tag in
+square brackets that duality doesn't know.
 
-You don't have to build to try a story. Double-click `talk.ink` in the editor's FileSystem panel and
-the Story panel opens, with the text on the left and the story playing on the right. It plays on the
+You can try a story without building. Double-click `talk.ink` in the editor's FileSystem panel and the Story panel
+opens, with the text on the left and the story playing on the right. It plays on the
 engine's own ink runtime, so it behaves as it will on the DS. Click a choice to take it, step back to
 try another, start from any knot, and change the story's variables while it plays. Saving with Ctrl+S
 compiles the story again, marks errors on their lines, and starts the play-through over.
 
 ## The runner
 
-The top-screen scene holds a DialogueRunner whose `story` names the file, without `.ink`:
+Add a DialogueRunner to your scene and set its `story` to the file's name, without `.ink`. In the showcase's
+scene file that is:
 
-```json
+```{code-block} json
+:caption: examples/showcase/scenes/talk.scene.json
+
 { "name": "Story", "type": "DialogueRunner", "parent": ".", "props": { "story": "talk" } }
 ```
 
-The scene's script starts it at a knot. Set `autostart` and `knot` instead if the story should begin
-as soon as the scene loads.
+If the story should begin as soon as the scene loads, turn on `autostart` and set `knot` to where it starts.
+Otherwise a script starts it, here with `story` as a `NodeRef<DialogueRunner>`:
 
-```cpp
+```{code-block} cpp
+:caption: examples/showcase/source/talk.h
+
 story->ended.connect<&Talk::storyEnded>(this);
 story->start("start");
 ```
 
-From there the runner talks in signals. `tagged` comes once for each tag on a line, `lineShown`
-brings the line's text, `choicesOffered` says how many choices wait, and `ended` says the story has
-nothing more to say. The game answers with `advance()` for the next line or `choose(i)` for a choice.
-The view templates below do all of that for you, so the script above only starts the story and
-starts it again after `ended`.
+From there the runner tells the game what happens through signals. `tagged` comes once for each tag on a line,
+`lineShown` brings the line's text, `choicesOffered` says how many choices wait, and `ended` says the story has
+nothing more to say. The game answers with `advance()` for the next line or `choose(i)` for a choice. The view
+templates below do all of that for you, so the script above only starts the story and starts it again after
+`ended`.
 
 A story stays loaded when the scene changes, with its variables and its place. A runner with the same
 `story` in the next scene carries on where the last one stopped, which suits a conversation that
@@ -76,18 +83,24 @@ may be in the tree.
 
 ## A view from a template
 
-The editor's Templates menu has a Dialogue submenu with two views. Each copies its scene, script and
-art into your game and opens the scene. A file your game already has is never copied over, so adding
-a view again after you've restyled it loses nothing. Then you instance the view's scene in your own.
+1. In the editor, choose Templates > Dialogue and then Dialogue box or Speech bubble. The view's scene, script and art
+   are copied into your game, and the scene opens. A file your game already has is never copied over, so adding a view
+   again after you've restyled it loses nothing.
+2. Go back to your own scene and drag the view's scene onto a node in the Scene panel, to put an instance of it there.
+3. Set the instance's `story` to the same name as the runner's.
 
-The showcase does exactly that. The bottom-screen scene `talk_box` instances `dialogue_box`, and the
-top-screen scene puts a `speech_bubble` on a CanvasLayer:
+The showcase has a `dialogue_box` in its bottom-screen scene, and a `speech_bubble` on a CanvasLayer in its top-screen
+scene:
 
-```json
+```{code-block} json
+:caption: examples/showcase/scenes/talk_box.scene.json
+
 { "name": "Box", "instance": "dialogue_box", "parent": ".", "props": { "story": "talk" } }
 ```
 
-```json
+```{code-block} json
+:caption: examples/showcase/scenes/talk.scene.json
+
 { "name": "Bubble", "instance": "speech_bubble", "parent": "Hud",
   "props": { "target": "../../Speaker", "story": "talk", "speaker": "Box" } }
 ```
@@ -113,15 +126,16 @@ them in the scene as long as the names stay. Its first comment lists them.
 The frames are {doc}`NinePatchRect <../reference/ninepatchrect>`s. The import setting beside the
 image, `box.import.json`, says how wide the four borders are:
 
-```json
+```{code-block} json
+:caption: art/dialogue/box.import.json
+
 { "ninePatch": [16, 16, 16, 16] }
 ```
 
-The corners stay as drawn, and the edges and centre fill the rest. The edges never stretch. They
-repeat in pieces of 64, 32, 16 and 8 pixels, so draw edges that still look right when repeated (a plain border, a pattern that
-tiles), and give frames sizes in whole multiples of 8. Each piece is one hardware sprite, and an
-engine has 128 of them, so a large frame made of many small pieces eats into what your game has for
-everything else.
+The corners stay as drawn, and the edges and centre fill the rest. The edges never stretch. They repeat in
+pieces of 64, 32, 16 and 8 pixels, so draw edges that still look right when repeated (a plain border, a pattern
+that tiles), and give frames sizes in whole multiples of 8. Each piece is one hardware sprite, and an engine has
+128 of them, so a large frame made of many small pieces eats into what your game has for everything else.
 
 The line itself is a {doc}`RichTextLabel <../reference/richtextlabel>`, which wraps at its `width`
 and reveals the text at `revealSpeed` characters a second (0 shows it at once). Ink lines and the
@@ -151,7 +165,9 @@ name. A line with no matching portrait gives its room to the text.
 
 In ink, a line starting with `+` and its text in square brackets is a choice:
 
-```text
+```{code-block} text
+:caption: examples/showcase/dialogue/talk.ink
+
 === menu ===
 What would you like to know? #speaker: Guide
 + [About the bubble.]
@@ -178,7 +194,9 @@ A view of your own reads the choices from the runner. `choicesOffered` gives the
 A tag is the simplest way for a story to make something happen in the game. Connect to `tagged` and
 act on the tags you defined:
 
-```cpp
+```{code-block} cpp
+:caption: source/cellar.h
+
 story->tagged.connect<&Cellar::onTag>(this);
 
 void onTag(const char *name, const char *value)
@@ -190,20 +208,23 @@ void onTag(const char *name, const char *value)
 
 A tag comes before its line's `lineShown`, so the camera moves before the line appears.
 
-A story can also give and take items and read and change the game's progress, through functions the
-build declares in every story. `has_item`, `item_count`, `give_item` and `take_item` work on a bag,
-and `get_flag`, `set_flag` and `add_flag` on the game's flags. The guide
-{doc}`Monsters, items and flags <game-data>` explains both. Tell the runner which bag and flags they
-mean, usually the ones in your save data:
+A story can also give and take items and read and change the game's progress, through functions every story has.
+`has_item`, `item_count`, `give_item` and `take_item` work on a bag, and `get_flag`, `set_flag` and `add_flag`
+on the game's flags. The guide {doc}`Monsters, items and flags <game-data>` explains both. Tell the runner which
+bag and flags they mean, usually the ones in your save data:
 
-```cpp
+```{code-block} cpp
+:caption: examples/showcase/source/talk.h
+
 story->useItemBag(satchelSave.items);
 DialogueRunner::useGameFlags(satchelSave.flags);
 ```
 
 The showcase's potion choice then reads:
 
-```text
+```{code-block} text
+:caption: examples/showcase/dialogue/talk.ink
+
 + [A potion, please.]
     ~ temp given = give_item("potion", 1)
     ~ add_flag("potions_asked", 1)
@@ -222,9 +243,11 @@ own for ink to call yet; a tag does that job.
 
 ## Saving and languages
 
-A story's variables and its place save into a byte array in your save data:
+To save in the middle of a story, keep its variables and its place in your save struct, as an array of bytes:
 
-```cpp
+```{code-block} cpp
+:caption: source/progress.h
+
 struct Progress
 {
     uint8_t talk[1024];

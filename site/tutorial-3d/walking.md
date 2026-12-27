@@ -1,12 +1,13 @@
 # A lamplighter that walks
 
 In Falling Catch, Left always moved the cart left. In a 3D game the camera can turn, and a player
-expects Up to walk away from the camera whichever way it faces. So the lamplighter's script reads
-the D-pad and turns it by the camera's heading before moving.
+expects Up to walk away from the camera whichever way it faces. So the lamplighter's script has to
+turn the D-pad's direction by the camera's before it moves.
 
 ## The actions
 
-Open Project > Project settings, go to the Input map tab, and add these actions:
+The lamplighter walks with the D-pad, and L and R turn the camera. Open Project > Project settings, go to the
+Input map tab, and add these actions:
 
 | Action | Button |
 |---|---|
@@ -15,21 +16,26 @@ Open Project > Project settings, go to the Input map tab, and add these actions:
 
 ## A body that walks
 
-The lamplighter collides with the courtyard's floor and walls, which is what a
-{doc}`CharacterBody3D <../reference/characterbody3d>` does. Its script sets `velocity` each frame and
-calls `moveAndSlide()`, which moves it and slides it along whatever it hits. The courtyard's model
-brought its walls and floor with it as a collision mesh (a part whose name ends in `-colonly` is
-collision only, never drawn), so there is nothing else to add for the level.
+The lamplighter has to stand on the floor and stop at the walls. A
+{doc}`CharacterBody3D <../reference/characterbody3d>` is the node for that. Its script says how fast it wants to
+move, and the node moves it and slides it along whatever it hits.
 
-Add a CharacterBody3D under `Courtyard`, name it `Lamplighter`, and put it at (0, 0.5, 2.8), in the
-open front of the courtyard. Its shape starts as a capsule. Give it a `radius` of 0.2 and a `height` of
-0.8, the lamplighter's size. Set its `layer` to 2. Layer 1 is the level's, and the lamplighter on a
-layer of its own lets the lanterns notice it alone, in the next chapter. Its `mask` stays 1, so it
-collides with the level.
+1. Add a CharacterBody3D under `Courtyard`, name it `Lamplighter`, and put it at (0, 0.5, 2.8), in the open front
+   of the courtyard.
+2. Its shape starts as a capsule, a cylinder with round ends. Give it a `radius` of 0.2 and a `height` of 0.8, the
+   lamplighter's size.
+3. Set its `layer` to 2. Layer 1 is the level's. With the lamplighter alone on layer 2, the lanterns can look for it
+   and nothing else, in the next chapter.
+4. Leave its `mask` at 1, so it collides with the level.
 
-Attach a script and keep the class name `Lamplighter`:
+The level needs nothing more. Its model came with a second, simpler mesh of the walls and floor, which is only for
+collisions and is never drawn.
 
-```cpp
+Attach a script to `Lamplighter`, keep the class name, and fill it in:
+
+```{code-block} cpp
+:caption: source/lamplighter.h
+
 #pragma once
 
 #include "duality/core/input/input.h"
@@ -110,56 +116,71 @@ private:
 };
 ```
 
-Two things in it differ from Godot. The numbers are `fx12`, fixed point with 12 bits after the point,
-because the DS has no floating-point unit (the course's [first chapter](../onboarding/machine.md)
-explains why). And an angle is an `int` in binary radians, where 32768 is one whole turn, so turning
-wraps with `& 0x7FFF` and `cosFx` and `sinFx` look the angle up in a table. A speed is in metres per
-frame: the game runs at 60 frames a second, so 0.03 is 1.8 metres a second.
+That's a lot of code at once, so let's take `walk()` from the top:
 
-On the floor, `velocity.y` stays a small step downwards, which keeps the body pressed to the ground on
-the way down a slope. In the air, each frame adds `gravity` to the fall.
+- `right` and `back` are what the D-pad asks for, each -1, 0 or 1. Holding Left and Right together gives 0.
+- `dx` and `dz` are the same direction turned by the camera's heading, `yaw`. If the camera has turned a quarter of
+  the way round, so has the meaning of Up.
+- The lamplighter turns to face the way it walks, by at most `turnRate` a frame, so it doesn't spin round at once.
+- Holding two directions would make it walk about 1.4 times as fast, so diagonals are scaled down.
+- On the floor, `velocity.y` is a small step downwards, which keeps the lamplighter on the ground when it walks
+  down a slope. In the air, `gravity` adds to the fall each frame.
+- `moveAndSlide()` moves the body by `velocity`, in metres per frame. At 60 frames a second, 0.03 is 1.8 metres a
+  second.
+
+An angle in duality's code is a whole number, and 32768 is one full turn. The DS is quick with whole numbers, and an
+angle past a full turn wraps round with `& 0x7FFF`. In the Inspector you still type degrees.
 
 ## The model and its animations
 
-Drag `lamplighter.glb` onto `Lamplighter` and rename the instance `Model`. Set its `position` to
-(0, -0.4, 0), so its feet are at the bottom of the capsule, and its `rotation` to (0, 180, 0). The
-model faces +z, towards a camera behind it, and the game's forward is -z.
+So far the lamplighter is an invisible capsule. Give it its model:
 
-The instance has a `Skeleton3D` with the lamplighter's twelve bones and an
-{doc}`AnimationPlayer <../reference/animationplayer>` with its three animations: `Idle`, `Walk` and
-`Flare`. Point the script's `player` at `Model/AnimationPlayer`. `play("Walk", 0.15)` crossfades to
-the walk over 0.15 seconds, so the lamplighter doesn't snap from standing to walking.
+1. Drag `lamplighter.glb` onto `Lamplighter` and rename the instance `Model`.
+2. Set its `position` to (0, -0.4, 0), so its feet are at the bottom of the capsule.
+3. Set its `rotation` to (0, 180, 0). The model was made facing +z, and in the game forwards is -z.
+4. Select `Lamplighter` and set its `player` to `Model/AnimationPlayer`.
 
-The lantern on the pole should glow. Add a {doc}`BoneAttachment3D <../reference/boneattachment3d>`
-under `Model/Skeleton3D`, call it `Lamp`, and set its `boneName` to Lamp. It follows that bone as the
-animations swing it. Under it, add a Particles3D called `Glow` at (0, 0.13, 0), where the lantern
-hangs, with the `effect` `lantern_glow`.
+The model came with a skeleton of twelve bones, which is the `Skeleton3D` inside the instance, and an
+{doc}`AnimationPlayer <../reference/animationplayer>` with three animations, `Idle`, `Walk` and `Flare`. The
+script's `animate()` picks one. In `play("Walk", 0.15)`, the second number blends into the walk over 0.15 seconds,
+so the lamplighter doesn't snap from standing to walking.
+
+The lantern on its pole should glow, wherever the animation swings it:
+
+1. Under `Model/Skeleton3D`, add a {doc}`BoneAttachment3D <../reference/boneattachment3d>` called `Lamp`, and set its
+   `boneName` to `Lamp`. It follows that bone, and whatever is inside it follows too.
+2. Under `Lamp`, add a Particles3D called `Glow` at (0, 0.13, 0), where the lantern hangs, with the `effect`
+   `lantern_glow`.
 
 ## A shadow
 
-The lamplighter isn't in the bake, so it casts no shadow on the courtyard yet. The DS draws shadows
-as volumes: a {doc}`ShadowVolume3D <../reference/shadowvolume3d>` darkens the solid surfaces inside
-it. Add one under `Lamplighter` at (0, -0.85, 0) with the `scale` (0.36, 0.75, 0.36), a cylinder
-reaching from the lamplighter's middle to below its feet.
+The lamplighter isn't in the bake, so it casts no shadow and seems to float. On the DS, a shadow is an invisible
+shape that darkens the surfaces inside it. Add a {doc}`ShadowVolume3D <../reference/shadowvolume3d>` called `Shadow`
+under `Lamplighter`, at (0, -0.85, 0) with the `scale` (0.36, 0.75, 0.36). It's a cylinder that reaches from the
+lamplighter's middle to below its feet, so it leaves a round shadow on the ground.
 
-That cylinder also passes through the lamplighter, which would darken it too. The DS skips surfaces
-whose *polygon ID* matches the shadow's, and the shadow takes its ID from its parent's material. So
-`materials/lamplighter/Lamplighter.material.json` gives the model the ID 1:
+The lamplighter's legs are inside that cylinder too, and they shouldn't go dark. Every polygon on the DS can carry a
+number, its polygon ID, and a shadow skips the ones that have its own number. The shadow takes its number
+from the lamplighter's material, which the starter already sets to 1:
 
-```json
+```{code-block} json
+:caption: materials/lamplighter/Lamplighter.material.json
+
 { "albedoTexture": "lamplighter/lamplighter", "polygonId": 1 }
 ```
 
 ## The camera that follows
 
-A camera in a 3D game follows the player and must not end up inside a wall. The first is a script,
-the second a {doc}`SpringArm3D <../reference/springarm3d>`: it casts its length out behind it, and
-pulls its children in front of whatever it hits.
+The camera has to follow the lamplighter, and it must not end up inside a wall. We'll build it from three nodes, one
+inside the other. A rig follows the lamplighter and turns, an arm holds the camera at a distance and
+shortens when a wall is in the way, and the camera sits at the arm's end.
 
-Delete the Camera3D from the last chapter. Add a Node3D called `CameraRig`, attach a script with the
-class name `CameraRig`, and fill it in:
+Delete the Camera3D from the last chapter. Add a Node3D under `Courtyard` called `CameraRig`, attach a script to it
+with the class name `CameraRig`, and fill it in:
 
-```cpp
+```{code-block} cpp
+:caption: source/camera_rig.h
+
 #pragma once
 
 #include "duality/core/input/input.h"
@@ -200,8 +221,13 @@ public:
 };
 ```
 
-Set its `target` to `Lamplighter`, and the lamplighter's `camera` to `CameraRig`. Under the rig, add a
-SpringArm3D called `Arm`, with these properties:
+Each frame the rig covers 15% of the distance to the lamplighter, so it lags a little when the lamplighter sets
+off and settles gently when it stops.
+
+1. Set the rig's `target` to `Lamplighter`, and the lamplighter's `camera` to `CameraRig`.
+2. Under the rig, add a {doc}`SpringArm3D <../reference/springarm3d>` called `Arm`, with the properties below.
+3. Under `Arm`, add a Camera3D called `Camera`, with `fov` 55, `zNear` 0.25, `zFar` 30 and `current` on, as before.
+   Leave its position at zero, because the arm places it.
 
 | Property | Value | What it does |
 |---|---|---|
@@ -212,9 +238,8 @@ SpringArm3D called `Arm`, with these properties:
 | `exclude` | `Lamplighter` | the arm passes through the lamplighter's own capsule |
 | `extendEase` | 0.1 | it pulls in at once and moves back out slowly |
 
-Under `Arm`, add a Camera3D with `current` on and the `zFar` 30, and leave its position at zero. The
-arm reaches along its own +z, behind it, and puts its children at its end each frame, so the camera
-sits 4 metres back, looking along the arm's -z at the pivot.
+The arm reaches backwards, along its own +z, and puts whatever is inside it at its end. So the camera sits 4 metres
+behind the lamplighter and looks along the arm at it.
 
 Press F5. The D-pad walks the lamplighter round the courtyard, Up is always away from the camera,
 and L and R swing the camera round. Walk up to a wall with the camera behind you, and the camera

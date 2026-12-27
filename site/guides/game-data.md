@@ -1,18 +1,22 @@
 # Monsters, items and flags
 
-In Godot you'd keep a game's monsters in Resources, or in a JSON file the game parses when it
-starts, and read them by name: `monsters["slime"]["hp"]`. duality reads the same kind of file, but
-the build turns it into C++ before the game exists. Each file in `data/` becomes a set of typed
-structs, so `tables::monsters::slime.hp` is a plain read from memory, and a misspelled monster or
-column stops the build instead of the game. The cost is that every column needs a type, and every
-id and column name must be a valid C++ name.
+A game with thirty monsters needs their names, hit points, and loot written down somewhere. In the scripts they'd be
+hard to compare and tedious to change, so in duality they go in **tables**, one JSON file for each kind of thing, in
+the game's `data/` folder.
+
+When you build, each table is turned into C++, and a script reads a slime's hit points as
+`tables::monsters::slime.hp`. That costs the DS no more than any other variable, with no file to read and no text to
+search. A misspelled monster or column stops the build with an error, long before a player could meet it. In return,
+every column needs a type, and the names of rows and columns must be valid C++ names.
 
 ## A first table
 
-The showcase's encounter scene (in `examples/showcase`) has three monsters. Its `data/monsters.json`
-names the columns with their types, then lists the rows by id:
+The encounter scene in `examples/showcase` has three monsters. Their table first names the columns with their types,
+then lists the rows. Each row has an id, such as `slime`, which is its name in code:
 
-```json
+```{code-block} json
+:caption: examples/showcase/data/monsters.json
+
 {
   "columns": {"name": "text", "hp": "int", "loot": "weighted items"},
   "rows": {
@@ -27,9 +31,11 @@ The types are `int`, `fx` (a decimal, kept to 1/4096 as the game's fixed-point n
 `text`, `tags`, and two that point into other tables, which we'll come to. A cell a row leaves out is
 zero, empty or none, so a table can have columns that only a few rows use.
 
-A script includes the generated header and reads rows by name, or walks them in order:
+A script includes `tables.h`, which the build writes, and reads rows by name or goes through them in order:
 
-```cpp
+```{code-block} cpp
+:caption: source/battle.h
+
 #include "tables.h"
 
 int hp = tables::monsters::slime.hp;
@@ -48,17 +54,20 @@ That `loot` column is where tables start to work together.
 
 A `ref TABLE` column holds one row of another table, written as its id and read as a pointer. A
 `weighted TABLE` column holds several rows with whole-number weights, for anything drawn at random.
-The showcase chains two of them: each area in `data/areas.json` has the monsters a step can meet,
-and each monster has its loot.
+The showcase uses one after the other. Each area lists the monsters a step can meet, and each monster lists its loot:
 
-```json
+```{code-block} json
+:caption: examples/showcase/data/areas.json, one row
+
 "meadow": {"name": "Meadow", "encounters": [["slime", 5], ["bat", 2], ["", 5]]}
 ```
 
 An empty id is "nothing", so a step in the meadow meets a slime five times in twelve, a bat twice and
 nothing five times. In code, `pick()` draws one row, or `nullptr` for nothing:
 
-```cpp
+```{code-block} cpp
+:caption: source/battle.h
+
 const tables::monsters::Row *monster = tables::areas::meadow.encounters.pick();
 if (monster)
     if (const tables::items::Row *drop = monster->loot.pick())
@@ -78,14 +87,19 @@ The loot's `items` is a table with a special job.
 `icon` (a frame of the icon sheet), `max` (the most of it one bag holds) and `tags`. Add your own
 columns beside them, like the showcase's `heal`:
 
-```json
+```{code-block} json
+:caption: examples/showcase/data/items.json, one row
+
 "potion": {"name": "Potion", "description": "Heals 20.", "max": 9, "tags": ["consumable"], "heal": 20}
 ```
 
-What the player carries is an `ItemBag<N>`, which holds up to N kinds of item with a count each.
-It isn't a node. It lives in your save struct, next to the rest of the player's progress:
+What the player carries is an `ItemBag<N>`, which holds up to N kinds of item with a count each. It goes in your save
+struct (the struct of values the game keeps, as in
+[Falling Catch](../tutorial/game-over.md#saving-the-best-score)), next to the rest of the player's progress:
 
-```cpp
+```{code-block} cpp
+:caption: examples/showcase/source/satchel.h
+
 struct SatchelSave
 {
     ItemBag<3> items;
@@ -99,15 +113,19 @@ their `max` or the bag has no room for another kind. `remove`, `count` and `has`
 `max` is the only rule the engine knows. Slots, weight limits, equipment and shops differ too much
 between genres, so they stay in your game, using `tags` and your own columns.
 
-A bag has no signals, because it isn't a node. Instead, `changes()` goes up by one whenever the bag
-changes, and a view redraws when the number differs from the one it last drew. The editor's
-Templates menu has an inventory view (Templates > Items > Inventory) that does this. It copies a
-scene, its art and a script into your game, and from then on they're yours to restyle:
+To show the bag, choose Templates > Items > Inventory in the editor. It copies a scene, its art and a script into your
+game, and from then on they're yours to restyle. Put the scene in your own, tell it which bag to show, and connect its
+signal to hear which item the player picks:
 
-```cpp
+```{code-block} cpp
+:caption: source/hud.h
+
 inventory->useItemBag(satchelSave.items);
 inventory->itemChosen.connect<&Hud::onItemChosen>(this);
 ```
+
+If you write a view of your own, compare the bag's `changes()` with its value when you last drew. The number goes up
+by one whenever the bag changes, so you redraw only when you have to.
 
 That covers what the player holds. What the player has done needs one more table.
 
@@ -123,31 +141,36 @@ number in the file. A game with two hundred flags, of which a player changes for
 `GameFlags<48>`. A full set stops the game with a message to raise N, because dropping a flag would
 lose the player's progress without a trace.
 
-```cpp
+A script changes and reads them like this:
+
+```{code-block} cpp
+:caption: source/smith.h
+
 satchelSave.flags.add(tables::flags::potions_asked);        // a counter, now 1 more
 if (satchelSave.flags.isSet(tables::flags::boss_beaten)) { ... }
 ```
 
-Passing the generated row instead of a string means a misspelled flag fails to compile. Ink stories
-read and write the same flags through `get_flag`, `set_flag` and `add_flag`, and items through
-`give_item` and its relatives, so a conversation and your C++ code never keep two copies of one value.
+The flag's name is C++ here too, so a misspelled one doesn't compile. [Conversations](conversations.md) read and
+write the same flags through `get_flag`, `set_flag` and `add_flag`, and items through `give_item` and its
+relatives, so a conversation and your C++ code never keep two copies of one value.
 
 ## Saving it all
 
 The bag and the flags save themselves as members of the `DL_SAVE` struct, so `save::store` and
 `save::load` take care of them with the rest:
 
-```cpp
+```{code-block} cpp
+:caption: examples/showcase/source/satchel.h
+
 save::store(satchelSave, "satchel");
 ```
 
-Remember from {doc}`chapter 11 <../onboarding/input>` how a save stores each field under a number
-made from its name, so version 2 of a game can still load version 1's saves? Items and flags work the
-same way. A bag stores each item by the hash of its id, never by its place in `items.json`, so you
-can add items, reorder them or delete one in an update, and old saves still load. A deleted item
-drops out of the bag. Renaming an id is the one change that loses something, because the old name's
-hash no longer matches any row, so an old save's bag forgets that item. Once your game has shipped,
-treat ids like the save struct's field names, as part of its file format.
+You may want to add items in an update, and players will have saves from the old version. That works, because a
+bag stores each item under a number made from its id, whatever its place in `items.json`. You can add items,
+reorder them or delete one, and old saves still load. A deleted item drops out of the bag. Renaming an id is the
+one change that loses something, because the old id's number no longer matches any row, and an old save's bag
+forgets that item. Flags work the same way. Once your game has shipped, treat ids like the save struct's field
+names, as part of its file format.
 
 ## What it costs
 

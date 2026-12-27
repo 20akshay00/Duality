@@ -42,10 +42,18 @@ instances as you choose, and calls `spawn()`. The first tutorial [builds one](..
 says which screens it may appear on, because each screen has [its own video memory](../onboarding/screens.md).
 
 **`modulate` can run out.** The DS tints a sprite by copying its colours into one of 16 places per screen. Many
-sprites with one tint are cheap, and many different tints [don't fit](../onboarding/colour.md#tints-are-palette-copies).
+sprites with one tint are cheap, and many different tints [don't
+fit](../onboarding/colour.md#tints-are-palette-copies).
 
 **`zIndex` orders sprites freely, and layers only as a whole.** A sprite can't be in front of one part of a
 background layer and behind another part of it. The course covers [layering](../onboarding/layers.md).
+
+**Navigation uses a grid.** `NavigationRegion2D` and `NavigationRegion3D` hold square cells in place of a
+navigation mesh, and paths are found a few at a time from a queue. The guide shows
+[how to set one up](../guides/navigation.md).
+
+**A 3D level's light is baked.** The DS has four directional lights and no lamps, so light and shadow go into the
+textures, [in Blender](../guides/baked-3d-art.md).
 
 **Video memory is planned.** A project chooses how the DS's 656 KB are shared between 2D and 3D, with a
 [VRAM recipe](../onboarding/vram.md#recipes).
