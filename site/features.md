@@ -65,13 +65,13 @@ The game runs in frames, about 60 a second, and these count in frames or seconds
 
 ## Menus and touch
 
-Controls are drawn by the 2D hardware and work with the buttons and the stylus alike.
+Controls work with the buttons and the stylus alike. The guide [Menus and touch](guides/menus-and-touch.md) builds a menu from them.
 
 - [Button](reference/button.md), [TextureButton](reference/texturebutton.md), [HSlider](reference/hslider.md) and [TextureProgressBar](reference/textureprogressbar.md) for menus and HUDs.
-- [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](reference/scrollcontainer.md) scrolls a list too long for its box.
-- [Focus scopes](reference/control.md) keep the buttons in the menu on top, as a command window over a party window.
+- [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](guides/menus-and-touch.md#a-list-longer-than-the-screen) scrolls a list too long for its box.
+- [Focus scopes](guides/menus-and-touch.md#a-window-over-a-window) keep the buttons in the menu on top, as a command window over a party window.
 - [Menus to copy in](guides/menus.md): a title screen, a pause menu, options and save slots, yours to restyle.
-- [Gestures](reference/input.md) report taps, long presses, drags and flicks with the stylus.
+- [Gestures](guides/menus-and-touch.md#taps-drags-and-flicks) report taps, long presses, drags and flicks with the stylus.
 - [Keyboard](reference/keyboard.md) is text entry on the touch screen.
 
 ## Talking
