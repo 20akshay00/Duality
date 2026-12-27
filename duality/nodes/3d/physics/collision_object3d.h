@@ -115,7 +115,7 @@ public:
     bool overlaps(const CollisionObject3D &other) const;
 
     // The shape in world space, as of the last overlap pass or the object's own last move
-    // (moveAndCollide), whichever came later.
+    // (moveAndCollide, but not a StaticBody3D's), whichever came later.
     struct WorldShape
     {
         Vector3 centre;
@@ -124,7 +124,7 @@ public:
         Vector3 up;       // WorldBoundary: the plane's normal (the node's y)
         Vector3 corners[8]; // the core: Sphere 1, Capsule 2, Box 8; Mesh: its world bounds' two corners
         const CollisionMesh *mesh = nullptr; // Mesh
-        Transform3D place;                   // Mesh: the node's global transform
+        Transform3D place;                   // the node's global transform (a character's own moves don't update it)
         Transform3D placeInverse;            // Mesh: world -> the mesh's metres, for push-out
         fx12 placeScale = 1;                 // Mesh: its scale, when even (push-out needs it even)
         bool evenScale = true;               // Mesh: scaled the same along x, y and z
@@ -163,6 +163,7 @@ protected:
     void engineExitTree() override;
 
     bool detects_ = false; // only detectors (Area3D) are told about overlaps
+    bool rides_ = false;   // a CharacterBody3D: moving bodies carry and push it (a flag, as a destructor has lost the type)
 
 private:
     friend class PhysicsServer3D;

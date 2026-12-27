@@ -137,6 +137,19 @@ In melonDS the pass adds 0.64 ms to the worst second of the showcase's `lifts` s
 and five characters ride, stand, or are pushed. That is about 0.13 ms a character, close to what its own
 `moveAndSlide` costs.
 
+In 3D, `PhysicsServer3D::carryCharacters` follows the same rules for `StaticBody3D` and `CharacterBody3D`, with
+the push-out of `moveAndSlide` in place of the casts. A mover pushes a character along the path the character
+takes as the mover sees it, in steps of half the character's radius, so a fast door can't pass through it. A
+rider is carried by the centre of its round end on the floor. That point keeps its distance to a floor that
+tilts, so the rider needs no setting down afterwards. A rider on a turntable goes round with it and keeps
+facing the same way, because a script usually sets where a character looks. `Basis::carriedTo` rounds a turn
+once, as `MovedBody::turn` does in 2D. `crushed()` needs 2 cm inside the mover, and a move of more than 1 metre
+in a frame is a jump to a new place.
+
+In melonDS the 3D pass costs about 1.1 ms in the worst second of the showcase's `hoists` scene, with five moving
+bodies and five characters, or 0.22 ms a character. It adds 1.5 ms to propagation and takes 0.4 ms off the
+overlap pass, which finds the moved shapes already computed.
+
 ## Navigation
 
 The guide [Enemies that find their way](../guides/navigation.md) covers what a game sets up, and what the

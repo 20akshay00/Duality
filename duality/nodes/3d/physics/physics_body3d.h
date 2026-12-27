@@ -45,7 +45,8 @@ struct KinematicCollision3D
 ///
 /// Only spheres and capsules can move. Bodies start on layer 1 with `mask` 1. One move must be under
 /// 64 m; the whole path is tested, so a fast body can't pass through a thin wall between frames, and it
-/// ends at the contact or just short of it. A moving body stops at another instead of shoving it.
+/// ends at the contact or just short of it. A moving body stops at another instead of shoving it, except that
+/// a `StaticBody3D` that moves carries and pushes `CharacterBody3D`s.
 class PhysicsBody3D : public CollisionObject3D
 {
     DL_NODE(PhysicsBody3D, CollisionObject3D)
@@ -69,4 +70,7 @@ protected:
     // Moves the body by `travel` world metres at once: its position, and where the server sees it, which
     // is `from` (its shape at the start of the move) moved along, not computed again.
     void moveBy(Vector3 travel, const WorldShape &from);
+
+private:
+    void movePositionBy(Vector3 travel); // the same, but the server still sees it where it was
 };

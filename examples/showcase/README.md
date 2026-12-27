@@ -68,6 +68,10 @@ platforms and a press, all `StaticBody2D`s: one goes across, one up and down, on
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
 starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
 
+Hoists (`hoists`, top screen) is the same in 3D, and not in the hub either: `run pc hoists` or `build
+START_SCENE=hoists START_SCENE_OTHER=`. One platform goes across, one up and down, one spins, and one rocks,
+each with a passenger. `replays/hoists_ride.txt` rides the first and is crushed once by the press.
+
 Harbour (`harbour`, bottom screen) is not in the hub: `run pc harbour` or `build START_SCENE=harbour
 START_SCENE_OTHER=`. It joins the title screen and the save slots of the editor's Templates > Menus, and a
 slot opens `voyage`, where a boat counts miles and Start opens the pause menu. Quit saves the miles in the

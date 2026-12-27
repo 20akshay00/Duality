@@ -14,7 +14,8 @@ header names its section); design and decisions: docs/learning/phase-log.md, "Ph
 - `skeleton/`: a model's skeleton, its animations (`animation_player.h`, which also plays keyframe
   animations) and what rides on a bone (`bone_attachment3d.h`).
 - `physics/`: `CollisionObject3D` (start here: shapes, layer, mask), areas, bodies, `RayCast3D`,
-  `SpringArm3D`. No simulation; only spheres and capsules move.
+  `SpringArm3D`. No simulation; only spheres and capsules move by themselves. The server carries characters on
+  static bodies that move (`PhysicsServer3D::carryCharacters`; site/internals/physics.md, "Moving platforms").
 - `navigation/`: `NavigationRegion3D` (a grid baked on the PC from static bodies) and `NavigationAgent3D`
   (steers its parent `CharacterBody3D`, so above `physics/`).
 - `paths/`: `Path3D` and `PathFollow3D`, twins of `nodes/2d/paths/` over the same curve code.
