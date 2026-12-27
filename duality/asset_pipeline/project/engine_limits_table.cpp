@@ -109,6 +109,11 @@ const std::vector<EngineLimit> &engineLimits()
          "Such maps are read from the card piece by piece as the camera nears them. Too few for the screens' "
          "map layers and pieces are read again and again, which costs time (the resource monitor's map chunk "
          "stalls); more costs RAM."},
+        {"changedCells", "DL_CHANGED_CELLS", "2D drawing", "Changed cells", DL_CHANGED_CELLS_DEFAULT, 16, 65536, 1, 0, 0,
+         false,
+         "Cells that code can change in one large map read from the card (a TileMapLayer with changeableCells). "
+         "Each such layer takes 6 bytes of scene memory per cell of this limit, 6 KB for 1024. Once that many "
+         "different cells have changed, setCell() returns false for any other. Maps kept in RAM have no such limit."},
 
         // --- 3D drawing ---------------------------------------------------------------------------
         {"geometryWords", "DL_GEOMETRY_WORDS", "3D drawing", "3D command list", DL_GEOMETRY_WORDS_DEFAULT, 1024, 65536, 1, 4,

@@ -1,0 +1,22 @@
+{
+  // Delve (the top screen; not in the hub): a mine of 160x120 tiles, read from the card in chunks, that the
+  // delver digs through. The tunnels can be saved.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Delve", "type": "Node2D" },
+    { "name": "Level", "instance": "delve_map", "parent": "." },
+    { "name": "Mark", "type": "Sprite2D", "parent": ".", "props": { "texture": "delve_mark", "zIndex": 1 } },
+    { "name": "Delver", "type": "Delver", "parent": ".",
+      "props": { "position": [1288, 180], "shape": "Rect", "halfSize": [5, 7], "ground": "../Level/Ground",
+                 "picture": "Sprite", "mark": "../Mark", "report": "../Report" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Delver", "props": { "texture": "wanderer", "zIndex": 2 } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Delver",
+      "props": { "screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 2560, "limitBottom": 1920 } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "A jump  B dig  X save  Y back to the save", "font": "ark10", "position": [128, 4],
+                 "align": "Center", "color": "#ffffff" } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 20], "align": "Center", "color": "#ffe070" } }
+  ]
+}

@@ -4,12 +4,14 @@
 
 #include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/nodes/2d/canvas/map_changes.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/servers/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/tile_map_data.h"
+#include "duality/save/save.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
@@ -503,13 +505,166 @@ TEST(empty_map_made_in_code)
     CHECK_PANICS(layer.makeEmptyMap(1000, 1000));
 }
 
-TEST(changeable_layer_refuses_a_streamed_map)
+// --- Streamed maps that change, and saving changes (E7b) --------------------------------
+
+namespace {
+
+struct Mine
 {
+    MapChanges<40> cells;
+    int gold = 0;
+};
+DL_SAVE(Mine, cells, gold)
+
+struct SmallMine // the same save, read by a game whose MapChanges is smaller
+{
+    MapChanges<2> cells;
+};
+DL_SAVE_AS(SmallMine, "Mine", cells)
+
+} // namespace
+
+TEST(streamed_map_changes_like_one_in_ram)
+{
+    useFakeCard();
+    Scene plain, streamed;
+    TileMapLayer a, b, untouched;
+    a.changeableCells = b.changeableCells = true;
+    a.setMap(&bigMap);
+    b.setMap(&bigStreamed);
+    untouched.setMap(&bigStreamed);
+    plain.root.addChild(a);
+    streamed.root.addChild(untouched);
+    streamed.root.addChild(b); // later: it takes the screen's layer
+    // Digging in view, across a chunk's edge and far away, while the camera moves off and back.
+    const Vector2 path[] = {{0, 0}, {-8, 0}, {-400, -400}, {-408, -400}, {-1300, -1100}, {-400, -400}, {0, 0}};
+    int step = 0;
+    for (const Vector2 p : path)
+    {
+        a.position = b.position = p;
+        const int col = -p.x.floorToInt() / 16, row = -p.y.floorToInt() / 16;
+        for (TileMapLayer *layer : {&a, &b})
+        {
+            CHECK(layer->eraseCell({col + 3, row + 2}));
+            CHECK(layer->setCell({col + 7, row + 7}, step % 2, true, step % 3 == 0));
+            CHECK(layer->fillCells({col + 5, row + 4}, 4, 3, 1));
+            CHECK(layer->setCell({99 - step, 79}, 0));
+            CHECK(!layer->setCell({100, 0}, 0));
+        }
+        const ImageMap &ma = plain.frame();
+        const ImageMap &mb = streamed.frame();
+        CHECK(std::memcmp(ma.cells, mb.cells, sizeof ma.cells) == 0);
+        checkSameAsFresh(streamed, mb);
+        step++;
+    }
+    for (int y = 0; y < BIG_H; y++)
+        for (int x = 0; x < BIG_W; x++)
+        {
+            CHECK(b.map()->cell(x, y) == a.map()->cell(x, y));
+            CHECK(untouched.map()->cell(x, y) == bigMap.cell(x, y)); // the map itself, through the same card
+        }
+    // Out of the tree and back: it keeps its changes. Another map starts afresh.
+    streamed.root.removeChild(b);
+    streamed.root.addChild(b);
+    CHECK(b.cellTile({3, 2}) == -1);
+    b.setMap(&mapData);
+    b.setMap(&bigStreamed);
+    CHECK(b.map()->cell(3, 2) == bigMap.cell(3, 2));
+    // An empty map made from a streamed one's tile set is in RAM.
+    b.makeEmptyMap(10, 10);
+    CHECK(!b.map()->streamed() && b.setCell({9, 9}, 1) && b.cellTile({9, 9}) == 1 && b.cellTile({3, 2}) == -1);
+}
+
+TEST(changed_cell_of_a_streamed_map_is_read_without_the_card)
+{
+    useFakeCard();
     Scene scene;
     TileMapLayer layer;
     layer.changeableCells = true;
     layer.setMap(&bigStreamed);
-    CHECK_PANICS(scene.root.addChild(layer));
+    scene.root.addChild(layer);
+    CHECK(layer.setCell({70, 40}, 1, true) && layer.cellTile({70, 40}) == 1 && layer.cellFlipX({70, 40}));
+    CHECK(fakeReads == 0);
+    CHECK(layer.map()->cell(71, 40) == bigMap.cell(71, 40) && fakeReads == 1); // its neighbour isn't known
+    CHECK(layer.cellTile({70, 40}) == 1 && fakeReads == 1);
+}
+
+TEST(streamed_map_holds_a_limited_number_of_changes)
+{
+    useFakeCard();
+    Scene scene;
+    TileMapLayer layer;
+    layer.changeableCells = true;
+    layer.setMap(&bigStreamed);
+    scene.root.addChild(layer);
+    // Writing the tile a loaded cell has takes no room.
+    for (int x = 0; x < BIG_W; x++)
+        CHECK(layer.setCell({x, 1}, layer.cellTile({x, 1}), layer.cellFlipX({x, 1}), layer.cellFlipY({x, 1})));
+    int changed = 0;
+    layer.forEachChangedCell([&](MapCell, int) { changed++; });
+    CHECK(changed == 0);
+
+    static_assert(DL_CHANGED_CELLS < BIG_W * BIG_H);
+    CHECK(!layer.fillCells({0, 0}, BIG_W, BIG_H, 1)); // more than fit
+    layer.forEachChangedCell([&](MapCell cell, int tile) {
+        changed++;
+        CHECK(tile == 1 && layer.cellTile(cell) == 1);
+    });
+    CHECK(changed == DL_CHANGED_CELLS);
+    const MapCell last{BIG_W - 1, BIG_H - 1};
+    const uint16_t before = layer.map()->cell(last.x, last.y);
+    CHECK(!layer.setCell(last, 0, true, true) && layer.map()->cell(last.x, last.y) == before);
+    CHECK(layer.eraseCell({0, 0}) && layer.cellTile({0, 0}) == -1); // one already changed can change again
+}
+
+TEST(map_changes_go_through_a_save)
+{
+    useFakeCard();
+    for (const TileMapData *map : {&bigMap, &bigStreamed})
+    {
+        Mine mine;
+        mine.gold = 7;
+        static uint8_t file[DL_SAVE_BYTES];
+        int bytes = 0;
+        {
+            Scene scene;
+            TileMapLayer layer;
+            layer.changeableCells = true;
+            layer.setMap(map);
+            scene.root.addChild(layer);
+            CHECK(!layer.restoreChanges(mine.cells)); // nothing stored yet
+            CHECK(layer.storeChanges(mine.cells) && mine.cells.count() == 0);
+            layer.eraseCell({1, 0});
+            layer.setCell({99, 79}, layer.cellTile({99, 79}) == 1 ? 0 : 1, true);
+            layer.setCell({33, 40}, layer.cellTile({33, 40}) == 1 ? 0 : 1, false, true);
+            CHECK(layer.storeChanges(mine.cells) && mine.cells.count() == 3);
+            bytes = save::encode(dlSaveType(&mine), &mine, file);
+            // More than fit: what was stored stays.
+            layer.fillCells({40, 10}, 10, 10, 1);
+            CHECK(!layer.storeChanges(mine.cells) && mine.cells.count() == 3);
+        }
+        Mine loaded;
+        CHECK(save::decode(dlSaveType(&loaded), &loaded, file, bytes) == save::Result::Loaded);
+        CHECK(loaded.gold == 7 && loaded.cells.count() == 3);
+        const Mine copied = loaded; // a copy holds its own cells
+        loaded.cells.clear();
+        Scene scene;
+        TileMapLayer layer, other;
+        layer.changeableCells = other.changeableCells = true;
+        layer.setMap(map);
+        other.setMap(&mapData);
+        scene.root.addChild(other);
+        scene.root.addChild(layer);
+        scene.frame();
+        CHECK(layer.restoreChanges(copied.cells));
+        checkSameAsFresh(scene, scene.frame());
+        CHECK(layer.cellTile({1, 0}) == -1 && layer.cellFlipX({99, 79}) && layer.cellFlipY({33, 40}));
+        CHECK(layer.map()->cell(2, 0) == map->cell(2, 0));
+        CHECK(!other.restoreChanges(copied.cells)); // another map's
+        // A smaller MapChanges takes what fits.
+        SmallMine small;
+        CHECK(save::decode(dlSaveType(&small), &small, file, bytes) == save::Result::Loaded && small.cells.count() == 2);
+    }
 }
 
 // A reader's number from one map means nothing listed to a map made later, whatever its address.

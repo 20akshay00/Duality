@@ -25,7 +25,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E5b moving platforms, 3D | medium | E5a | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner plays `hoists`, and a run on a DSi |
 | E6 pushing | medium | E5a (stacks ride on it) | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner adds a crate from the editor's Templates > Crates, and a run on a DSi |
 | E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
-| E7b streamed maps that change, and saving changes | medium | E7a | not started |
+| E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `delve`, and a run on a DSi, saving included |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
@@ -213,14 +213,14 @@ puzzle boards, and generated dungeons.
   message that names it.
 - E7a, an empty map made in code: a size and a tile set, for a generated level.
 - E7b, streamed maps: a table of changed cells, laid over each chunk as it loads. Its size is an engine limit,
-  and a full table stops with a message.
+  and a full table refuses the change (decision 15).
 - A change in view writes that cell into the window instead of rebuilding it (a rebuild is about
   2.3 ms).
 - Collision reads the same cells and follows at once. The 2D navigation region updates the cell's bit, and
   agents whose path crosses it plan again.
 - E7b, saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
 - Choosing edge tiles automatically (Tiled's terrains, at run time) is left for a later piece.
-- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b).
+- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b, the `delve` scene).
 
 ## E8 Label wrapping, long text, and text in the world
 

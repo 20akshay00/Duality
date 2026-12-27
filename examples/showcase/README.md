@@ -101,6 +101,12 @@ B puts rock there, and X digs another warren. Two moles follow the digger with `
 they stop, and they set out again when a way opens. `replays/warren_dig.txt` closes the tunnel to the first room
 and opens it again. The tile set is made by `python make_warren_map.py`.
 
+Delve (`delve`, top screen) is not in the hub: `run pc delve` or `build START_SCENE=delve START_SCENE_OTHER=`.
+A mine of 160x120 tiles, read from the card in chunks, that the delver digs through: B digs ahead, or up or
+down with the d-pad held, and hard rock takes three blows. X saves the tunnels (`MapChanges`), Y goes back to the
+last save, and they are there again the next time the game starts. `replays/delve_dig.txt` digs, saves, digs
+on, and goes back. The map and its tile set are made by `python make_delve_map.py`.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

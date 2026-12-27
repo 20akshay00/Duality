@@ -36,7 +36,8 @@ goes, and it's written to the card only when you say so.
 It can hold whole numbers, `bool`, `fx12`, `Vector2`, `Color`, enums, text of a fixed length like `name`, and arrays of
 whole numbers. It can't hold a node. Save what you'd need to put the node back, such as the number of the level and a
 position. The items a player carries and the flags they've set have [types of their own](game-data.md), which go in
-the struct as well.
+the struct as well. So do the tiles they've dug up: `ground->storeChanges(progress.mine)` fills a `MapChanges<256>` with
+up to 256 changed cells of a map, and `restoreChanges()` puts them back.
 
 ## Loading and storing
 

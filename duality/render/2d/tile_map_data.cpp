@@ -39,6 +39,14 @@ TileMapData::TileMapData(const TileMapData &original, int width, int height, con
 {
 }
 
+TileMapData::TileMapData(const TileMapData &original, uint8_t *slots, const CellOverrides &overrides,
+                         const CellChanges &changes)
+    : name_(original.name_), id_(original.id_), tileSet_(original.tileSet_), width_(original.width_),
+      height_(original.height_), cells_(nullptr), fileOffset_(original.fileOffset_), slots_(slots), changes_(&changes),
+      overrides_(&overrides)
+{
+}
+
 TileMapData::~TileMapData()
 {
     if (streamed())
@@ -64,6 +72,11 @@ const TileMapData *TileMapData::find(const char *name) { return find(core::hashN
 uint16_t TileMapData::streamedCell(int x, int y) const
 {
     const int chunk = (y >> map_chunks::SHIFT) * chunkCols() + (x >> map_chunks::SHIFT);
-    const uint16_t *cells = MapChunkCache::instance().cells(*this, chunk);
-    return cells[((y & (map_chunks::SIZE - 1)) << map_chunks::SHIFT) | (x & (map_chunks::SIZE - 1))];
+    const int index = map_chunks::indexInChunk(x, y);
+    // A changed cell is known without its chunk: a navigation grid follows a change far from the camera
+    // without reading the card.
+    if (overrides_ && !slots_[chunk])
+        if (const uint16_t *changed = overrides_->find(CellOverrides::place(chunk, index)))
+            return *changed;
+    return MapChunkCache::instance().cells(*this, chunk)[index];
 }

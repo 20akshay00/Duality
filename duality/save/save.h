@@ -60,7 +60,7 @@
 ///
 /// Only the listed members are saved. Their types: integers and enums of up to 32 bits, bool,
 /// fx12, Vector2, Color, char[N] (a string), fixed arrays of 8-, 16- and 32-bit integers, and
-/// an ItemBag or GameFlags; another type is a compile error. A save file holds 4096 bytes (raise it in Project
+/// an ItemBag, GameFlags or MapChanges; another type is a compile error. A save file holds 4096 bytes (raise it in Project
 /// Settings > Engine limits); a struct that doesn't fit is a compile error.
 ///
 /// Later versions of the game may add, remove, reorder or resize members and still load older
