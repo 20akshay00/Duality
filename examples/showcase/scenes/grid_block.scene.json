@@ -1,0 +1,10 @@
+{
+  // A puzzle block (source/grid_block.h). Instance it with its centre on the centre of a cell. Its shape is a
+  // little smaller than the cell, so that it passes between two others.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "GridBlock", "type": "GridBlock", "props": { "shape": "Rect", "halfSize": [7.5, 7.5] } },
+    { "name": "Picture", "type": "Sprite2D", "parent": ".", "props": { "texture": "crates/block" } }
+  ]
+}

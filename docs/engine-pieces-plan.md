@@ -23,7 +23,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
 | E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
 | E5b moving platforms, 3D | medium | E5a | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner plays `hoists`, and a run on a DSi |
-| E6 pushing | medium | E5a (stacks ride on it) | not started |
+| E6 pushing | medium | E5a (stacks ride on it) | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner adds a crate from the editor's Templates > Crates, and a run on a DSi |
 | E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
 | E7b streamed maps that change, and saving changes | medium | E7a | not started |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
@@ -54,8 +54,9 @@ Each has a recommendation. A piece starts once its decisions are made.
    presses), a jump keeps the platform's speed by default, and E5 is split into 2D (E5a) and 3D (E5b).
 5. E6: pushing as a new node, `PushableBody2D`, or as a setting on `CharacterBody2D`. Recommended: the new
    node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
-   Under discussion since 2026-12-27: the owner asked whether each feature needs its own node. Now recommended:
-   no new node, but `weight` and `pushStrength` on `CharacterBody2D`, with gravity and friction in the script.
+   Decided 2026-12-27, against that recommendation: no new node. `weight` and `pushStrength` are properties of
+   `CharacterBody2D`, and a crate is a template with its gravity and friction in a script
+   (site/internals/physics.md, "Decisions").
 6. E6: whether 3D gets pushing now. Decided 2026-12-27 as recommended: no. Only spheres and capsules move in 3D today, so a
    crate first needs moving boxes, which is its own piece of physics work.
 7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
@@ -188,6 +189,8 @@ A `CharacterBody2D` standing on a body that moves is left behind, or falls throu
 
 Bodies stop at each other today, and a rigid-body solver stays out (site/internals/physics.md).
 
+- Built differently: decision 5 replaced the node with two properties and a template, `gridStep` became the
+  template's grid block, and `bounce` was left out.
 - `PushableBody2D`: a body with `weight`, `friction`, `gravity`, and `bounce`. It falls, slides to a stop, and
   is moved by what pushes it.
 - `CharacterBody2D::pushStrength`, 0 by default. A body that runs into a crate gives it the motion that

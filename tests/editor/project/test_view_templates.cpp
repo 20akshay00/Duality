@@ -39,12 +39,13 @@ TEST(view_templates_duality_lists_its_folders_and_views)
     std::vector<std::string> errors;
     const std::vector<ViewTemplateFolder> folders = readViewTemplateFolders("templates", errors);
     CHECK(errors.empty());
-    CHECK(folders.size() == 5);
-    CHECK(folders[0].menu == "Dialogue" && folders[0].views.size() == 2);
-    CHECK(folders[1].menu == "Items" && folders[1].views.size() == 1);
-    CHECK(folders[2].menu == "Local play" && folders[2].views.size() == 1);
-    CHECK(folders[3].menu == "Menus" && folders[3].views.size() == 4);
-    CHECK(folders[4].menu == "Messages" && folders[4].views.size() == 1);
+    CHECK(folders.size() == 6);
+    CHECK(folders[0].menu == "Crates" && folders[0].views.size() == 2);
+    CHECK(folders[1].menu == "Dialogue" && folders[1].views.size() == 2);
+    CHECK(folders[2].menu == "Items" && folders[2].views.size() == 1);
+    CHECK(folders[3].menu == "Local play" && folders[3].views.size() == 1);
+    CHECK(folders[4].menu == "Menus" && folders[4].views.size() == 4);
+    CHECK(folders[5].menu == "Messages" && folders[5].views.size() == 1);
     for (const ViewTemplateFolder &folder : folders)
         for (const ViewTemplate &view : folder.views)
         {

@@ -69,7 +69,7 @@ struct KinematicCollision2D
 /// frames a second). One move must be under 512 pixels; the whole path is tested, so a fast body can't
 /// pass through a thin wall between frames, and it ends at the contact or just short of it, never inside.
 /// A moving body stops at another instead of shoving it, except that a `StaticBody2D` that moves carries
-/// and pushes `CharacterBody2D`s.
+/// and pushes `CharacterBody2D`s, and that a `CharacterBody2D` with a `pushStrength` pushes those with a `weight`.
 class PhysicsBody2D : public CollisionObject2D
 {
     DL_NODE(PhysicsBody2D, CollisionObject2D)
@@ -85,7 +85,8 @@ public:
     /// transform update, as after any change of position.
     KinematicCollision2D moveAndCollide(Vector2 motion, bool testOnly = false);
 
-private:
+protected:
     friend class PhysicsServer;
+    WorldShape currentShape() const { return computeWorldShape(); } // where the body is now
     void moveBy(Vector2 travel); // world pixels, tested against nothing
 };

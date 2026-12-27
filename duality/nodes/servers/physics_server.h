@@ -19,7 +19,8 @@
 // Moving platforms (carryCharacters, at the end of SceneTree::propagate(), before the cameras and the
 // overlap pass, so all of them see a rider where it is drawn): each StaticBody2D whose place or angle
 // differs from the shape the last frame left carries the characters standing on it and pushes those in
-// its way. site/internals/physics.md, "Moving platforms".
+// its way. site/internals/physics.md, "Moving platforms". A character with a weight carries those standing on it
+// too (follow), and moveAndSlide() pushes it ("Pushing").
 //
 // Queries, at any time (process() included): raycast, castShape (a shape
 // moving in a straight line: what CharacterBody2D::moveAndCollide uses), and what
@@ -124,10 +125,11 @@ public:
     PhysicsHit raycast(const RayQuery &query) const;
     // `shape` moving by `motion` (world pixels, under 512 px a step), against the
     // bodies on `mask` (and areas, with the tiles marked `area`, if asked): the first contact. Touching or overlapping a body only stops
-    // a motion that goes further into it, so a body can slide along or leave one.
+    // a motion that goes further into it, so a body can slide along or leave one. `passRiders`: not against
+    // the characters standing on `exclude`.
     PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                          const CollisionObject2D *exclude, bool bodies = true, bool areas = false,
-                         const CollisionObject2D *alsoExclude = nullptr) const;
+                         const CollisionObject2D *alsoExclude = nullptr, bool passRiders = false) const;
 
     // The cells of `layer` whose area shapes `area` touches (Area2D::tilesTouched).
     int areaTilesTouched(const Area2D &area, const TileMapLayer &layer, MapCell *out, int capacity) const;
@@ -208,7 +210,10 @@ private:
                     int capacity) const;
     template <class T> int atPoint(Vector2 point, int mask, T **out, int capacity) const;
 
+    friend class CharacterBody2D; // follow
     struct MovedBody;
+    void settle(CharacterBody2D &character, const MovedBody *moved);
+    Vector2 follow(CharacterBody2D &character);
     void carry(CharacterBody2D &rider, const MovedBody &floor);
     void push(CharacterBody2D &character, Vector2 before, const MovedBody &mover);
     Vector2 shove(CharacterBody2D &character, Vector2 motion, const CollisionObject2D &mover);

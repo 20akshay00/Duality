@@ -19,7 +19,8 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   `MessageLog` posts lines one after another onto its Label children (site/internals/text-and-dialogue.md).
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray and shape casts. No simulation: code moves bodies, and the server carries
   characters on static bodies that move (`PhysicsServer::carryCharacters`; site/internals/physics.md, "Moving
-  platforms"). Bodies include `canvas/tile_map_layer.h` for tile collision, and areas to
+  platforms"). `CharacterBody2D::moveAndSlide` pushes characters with a `weight`, and they carry what stands on them
+  (same page, "Pushing"). Bodies include `canvas/tile_map_layer.h` for tile collision, and areas to
   detect tiles marked `area` (site/internals/physics.md, "Tiles that areas detect").
   docs/learning/physics.html.
 - `effects/`: per-screen looks (`ScreenEnvironment`), hardware windows (`ScreenWindow`) and line
