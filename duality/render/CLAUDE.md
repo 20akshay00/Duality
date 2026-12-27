@@ -15,7 +15,8 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 - `2d/`: bitmap sprites, text drawn into a sprite (`2d/sprite_text.h`), tinted palettes, tile sets and maps, screen effects, window masks. A map
   layer past 64 cells is streamed: `TileMapData` reads its cells through `2d/map_chunk_cache.h`
   (32x32-cell chunks of the ROM file maps/chunks.bin, prefetched by the Renderer as the camera
-  moves; a cell read outside the loaded chunks is a stall, counted by the resource monitor).
+  moves; a cell read outside the loaded chunks is a stall, counted by the resource monitor). Cells the game
+  changed (`2d/cell_overrides.h`) are written over each chunk as it loads.
 - `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads (screen-space overlay and
   sprites standing in the world), particles
   (simulation and drawing; `3d/particles/`, start at `particle_emitter.h`). docs/learning/3d.html.

@@ -1,0 +1,757 @@
+{
+ "columns": 8,
+ "image": "delve_tiles.png",
+ "imageheight": 64,
+ "imagewidth": 128,
+ "margin": 0,
+ "name": "delve_tiles",
+ "spacing": 0,
+ "tilecount": 32,
+ "tiledversion": "1.10.2",
+ "tileheight": 16,
+ "tilewidth": 16,
+ "type": "tileset",
+ "version": "1.10",
+ "tiles": [
+  {
+   "id": 0,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 1
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 2
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 3
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "objectgroup": {
+    "draworder": "index",
+    "name": "",
+    "objects": [
+     {
+      "id": 1,
+      "name": "",
+      "type": "",
+      "x": 0,
+      "y": 0,
+      "width": 16,
+      "height": 16,
+      "rotation": 0,
+      "visible": true
+     }
+    ],
+    "opacity": 1,
+    "type": "objectgroup",
+    "visible": true,
+    "x": 0,
+    "y": 0
+   },
+   "properties": [
+    {
+     "name": "gold",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "hits",
+     "type": "int",
+     "value": -1
+    }
+   ]
+  }
+ ]
+}

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "duality/render/2d/cell_changes.h"
+#include "duality/render/2d/cell_overrides.h"
 #include "duality/render/2d/tile_set.h"
 
 #include <cstdint>
@@ -36,6 +37,9 @@ public:
     // A changeable copy's view of `cells`, which its owner writes, telling `changes`. It has `original`'s
     // name and tile set but isn't found by name. Both must outlive this.
     TileMapData(const TileMapData &original, int width, int height, const uint16_t *cells, const CellChanges &changes);
+    // A changeable copy of `original`, a streamed map: the same chunks of the file with `overrides` laid over
+    // them. It has `slots` of its own, since its loaded chunks hold other cells. All must outlive this.
+    TileMapData(const TileMapData &original, uint8_t *slots, const CellOverrides &overrides, const CellChanges &changes);
     TileMapData(const TileMapData &) = delete;
     TileMapData &operator=(const TileMapData &) = delete;
     ~TileMapData();
@@ -64,6 +68,8 @@ public:
     uint32_t fileOffset() const { return fileOffset_; }
     // Can cell (x, y), inside the map, be read without reading the card?
     bool cellLoaded(int x, int y) const { return cells_ || slots_[(y >> 5) * chunkCols() + (x >> 5)]; }
+    // The cells the game changed; nullptr for a map read as it was made.
+    const CellOverrides *overrides() const { return overrides_; }
     // The cache slot + 1 holding a chunk, 0 if none.
     uint8_t &slotOf(int chunk) const { return slots_[chunk]; }
 
@@ -78,5 +84,6 @@ private:
     uint32_t fileOffset_ = 0; // streamed: where its chunks start in the file
     uint8_t *slots_ = nullptr; // streamed: per chunk, the cache slot + 1
     const CellChanges *changes_ = nullptr;
+    const CellOverrides *overrides_ = nullptr;
     TileMapData *next_ = nullptr;
 };

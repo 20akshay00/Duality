@@ -26,7 +26,8 @@
 // Changing cells (E7a): with `changeableCells` the layer copies the map's cells into scene memory on
 // entering the tree, and map() is that copy. Everything that reads cells reads map(), so the picture,
 // collision, areas and navigation follow; source_ is the map as made, untouched. The memory goes with the
-// scene. site/internals/rendering-2d.md, "Maps that change".
+// scene. A streamed map's copy (E7b) reads the same chunks from the card and holds only the cells that
+// changed (render/2d/cell_overrides.h). site/internals/rendering-2d.md, "Maps that change".
 
 #pragma once
 
@@ -34,6 +35,8 @@
 #include "duality/render/2d/tile_map_data.h"
 
 #include <optional>
+
+class AnyMapChanges;
 
 // A cell's coordinates in a map (Godot's Vector2i for map coordinates).
 struct MapCell
@@ -73,6 +76,9 @@ struct MapCell
 ///
 ///     ground->eraseCell(ground->worldToMap(pickaxe->globalPosition()));
 ///
+/// The changes last until the scene ends. `storeChanges()` puts them in a `MapChanges`, a member of the game's
+/// save data, and `restoreChanges()` brings them back.
+///
 /// Tiles may be 8, 16 or 32 pixels. The converter stores each distinct 8x8 tile once, and a screen's two
 /// image layers share one pool of 1023 of them with `Background2D`s; a tile set has up to 256 colours.
 /// Flipped tiles cost nothing extra. The standard screen plan has two image layers, Front and Back:
@@ -94,8 +100,10 @@ public:
     /// layer then keeps its own copy of the map in scene memory, 2 bytes a cell (8 KB for 64x64), made as it
     /// enters the tree. Starting the scene again brings the map back as it was made.
     ///
-    /// In Tiled, the layer's bool property `changeableCells` sets it. A map read from the card in pieces
-    /// can't change: give it `{ "stream": false }` in `maps/NAME.import.json`.
+    /// Of a map read from the card in pieces it keeps only the changed cells: up to 1024 of them, in 6 KB of
+    /// scene memory (Project Settings > Engine limits > Changed cells).
+    ///
+    /// In Tiled, the layer's bool property `changeableCells` sets it.
     bool changeableCells = false;
     /// Whether its tiles' collision shapes block bodies and are detected by areas.
     /// @group Collision
@@ -142,15 +150,18 @@ public:
     /// follows too, and its agents walk around a new wall. A solid tile isn't kept from covering a body:
     /// check first with `tree()->physics().bodiesInBox(...)`.
     ///
-    /// Returns false, changing nothing, for a cell outside the map.
+    /// Returns false, changing nothing, for a cell outside the map, or on a map read from the card in pieces
+    /// once as many cells have changed as the `changedCells` limit allows. A cell counts once however often it
+    /// changes, and still counts when it gets its first tile back.
     bool setCell(MapCell cell, int tile, bool flipX = false, bool flipY = false);
-    /// Empties a cell. Needs `changeableCells`. Returns false for a cell outside the map.
+    /// Empties a cell. Needs `changeableCells`. Returns false where `setCell()` does.
     bool eraseCell(MapCell cell) { return setCell(cell, -1); }
     /// Puts one tile (-1 for none) in every cell of a rectangle, given by its top-left cell and its size.
     /// Needs `changeableCells`. Any part outside the map is left out.
     ///
-    /// One call for a large area costs less to draw than many `setCell()`s.
-    void fillCells(MapCell topLeft, int columns, int rows, int tile);
+    /// One call for a large area costs less to draw than many `setCell()`s. Returns false if some cells kept
+    /// their tile because the `changedCells` limit was reached (see `setCell()`).
+    bool fillCells(MapCell topLeft, int columns, int rows, int tile);
     /// Replaces the map by an empty one of `columns` x `rows` cells, with the same tile set: the start of a
     /// generated level. Needs `changeableCells` and a `map`, which may be a tiny one made for its tile set.
     ///
@@ -158,18 +169,57 @@ public:
     /// memory again if the map fits in it, so make the largest one first.
     void makeEmptyMap(int columns, int rows);
 
+    /// Calls `f(cell, tile)` for each cell that differs from the map as made, with its tile now (-1: empty).
+    ///
+    /// On a map read from the card in pieces it visits every cell that was changed, one that got its first tile
+    /// back included. After `makeEmptyMap()` it visits every cell with a tile. Don't change cells inside `f`.
+    ///
+    ///     int dug = 0;
+    ///     ground->forEachChangedCell([&](MapCell, int tile) { dug += tile < 0; });
+    template <class F>
+    void forEachChangedCell(F f) const
+    {
+        MapCell cell;
+        uint16_t now;
+        for (int at = 0; nextChangedCell(at, cell, now);)
+            f(cell, tile_cell::tile(now));
+    }
+    /// Copies the cells that differ from the map as made into `changes`, a `MapChanges` in the game's save data.
+    ///
+    /// Returns false, leaving `changes` as it was, if there are more than it can hold. The map can have up to
+    /// 65,536 cells (256x256). For a level made in code, save what it was made from, such as the random seed.
+    bool storeChanges(AnyMapChanges &changes) const;
+    /// Puts the cells of `changes` in the map, in `ready()` for example. Needs `changeableCells`.
+    ///
+    /// Returns false, changing nothing, if nothing was ever stored in `changes`, or if it comes from another map
+    /// or from this one at another size. Also returns false if the `changedCells` limit left some cells out.
+    bool restoreChanges(const AnyMapChanges &changes);
+
 private:
-    // The copy that changes: map_ points at it. Its cells are in scene memory.
+    // The copy that changes: map_ points at it. Its arrays are in scene memory.
     struct ChangeableCopy
     {
-        uint16_t *cells = nullptr;
-        int capacity = 0; // cells
+        uint16_t *cells = nullptr; // a map in RAM: every cell
+        int capacity = 0;          // cells
+        std::optional<CellOverrides> overrides; // a streamed map: the changed cells, and its chunks' cache slots
+        uint8_t *slots = nullptr;
+        int slotCapacity = 0;
+        bool fullLogged = false;
+        bool madeEmpty = false; // by makeEmptyMap: every tile is a change
         CellChanges changes;
-        std::optional<TileMapData> data;
+        std::optional<TileMapData> data; // last, so destroyed first: that writes `slots`
     };
     // Makes the copy columns x rows cells, uninitialised, and shows it.
     void resizeCopy(int columns, int rows);
     void copyMap();
+    void copyStreamedMap();
+    template <class T>
+    T *allocCopyArray(int count, const char *what);
+    // Writes a cell inside the map without listing the change; sets `changed` if it was another before. False
+    // if there is no room for it.
+    bool writeCell(int x, int y, uint16_t cell, bool &changed);
+    // The next changed cell from `at` on and what it holds `now`, moving `at` past it; false after the last.
+    bool nextChangedCell(int &at, MapCell &cell, uint16_t &now) const;
     void assertChangeable(const char *what) const;
 
     void acquireImage();

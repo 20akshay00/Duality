@@ -1,0 +1,13 @@
+# The delve scene (E7b): the delver digs a shaft, then a tunnel to the right, saves, digs on, and goes back to
+# the save: the tunnel to the left is ground again. Start without a save (DUALITY_SAVE_DIR=an empty folder on the PC).
+# PC: build\pc\showcase.exe --scene delve --input replays/delve_dig.txt --frames 1050
+#     --print Delver:gold --print Delver:dug --print Delver:position
+# On the DS: build START_SCENE=delve START_SCENE_OTHER= REPLAY=replays/delve_dig.txt
+30-400    Down
+30-400    B
+410-600   Right
+410-600   B
+620       X
+630-950   Left
+630-950   B
+970       Y

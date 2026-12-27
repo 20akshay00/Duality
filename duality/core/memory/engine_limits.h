@@ -146,6 +146,12 @@ static_assert(DL_MARKUP_COLORS >= 0 && DL_MARKUP_COLORS <= 12, "DL_MARKUP_COLORS
 #ifndef DL_MAP_CHUNKS
 #define DL_MAP_CHUNKS DL_MAP_CHUNKS_DEFAULT
 #endif
+// Cells a game may change in one streamed map (render/2d/cell_overrides.h): 6 bytes each of scene memory, taken
+// only by a TileMapLayer with changeableCells whose map is streamed.
+#define DL_CHANGED_CELLS_DEFAULT 1024
+#ifndef DL_CHANGED_CELLS
+#define DL_CHANGED_CELLS DL_CHANGED_CELLS_DEFAULT
+#endif
 
 // --- 3D drawing -----------------------------------------------------------------------------
 

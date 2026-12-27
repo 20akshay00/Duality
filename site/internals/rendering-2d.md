@@ -109,9 +109,26 @@ Measured in melonDS with 16-pixel tiles: one or two changed cells take 34 to 52 
 in the navigation grid. Rereading everything takes 2.3 ms for the window and 3.4 ms for the grid of a 48x48
 map. The showcase's `warren` scene digs a 48x48 map in 8 ms, and that whole frame takes 15.1 ms.
 
-A streamed map can't change yet, and a layer that asks for it stops the game with a message. A changeable
-layer inside a `ScenePool`'s scene takes new scene memory at every spawn, since that memory is given back
-only when the scene ends.
+The copy of a streamed map holds only the cells that changed (`render/2d/cell_overrides.h`), 1024 of them in
+6 KB of scene memory unless the `changedCells` engine limit says otherwise. The chunk cache writes them over
+each chunk it reads from the card, so a cell in a loaded chunk costs the same to read as on a map that never
+changes. The rejected alternative, looking each cell up in the table as it is read, would have slowed down
+collision and drawing. A changed cell outside the loaded chunks is read from the table, and a navigation grid
+can follow a change far from the camera without reading the card. When the table is full, `setCell()` returns
+false and logs it once, because a player who keeps digging gets there in normal play.
+
+The table is sorted by chunk. Changing a cell takes 13 µs in melonDS while the table is short, and at most
+214 µs with 950 cells in it, when all of them move to make room. Reading a chunk from the card takes 1.3 ms
+there. The showcase's `delve` scene digs through a 160x120 map with no dropped frame.
+
+`storeChanges()` copies the changed cells into a `MapChanges<N>`, a member of the game's save struct: 4 bytes a
+cell, with the map's name and size, so that changes of another map, or of this one after a resize, are refused.
+Four bytes leave 16 bits for a cell's place, which limits the map to 65,536 cells. With 950 changed cells,
+storing takes 2.8 ms and restoring 10 ms. A map in RAM finds its changes by comparing itself with the map in the
+ROM. After `makeEmptyMap()` every tile counts as a change, so a generated level saves its seed instead.
+
+A changeable layer inside a `ScenePool`'s scene takes new scene memory at every spawn, since that memory is
+given back only when the scene ends.
 
 Each `Label` is drawn into its own tiles on the Labels layer, and only when its text changes. The
 debug text has its own layer and font. The text pipeline is described in the text walkthrough,

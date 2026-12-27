@@ -47,4 +47,6 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   effect. The resource monitor (F4 in the PC host) shows what was left out.
 - Code that reads a layer's cells goes through `TileMapLayer::map()`: a layer with `changeableCells` shows its
   own copy, whose changes are listed for whoever caches something made from them (`render/2d/cell_changes.h`).
+  A streamed map's copy holds only the changed cells (`render/2d/cell_overrides.h`); `MapChanges`
+  (`canvas/map_changes.h`) carries them in a save.
 - One class per file; every registered property has a `///` doc (the editor's tooltips).

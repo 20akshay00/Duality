@@ -20,7 +20,7 @@ The DS draws 2D with sprites and up to four image layers a screen, and the engin
 
 - [Sprite2D](reference/sprite2d.md) and [AnimatedSprite2D](reference/animatedsprite2d.md) draw a picture or a strip of frames.
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.
-- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels.
+- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels. The changes can go into the save file.
 - [Camera2D](reference/camera2d.md) scrolls, and [Parallax2D](reference/parallax2d.md) scrolls far layers slower than near ones.
 - [CanvasLayer](tutorial/score.md#labels-on-a-canvaslayer) keeps a HUD in place while the camera moves.
 - [Particles2D](reference/particles2d.md) makes dust, sparks and explosions from up to 64 small pictures.

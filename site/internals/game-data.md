@@ -58,8 +58,8 @@ A game lists the members of a plain struct to save with `DL_SAVE(Progress, best,
 (`save/save.h`). Each member is written as a record named by the hash of its member's name. A record
 with no matching member is skipped, a member with no record keeps its default, and arrays and strings
 take what fits. A later version of the game may therefore add, remove, reorder or resize members and
-still load older saves, in both directions. Types that save themselves, such as `ItemBag` and
-`GameFlags`, store an array record.
+still load older saves, in both directions. Types that save themselves, such as `ItemBag`,
+`GameFlags`, and `MapChanges` ([Maps that change](rendering-2d.md#maps-that-change)), store an array record.
 
 The file lives on the SD card: the DSi's own slot, a flashcart's card on a DS, or a folder on the PC.
 A store writes `save.tmp`, renames `save.sav` to `save.bak` and `save.tmp` to `save.sav`, and removes
