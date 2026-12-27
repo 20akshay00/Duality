@@ -7,7 +7,8 @@ rem   run pc           the PC host (SDL window; see docs/learning/pc-host.html)
 rem   run pc level3    the PC host, starting in "level3" (no rebuild needed)
 rem   run replay ARGS  the PC host with no window, here until it ends: ARGS go to it as they are, and its
 rem                    exit code comes back (--input, --frames, --capture, --print, --scene;
-rem                    site/internals/pc-host.md, "Replays"). In PowerShell quote "60,120".
+rem                    site/internals/pc-host.md, "Replays"). In PowerShell quote "60,120". Its saves go to
+rem                    build\replay-saves, emptied first, unless DUALITY_SAVE_DIR names a folder.
 rem Emulators are expected beside the duality folder (dsbrew\emulators\melonDS\melonDS.exe,
 rem dsbrew\emulators\desmume\DeSmuME.exe); set MELONDS / DESMUME to override.
 rem Projects call this through their own run.cmd.
@@ -56,13 +57,16 @@ if defined SCENE set "PCARGS=--scene %SCENE%"
 for %%f in (build\pc\*.exe) do start "%%~nf" "%%~ff" %PCARGS%
 exit /b 0
 
-rem %* keeps the commas of --capture 60,120, which %1 %2 would split: all of it but the first word.
+rem %* keeps the commas of --capture 60,120, which %1 %2 and for /f would split: all of it but the first word.
 :replay
 set "ALL=%*"
-set "REPLAYARGS="
-for /f "tokens=1,*" %%a in ("%ALL%") do set "REPLAYARGS=%%b"
+set "REPLAYARGS=%ALL:*replay=%"
 call "%~dp0build.cmd" pc || exit /b 1
 set "PATH=%HOST_MSYS2%\ucrt64\bin;%PATH%"
 for %%f in (build\pc\*.exe) do set "HOST=%%~ff"
+if not defined DUALITY_SAVE_DIR (
+    if exist build\replay-saves rmdir /s /q build\replay-saves
+    set "DUALITY_SAVE_DIR=build\replay-saves"
+)
 "%HOST%" %REPLAYARGS%
 exit /b %errorlevel%

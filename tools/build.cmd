@@ -10,6 +10,9 @@ rem C:\msys64 when Wonderful is in it, else duality's own toolchain\msys64 (the 
 setlocal
 set MSYSTEM=UCRT64
 set CHERE_INVOKING=1
+rem Set in some Git Bash shells to start cmd.exe; MSYS2 would then hand g++ paths it can't read (/c/...).
+set MSYS2_ARG_CONV_EXCL=
+set MSYS_NO_PATHCONV=
 if not defined DL_MSYS2 if exist "C:\msys64\opt\wonderful\toolchain\gcc-arm-none-eabi\bin" set "DL_MSYS2=C:\msys64"
 rem The bundled MSYS2 keeps its home inside its folder: without HOME its shell makes one there.
 if not defined DL_MSYS2 if exist "%~dp0..\toolchain\msys64\usr\bin\bash.exe" (

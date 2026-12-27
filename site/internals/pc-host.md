@@ -87,7 +87,9 @@ NODE:PROPERTY` writes a property when the host quits, and `--record FILE` writes
 a script. A replay's window is hidden, its frames run as fast as the PC can go, it has no sound, and
 a panic exits with code 2 instead of waiting at a message box. A capture past the replay's last frame is an
 error, because frames count from 0. On Windows `run replay ARGS` in a game's folder builds the game and passes
-these arguments and the exit code through. With the environment variable
+these arguments and the exit code through. It keeps the replay's saves in `build/replay-saves`, emptied
+first, so a replay always starts the same and leaves the player's saves alone; `DUALITY_SAVE_DIR` picks
+another folder. With the environment variable
 `DUALITY_AUDIO_DUMP` naming a file, a replay mixes one frame's sound per frame into it (raw signed 8-bit
 stereo at 32,768 Hz), so a script can check levels and panning without a sound device. The same script format plays on the
 DS in a replay build (`build REPLAY=`).

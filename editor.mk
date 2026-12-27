@@ -104,12 +104,12 @@ OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
 # icon is set at run time), written by tools/logo_icon from editor/widgets/editor_logo; and its MSYS2
-# DLLs beside the exe (SDL3, the threads runtime), so it starts without MSYS2 on PATH (a pinned
+# DLLs beside the exe (SDL3, the libiconv it uses, the threads runtime), so it starts without MSYS2 on PATH (a pinned
 # shortcut runs the exe directly) and never picks up another program's copy from PATH.
 ifeq ($(OS),Windows_NT)
     ICON_TOOL := $(OUT)/logo_icon.exe
     ICON_RES  := $(OUT)/obj/editor_icon.o
-    EDITOR_DLLS := $(patsubst /ucrt64/bin/%,$(OUT)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll))
+    EDITOR_DLLS := $(patsubst /ucrt64/bin/%,$(OUT)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libiconv-2.dll /ucrt64/bin/libwinpthread-1.dll))
 endif
 
 # dlstory, which the Story panel runs after inklecate (editor/project/builds/story_compiler.h): the

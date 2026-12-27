@@ -16,10 +16,10 @@ A session reads *Status*, *Decisions* and its own piece, and updates *Status* at
 |---|---|
 | A1 engine notes for any agent | merged 2026-12-27; the owner's rules are in `dsbrew/CLAUDE.md` |
 | A2 notes in new games, and `run replay` | merged 2026-12-27; the guide on the docs site and the tutorials' notes wait for A3 |
-| A3 trial with a fresh agent | not started; needs A2 |
-| A4 a `check` command | outline; A3 may change it |
-| A5 stepping a running game | outline; A3 may change it |
-| A6 art recipes | outline; A3 may change it |
+| A3 trial with a fresh agent | run 2026-12-27, findings below; its fixes are merged |
+| A4 a `check` command | outline; A3 showed little need |
+| A5 stepping a running game | outline; A3 showed the most need: next |
+| A6 art recipes | outline; not needed for 2D in A3, 3D not tried |
 
 ## Decisions
 
@@ -91,6 +91,35 @@ not see this repository or `dsbrew/`, whose notes would be loaded from the paren
 runs in a folder elsewhere. Record every place it guessed wrong, searched long, or gave up. The findings
 go here and decide what A4 to A6 contain. One run is enough to start. A second with another company's
 agent would test the claim that the notes suit any agent.
+
+### Findings (one run, 2026-12-27, Claude)
+
+The request was a boat that catches things floating down, with a score, lives, sounds, a game-over screen and
+rising difficulty. The agent had a finished game after 45 minutes. It made the game with `--new-game` at once,
+and its scripts and scenes built at the first try. The replay ROM ran in melonDS with no frames dropped in its
+worst second and the console busy about 9% of the time. Nobody has run it on a DS.
+
+What went wrong, all fixed since:
+
+- The editor didn't start on a PC without MSYS2 on its PATH: MSYS2's SDL3.dll needs libiconv-2.dll, which
+  wasn't copied beside the editor or a game's PC build. Released Windows zips packed this way have the same fault.
+- `run replay --capture "60,120"` called through `cmd /c` lost its comma.
+- A build from Git Bash with `MSYS2_ARG_CONV_EXCL` set, as agents do to call `cmd /c`, couldn't find the
+  engine's headers.
+- Replays wrote to the player's own save file, so a replay depended on the one before. `run replay` now
+  starts from an empty save folder.
+
+What it did without:
+
+- The generated class reference. It read the headers, falling_catch and a few site pages.
+- Help with 2D art. It drew the art with a Python script and checked it by eye.
+
+What cost it the most: testing the difficulty. It added logging to the game, predicted where things would
+float in a script of its own, wrote replays from that and took the logging out again. That was about half of
+the 45 minutes, and it is what A5 would replace.
+
+Left as they are: `--print` on a missing node says so but exits with 0, and the agent passed over the log's
+"screen blanked for a frame" at each scene change without telling the person.
 
 ## Later pieces, in outline
 
