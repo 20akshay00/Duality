@@ -305,7 +305,7 @@ short internals pages instead, written to docs/writing-guide.md, one per session
 - Decisions go on the subsystem's page (chosen, why, rejected alternative and its cost); a page
   `decisions.md` lists the cross-cutting ones.
 - When every page exists, architecture.md's current-state sections are deleted (its Phase log is
-  already in docs/learning/phase-log.md, moved 2026-12-21), and CLAUDE.md points at the internals pages.
+  already in docs/learning/phase-log.md, moved 2026-12-21), and AGENTS.md points at the internals pages.
 - Done when: every page in the index exists and architecture.md is retired.
 
 ### S-4 Look and theme
@@ -332,7 +332,7 @@ Rules for each block:
   with numbers only where the code or a walkthrough states them; related types.
 - Names in backticks (`moveAndSlide()`, `Camera2D`) become links on the site. An example is lines
   indented four spaces after `///`. Paragraphs are separated by a bare `///`.
-- CLAUDE.md's doc rules hold: what it does, units, limits the user can act on; no internals; no
+- AGENTS.md's doc rules hold: what it does, units, limits the user can act on; no internals; no
   mention of Godot. Plain wording, British spelling as elsewhere. A DS term is explained where it
   first appears (the reader knows an engine, not the DS).
 - Every function or property named must exist (checked against the header); every claim against
@@ -342,7 +342,7 @@ Rules for each block:
 
 ### S-5 Getting-started guide
 
-Read: `README.md`, CLAUDE.md's *Commands*, `examples/showcase`.
+Read: `README.md`, AGENTS.md's *Commands*, `examples/showcase`.
 - Install (BlocksDS through MSYS2, the editor), a first project, running on melonDS and the PC
   host, the editor's panels, a first script. Short; links into onboarding and reference.
 
@@ -516,7 +516,7 @@ Made in G-3 (2026-12-22, owner): the flow above as drafted (eight sections, endi
 widget, since saving rows by hash is chapter 11's `save-versions` lesson, which the page recalls.
 
 G-4 3D art. Read: docs/baked-3d-art.md (the source; written for us, so rewritten for a reader),
-examples/wizard/CLAUDE.md, the look test; links to internals/rendering-3d.md. Starts where onboarding/3d.md stops (it covers polygon
+examples/wizard/AGENTS.md, the look test; links to internals/rendering-3d.md. Starts where onboarding/3d.md stops (it covers polygon
 budgets and glTF): light baked by Blender scripts, characters, cut-out cards, the sky, collision
 meshes, and the pitfalls found. Pictures: real screenshots from melonDS and the editor, no drawn
 mock-ups. Its "still to check on the DS" items stay marked as unmeasured.

@@ -7,7 +7,7 @@ where the engine made a game work around it. This file lists each gap as a piece
 the piece names; docs/baked-3d-art.md explains the art pipeline the gaps were met in. At the end the session
 updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/) (and docs/3d-plan.md's
 "Decisions" if they touch 3D), and waits for the owner's approval to commit. Every piece follows the
-engine's rules in CLAUDE.md: a test for new engine logic, `///` docs on everything registered, the layer
+engine's rules in AGENTS.md: a test for new engine logic, `///` docs on everything registered, the layer
 check, DS costs measured in melonDS before the piece is called done.
 
 The pieces are independent unless *Depends* says so. Suggested order: G1, G2, G3 first (they make every
