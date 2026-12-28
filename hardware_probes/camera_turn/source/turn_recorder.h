@@ -75,7 +75,7 @@ private:
     static constexpr int WIDTH = camera::WIDTH / 2, HEIGHT = camera::HEIGHT / 2, PIXELS = WIDTH * HEIGHT;
     static constexpr int MAX_PICTURES = 240; // 28 s at 8.5 a second
     static constexpr int LINE = 192;         // pixels in a log line: a row and a half
-    static constexpr int LINES_A_FRAME = 2;  // about 25 KB a second; at 50 the Wi-Fi library crashed once
+    static constexpr int LINES_A_FRAME = 2;  // about 25 KB a second
     static constexpr const char *FILE_NAME = "turn.bin";
 
     struct Recording

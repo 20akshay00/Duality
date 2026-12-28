@@ -327,8 +327,8 @@ fits only the DSi's 16 MB.
     (`remembered_view.h`), corrects the drift when the player looks there again. On the recording: 49 of 63
     returned-to views known, 1.2 pixels off, and none of 833 other views taken for it. The column and row sums
     alone knew 1 in 6. On a DSi the search takes 3 ms a frame over 25 frames. The owner: works.
-  - Sending the recording by debug::log crashed twice in dswifi's lwIP, cause not known (the probe's README): a
-    debug build that logs a lot may crash on a DSi.
+  - Sending the recording by debug::log crashed twice in dswifi's lwIP; BlocksDS 2.1.0 fixes it (the probe's
+    README).
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
   repeat exactly.
 - Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.
