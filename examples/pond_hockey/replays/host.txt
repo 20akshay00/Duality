@@ -1,0 +1,9 @@
+# Two consoles (site/internals/pc-host.md, "Two games side by side"): this one hosts, join.txt's joins, and both play.
+# PC, both at once: build\pc\pond_hockey.exe --player 1 --input replays/host.txt --frames 1800 --print .:goals0
+#                   build\pc\pond_hockey.exe --player 2 --input replays/join.txt --frames 1800 --print .:goals0
+20         A       # Host a game
+300        A       # Start
+420-460    touch 128 118 -> 122 20
+461-900    touch 122 20 -> 90 100
+901-1400   touch 90 100 -> 170 50
+1401-1790  touch 170 50 -> 100 110
