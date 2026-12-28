@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    { "name": "Cactus", "type": "Falling",
+      "props": { "bad": true, "shape": "Circle", "radius": 9, "layer": 2, "sprite": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "cactus", "screens": "Both" } }
+  ]
+}

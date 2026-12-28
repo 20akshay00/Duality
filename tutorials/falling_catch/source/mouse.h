@@ -6,10 +6,10 @@
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"
 
-/// The cart on the bottom screen: moved with the D-pad or dragged with the stylus.
-class Cart : public Area2D
+/// The mouse on the bottom screen, a cushion on its head: moved with the D-pad or dragged with the stylus.
+class Mouse : public Area2D
 {
-    DL_NODE(Cart, Area2D)
+    DL_NODE(Mouse, Area2D)
 
 public:
     /// How fast the D-pad moves it, in pixels per frame.
@@ -19,6 +19,7 @@ public:
 
     void process() override
     {
+        const fx12 before = position.x;
         if (input::held("left"))
             position.x -= speed;
         if (input::held("right"))
@@ -27,11 +28,13 @@ public:
         if (touch.held)
             position.x = touch.x; // the stylus is only ever on the bottom screen
 
-        // Keep the whole cart on screen: it is 48 pixels wide.
+        // Keep the whole mouse on screen: it is 48 pixels wide.
         if (position.x < 24)
             position.x = 24;
         if (position.x > 232)
             position.x = 232;
+        if (position.x != before)
+            sprite->frame = ++steps_ / 5 % 2; // its feet run only while it moves
     }
 
     /// Squashes the picture flat and lets it spring back.
@@ -40,4 +43,7 @@ public:
         sprite->scale = {1.25_fx, 0.75_fx};
         createTween().tweenProperty(*sprite, "scale", Vector2{1, 1}, 15).setTrans(Trans::Back).setEase(Ease::Out);
     }
+
+private:
+    int steps_ = 0;
 };

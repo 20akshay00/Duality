@@ -1,23 +1,23 @@
 # Things that fall
 
-The cart needs something to catch. Treasure should keep dropping from the dragon's ledge for as long as the
-game lasts, with a fireball among it now and then, so we can't place every piece in the scene by hand. We'll
-make one piece of treasure and one fireball, each as a small scene of its own, and let a script put copies of
+The mouse needs something to catch. Crockery should keep falling off the shelf for as long as the game lasts,
+with a cactus among it now and then, so we can't place every piece in the scene by hand. The cat that pushes them
+comes in a later chapter. For now we'll make one piece of crockery and one cactus, each as a small scene of its own, and let a script put copies of
 them into the game.
 
-## Treasure as its own scene
+## Crockery as its own scene
 
 1. Make a new scene with Ctrl+N.
 2. Click Other node... for the root and pick {doc}`Area2D <../reference/area2d>`, the same kind of node as the
-   cart. The two have to notice each other. Name it `Treasure`.
+   mouse. The two have to notice each other. Name it `Crockery`.
 3. In the Inspector, set its `shape` to Circle and its `radius` to 9.
-4. Drag `treasure.png` from the FileSystem panel onto `Treasure` in the Scene panel. As with the cart, the editor
+4. Drag `crockery.png` from the FileSystem panel onto `Crockery` in the Scene panel. As with the mouse, the editor
    adds a Sprite2D with that picture.
-5. Set the sprite's `screens` to Both, because treasure starts on the top screen and ends on the bottom one.
-6. Save the scene as `treasure` with Ctrl+S.
+5. Set the sprite's `screens` to Both, because crockery starts on the top screen and ends on the bottom one.
+6. Save the scene as `crockery` with Ctrl+S.
 
-The treasure needs a script to make it fall. The fireball will fall the same way, so one script can serve both.
-Right-click `Treasure`, choose Attach script, change the class name to `Falling` and press Create. Then fill the
+The crockery needs a script to make it fall. The cactus will fall the same way, so one script can serve both.
+Right-click `Crockery`, choose Attach script, change the class name to `Falling` and press Create. Then fill the
 file in:
 
 ```{code-block} cpp
@@ -29,8 +29,8 @@ file in:
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/object/node_ref.h"
 
-/// Something falling from the ledge: treasure (scenes/treasure) or a fireball
-/// (scenes/fireball). It falls straight down and frees itself once it is past the bottom screen.
+/// Something falling from the shelf: crockery (scenes/crockery) or a cactus
+/// (scenes/cactus). It falls straight down and frees itself once it is past the bottom screen.
 class Falling : public Area2D
 {
     DL_NODE(Falling, Area2D)
@@ -38,9 +38,9 @@ class Falling : public Area2D
 public:
     /// How fast it falls, in pixels per frame.
     fx12 speed = 1;
-    /// True for a fireball: catching it costs a life instead of scoring.
+    /// True for a cactus: catching it costs a life instead of scoring.
     bool bad = false;
-    /// The picture; treasure shows one of the texture's three frames.
+    /// The picture.
     NodeRef<Sprite2D> sprite;
 
     void process() override
@@ -53,25 +53,25 @@ public:
 ```
 
 Every frame, `process()` moves the node down by `speed`. The world ends at y 448, where the bottom screen does,
-and the extra 16 pixels are half the picture's height, so the treasure is out of sight before `queueFree()`
+and the extra 16 pixels are half the picture's height, so the crockery is out of sight before `queueFree()`
 removes it.
 
 `sprite` tells the script which node shows the picture. A `NodeRef<Sprite2D>` is a reference to another
 node, a Sprite2D here, and you choose the node in the editor. Save `falling.h` and wait
 until the Output panel says "Game types updated". The three fields then appear in the Inspector, because
-they're public and have a `///` comment. Select `Treasure`, choose `Sprite` in its `sprite`
+they're public and have a `///` comment. Select `Crockery`, choose `Sprite` in its `sprite`
 list, and save the scene again.
 
-## The fireball
+## The cactus
 
-The fireball differs from the treasure in its picture and in `bad`:
+The cactus differs from the crockery in its picture and in `bad`:
 
 1. Make another new scene, click Other node..., and this time pick `Falling`. Your own classes are in the list
-   too, with a `#` after their names. Name the root `Fireball`.
+   too, with a `#` after their names. Name the root `Cactus`.
 2. Set `shape` to Circle and `radius` to 9 again, and tick `bad`.
-3. Drag `fireball.png` onto `Fireball`, and set the new sprite's `screens` to Both.
-4. Choose that sprite in `Fireball`'s `sprite` list.
-5. Save the scene as `fireball`.
+3. Drag `cactus.png` onto `Cactus`, and set the new sprite's `screens` to Both.
+4. Choose that sprite in `Cactus`'s `sprite` list.
+5. Save the scene as `cactus`.
 
 ## Dropping them
 
@@ -96,41 +96,41 @@ Attach a script to `Game`, keep the class name `Game`, and fill it in:
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/timer.h"
 
-/// The game: drops treasure and fireballs from the ledge and counts what the cart catches.
+/// The game: drops crockery and cacti from the shelf and counts what the mouse catches.
 class Game : public Node2D
 {
     DL_NODE(Game, Node2D)
 
 public:
-    /// The scene each piece of treasure is made from.
-    const SceneData *treasureScene = nullptr;
-    /// The scene each fireball is made from.
-    const SceneData *fireballScene = nullptr;
+    /// The scene each piece of crockery is made from.
+    const SceneData *crockeryScene = nullptr;
+    /// The scene each cactus is made from.
+    const SceneData *cactusScene = nullptr;
     /// Where the falling things are added.
     NodeRef<Node2D> things;
 
     void ready() override
     {
-        treasures_.init(*this, *treasureScene);
-        fireballs_.init(*this, *fireballScene);
+        crockery_.init(*this, *crockeryScene);
+        cacti_.init(*this, *cactusScene);
     }
 
-    /// Connected to the timer's timeout: drops treasure, or one time in four a fireball.
+    /// Connected to the timer's timeout: drops crockery, or one time in four a cactus.
     void dropSomething(Timer &)
     {
         Random &rng = Random::game();
-        const bool fireball = rng.chance(1, 4);
-        ScenePool<Falling> &pool = fireball ? fireballs_ : treasures_;
+        const bool cactus = rng.chance(1, 4);
+        ScenePool<Falling> &pool = cactus ? cacti_ : crockery_;
         Falling *thing = pool.spawn(*things);
-        thing->position = {rng.range(16, 240), -16};
+        thing->position = {rng.range(16, 240), 139};
         thing->speed = rng.fx(1_fx, 1.5_fx);
-        if (!fireball)
-            thing->sprite->frame = rng.range(0, 3); // coin, gem or crown
+        if (!cactus)
+            thing->sprite->frame = rng.range(0, 3); // cup, vase or clock
     }
 
 private:
-    ScenePool<Falling> treasures_;
-    ScenePool<Falling> fireballs_;
+    ScenePool<Falling> crockery_;
+    ScenePool<Falling> cacti_;
 };
 ```
 
@@ -143,10 +143,10 @@ Each call to `dropSomething` then does the following:
 
 - `rng.chance(1, 4)` is true one time in four, and that decides which pool to use.
 - `spawn` makes an instance in a free place and adds it under `Things`.
-- The new thing starts at a random x, 16 pixels above the top screen, with a random speed between 1 and 1.5
+- The new thing starts on the shelf, at y 139 and a random x, with a random speed between 1 and 1.5
   pixels a frame. The `_fx` makes a number an `fx12`.
-- Treasure gets a random frame of its picture. `range(0, 3)` gives 0, 1 or 2, because the upper end isn't
-  included.
+- Crockery gets a random frame of its picture. `range(0, 3)` gives 0, 1 or 2, because the upper end isn't
+  included. Those are the three whole things, and the broken ones come after them.
 
 When a thing calls `queueFree()`, its place in the pool is free again at the end of that frame. A game that
 never frees its things runs out of memory in the end, and stops with an error that lists its pools.
@@ -156,8 +156,8 @@ chosen from a list of the project's scenes:
 
 | Field | Value |
 |---|---|
-| `treasureScene` | `treasure` |
-| `fireballScene` | `fireball` |
+| `crockeryScene` | `crockery` |
+| `cactusScene` | `cactus` |
 | `things` | `Things` |
 
 So far nothing calls `dropSomething`. The timer sends its `timeout`
@@ -171,26 +171,26 @@ function:
 A connected function takes whatever the signal sends along, and `timeout` sends the timer. That's the
 `Timer &` in `dropSomething`, which has no name because we don't use it.
 
-Press F5. Treasure and fireballs drop from the top of the screen, pass behind the hinge, and fall past the cart
-and out of the picture. Every play is different, because duality seeds `Random::game()` from the clock when the
+Press F5. Crockery and cacti drop off the shelf, pass behind the hinge, and fall past the mouse and
+out of the picture. Every play is different, because duality seeds `Random::game()` from the clock when the
 game starts.
 
-![Treasure and fireballs falling past both screens](images/falling.png){.ds-screens}
+![Crockery and cacti falling from the shelf, past both screens](images/falling.png){.ds-screens}
 
 ## Catching
 
-Everything still falls straight through the cart, because an Area2D looks for nothing until you tell it what to
+Everything still falls straight through the mouse, because an Area2D looks for nothing until you tell it what to
 look for. Each one has a `layer`, which says what it is, and a `mask`, which says which layers it
-notices. We'll use layer 1 for the cart and layer 2 for everything that falls:
+notices. We'll use layer 1 for the mouse and layer 2 for everything that falls:
 
 | Scene | Node | `layer` | `mask` |
 |---|---|---|---|
-| `play` | `Cart` | 1 | 2 |
-| `treasure` | `Treasure` | 2 | none |
-| `fireball` | `Fireball` | 2 | none |
+| `play` | `Mouse` | 1 | 2 |
+| `crockery` | `Crockery` | 2 | none |
+| `cactus` | `Cactus` | 2 | none |
 
-The cart now notices falling things, and they notice nothing, which saves the DS from checking them against
-each other. (To call the layers "cart" and "falling" in the Inspector, name them in Project settings, on the
+The mouse now notices falling things, and they notice nothing, which saves the DS from checking them against
+each other. (To call the layers "mouse" and "falling" in the Inspector, name them in Project settings, on the
 Collision layers tab.)
 
 When something on a layer in its mask touches an Area2D, the area sends the signal `areaEntered`. Add a function
@@ -199,18 +199,18 @@ for it to `Game`, above `private:`, and add `#include "duality/core/debug.h"` at
 ```{code-block} cpp
 :caption: source/game.h, above private:
 
-    /// Connected to the cart's areaEntered: something reached the rim.
+    /// Connected to the mouse's areaEntered: something landed on the cushion.
     void caught(Area2D &area)
     {
         Falling *thing = area.as<Falling>();
         if (thing == nullptr || thing->isQueuedForFree())
             return;
         thing->queueFree();
-        debug::log(thing->bad ? "a fireball!" : "treasure");
+        debug::log(thing->bad ? "a cactus!" : "crockery");
     }
 ```
 
-Then select `Cart` in the `play` scene and connect its `areaEntered` to `caught` on `Game`, the way you connected
+Then select `Mouse` in the `play` scene and connect its `areaEntered` to `caught` on `Game`, the way you connected
 the timer.
 
 The signal sends the other area, which could be any Area2D. `area.as<Falling>()` gives it back as a `Falling`, or
@@ -219,5 +219,5 @@ gives `nullptr`, C++'s "no object", if it's something else. The second half of t
 `debug::log` prints a line in the editor's Output panel, and does the same from a DSi
 ([Testing on a DSi](../guides/dsi.md)).
 
-Press F5 and catch a few. Each one disappears into the cart, and the Output panel says what it was. The game
-still doesn't care whether you catch the gold or the fire, so next it gets a score and lives.
+Press F5 and catch a few. Each one disappears at the cushion, and the Output panel says what it was. The game
+still doesn't care whether you catch a cup or a cactus, so next it gets a score and lives.

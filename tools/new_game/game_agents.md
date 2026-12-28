@@ -51,7 +51,7 @@ Write your own version of something only when the engine's doesn't fit. Besides 
 ## A script and its scene
 
 ```cpp
-// source/cart.h
+// source/mouse.h
 #pragma once
 
 #include "duality/core/input/input.h"
@@ -59,10 +59,10 @@ Write your own version of something only when the engine's doesn't fit. Besides 
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/object/node_ref.h"
 
-/// The cart on the bottom screen.
-class Cart : public Area2D
+/// The mouse on the bottom screen.
+class Mouse : public Area2D
 {
-    DL_NODE(Cart, Area2D)
+    DL_NODE(Mouse, Area2D)
 
 public:
     /// How fast it moves, in pixels per frame.
@@ -83,9 +83,9 @@ public:
 ```json
 {
   "nodes": [
-    { "name": "Cart", "type": "Cart",
+    { "name": "Mouse", "type": "Mouse",
       "props": { "shape": "Rect", "halfSize": [18, 3], "position": [128, 402], "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "cart", "screens": "Bottom" } }
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "mouse", "screens": "Bottom" } }
   ]
 }
 ```

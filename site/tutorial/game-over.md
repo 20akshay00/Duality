@@ -1,6 +1,6 @@
 # Game over, and a best score that stays
 
-Three fireballs should end the game. The player then needs to see how it went and have a way to try again, and a
+Three cacti should end the game. The player then needs to see how it went and have a way to try again, and a
 score worth beating should still be there tomorrow.
 
 ## The game-over scene
@@ -8,23 +8,25 @@ score worth beating should still be there tomorrow.
 The end is a scene of its own, which replaces `play` when the lives run out:
 
 1. Make a new scene, click 2D scene, and call the root `GameOver`.
-2. Add the same two backgrounds as in `play`: `Cavern` with the texture `top`, and `Mine` with the texture `bottom`,
+2. Add the same two backgrounds as in `play`: `Shelf` with the texture `shelf`, and `Room` with the texture `room`,
    the `position` (0, 256) and `screens` set to Bottom.
-3. Add four Labels under the root, each with `align` Center and the `font` `alagard`:
+3. Add a Sprite2D called `Cat` at (128, 120), with the texture `cat` and `frame` 2. It sits on the shelf and doesn't
+   look sorry.
+4. Add four Labels under the root, each with `align` Center:
 
 | Name | `text` | `position` | `color` |
 |---|---|---|---|
-| `Title` | Game over | (128, 4) | `#F8ECD0` |
+| `Title` | Game over | (128, 172) | `#F8ECD0` |
 | `Score` | | (128, 259) | `#F8ECD0` |
 | `Best` | | (128, 280) | `#F8D070` |
-| `Again` | Tap or press Start to play again | (128, 304) | `#F8ECD0` |
+| `Again` | Tap or press Start to play again | (128, 416) | `#F8ECD0` |
 
-4. Add an {doc}`AudioStreamPlayer <../reference/audiostreamplayer>` called `Jingle`, choose `game_over` as its
+5. Add an {doc}`AudioStreamPlayer <../reference/audiostreamplayer>` called `Jingle`, choose `game_over` as its
    `stream`, and tick `autoplay`, so the jingle starts with the scene.
-5. Save the scene as `game_over`.
+6. Save the scene as `game_over`.
 
 If you move the labels, mind the space between them. Text is drawn in tiles of 8 by 8 pixels, so Labels too close
-together vertically cut each other off. With this font, 24 pixels apart is safe when y is a multiple of 8.
+together vertically cut each other off. `Score` and `Best` are 21 pixels apart, which is safe.
 
 ## Ending the game
 
@@ -74,7 +76,7 @@ from `caught` when the last life goes:
         }
 ```
 
-Then check `over_` in both of the functions the signals call:
+Then check `over_` in `caught`, and in `process()`, so that the cat stops too:
 
 ```{code-block} cpp
 :caption: source/game.h, the first check in caught()
@@ -84,9 +86,9 @@ Then check `over_` in both of the functions the signals call:
 ```
 
 ```{code-block} cpp
-:caption: source/game.h, at the top of dropSomething()
+:caption: source/game.h, the first check in process()
 
-        if (over_)
+        if (over_ || !cat->idle())
             return;
 ```
 
