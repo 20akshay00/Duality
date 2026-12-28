@@ -1,4 +1,4 @@
-// PondView (in scenes/match.scene.json): what this console shows its own player. Each player has their own
+// PondView (in scenes/match.scene.json): what this console shows and plays its own player. Each player has their own
 // goal at the bottom of the bottom screen, so player 1's console shows the table from the other side. The
 // bodies are at the same places on both consoles; only the sprites here are turned. The node is in the
 // group "local_view", so the consoles don't compare it.
@@ -7,12 +7,15 @@
 
 #include "match.h"
 
+#include "duality/audio/audio.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/lockstep/local_session.h"
 
-/// Shows the match from the side of this console's player.
+#include <algorithm>
+
+/// Shows the match from the side of this console's player, and plays its sounds.
 class PondView : public Node2D
 {
     DL_NODE(PondView, Node2D)
@@ -47,10 +50,17 @@ public:
         pieces_[0] = {paddle0.get(), getNode<Sprite2D>("Paddle0"), getNode<Sprite2D>("Paddle0Shadow")};
         pieces_[1] = {paddle1.get(), getNode<Sprite2D>("Paddle1"), getNode<Sprite2D>("Paddle1Shadow")};
         pieces_[2] = {match->puck.get(), getNode<Sprite2D>("Puck"), getNode<Sprite2D>("PuckShadow")};
+        match->puck->hitWall.connect<&PondView::onHitWall>(this);
+        match->puck->struck.connect<&PondView::onStruck>(this);
+        phase_ = match->phase;
         show();
     }
 
-    void process() override { show(); } // after the bodies moved: this node is the scene's last
+    void process() override // after the bodies moved: this node is the scene's last
+    {
+        show();
+        playPhase();
+    }
 
 private:
     struct Piece
@@ -58,6 +68,35 @@ private:
         const Node2D *body = nullptr;
         Sprite2D *sprite = nullptr, *shadow = nullptr;
     };
+
+    void onHitWall(fx12 speed) { playHit("bank", speed); }
+    void onStruck(fx12 speed) { playHit("strike", speed); }
+
+    // Louder and a little higher the harder the hit, from the puck's side of the screen. A slower touch
+    // than 0.4 pixels a frame makes no sound: the puck lying against something touches it every frame.
+    void playHit(const char *sound, fx12 speed)
+    {
+        if (speed < 0.4_fx)
+            return;
+        const fx12 hard = std::min(speed / 9, fx12(1));
+        const fx12 x = table::fromSideOf(side_, match->puck->position).x;
+        audio::play(sound, 0.2_fx + hard * 0.8_fx, 0.9_fx + hard * 0.2_fx, (x / table::WIDTH - 0.5_fx) * 1.2_fx);
+    }
+
+    // The sound of what the match has just come to.
+    void playPhase()
+    {
+        if (match->phase == phase_)
+            return;
+        phase_ = match->phase;
+        const bool own = match->lastScorer == side_;
+        if (phase_ == MatchPhase::Playing)
+            audio::play("drop", 0.7_fx);
+        else if (phase_ == MatchPhase::Goal)
+            audio::play(own ? "goal" : "conceded");
+        else
+            audio::play(own ? "won" : "lost");
+    }
 
     void show()
     {
@@ -81,5 +120,6 @@ private:
 
     Piece pieces_[3];
     int side_ = 0;
+    MatchPhase phase_ = MatchPhase::Playing; // the last one heard
     Label *ownGoals_ = nullptr, *otherGoals_ = nullptr, *message_ = nullptr, *hint_ = nullptr;
 };

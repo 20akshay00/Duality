@@ -6,6 +6,7 @@
 
 #include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/object/signal.h"
 
 /// The puck. The walls stop it through the physics; the paddles are circles it checks itself, because a
 /// paddle moves too, and gives the puck its speed.
@@ -32,6 +33,11 @@ public:
     fx12 paddleBounce = 0.8;
     /// Whether it is in play: out of play it lies still, and nothing strikes it.
     bool inPlay = false;
+
+    /// Emitted when it bounces off a wall, with how fast it met it, in pixels a frame.
+    Signal<fx12> hitWall;
+    /// Emitted when a paddle strikes it, with how fast the two met, in pixels a frame.
+    Signal<fx12> struck;
 
     /// Puts it down at rest and in play.
     void place(Vector2 at)
@@ -63,6 +69,7 @@ private:
             const KinematicCollision2D wall = moveAndCollide(way);
             if (!wall || velocity.dot(wall.normal) >= 0)
                 return;
+            hitWall.emit(-velocity.dot(wall.normal));
             velocity = velocity.bounce(wall.normal) * wallBounce;
             way = wall.remainder.bounce(wall.normal);
         }
@@ -80,7 +87,10 @@ private:
 
         const fx12 closing = -(velocity - paddle.velocity).dot(away);
         if (closing > 0)
+        {
             velocity = velocity + away * (closing * (paddleBounce + 1));
+            struck.emit(closing);
+        }
         // Out of the paddle; where a wall leaves no room for that, the paddle gives way.
         moveAndCollide(away * (reach - distance));
         const fx12 left = reach - (position - paddle.position).length();
