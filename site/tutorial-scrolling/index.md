@@ -24,6 +24,8 @@ scripts, input actions, and connecting signals work the same way here and aren't
 | `maps/` | the tiles the stage is made of: a picture, `tiles.png`, and Tiled's file about it, `tiles.tsj` |
 | `scenes/` | three ready-made pictures, of the cloud on its strings, the spotlight's beam, and the rope |
 
+To draw your own pictures instead, see [Pictures for your game](../guides/art.md).
+
 The finished game is in `tutorials/toy_theatre`. If you'd rather not draw the level yourself, copy `maps/stage.tmj` and
 `maps/tiles.tsj` from there into your project's `maps` folder. That is the whole level, so the first chapters will
 then have scenery in them that yours wouldn't yet.

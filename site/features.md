@@ -17,6 +17,7 @@ A script says where a body wants to go, and duality moves it, stops it at walls,
 ## Pictures in 2D
 
 The DS draws 2D with sprites and up to four image layers a screen, and the engine places them in video memory for you.
+[Pictures for your game](guides/art.md) says how to draw them and bring them in.
 
 - [Sprite2D](reference/sprite2d.md) and [AnimatedSprite2D](reference/animatedsprite2d.md) draw a picture or a strip of frames.
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.

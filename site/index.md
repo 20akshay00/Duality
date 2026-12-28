@@ -54,6 +54,7 @@ Your first 3D game: Lantern Courtyard <tutorial-3d/index>
 guides/navigation
 guides/game-data
 guides/timing
+guides/art
 guides/sound
 guides/saving
 guides/menus-and-touch
