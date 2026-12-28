@@ -1,0 +1,11 @@
+{
+  // What the top screen shows over the lobby: the pond's far half, empty.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Title", "type": "Node2D" },
+    { "name": "Pond", "type": "Background2D", "parent": ".", "props": { "texture": "pond_far", "layer": "Back" } },
+    { "name": "Name", "type": "Label", "parent": ".",
+      "props": { "text": "Pond hockey", "position": [128, 88], "align": "Center", "font": "ark12_shadow" } }
+  ]
+}
