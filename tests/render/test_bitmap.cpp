@@ -134,6 +134,15 @@ TEST(art_with_too_many_tiles_becomes_a_bitmap)
     CHECK(art.bitmap && art.tileCount == 0 && art.tiles.size() == size_t(256 * 256));
     CHECK(art.tiles[0] >= 1 && art.palette.size() <= 224);
     CHECK(artToCpp({art}).find("TextureKind::Bitmap") != std::string::npos);
+
+    // The game's memory for them: as much as its bitmaps need, none without any.
+    CHECK(artToCpp({art}).find("dlBitmapMemory[65536]") != std::string::npos);
+    BakedArt plain = art;
+    plain.bitmap = false;
+    CHECK(bitmapMemoryBytes({}) == 0 && bitmapMemoryBytes({plain}) == 0);
+    CHECK(artToCpp({plain}).find("BitmapMemory") == std::string::npos);
+    CHECK(bitmapMemoryBytes({art, plain, art}) == 2 * 65536);
+    CHECK(bitmapMemoryBytes({art, art, art}) == BitmapMemory::MOST_BYTES);
 }
 
 // A bitmap's colours: 224, less 15 for each markup colour the project keeps (project.json's

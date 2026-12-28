@@ -30,7 +30,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
 | E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
-| E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
+| E12 art loaded per scene | large | | shelved 2026-12-28 after E12a: no game is near the limit (decision 10) |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
 The table is in the suggested order. E1 comes first because the templates, and every later node that
@@ -67,7 +67,8 @@ Each has a recommendation. A piece starts once its decisions are made.
    for a game that needs them.
 9. E10: what a DS game does with a camera node. Recommended: `camera::available()` is false and the node
    shows nothing, so one ROM can run on both consoles.
-10. E12: which assets leave RAM first. Decide after E12a's numbers.
+10. E12: which assets leave RAM first. Decided 2026-12-28 on E12a's numbers: none until a game runs short of RAM,
+    and then the 3D textures first.
 11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
     whose letters change shape (Arabic, Hindi) stay out.
 12. E11c: several nodes in the 3D view. Decided 2026-12-24 as recommended: a move shifts them together, and
@@ -311,6 +312,24 @@ for the whole run (site/internals/assets-and-memory.md). This is the largest pie
 
 - E12a, measure: for the largest games we have, how many bytes are textures, models, animations, and
   effects, and how much each scene uses. Read speeds from the ROM file system on the DSi and in melonDS.
+  Measured 2026-12-28 from the linker's map files, in KB of the DS's 4096. Heap use at run time is not included, and
+  neither are the read speeds, which matter only if this piece goes on:
+
+  | Game | Textures | Models, animations | Sounds | Code and other data | Zeroed blocks | Total |
+  |---|---|---|---|---|---|---|
+  | wizard (3D, two levels) | 0 | 585 | 111 | 804 | 696 | 2196 (54%) |
+  | showcase (42 scene files) | 75 | 0 | 48 | 1276 | 826 | 2225 (54%) |
+  | launcher | 397 | 0 | 65 | 824 | 852 | 2137 (52%) |
+  | lantern_courtyard (3D) | 19 | 300 | 166 | 739 | 680 | 1904 (46%) |
+  | falling_catch (2D) | 106 | 0 | 132 | 793 | 699 | 1729 (42%) |
+
+  - A baked 3D level costs about 250 KB. 200 KB of it is the ground's and the sky's Compressed4x4 textures, which only
+    go to video memory. The wizard has about 1.8 MB left, room for about seven more such levels.
+  - 2D art is small: the platformer's map takes 8 KB, and all of falling_catch's pictures take 106 KB.
+  - The engine's own zeroed blocks, about 690 KB, are larger than any game's art. Two were reserved in games that had
+    no use for them: 128 KB for the pixels of imported bitmaps and 64 KB for the pieces of large maps. Since 2026-12-28
+    the generated code brings them only where they are needed (site/internals/assets-and-memory.md), and the wizard takes
+    190 KB less than in the table.
 - E12b, design with the owner. The questions:
   - Who lists a scene's assets. The scene run already adds up a scene's textures and polygons, so the
     build could write the list, plus names that scripts load in code.

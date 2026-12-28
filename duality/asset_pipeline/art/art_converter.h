@@ -130,6 +130,10 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
 
 // C++ source defining the textures (the generated art.cpp).
 std::string artToCpp(const std::vector<BakedArt> &art);
+// The bytes of BitmapMemory (texture.h) a game with this art needs: 0 without bitmaps. Room for all of them
+// at once, or for as many as BitmapMemory::MOST_BYTES holds. (They are all 256x256: a smaller picture has too few
+// tiles to become one. So a freed one's place fits any other.)
+int bitmapMemoryBytes(const std::vector<BakedArt> &art);
 
 // The art run: every image under `root` into the generated art.cpp. A name another file or the
 // game's own code already gives a texture is an error.

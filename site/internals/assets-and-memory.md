@@ -98,6 +98,11 @@ Engine limits, with each one's cost in RAM and the hardware's own limits beside 
 them as compiler definitions, so a game with its own limits gets its own copy of the engine's objects.
 Every panic at a limit names the setting to raise.
 
+Three blocks are in a ROM only when the game has something for them, because the converters write them into the
+generated code: the ring of streamed music (32 KB, `sound.cpp`), the chunks of large maps (64 KB, `maps.cpp`), and the
+pixels of imported bitmaps (`art.cpp`, 64 KB for one bitmap and 128 KB for more). Each is handed to the engine by a
+global object, such as `MapChunkMemory` in `render/2d/map_chunk_cache.h`.
+
 The ARM9's stack is 16 KB in fast on-chip memory (DTCM). Three limits sit on the stack, and the editor
 counts their cost against it.
 

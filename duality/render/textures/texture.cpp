@@ -16,16 +16,22 @@ namespace {
 uint8_t rowBuffer[64 * 64];
 uint8_t tileBuffer[64 * 64];
 
-// Imported bitmaps' pixels as bitmap palette entries (Texture::acquireBitmap): 128 KB in blocks
-// of 512 bytes, room for two 256x256 bitmaps in use at once.
-constexpr int ARENA_BLOCK = 512, ARENA_BLOCKS = 256;
-alignas(4) uint8_t arena[ARENA_BLOCKS * ARENA_BLOCK];
-BlockAllocator<ARENA_BLOCKS> arenaBlocks;
+// Imported bitmaps' pixels as bitmap palette entries (Texture::acquireBitmap), in the game's BitmapMemory.
+// constinit: that is handed over while the program starts, maybe before this file's constructors.
+constinit uint8_t *bitmapMemory = nullptr;
+constinit BlockAllocator<BitmapMemory::MOST_BYTES / BitmapMemory::BLOCK> bitmapBlocks;
 
 // The list of all textures. constinit: valid before any texture's constructor runs.
 constinit Texture *textureList = nullptr;
 constinit uint32_t pixelsVersions = 0; // the last one given (Texture::pixelsVersion)
 } // namespace
+
+BitmapMemory::BitmapMemory(uint8_t *memory, int bytes)
+{
+    DL_ASSERT(bytes > 0 && bytes <= MOST_BYTES && bytes % BLOCK == 0, "BitmapMemory: %d bytes", bytes);
+    bitmapMemory = memory;
+    bitmapBlocks.setLimit(bytes / BLOCK);
+}
 
 // --- The list of textures ----------------------------------------------------------
 
@@ -249,9 +255,10 @@ void Texture::acquireBitmap()
     for (int i = 0; i < data_->colourCount; i++)
         entries_[i + 1] = bitmap_palette::acquire(data_->palette[i]);
     const int bytes = width_ * height_;
-    copyBlock_ = arenaBlocks.allocate((bytes + ARENA_BLOCK - 1) / ARENA_BLOCK);
+    DL_ASSERT(bitmapMemory, "bitmap '%s': no BitmapMemory (the generated art.cpp has it when there is such art)", name_);
+    copyBlock_ = bitmapBlocks.allocate((bytes + BitmapMemory::BLOCK - 1) / BitmapMemory::BLOCK);
     DL_ASSERT(copyBlock_ >= 0, "bitmap '%s': no room for its pixels (bitmaps in use at once: up to 128 KB)", name_);
-    bitmapPixels_ = arena + copyBlock_ * ARENA_BLOCK;
+    bitmapPixels_ = bitmapMemory + copyBlock_ * BitmapMemory::BLOCK;
     for (int i = 0; i < bytes; i++)
         bitmapPixels_[i] = entries_[data_->tiles[i]];
 }
@@ -262,7 +269,7 @@ void Texture::releaseBitmap()
         return;
     for (int i = 0; i < data_->colourCount; i++)
         bitmap_palette::release(entries_[i + 1]);
-    arenaBlocks.free(copyBlock_);
+    bitmapBlocks.free(copyBlock_);
     copyBlock_ = -1;
     bitmapPixels_ = nullptr;
 }

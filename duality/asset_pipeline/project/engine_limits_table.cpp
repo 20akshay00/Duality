@@ -108,7 +108,7 @@ const std::vector<EngineLimit> &engineLimits()
          "Pieces of 32x32 cells of large maps (wider or taller than 64 cells) kept in RAM at once, 2 KB each. "
          "Such maps are read from the card piece by piece as the camera nears them. Too few for the screens' "
          "map layers and pieces are read again and again, which costs time (the resource monitor's map chunk "
-         "stalls); more costs RAM."},
+         "stalls); more costs RAM. A game without such a map takes none."},
         {"changedCells", "DL_CHANGED_CELLS", "2D drawing", "Changed cells", DL_CHANGED_CELLS_DEFAULT, 16, 65536, 1, 0, 0,
          false,
          "Cells that code can change in one large map read from the card (a TileMapLayer with changeableCells). "
