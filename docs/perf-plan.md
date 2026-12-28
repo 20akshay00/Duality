@@ -325,6 +325,16 @@ The earlier suspects (`SpringArm3D`, `BoneAttachment3D`, and `updateCameras`) ar
 - `forEachCamera` still walks the tree, 40 µs in the wizard.
 - The hub's return from Paint is unchanged: 23.6 ms once, 18.7 of it the scene change.
 
-### Owner checks (pass 4)
+### On a DSi (2026-12-28)
 
-- On a DSi: the wizard replay ROM. "3d send" should read about 1.5 ms, not about 10.
+`build CHECKS=replays/dsi.list` in examples/showcase, twice, and the wizard's replay, all sent by tools/dsi_session.py.
+All 21 replays ended in melonDS's states both times, and the owner found picture and sound fine.
+
+- The wizard's "3d send" is at most 1.9 ms, so the late-list fix holds. Its frames average 5.7 to 7.1 ms.
+- Frames take about 1.5 to 2.5 times as long as in melonDS, which has no model of the memory cache. The heaviest
+  scene, `hoists`, peaks at 9.4 ms.
+- Saving to or loading from the card takes one frame of 19 to 32 ms, and opening the first ROM file 23.5 ms.
+- **Open: starting the microphone stops the game for 328 ms**, seen on entering the showcase's Lantern. libnds's
+  `soundMicRecord` waits for the ARM7, whose `micSetAmp_TWL` powers the DSi's audio codec up and then waits in a
+  fixed loop of 0x28E91F turns (320 ms) with its interrupts off. A DS's microphone has no such wait, and neither has
+  a DSi's that is already on, but `soundMicOff` turns it off again.
