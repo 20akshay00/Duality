@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E7b streamed maps that change, and saving changes | medium | E7a | not started |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
-| E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
+| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made; next E10b |
 | E11 editor conveniences | five small pieces | | not started |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
 | E13 text beyond Latin-1 | large | E8 | not started |
@@ -59,10 +59,10 @@ Each has a recommendation. A piece starts once its decisions are made.
 7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
    free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
    cell. The cost is sprite memory and some of the 128 sprites.
-8. E10: what the first version of the cameras is for. Recommended: a live picture on a screen, a photo the
+8. E10, decided 2026-12-28 as recommended: what the first version of the cameras is for. A live picture on a screen, a photo the
    game keeps or saves to the SD card, and the pixels open to the script. Face tracking and codes (QR) wait
    for a game that needs them.
-9. E10: what a DS game does with a camera node. Recommended: `camera::available()` is false and the node
+9. E10, decided 2026-12-28 as recommended: what a DS game does with a camera node. `camera::available()` is false and the node
    shows nothing, so one ROM can run on both consoles.
 10. E12: which assets leave RAM first. Decide after E12a's numbers.
 11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
@@ -243,7 +243,8 @@ The engine reads files packed into the ROM (`platform::openRomFile`), and a game
 
 The DSi has a camera inside, facing the player, and one outside. libnds drives both: the ARM7 sets them up
 over I2C, and a DSi-only DMA channel copies each picture into RAM. The hardware converts to the DS's 15-bit
-colours. The PC's SDL3 can open a webcam, and melonDS can feed its emulated DSi cameras a still picture.
+colours. The PC's SDL3 can open a webcam. melonDS can feed its emulated DSi cameras a still picture, but its DSi
+mode needs the BIOS and NAND dumped from a DSi, and our copy has neither (2026-12-24).
 
 A live picture is 256x192 at 2 bytes a pixel, 96 KB a frame. A photo is 640x480, 600 KB, which is why this
 fits only the DSi's 16 MB.
@@ -255,6 +256,19 @@ fits only the DSi's 16 MB.
   - Whether the cameras work in our own ARM7 program, whose power button code shares the I2C bus, and
     alongside the debug link's Wi-Fi. The camera's message channel must be installed there.
   - How a photo is taken and how long it takes.
+
+  Measured on a DSi, 2026-12-28, in a dim room, no DMA errors:
+  - Both cameras work in our ARM7 program, with Wi-Fi joined, and the power button arrives while one is live.
+  - A picture every 117.7 ms (8.5 a second). An earlier run had some 98 ms apart; the rate may depend on the
+    light, which is not tested.
+  - `cameraInit` 0.25 s, 0.45 s with Wi-Fi. A change of camera takes 0.15 s to the first picture, and the
+    first picture is black in the tests: show from the second, about 0.27 s.
+  - The DMA can write straight into VRAM at the same rate, two banks swapped in the VBlank; the owner saw
+    nothing wrong in the live picture. Copying from RAM instead costs 1.5 ms by DMA, 3.1 ms by memcpy.
+  - Pictures arriving slow the ARM9's memory reads by under 1 %.
+  - Photo: 0.12 to 0.13 s to enter capture mode, then about 0.15 s to the first picture. RGB works at
+    640x480, so the 150 ms conversion from YUV isn't needed. Back to a live picture: about 0.28 s.
+  - 600 KB to the SD card: 0.1 s.
 - E10b, the engine:
   - `camera::available()`, `camera::open(Inner / Outer)`, `camera::close()`, and `camera::takePhoto(into)`.
   - `CameraTexture`, which a `Background2D` shows. It needs a new screen plan role for a picture with a
@@ -265,11 +279,15 @@ fits only the DSi's 16 MB.
   - The camera closes when the lid shuts or the scene leaves, and opens again after.
 - E10c, photos: save to the SD card as a file a PC opens, and load one back as a picture. Choose the format
   by its cost on the DS (BMP needs no encoder, JPEG is far smaller).
+- E10d, an AR demo (the owner's idea, 2026-12-28; not designed yet): a 3D object standing on a printed square
+  marker. The script finds the marker's four corners in the live picture, works out where the camera is from
+  them, and the 3D engine draws the object over the picture. First step: time the marker search on a DSi.
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
   repeat exactly.
 - Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.
 - Showcase: a photo booth with a frame drawn over the live picture, and a game that reads a colour.
-- Check: melonDS with a still picture for everything but speed, then one DSi round.
+- Check: the PC host with a still picture, then a DSi. melonDS can stand in for the DSi, except for speed,
+  only once it has a DSi's BIOS and NAND.
 
 ## E11 Editor conveniences
 
