@@ -3,9 +3,9 @@
 BlocksDS' default ARM7 program, by Michael Noland, Jason Rogers, Dave Murphy and Antonio Niño Díaz,
 https://github.com/blocksds/sdk, **zlib licence** (`LICENSE`, the folder's `COPYING`).
 
-- Version: tag `v2.0.1`, the BlocksDS installed here (`version.txt`).
+- Version: tag `v2.1.0`, the BlocksDS installed here (`version.txt`).
 - Source: `sys/arm7/main_core/source/main.c`
-  (`https://raw.githubusercontent.com/blocksds/sdk/v2.0.1/sys/arm7/main_core/source/main.c`).
+  (`https://raw.githubusercontent.com/blocksds/sdk/v2.1.0/sys/arm7/main_core/source/main.c`).
 - Local changes (marked at the top of `main.c`): Maxmod always on, dswifi only with `USE_DSWIFI`,
   the libxm7 and `DEBUG_LIBS` branches removed, three added calls, `dlInstallDsiSystemFifo()` and, in
   the main loop, `dlPowerButtonFrame()` and (with `DL_LOCAL_PLAY`) `dlKeepRadioAwake()`.

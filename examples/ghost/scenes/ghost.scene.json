@@ -1,0 +1,7 @@
+{
+  "layout": "Dual",
+  "nodes": [
+    { "name": "Room", "type": "Background2D", "props": { "texture": "camera/live", "layer": "Live" } },
+    { "name": "Ghost", "type": "Ghost", "parent": ".", "props": { "texture": "ghost", "screens": "Top", "position": [128, 96] } }
+  ]
+}

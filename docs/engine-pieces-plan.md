@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28, saving included; open: the owner plays `delve` |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
-| E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
+| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made. E10b: the Camera layer, the DSi driver and `camera::` work on a DSi (`examples/camera`, 2026-12-28); the pictures' memory comes with a Camera layer in a screen plan; the editor's canvas gets a test card (not looked at yet); left: a showcase scene, a webcam on the PC |
 | E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | shelved 2026-12-28 after E12a: no game is near the limit (decision 10) |
 | E13 text beyond Latin-1 | large | E8 | not started |
@@ -62,10 +62,10 @@ Each has a recommendation. A piece starts once its decisions are made.
 7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
    free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
    cell. The cost is sprite memory and some of the 128 sprites.
-8. E10: what the first version of the cameras is for. Recommended: a live picture on a screen, a photo the
+8. E10, decided 2026-12-28 as recommended: what the first version of the cameras is for. A live picture on a screen, a photo the
    game keeps or saves to the SD card, and the pixels open to the script. Face tracking and codes (QR) wait
    for a game that needs them.
-9. E10: what a DS game does with a camera node. Recommended: `camera::available()` is false and the node
+9. E10, decided 2026-12-28 as recommended: what a DS game does with a camera node. `camera::available()` is false and the node
    shows nothing, so one ROM can run on both consoles.
 10. E12: which assets leave RAM first. Decided 2026-12-28 on E12a's numbers: none until a game runs short of RAM,
     and then the 3D textures first.
@@ -258,7 +258,8 @@ The engine reads files packed into the ROM (`platform::openRomFile`), and a game
 
 The DSi has a camera inside, facing the player, and one outside. libnds drives both: the ARM7 sets them up
 over I2C, and a DSi-only DMA channel copies each picture into RAM. The hardware converts to the DS's 15-bit
-colours. The PC's SDL3 can open a webcam, and melonDS can feed its emulated DSi cameras a still picture.
+colours. The PC's SDL3 can open a webcam. melonDS can feed its emulated DSi cameras a still picture, but its DSi
+mode needs the BIOS and NAND dumped from a DSi, and our copy has neither (2026-12-24).
 
 A live picture is 256x192 at 2 bytes a pixel, 96 KB a frame. A photo is 640x480, 600 KB, which is why this
 fits only the DSi's 16 MB.
@@ -270,7 +271,33 @@ fits only the DSi's 16 MB.
   - Whether the cameras work in our own ARM7 program, whose power button code shares the I2C bus, and
     alongside the debug link's Wi-Fi. The camera's message channel must be installed there.
   - How a photo is taken and how long it takes.
-- E10b, the engine:
+
+  Measured on a DSi, 2026-12-28, in a dim room, no DMA errors:
+  - Both cameras work in our ARM7 program, with Wi-Fi joined, and the power button arrives while one is live.
+  - A picture every 117.7 ms (8.5 a second). An earlier run had some 98 ms apart; the rate may depend on the
+    light, which is not tested.
+  - `cameraInit` 0.25 s, 0.45 s with Wi-Fi. A change of camera takes 0.15 s to the first picture, and the
+    first picture is black in the tests: show from the second, about 0.27 s.
+  - The DMA can write straight into VRAM at the same rate, two banks swapped in the VBlank; the owner saw
+    nothing wrong in the live picture. Copying from RAM instead costs 1.5 ms by DMA, 3.1 ms by memcpy.
+  - Pictures arriving slow the ARM9's memory reads by under 1 %.
+  - Photo: 0.12 to 0.13 s to enter capture mode, then about 0.15 s to the first picture. RGB works at
+    640x480, so the 150 ms conversion from YUV isn't needed. Back to a live picture: about 0.28 s.
+  - 600 KB to the SD card: 0.1 s.
+- E10b, the engine. Built so far (2026-12-28), with what differs from the list below:
+  - The picture goes through RAM and is copied in VBlank (site/internals/rendering-2d.md): one VRAM bank instead
+    of two, for 1.5 ms per picture. The screen plan role is `Camera`, on the main engine only.
+  - Opening a camera is spread over frames; the first picture comes after 0.6 to 0.8 s, after a change 0.27 s.
+  - After a change of camera the port often reports an error and stops. The driver starts the picture again,
+    which adds up to 0.17 s; why it happens is not known.
+  - The rate stayed at 8.5 pictures a second at every brightness tried.
+  - The camera closes when no `Background2D` shows it any more, not when the scene leaves.
+  - No switch in `project.json`: a Camera layer in the project's or any scene's screen plan makes the build
+    reserve the pictures' 192 KB at the start (`dlUsesCameras` in scenes.cpp), on a DSi only. A switch would
+    only repeat the plan, and could be forgotten.
+  - A scene file names the picture as the texture `camera/live`; a script only calls `camera::open()`.
+
+  The list it started from:
   - `camera::available()`, `camera::open(Inner / Outer)`, `camera::close()`, and `camera::takePhoto(into)`.
   - `CameraTexture`, which a `Background2D` shows. It needs a new screen plan role for a picture with a
     colour per pixel. A 256x256 one fills a 128 KB bank by itself, so the plan must say what it displaces.
@@ -280,11 +307,34 @@ fits only the DSi's 16 MB.
   - The camera closes when the lid shuts or the scene leaves, and opens again after.
 - E10c, photos: save to the SD card as a file a PC opens, and load one back as a picture. Choose the format
   by its cost on the DS (BMP needs no encoder, JPEG is far smaller).
+- E10d, an AR demo without markers (agreed with the owner 2026-12-28): catch ghosts that float around the
+  player. The shift between one live picture and the next turns the `Camera3D`, and the 3D engine draws the
+  ghosts over the picture. It follows turning, not walking, and drifts, so ghosts wander and reappear. First
+  step: record live pictures on a DSi while turning, and try the tracking on the PC with them, to see whether
+  8.5 pictures a second is enough. Later, maybe: an object on a textured surface the player taps.
+  - Recorded 2026-12-28 with `hardware_probes/camera_turn/`: 213 pictures of 128x96 in 25 s, one dim room. The
+    shift was found at 64x48, by a careful search (correlation over every shift) and by a cheap one (column
+    and row brightness sums, looked for near the last shift). Error against a direct comparison of the two end
+    pictures, while the camera moved, in pixels of the 256-pixel screen: careful 2 after 0.5 s and 3 after 0.9 s
+    (90%: 6 and 17), cheap 4 and 7 (90%: 9 and 24). Standing still it doesn't drift.
+  - 11% of the steps can't be told: a blank wall (2.5 s of the turn) and blur in quick turns. Drift over a full
+    circle could not be measured. So a ghost holds its place for seconds, not for a turn: it bobs by itself,
+    keeps its last motion and fades when tracking is lost, and reappears near the view.
+  - One ghost over the live picture (`examples/ghost`, on a DSi 2026-12-28): the cheap search takes 2.9 ms a
+    picture, 3.2 at most, and 11% of 1,280 pictures were lost. The owner: mostly fine; it drifts after moving
+    too fast, as expected.
+  - The view where the ghost took its place, remembered as 32x24 cells and searched for in later pictures
+    (`remembered_view.h`), corrects the drift when the player looks there again. On the recording: 49 of 63
+    returned-to views known, 1.2 pixels off, and none of 833 other views taken for it. The column and row sums
+    alone knew 1 in 6. On a DSi the search takes 3 ms a frame over 25 frames. The owner: works.
+  - Sending the recording by debug::log crashed twice in dswifi's lwIP; BlocksDS 2.1.0 fixes it (the probe's
+    README).
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
   repeat exactly.
 - Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.
 - Showcase: a photo booth with a frame drawn over the live picture, and a game that reads a colour.
-- Check: melonDS with a still picture for everything but speed, then one DSi round.
+- Check: the PC host with a still picture, then a DSi. melonDS can stand in for the DSi, except for speed,
+  only once it has a DSi's BIOS and NAND.
 
 ## E11 Editor conveniences
 

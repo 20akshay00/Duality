@@ -6,7 +6,7 @@
 // part of the frame is slow.
 //
 // Only the replay's generated file names these (duality.mk), so the linker drops them from every other ROM.
-// Not in debug builds, nor during local wireless play: dswifi has timer 3 there.
+// Not in debug builds, nor during local wireless play: the link's work would be measured with the game's.
 
 #pragma once
 

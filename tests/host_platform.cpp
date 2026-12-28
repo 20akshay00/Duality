@@ -226,6 +226,24 @@ void setChipChannel(int channel, int rate, int volume, int pan, int duty)
 void stopChipChannel(int channel) { host_platform::counters().audio.push_back("chip stop " + std::to_string(channel)); }
 void setMicActive(bool on) { host_platform::counters().micActive = on; }
 bool micStarting() { return host_platform::counters().micStarting; }
+bool hasCameras() { return host_platform::counters().hasCameras; }
+void updateCamera(CameraSource wanted, uint16_t *const pictures[2])
+{
+    host_platform::Counters &c = host_platform::counters();
+    c.cameraWanted = wanted;
+    c.cameraBuffers[0] = pictures[0];
+    c.cameraBuffers[1] = pictures[1];
+    if (wanted == CameraSource::Off)
+        c.cameraPicture = nullptr;
+}
+const uint16_t *cameraPicture() { return host_platform::counters().cameraPicture; }
+uint32_t cameraPictureNumber() { return host_platform::counters().cameraPictureNumber; }
+bool cameraStarting() { return host_platform::counters().cameraStarting; }
+void stopCamera()
+{
+    host_platform::counters().cameraStops++;
+    host_platform::counters().cameraPicture = nullptr;
+}
 void recordMic(int8_t *to, int capacity)
 {
     host_platform::Counters &c = host_platform::counters();

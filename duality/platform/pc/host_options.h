@@ -31,6 +31,7 @@ struct HostOptions
     std::string capturePath;
     bool showReplay = false; // --show: a replay's window shows (never taking focus) at the DS's speed
     std::vector<std::string> prints; // --print NODE:PROPERTY (repeatable): printed when the host quits
+    std::string cameraPath; // --camera FILE: what the DSi cameras see (a PNG); without, a test card
     int player = 0; // --player N: one of several games side by side on this PC, each a console of its own:
                     // its owner is "Player N", 1 is on the left and 2 on the right, and from 2 on its
                     // saves are its own

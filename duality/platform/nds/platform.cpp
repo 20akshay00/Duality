@@ -41,6 +41,11 @@ namespace {
 // The display draws 263 scanlines per frame: 192 visible, then 71 of VBlank.
 // REG_VCOUNT is the line currently being drawn, so it doubles as a clock.
 constexpr int LINES_PER_FRAME = 263;
+// The engine's clock, in ticks of the bus clock (BUS_CLOCK a second). It is libnds's system counter, which counts
+// every 64th of them (2 us) with timer 3 from the start of the program; timer 2 runs what libnds and dswifi
+// time by it. Safe in an interrupt, and wraps around like any uint32_t: subtract two of them.
+uint32_t busTicks() { return uint32_t(systemCounterGetTicks()) * 64; }
+
 constexpr uint32_t FRAME_TICKS = 355 * 6 * LINES_PER_FRAME; // at BUS_CLOCK: 355 dots a line, 6 ticks each
 constexpr int VBLANK_START = 192;
 constexpr uint32_t BUTTON_BITS = 0x0FFF; // KEY_A ... KEY_Y
@@ -311,7 +316,7 @@ constexpr uint8_t GEOMETRY_DMA = 3;
 const GeometryList *volatile sendingList = nullptr;
 volatile int nextSegment = 0;
 volatile bool geometrySending = false;
-volatile uint32_t sendStart = 0;        // cpuGetTiming() at the first segment
+volatile uint32_t sendStart = 0;        // busTicks() at the first segment
 volatile uint32_t lastSendTicks = 0;    // the last finished send (platform::geometrySendTicks)
 // A sent list's SWAP_BUFFERS holds the geometry engine until the next VBlank: tests sent meanwhile would
 // wait behind it (runGeometryTests). Set when a send ends, cleared by VBlank.
@@ -337,7 +342,7 @@ uint32_t testCalls = 0, slowTests = 0, slowestTestTicks = 0;
 // It found the hang copySpriteTable fixes: GXSTAT idle and empty, DMA 3 a 512-halfword copy, not the list.
 void stuckSending(uint32_t start)
 {
-    if (cpuGetTiming() - start < BUS_CLOCK / 10)
+    if (busTicks() - start < BUS_CLOCK / 10)
         return;
     const GeometryList *list = sendingList;
     const int index = nextSegment;
@@ -363,7 +368,7 @@ void copySpriteTable(const OamState &oam, uint16_t *destination)
 
 void waitForGeometryDma()
 {
-    const uint32_t start = cpuGetTiming();
+    const uint32_t start = busTicks();
     while (geometrySending) // the interrupt starts the remaining segments meanwhile
         stuckSending(start);
     while (dmaBusy(GEOMETRY_DMA))
@@ -394,7 +399,7 @@ void geometrySegmentSent()
 {
     if (!geometrySending || startNextSegment())
         return;
-    const uint32_t now = cpuGetTiming(), whole = now - sendStart, sinceVBlank = now - lastVBlankTicks;
+    const uint32_t now = busTicks(), whole = now - sendStart, sinceVBlank = now - lastVBlankTicks;
     lastSendTicks = whole;
     lastEngineTicks = sinceVBlank < whole ? sinceVBlank : whole;
     keptPolygons = GFX_POLYGON_RAM_USAGE;
@@ -702,7 +707,7 @@ void vblankLines()
 {
     vblanks = vblanks + 1; // (one writer: no read-modify-write on volatile, deprecated in C++20)
     swapWaiting = false;   // the swap happens now
-    lastVBlankTicks = cpuGetTiming();
+    lastVBlankTicks = busTicks();
     const int set = publishedSet;
     armedSet = set;
     dmaStopSafe(BACKDROP_DMA);
@@ -853,7 +858,7 @@ void sendGeometry(const GeometryList &list)
     }
     sendingList = &list;
     nextSegment = 0;
-    sendStart = cpuGetTiming();
+    sendStart = busTicks();
     geometrySending = true;
     if (!startNextSegment()) // (never: SWAP_BUFFERS is in the last)
         geometrySending = false;
@@ -943,6 +948,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
             subLine = nullptr;
         if (role == LayerRole::Bitmap)
             imageIds[s][layer] = init(bg, BgType_Bmp8, BgSize_B8_256x256, layout.bitmapBase[bg], 0);
+        else if (role == LayerRole::Camera) // 256 rows to the hardware: the last 64 are past the engine's memory
+            imageIds[s][layer] = init(bg, BgType_Bmp16, BgSize_B16_256x256, layout.bitmapBase[bg], 0);
         else
             imageIds[s][layer] = init(bg, BgType_ExRotation, BgSize_ER_512x512,
                                       role == LayerRole::Image ? layout.mapBase[bg] : 4,
@@ -958,7 +965,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
         if (role == LayerRole::Image)
             clearVram(bgGetMapPtr(imageIds[s][layer]), IMAGE_MAP_CELLS * IMAGE_MAP_CELLS * 2);
         else
-            clearVram(bgGetGfxPtr(imageIds[s][layer]), BITMAP_BLOCKS * 16 * 1024);
+            clearVram(bgGetGfxPtr(imageIds[s][layer]),
+                      (role == LayerRole::Camera ? CAMERA_BLOCKS : BITMAP_BLOCKS) * 16 * 1024);
         bgShow(imageIds[s][layer]);
     }
     if (main && captures.mainBank >= 0) // BG2 (Off in the plan) shows the MainCapture bank on the others' frames
@@ -981,6 +989,17 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     }
     else
         imageVram[s].setLimit(0);
+}
+
+// A Camera layer's picture: 96 KB by DMA, 1.5 ms on a DSi (hardware_probes/camera), about a third of VBlank.
+void copyCameraPicture(int s, int layer, const ImageLayerState &image)
+{
+    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[s][layer]));
+    const uint32_t bytes = image.directBitmap ? uint32_t(image.bitmapHeight) * 512 : 0;
+    if (image.fresh && bytes < CAMERA_BLOCKS * 16 * 1024) // (only what the copy leaves: no time for both)
+        clearVram(vram + bytes, CAMERA_BLOCKS * 16 * 1024 - bytes);
+    if (bytes > 0)
+        copyToVram(image.directBitmap, vram, bytes);
 }
 
 // A Bitmap layer's changed rows into its VRAM (256 bytes a row), during VBlank; the whole
@@ -1063,10 +1082,6 @@ void init()
     oamInit(&oamMain, SpriteMapping_Bmp_1D_128, true);
     oamInit(&oamSub, SpriteMapping_Bmp_1D_128, true);
     lcdMainOnTop();
-    // Timers 1 and 2, cascaded into a 32-bit counter (platform::ticks). Not 3: dswifi takes timer 3
-    // for its own clock in builds with the link (sys_init: timerStart(3, ...)), which broke the
-    // cascade and made frame times nonsense; timer 0 is Maxmod's stream (audio.cpp).
-    cpuStartTiming(1);
     disableSleep();   // the engine sleeps when the lid closes, between frames (os.cpp)
     consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
 #if defined(DL_LINK)
@@ -1210,7 +1225,7 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
     bgExtDirty[int(screen)] |= uint16_t(1u << (palette & 15));
 }
 
-uint32_t ticks() { return cpuGetTiming(); } // timers 1+2 cascaded, at the bus clock (init)
+uint32_t ticks() { return busTicks(); }
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
 uint32_t geometrySendTicks() { return lastSendTicks; }
@@ -1258,16 +1273,16 @@ GxTestResults runGeometryTests(const uint32_t *words, int count)
     GxTestResults r;
     if (!threeDOn || geometrySending || swapWaiting)
         return r;
-    const uint32_t start = cpuGetTiming();
+    const uint32_t start = busTicks();
     const uint32_t statusBefore = GFX_STATUS;
     for (int i = 0; i < count; i++)
         GFX_FIFO = words[i];
     while (GFX_STATUS & (GFX_STATUS_BUSY | GFX_STATUS_TEST_BUSY))
-        DL_ASSERT(cpuGetTiming() - start < BUS_CLOCK / 20,
+        DL_ASSERT(busTicks() - start < BUS_CLOCK / 20,
                   "3D tests: the geometry engine still busy after 50 ms. GXSTAT before 0x%08lx, now 0x%08lx; "
                   "%d words; vblanks %d",
                   (unsigned long)statusBefore, (unsigned long)GFX_STATUS, count, int(vblanks));
-    const uint32_t waited = cpuGetTiming() - start;
+    const uint32_t waited = busTicks() - start;
     testCalls = testCalls + 1;
     if (waited > slowestTestTicks)
         slowestTestTicks = waited;
@@ -1497,7 +1512,7 @@ void present(const DisplayState &state)
         // queue and the send's start in one step, so the interrupt never sees one without the other.
         waitForGeometryDma(); // (nothing to wait for; never with the interrupts off)
         // (Not with captures: their pictures come in turn, and each is shown for a set number of frames.)
-        const uint32_t passed = cpuGetTiming() - lastVBlankTicks;
+        const uint32_t passed = busTicks() - lastVBlankTicks;
         listLeftOut = captures.mainBank < 0 &&
                       lateSwap.leaveOut(swapWaiting, lastEngineTicks, passed < FRAME_TICKS ? FRAME_TICKS - passed : 0,
                                         BUS_CLOCK / 1000);
@@ -1579,6 +1594,8 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Bitmap))
                 copyBitmap(s, layer, state.screens[s].images[layer]);
+            else if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Camera))
+                copyCameraPicture(s, layer, state.screens[s].images[layer]);
             else if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Image))
             {
                 copyImageMap(state.screens[s][ImageLayer(layer)], imageCopies[s][layer],

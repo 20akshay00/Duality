@@ -906,20 +906,22 @@ int Renderer::layerOf(Engine screen, const char *name, LayerRole role)
     return bg >= 2 && plan.roles[bg] == role ? bg - 2 : -1;
 }
 
-// A Bitmap layer: the last Background2D in the tree on it (a bitmap texture: a canvas, or
-// imported) that the screen sees, placed as an image is (its top-left at the node, turned and
+// A Bitmap or Camera layer: the last Background2D in the tree on it (a bitmap texture: a canvas, or
+// imported; the camera's: a direct colour one) that the screen sees, placed as an image is (its top-left at the node, turned and
 // scaled with it); the rows changed since the version the layer shows (render/textures/texture.h).
 void Renderer::buildBitmap(Engine screen, const ScreenLayout &layout, int layer, ImageLayerState &state)
 {
     const int s = int(screen);
+    const LayerRole role = screen_plan::current(screen).roles[2 + layer];
     const Background2D *shown = nullptr;
     ImageWindow window;
     int shownZ = 0;
     for (int i = 0; i < backgroundCount_; i++)
     {
         const Background2D &b = *backgrounds_[i];
-        if (layerOf(screen, b.layer, LayerRole::Bitmap) != layer || !includes(b.screens(), screen) ||
-            !b.texture()->isBitmap() || !b.texture()->bitmapPixels())
+        if (layerOf(screen, b.layer, role) != layer || !includes(b.screens(), screen) ||
+            (role == LayerRole::Camera ? !b.texture()->directPixels()
+                                       : !b.texture()->isBitmap() || !b.texture()->bitmapPixels()))
             continue;
         int shiftX, shiftY;
         shiftFor(s, backgroundFactor_[i], layout, shiftX, shiftY);
@@ -973,6 +975,7 @@ void Renderer::buildBitmap(Engine screen, const ScreenLayout &layout, int layer,
     shownBitmap_[s][layer] = t;
     shownBitmapVersion_[s][layer] = version;
     state.bitmap = t ? t->bitmapPixels() : nullptr;
+    state.directBitmap = t ? t->directPixels() : nullptr;
     state.bitmapWidth = uint16_t(t ? t->width() : 0);
     state.bitmapHeight = uint16_t(t ? t->height() : 0);
 }
@@ -1353,12 +1356,14 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             stats_.layerMissing[s]++;
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
     {
-        if (screen_plan::current(screen).roles[2 + layer] == LayerRole::Bitmap)
+        const LayerRole role = screen_plan::current(screen).roles[2 + layer];
+        if (role == LayerRole::Bitmap || role == LayerRole::Camera)
         {
             buildBitmap(screen, layout, layer, out.images[layer]);
             continue;
         }
         out.images[layer].bitmap = nullptr;
+        out.images[layer].directBitmap = nullptr;
         ImageMap &map = imageMaps_[s][layer];
         out.images[layer].map = &map;
 

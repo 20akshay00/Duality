@@ -58,6 +58,9 @@ int main(void)
     irqInit();
     fifoInit();
 
+    // The clock that libnds's tasks run by (the time of day, dswifi's updates).
+    systemCounterSetup();
+
 #if defined(USE_DSWIFI)
     installWifiFIFO();
 #endif
@@ -82,7 +85,7 @@ int main(void)
     // regularly. The interrupt simply adds one second every time, it doesn't
     // read the date. Reading the RTC is very slow, so it's a bad idea to do it
     // frequently.
-    initClockIRQTimer(LIBNDS_DEFAULT_TIMER_RTC);
+    initClockIRQSystemTask();
 
     // Now that the FIFO is setup we can start sending input data to the ARM9.
     irqSet(IRQ_VBLANK, vblank_handler);

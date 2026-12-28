@@ -11,7 +11,7 @@ namespace {
 // The roles each BG can take (screen_plan.h): text or 3D on BG0, text on BG1, pictures on BG2 / BG3.
 constexpr LayerRole BG0_ROLES[3] = {LayerRole::Off, LayerRole::Debug, LayerRole::ThreeD};
 constexpr LayerRole BG1_ROLES[2] = {LayerRole::Off, LayerRole::Labels};
-constexpr LayerRole PICTURE_ROLES[3] = {LayerRole::Off, LayerRole::Image, LayerRole::Bitmap};
+constexpr LayerRole PICTURE_ROLES[4] = {LayerRole::Off, LayerRole::Image, LayerRole::Bitmap, LayerRole::Camera};
 
 const char *roleHelp(LayerRole r)
 {
@@ -23,6 +23,9 @@ const char *roleHelp(LayerRole r)
     case LayerRole::Image: return "Tiles (Background2D, TileMapLayer, Keyboard): they turn and scale; tiles from the pool.";
     case LayerRole::Bitmap: return "A picture with a colour per pixel (a bitmap Background2D, a canvas): 256x256, 64 KB.";
     case LayerRole::ThreeD: return "The 3D picture. Only the main engine draws 3D: on the other screen BG0 stays off.";
+    case LayerRole::Camera:
+        return "A DSi camera's live picture (a Background2D with a camera texture): 256x192, 96 KB, so no "
+               "labels beside it. The main engine's only: Off on the other screen.";
     }
     return "";
 }
@@ -46,7 +49,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
             ImGui::Text("BG%d", bg);
             ImGui::TableNextColumn();
             const LayerRole *roles = bg == 0 ? BG0_ROLES : bg == 1 ? BG1_ROLES : PICTURE_ROLES;
-            const int count = bg == 1 ? 2 : 3;
+            const int count = bg == 0 ? 3 : bg == 1 ? 2 : 4;
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
             if (ImGui::BeginCombo("##role", roleName(spec.roles[bg])))
             {
@@ -55,7 +58,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
                     if (ImGui::Selectable(roleName(roles[i]), roles[i] == spec.roles[bg]) && roles[i] != spec.roles[bg])
                     {
                         spec.roles[bg] = roles[i];
-                        const bool named = roles[i] == LayerRole::Image || roles[i] == LayerRole::Bitmap;
+                        const bool named = roleHasName(roles[i]);
                         if (!named)
                             spec.names[bg].clear();
                         else if (spec.names[bg].empty())
@@ -68,7 +71,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
                 ImGui::EndCombo();
             }
             ImGui::TableNextColumn();
-            if (spec.roles[bg] == LayerRole::Image || spec.roles[bg] == LayerRole::Bitmap)
+            if (roleHasName(spec.roles[bg]))
             {
                 char name[32];
                 std::strncpy(name, spec.names[bg].c_str(), sizeof name - 1);

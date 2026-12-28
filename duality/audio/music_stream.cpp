@@ -3,6 +3,7 @@
 #include "duality/audio/ima_adpcm.h"
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/intrinsics.h" // DL_HOT
+#include "duality/platform/camera.h"
 #include "duality/platform/platform.h"
 
 #include <atomic>
@@ -160,7 +161,7 @@ void stop()
 void update()
 {
     const uint32_t left = written_.load(std::memory_order_relaxed) - played_.load(std::memory_order_acquire);
-    if (platform::micStarting() && left >= uint32_t(BLOCKS_WHILE_MIC_STARTS))
+    if ((platform::micStarting() || platform::cameraStarting()) && left >= uint32_t(BLOCKS_WHILE_MIC_STARTS))
         return;
     refill(BLOCKS_PER_UPDATE);
 }

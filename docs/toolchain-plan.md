@@ -276,5 +276,7 @@ settings, Paths), and names the full zip as the other way.
     names /opt/wonderful. It acts only on BlocksDS's old thirdparty packages, so install.sh now passes
     `--noscriptlet` (not yet run in CI).
   - Not seen in the GUI: the two menu items and Remove's question.
-  - The `linux` job's Wonderful cache key still says 2.0.1, so its ROMs use 2.0.1 while the full zips
-    get the day's BlocksDS (2.0.2 now).
+  - BlocksDS 2.1.0 (2026-12-28): the engine needs it now, and the `linux` job's cache key says so (not yet run
+    in CI). dswifi 2.0.1 ran lwIP's timers from its own thread, which may interrupt the game's, without lwIP's
+    lock: a debug build that logged a lot crashed within seconds (`hardware_probes/camera_turn`). libnds now has
+    timers 2 and 3, so `platform::ticks` reads its counter (2 us steps), and the sampling profiler has timer 1.
