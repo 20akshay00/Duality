@@ -7,6 +7,8 @@
 
 #include "tests/host_platform.h"
 
+#include "duality/render/2d/map_chunk_cache.h"
+#include "duality/render/textures/texture.h"
 #include "duality/core/assert.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/platform.h"
@@ -18,6 +20,16 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+
+namespace {
+
+// What a game's generated art.cpp and maps.cpp hand over.
+alignas(4) uint8_t bitmapPixels[BitmapMemory::MOST_BYTES];
+const BitmapMemory bitmapMemory(bitmapPixels, sizeof bitmapPixels);
+uint16_t mapChunks[DL_MAP_CHUNKS][map_chunks::CELLS];
+const MapChunkMemory mapChunkMemory(mapChunks);
+
+} // namespace
 
 namespace core {
 

@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/platform.h"
+#include "duality/render/textures/texture.h"
 
 #include <algorithm>
 #include <chrono>
@@ -12,6 +13,14 @@
 #include <map>
 #include <string>
 #include <vector>
+
+namespace {
+
+// The previews' bitmaps: any game's, so as much as a game can have (a game's own build has what its art needs).
+alignas(4) uint8_t bitmapPixels[BitmapMemory::MOST_BYTES];
+const BitmapMemory bitmapMemory(bitmapPixels, sizeof bitmapPixels);
+
+} // namespace
 
 namespace core {
 

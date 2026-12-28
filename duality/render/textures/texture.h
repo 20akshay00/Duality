@@ -112,6 +112,16 @@ struct TextureData
     const NinePatchData *ninePatch = nullptr;
 };
 
+// The memory that imported bitmaps' pixels are copied into as bitmap palette entries while they are shown
+// (Texture::acquireBitmap). The generated art.cpp hands it over with one of these (a global), and only
+// when the game has such art: without, it would take a tenth of a DS game's free RAM for nothing.
+struct BitmapMemory
+{
+    static constexpr int BLOCK = 512;             // each bitmap takes whole blocks
+    static constexpr int MOST_BYTES = 128 * 1024; // two 256x256 bitmaps in use at once
+    BitmapMemory(uint8_t *memory, int bytes);     // `bytes`: whole blocks, at most MOST_BYTES
+};
+
 class Texture
 {
 public:
@@ -300,7 +310,7 @@ private:
     int16_t changedTop_ = 0, changedBottom_ = 0;  // the rows of the current version's change
     int16_t drawnTop_ = 0, drawnBottom_ = 0;      // drawn since commitDrawn
     uint8_t entries_[256] = {};                   // an imported bitmap: palette index -> bitmap palette entry
-    int copyBlock_ = -1;                          // its copy's first block in the bitmap arena
+    int copyBlock_ = -1;                          // its copy's first block in the BitmapMemory
     void acquireBitmap();
     void releaseBitmap();
     void uploadSprite(Engine engine);

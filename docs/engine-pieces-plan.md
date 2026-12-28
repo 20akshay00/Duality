@@ -326,9 +326,10 @@ for the whole run (site/internals/assets-and-memory.md). This is the largest pie
   - A baked 3D level costs about 250 KB. 200 KB of it is the ground's and the sky's Compressed4x4 textures, which only
     go to video memory. The wizard has about 1.8 MB left, room for about seven more such levels.
   - 2D art is small: the platformer's map takes 8 KB, and all of falling_catch's pictures take 106 KB.
-  - The engine's own zeroed blocks, about 690 KB, are larger than any game's art. Two are reserved in games that have
-    no use for them: 128 KB for the pixels of Bitmap layers (`render/textures/texture.cpp`) and 64 KB for the pieces of
-    large maps. Leaving them out there would give 192 KB back for far less work than this piece.
+  - The engine's own zeroed blocks, about 690 KB, are larger than any game's art. Two were reserved in games that had
+    no use for them: 128 KB for the pixels of imported bitmaps and 64 KB for the pieces of large maps. Since 2026-12-28
+    the generated code brings them only where they are needed (site/internals/assets-and-memory.md), and the wizard takes
+    190 KB less than in the table.
 - E12b, design with the owner. The questions:
   - Who lists a scene's assets. The scene run already adds up a scene's textures and polygons, so the
     build could write the list, plus names that scripts load in code.
