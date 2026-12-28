@@ -3,6 +3,7 @@
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
 #include "duality/nodes/2d/canvas/node2d.h"
+#include "duality/nodes/object/signal.h"
 
 #include <algorithm>
 
@@ -34,7 +35,7 @@ public:
             const int step = ((angle - last_ + 16384) & 32767) - 16384;
             turned_ = std::clamp(turned_ + step, 0, turns * 32768);
             rotation = turned_;
-            moved.emit(fx12(turned_ / 8) / (turns * 4096));
+            moved.emit(fx12(turned_) / (turns * 32768));
         }
         last_ = angle;
     }

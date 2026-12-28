@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    {"name": "LightPicture", "type": "Node2D", "props": {"zIndex": -1}},
+    {"name": "Bottom", "type": "Sprite2D", "parent": ".", "props": {"texture": "light", "frame": 2}},
+    {"name": "Middle", "type": "Sprite2D", "parent": ".", "props": {"texture": "light", "frame": 1, "position": [0, -64]}},
+    {"name": "Top", "type": "Sprite2D", "parent": ".", "props": {"texture": "light", "position": [0, -128]}}
+  ]
+}

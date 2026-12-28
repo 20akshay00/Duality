@@ -4,7 +4,7 @@
 
 A script says where a body wants to go, and duality moves it, stops it at walls, and tells the script what it touched.
 
-- [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
+- [CharacterBody2D](tutorial-scrolling/actor.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
 - [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` or a [StaticBody3D](reference/staticbody3d.md) moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed.
 - [Crates](reference/characterbody2d.md): a character with a `pushStrength` pushes those with a `weight`, up to four in a row, and they stack and ride lifts. Templates > Crates in the editor adds a crate, or a block that moves by whole cells (2D).
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
@@ -20,8 +20,8 @@ The DS draws 2D with sprites and up to four image layers a screen, and the engin
 
 - [Sprite2D](reference/sprite2d.md) and [AnimatedSprite2D](reference/animatedsprite2d.md) draw a picture or a strip of frames.
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.
-- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels. The changes can go into the save file.
-- [Camera2D](reference/camera2d.md) scrolls, and [Parallax2D](reference/parallax2d.md) scrolls far layers slower than near ones.
+- [TileMapLayer](reference/tilemaplayer.md) shows a map [made in Tiled](tutorial-scrolling/stage.md), of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels. The changes can go into the save file.
+- [Camera2D](tutorial-scrolling/scrolling.md#the-camera) scrolls, and [Parallax2D](tutorial-scrolling/scrolling.md#a-backdrop-far-away) scrolls far layers slower than near ones.
 - [CanvasLayer](tutorial/score.md#labels-on-a-canvaslayer) keeps a HUD in place while the camera moves.
 - [Particles2D](reference/particles2d.md) makes dust, sparks and explosions from up to 64 small pictures.
 - [GradientEffect](reference/gradienteffect.md), [WaveEffect](reference/waveeffect.md) and [PerspectiveEffect](reference/perspectiveeffect.md) change the picture line by line, for skies, water and floors seen in perspective.

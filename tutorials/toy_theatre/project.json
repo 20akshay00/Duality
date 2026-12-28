@@ -1,7 +1,7 @@
 {
   "name": "toy_theatre",
   "title": "Toy Theatre",
-  "subtitle": "A rough version",
+  "subtitle": "The duality tutorial",
   "author": "github.com/20akshay00",
   "startScene": "play"
 }

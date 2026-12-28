@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 
 UP = 8
 HERE = os.path.dirname(os.path.abspath(__file__))
+STARTER = os.path.join(HERE, "..", "toy_theatre_start")   # the folder a reader begins from
 
 PALETTE = {
     "clear": (0, 0, 0),
@@ -90,7 +91,9 @@ def save(name, *frames, folder="art"):
     strip = Image.new("RGBA", (width * len(frames), height))
     for i, frame in enumerate(frames):
         strip.paste(frame.pixels(), (i * width, 0))
-    strip.save(os.path.join(HERE, folder, name + ".png"))
+    for project in (HERE, STARTER):
+        os.makedirs(os.path.join(project, folder), exist_ok=True)
+        strip.save(os.path.join(project, folder, name + ".png"))
 
 
 # ---- The painted cloth behind the stage: 512 wide, since it scrolls slower than the stage ----
@@ -409,8 +412,8 @@ def tile(x, y):
     return None
 
 
-def write(name, what):
-    with open(os.path.join(HERE, "maps", name), "w", encoding="utf-8", newline="\n") as f:
+def write(name, what, project=HERE):
+    with open(os.path.join(project, "maps", name), "w", encoding="utf-8", newline="\n") as f:
         json.dump(what, f, indent=1)
         f.write("\n")
 
@@ -421,10 +424,12 @@ def stage():
     shape = [{"id": 1, "x": 0, "y": 0, "width": 16, "height": 16, "name": "", "rotation": 0, "type": "", "visible": True}]
     group = {"draworder": "index", "name": "", "objects": shape, "opacity": 1, "type": "objectgroup", "visible": True,
              "x": 0, "y": 0}
-    write("tiles.tsj", {"columns": 8, "image": "tiles.png", "imageheight": 48, "imagewidth": 128, "margin": 0,
-                        "name": "tiles", "spacing": 0, "tilecount": 24, "tileheight": 16, "tilewidth": 16,
-                        "type": "tileset", "version": "1.10",
-                        "tiles": [{"id": i, "objectgroup": group} for i in solid]})
+    # The reader marks the two board tiles as solid, so the starter's tile set lacks their shapes.
+    for project, marked in ((HERE, solid), (STARTER, [i for i in solid if i not in (BOARD, UNDER)])):
+        write("tiles.tsj", {"columns": 8, "image": "tiles.png", "imageheight": 48, "imagewidth": 128, "margin": 0,
+                            "name": "tiles", "spacing": 0, "tilecount": 24, "tileheight": 16, "tilewidth": 16,
+                            "type": "tileset", "version": "1.10",
+                            "tiles": [{"id": i, "objectgroup": group} for i in marked]}, project)
     layer = {"data": [0 if c is None else c + 1 for c in cells], "height": H, "width": W, "id": 1, "name": "Ground",
              "opacity": 1, "type": "tilelayer", "visible": True, "x": 0, "y": 0}
     write("stage.tmj", {"width": W, "height": H, "tilewidth": 16, "tileheight": 16, "infinite": False,

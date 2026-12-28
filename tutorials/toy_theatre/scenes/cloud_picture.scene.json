@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    {"name": "CloudPicture", "type": "Node2D"},
+    {"name": "Cloud", "type": "Sprite2D", "parent": ".", "props": {"texture": "cloud", "zIndex": 1}},
+    {"name": "Strings", "type": "Sprite2D", "parent": ".", "props": {"texture": "strings", "position": [0, -32], "zIndex": -1}},
+    {"name": "Strings2", "type": "Sprite2D", "parent": ".", "props": {"texture": "strings", "position": [0, -96], "zIndex": -1}}
+  ]
+}

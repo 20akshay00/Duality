@@ -2,6 +2,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/node2d.h"
+#include "duality/nodes/object/signal.h"
 
 #include <algorithm>
 
