@@ -29,8 +29,14 @@ public:
         if (isOnFloor() && input::pressed("jump"))
             velocity.y = -jumpSpeed;
         moveAndSlide();
+
+        // Its picture: 0 stands, 1 to 3 run, 4 is in the air.
         if (velocity.x != 0)
-            sprite->scale.x = velocity.x < 0 ? -1 : 1;
+            sprite->scale.x = velocity.x < 0 ? -1 : 1; // drawn facing right, mirrored to face left
+        steps_ = velocity.x != 0 ? steps_ + 1 : 0;
+        constexpr int RUN[] = {1, 2, 3, 2};
+        sprite->frame = !isOnFloor() ? 4 : velocity.x != 0 ? RUN[steps_ / 6 % 4] : 0;
+
         if (position.y > 220) // fell through the gap in the stage
         {
             position = start_;
@@ -40,4 +46,5 @@ public:
 
 private:
     Vector2 start_;
+    int steps_ = 0;
 };
