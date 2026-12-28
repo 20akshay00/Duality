@@ -1,6 +1,0 @@
-{
-  "nodes": [
-    { "name": "Treasure", "type": "Falling", "props": { "shape": "Circle", "radius": 9, "layer": 2, "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "treasure", "screens": "Both" } }
-  ]
-}
