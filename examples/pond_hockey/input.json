@@ -1,0 +1,5 @@
+// Pond hockey's input actions (core/input/input.h). The paddle follows the stylus.
+{
+  "again": ["A", "Start"],
+  "leave": ["Select"]
+}

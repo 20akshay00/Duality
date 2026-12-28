@@ -1,0 +1,15 @@
+# From the lobby into a match against the computer: the stylus strikes the puck off the centre spot, then
+# moves across the goal for half a minute.
+# PC: build\pc\pond_hockey.exe --input replays/against_computer.txt --frames 2060 --print .:goals0 --print .:goals1
+# On the DS: build REPLAY=replays/against_computer.txt
+10         Down    # Join a game
+20         Down    # Play the computer
+30         A
+80-110     touch 128 118 -> 122 20
+111-190    touch 122 20 -> 128 130
+191-470    touch 128 130 -> 90 40
+471-770    touch 90 40 -> 170 60
+771-1070   touch 170 60 -> 100 120
+1071-1370  touch 100 120 -> 150 30
+1371-1670  touch 150 30 -> 90 100
+1671-2050  touch 90 100 -> 160 50

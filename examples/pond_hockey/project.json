@@ -1,0 +1,9 @@
+{
+  "name": "pond_hockey",
+  "title": "Duality: Pond hockey",
+  "subtitle": "Two consoles, one table",
+  "author": "github.com/20akshay00",
+  "startScene": "title",
+  "startSceneOther": "lobby",
+  "collisionLayers": ["walls", "goal_mouths"]
+}

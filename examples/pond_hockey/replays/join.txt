@@ -1,0 +1,8 @@
+# The other console of host.txt.
+20         Down    # Join a game
+40         A
+160        A       # the host found
+420-600    touch 128 118 -> 80 60
+601-1000   touch 80 60 -> 170 110
+1001-1400  touch 170 110 -> 110 30
+1401-1790  touch 110 30 -> 150 90

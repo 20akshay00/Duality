@@ -17,6 +17,8 @@ function calls with no virtual dispatch. `platform/pc/` holds the PC's:
 
 - `platform.cpp`: the window, events and key mapping, frame timing, the pause, step and lid keys,
   and replays. A frame lasts 1/59.83 s on a high-resolution clock, the DS's refresh rate.
+  The window's picture changes with the PC monitor's refresh, so that motion doesn't tear. On a 60 Hz monitor
+  one picture stays for two refreshes about every 6 seconds.
 - `audio.cpp`: Maxmod's headless player with the same soundbank, plus the chip-sound mixer.
 - `microphone.cpp`, `storage.cpp`, `rom_files.cpp`, `os.cpp`: the console's services. ROM files are
   read from `build/nitrofs/` in the game's folder, and save files go to SDL's preference folder

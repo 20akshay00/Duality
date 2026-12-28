@@ -331,6 +331,14 @@ void init()
     if (placed)
         SDL_ShowWindow(h.window);
 
+    // Change the picture between two of the PC monitor's, or what moves fast is cut in two (tearing).
+    // finishFrame() still sets the game's speed, so a monitor slower than the DS is not waited for: that
+    // would slow the game down. A hidden window waits for nothing.
+    const SDL_DisplayMode *monitor = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(h.window));
+    if (!hostOptions().headless() && monitor && monitor->refresh_rate >= 59.0f &&
+        !SDL_SetRenderVSync(h.renderer, 1))
+        SDL_Log("duality: no VSync (%s); fast motion may tear", SDL_GetError());
+
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
     SDL_SetRenderLogicalPresentation(h.renderer, SCREEN_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
     for (SDL_Texture *&t : h.screens)
