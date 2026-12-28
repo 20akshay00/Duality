@@ -1,7 +1,8 @@
 # Score, lives and a bit of bounce
 
-Catching treasure should count for something, and a fireball should hurt. We'll put the score and the lives on
-the screen, make the game speed up as you do well, and give each catch a sound and a little bounce.
+Catching a cup should count for something, and a cactus should hurt. We'll put the score and the lives on
+the screen, make the game speed up as you do well, and give each catch a sound and a little bounce. What you miss
+will smash on the floor.
 
 ## Labels on a CanvasLayer
 
@@ -13,14 +14,13 @@ everything of that kind in one place.
 1. In `play`, add a CanvasLayer under `Game` and call it `Hud`, short for heads-up display.
 2. Under `Hud`, add three Labels:
 
-| Name | `position` | `align` | `font` | `color` |
-|---|---|---|---|---|
-| `Best` | (250, 172) | Right | `alagard` | `#F8D070` |
-| `Score` | (6, 259) | Left | `alagard` | `#F8ECD0` |
-| `Lives` | (250, 259) | Right | `alagard` | `#F89080` |
+| Name | `position` | `align` | `color` |
+|---|---|---|---|
+| `Best` | (250, 172) | Right | `#F8D070` |
+| `Score` | (6, 259) | Left | `#F8ECD0` |
+| `Lives` | (250, 259) | Right | `#F89080` |
 
 `Best` sits in the top screen's bottom-right corner, and the other two along the top of the bottom screen.
-`alagard` is the font in the starter's `fonts/` folder.
 
 The script fills in the numbers. In `game.h`, add `#include "duality/nodes/2d/text/label.h"` at the top and four
 fields after `things`:
@@ -34,7 +34,7 @@ fields after `things`:
     NodeRef<Label> livesLabel;
     /// Shows the best score so far.
     NodeRef<Label> bestLabel;
-    /// Lives at the start; a caught fireball takes one.
+    /// Lives at the start; a caught cactus takes one.
     int lives = 3;
 ```
 
@@ -74,9 +74,9 @@ place of its `debug::log` line:
 ```
 
 Save the file. In the Inspector, set `Game`'s `scoreLabel`, `livesLabel` and `bestLabel` to the three labels, and
-press F5. The score climbs with each treasure and the lives drop with each fireball, down past zero for now.
+press F5. The score climbs with each catch and the lives drop with each cactus, down past zero for now.
 
-![The score and the lives along the top of the mine, the best score under the dragon](images/score.png){.ds-screens}
+![The score and the lives along the top of the room, the best score under the shelf](images/score.png){.ds-screens}
 
 ## Faster and faster
 
@@ -91,12 +91,12 @@ The game is as easy at 50 points as at none. Now that there's a score, the falli
         thing->speed = speed < 3 ? speed : 3_fx;
 ```
 
-Every 16 points add a pixel a frame. The limit of 3 keeps the treasure catchable, since that's also how fast
-the cart moves.
+Every 16 points add a pixel a frame. The limit of 3 keeps the crockery catchable, since that's also how fast
+the mouse moves.
 
 ## A sound and a squash
 
-The starter's three sounds are in `sounds/`. A script plays one by its file name, without the extension. Add
+The starter's sounds are in `sounds/`. A script plays one by its file name, without the extension. Add
 `#include "duality/audio/audio.h"` to `game.h`, and in `caught` replace the `if` and `else` with:
 
 ```{code-block} cpp
@@ -111,16 +111,16 @@ The starter's three sounds are in `sounds/`. A script plays one by its file name
         {
             score_++;
             audio::play("catch");
-            cart->bounce();
+            mouse->bounce();
         }
 ```
 
-The bounce is the cart's own business, so its code goes in `cart.h`. It needs three more includes:
+The bounce is the mouse's own business, so its code goes in `mouse.h`. It needs three more includes:
 `"duality/nodes/2d/canvas/sprite2d.h"`, `"duality/nodes/object/node_ref.h"` and `"duality/nodes/tree/tween.h"`. Add
-a field for the cart's picture after `speed`:
+a field for the mouse's picture after `speed`:
 
 ```{code-block} cpp
-:caption: source/cart.h, after speed
+:caption: source/mouse.h, after speed
 
     /// The picture, squashed for a moment on each catch.
     NodeRef<Sprite2D> sprite;
@@ -129,7 +129,7 @@ a field for the cart's picture after `speed`:
 Then add the function after `process()`:
 
 ```{code-block} cpp
-:caption: source/cart.h, after process()
+:caption: source/mouse.h, after process()
 
     /// Squashes the picture flat and lets it spring back.
     void bounce()
@@ -144,17 +144,90 @@ number of frames. This one brings `scale` back to (1, 1) in 15 frames, a quarter
 it overshoot a little on the way, which gives the spring. (The DS can scale and rotate sprites itself, with
 [32 settings](../onboarding/sprites.md) for each screen to share, and duality hands those out for you.)
 
-`Game` still needs to know the cart. Add `#include "cart.h"` at the top of `game.h` and one more field after
+The picture has two frames, one for each step, and now that the script has the sprite, the feet can run. In
+`process()`, keep the position from before the move, and compare it at the end:
+
+```{code-block} cpp
+:caption: source/mouse.h, at the top of process()
+
+        const fx12 before = position.x;
+```
+
+```{code-block} cpp
+:caption: source/mouse.h, at the end of process()
+
+        if (position.x != before)
+            sprite->frame = ++steps_ / 5 % 2; // its feet run only while it moves
+```
+
+`steps_` counts the frames it has moved, and every five of them the picture changes. Declare it at the end of the
+class:
+
+```{code-block} cpp
+:caption: source/mouse.h, at the end of the class
+
+private:
+    int steps_ = 0;
+```
+
+`Game` still needs to know the mouse. Add `#include "mouse.h"` at the top of `game.h` and one more field after
 `things`:
 
 ```{code-block} cpp
 :caption: source/game.h, after things
 
-    /// The cart, which bounces on a catch.
-    NodeRef<Cart> cart;
+    /// The mouse, which bounces on a catch.
+    NodeRef<Mouse> mouse;
 ```
 
-Save both files. In the Inspector, set `Game`'s `cart` to `Cart`, and `Cart`'s `sprite` to its Sprite2D.
+Save both files. In the Inspector, set `Game`'s `mouse` to `Mouse`, and `Mouse`'s `sprite` to its Sprite2D.
 
-Press F5. Each treasure lands with a sound and a squash of the cart, and a fireball with a thud. The lives still go
-below zero, so the next chapter ends the game when they run out.
+Press F5. Each catch lands with a sound and a squash of the cushion, and a cactus with a thud.
+
+## A smash on the floor
+
+What the mouse misses still falls out of the picture, and there's a floor to hit. The frames for that are already in
+the art. `crockery.png` has its three things whole and then the same three in pieces, and `cactus.png` has one of each.
+
+In `falling.h`, include `"duality/audio/audio.h"` and `"duality/nodes/tree/tween.h"`, and add a field after `sprite`:
+
+```{code-block} cpp
+:caption: source/falling.h, after sprite
+
+    /// How many of the picture's frames show it whole. The same number follow with it in pieces.
+    int wholeFrames = 1;
+```
+
+Then replace `process()`, and add the `private:` part below it:
+
+```{code-block} cpp
+:caption: source/falling.h, in place of process()
+
+    void process() override
+    {
+        if (!falling_)
+            return;
+        position.y += speed;
+        if (position.y >= 420) // the rug
+            smash();
+    }
+
+private:
+    void smash()
+    {
+        falling_ = false;
+        sprite->frame += wholeFrames;
+        audio::play("smash");
+        createTween().tweenInterval(40).tweenCallback<&Falling::queueFree>(this);
+    }
+
+    bool falling_ = true;
+```
+
+Adding `wholeFrames` to the frame goes from the whole thing to its own pieces. The tween changes no property this time.
+It waits 40 frames, so the pieces can be seen, and then calls `queueFree`.
+
+Save the file, open the `crockery` scene, and set `Crockery`'s `wholeFrames` to 3. The cactus keeps the 1 it has.
+
+Press F5 and let something fall past the mouse. It breaks on the rug, and the pieces are gone a moment later. A miss
+costs nothing but the crockery. So far nobody is to blame for all this, and the next chapter brings in the cat.

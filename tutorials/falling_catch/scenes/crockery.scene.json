@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    { "name": "Crockery", "type": "Falling",
+      "props": { "shape": "Circle", "radius": 9, "layer": 2, "sprite": "Sprite", "wholeFrames": 3 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "crockery", "screens": "Both" } }
+  ]
+}

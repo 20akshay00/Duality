@@ -1,7 +1,7 @@
 # Falling Catch's sounds
 
-All CC0 (public domain), the same files as `examples/catcher`. Credited although CC0 doesn't
-require it.
+`smash.wav` is made by `make_smash.py` in `tutorials/falling_catch`. The others are CC0 (public domain), the same
+files as in `examples/catcher`, and are credited although CC0 doesn't require it.
 
 | File | Source | Original |
 |---|---|---|

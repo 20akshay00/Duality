@@ -12,7 +12,7 @@ A script says where a body wants to go, and duality moves it, stops it at walls,
 - [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.
 - [Spikes, water, and ladders](reference/area2d.md) painted into a map in Tiled tell an `Area2D` when it touches them.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
-- [Input actions](tutorial/one-world.md#a-cart-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
+- [Input actions](tutorial/one-world.md#a-mouse-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 
 ## Pictures in 2D
 

@@ -5,7 +5,7 @@ editor, write its scripts in C++, and press Play to run it on an emulator, on a 
 your PC. If you know Godot, start with
 [what's the same and what isn't](getting-started/from-godot.md).
 
-![Falling Catch: treasure falls from a dragon's hoard on the top screen towards a mine cart on the bottom one](tutorial/images/playing.png){.ds-screens}
+![Falling Catch: a cat pushes crockery off a shelf on the top screen, and a mouse with a cushion waits on the bottom one](tutorial/images/playing.png){.ds-screens}
 ![Lantern Courtyard: a 3D courtyard at night on the top screen, a lantern button on the bottom one](tutorial-3d/images/playing.png){.ds-screens}
 
 These are the games you make in the two tutorials, Falling Catch and Lantern Courtyard.
@@ -14,7 +14,7 @@ These are the games you make in the two tutorials, Falling Catch and Lantern Cou
 
 **Make a game.** [Install duality](getting-started/install.md), read the [key concepts](getting-started/key-concepts.md) and
 make [your first scene](getting-started/index.md). Then build
-[Falling Catch](tutorial/index.md), a whole 2D game in four short chapters.
+[Falling Catch](tutorial/index.md), a whole 2D game in five short chapters.
 
 **Learn how the DS works.** [The DS course](onboarding/index.md) explains the two screens, video memory,
 sprites, 3D and sound, with demonstrations you can try on the page.
