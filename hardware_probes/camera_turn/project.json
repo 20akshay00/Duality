@@ -1,0 +1,9 @@
+{
+  "name": "camera_turn",
+  "title": "Duality: camera turn",
+  "subtitle": "Records what a turn looks like",
+  "author": "github.com/20akshay00",
+  "startScene": "turn",
+  "console": "DSi",
+  "screenPlan": { "BG0": "Debug", "BG1": "Off", "BG2": "Off", "BG3": "Camera Live" }
+}

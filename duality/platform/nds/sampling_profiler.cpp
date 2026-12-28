@@ -52,12 +52,12 @@ void sampling_profiler::start()
     mainCount = (uint32_t(reinterpret_cast<uintptr_t>(__text_end)) - MAIN_CODE) / 4;
     mainCounts = static_cast<uint16_t *>(std::calloc(mainCount, sizeof(uint16_t)));
     DL_ASSERT(mainCounts, "PROFILE: no room for %u KB of counters", unsigned(mainCount / 512));
-    timerStart(3, ClockDivider_1, uint16_t(65536 - PERIOD), sample);
+    timerStart(1, ClockDivider_1, uint16_t(65536 - PERIOD), sample);
 }
 
 const char *sampling_profiler::finish(int frames)
 {
-    timerStop(3);
+    timerStop(1);
     char path[48];
     std::snprintf(path, sizeof path, "%sduality_profile.bin", platform::cardRoot());
     std::FILE *f = *platform::cardRoot() ? std::fopen(path, "wb") : nullptr;

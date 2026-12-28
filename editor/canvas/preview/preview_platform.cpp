@@ -1,8 +1,11 @@
 #include "editor/canvas/preview/preview_platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/platform/pc/camera_test_card.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
+#include "duality/platform/camera.h"
 #include "duality/platform/platform.h"
+#include "duality/render/textures/live_camera.h"
 #include "duality/render/textures/texture.h"
 
 #include <algorithm>
@@ -87,7 +90,17 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
     return emu().upload(screen, tiles, width, height, format, frames);
 }
 void freeTiles(Engine screen, TileHandle tiles) { emu().free(screen, tiles); }
-void setScreenPlan(Engine screen, const ScreenPlan &plan) { emu().setPlan(screen, plan); }
+void setScreenPlan(Engine screen, const ScreenPlan &plan)
+{
+    emu().setPlan(screen, plan);
+    // The canvas has no camera: a test card where the live picture will be.
+    if (plan.layerWith(LayerRole::Camera) >= 0 && !camera::texture().directPixels())
+    {
+        static uint16_t card[CAMERA_PIXELS];
+        drawCameraTestCard(card, true, CAMERA_WIDTH / 2 - 4);
+        camera::texture().showDirect(card);
+    }
+}
 void setVramRecipe(const VramRecipe &recipe) { emu().setRecipe(recipe); }
 TileHandle reserveSpriteBlocks(Engine screen, int blocks) { return emu().reserve(screen, blocks); }
 void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
@@ -189,6 +202,12 @@ void setChipChannel(int, int, int, int, int) {}
 void stopChipChannel(int) {}
 void setMicActive(bool) {}
 bool micStarting() { return false; }
+bool hasCameras() { return false; }
+void updateCamera(CameraSource, uint16_t *const[2]) {}
+const uint16_t *cameraPicture() { return nullptr; }
+uint32_t cameraPictureNumber() { return 0; }
+bool cameraStarting() { return false; }
+void stopCamera() {}
 void recordMic(int8_t *, int) {}
 int micRecorded() { return 0; }
 int playSamples(int8_t *, int, int, int, int, int) { return 0; }

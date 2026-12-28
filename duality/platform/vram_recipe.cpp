@@ -410,6 +410,7 @@ VramAssignment assignVram(const VramRecipe &r)
 {
     VramAssignment out;
     EngineVram &main = out.engines[int(Engine::Main)], &sub = out.engines[int(Engine::Sub)];
+    main.mainEngine = true;
     main.bgBytes = contiguousBytes(r, BankUse::MainBg, 128 * KB);
     main.spriteBytes = contiguousBytes(r, BankUse::MainSprites, 128 * KB);
     sub.bgBytes = contiguousBytes(r, BankUse::SubBg, 128 * KB);

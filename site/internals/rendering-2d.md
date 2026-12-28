@@ -37,14 +37,25 @@ is for. Each layer has one role:
 | Labels | BG0 or BG1 | every `Label` on the screen, at most one such layer |
 | Image | BG2 or BG3 | 8x8 tiles of 256 colours, turned and scaled: `Background2D`, `TileMapLayer`, `Keyboard` |
 | Bitmap | BG2 or BG3 | a 256x256 picture with a colour index per pixel: large art, `CanvasTexture` |
+| Camera | BG2 or BG3, main engine | a DSi camera's live picture, 256x192 with a 15-bit colour per pixel |
 | 3D | BG0, main engine | the 3D picture, which costs no background memory |
 
-Image and Bitmap layers have names, and nodes pick their layer by name (`layer`). The project's
+Image, Bitmap and Camera layers have names, and nodes pick their layer by name (`layer`). The project's
 `"screenPlan"` is the default, a scene file may carry its own, and `SceneStage::setScreenPlan`
 changes it in the middle of a scene under a transition. `layoutVram()` places everything in the
 engine's background memory in 16 KB blocks. Block 0 holds the debug text's tiles and the small maps,
-labels take 32 KB, each bitmap 64 KB, and the image tile pool gets the blocks left at the end, up to
+labels take 32 KB, each bitmap 64 KB, the camera's picture 96 KB, and the image tile pool gets the blocks left at the end, up to
 1024 tiles. A plan that does not fit, such as two bitmaps with text on, is an error with the reason.
+
+The camera's picture arrives in RAM and is copied to the layer in VBlank, which takes 1.5 ms on a DSi
+for each new picture. The camera could write straight into video memory instead, but that takes a second
+128 KB bank, which 3D textures or the other screen would have to give up, and scripts that read the
+picture would read it from slower memory. The price is that labels don't fit on the camera's screen:
+text over the picture is a `WorldLabel2D`.
+
+The build looks for a Camera layer in the project's and the scenes' screen plans. A game with one reserves
+192 KB of RAM for two pictures when it starts on a DSi: one being shown and one arriving. On a DS it
+reserves nothing. A `Background2D` shows the picture as the texture `camera/live`.
 
 The engines run in display mode 5, where BG2 and BG3 are rotation layers with 8-bit tiles and
 extended palettes. The plan picks the mode, and mode 5 stays the only one until a role needs another.

@@ -123,6 +123,7 @@ struct EngineVram
     // the sub engine's 3D layer is its BG2.
     bool bg2ShowsCapture = false;   // the main engine's
     bool bg2Draws3D = false;        // the sub engine's
+    bool mainEngine = false;        // the one that may have a Camera layer (platform/screen_plan.h)
 };
 
 // The recipe's display capture banks; -1: none.

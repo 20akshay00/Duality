@@ -90,6 +90,11 @@ void Texture::acquire(Engine screen)
     int s = int(screen);
     DL_ASSERT(has2D(), "texture '%s' was imported for 3D only (its import settings: \"use\": \"3d\"); "
                        "use \"both\" to show it in 2D too", name_);
+    if (directColor_) // in RAM; the platform copies what is shown
+    {
+        users_[s]++;
+        return;
+    }
     if (isBitmap()) // one copy for both screens (the bitmap palette is the same on both)
     {
         if (users_[0] + users_[1] == 0)
@@ -234,7 +239,7 @@ void Texture::reuploadSprites(Engine screen)
     const int s = int(screen);
     for (Texture *t = first(); t; t = t->next())
     {
-        if (t->users_[s] > 0 && !t->isBackground() && !t->isBitmap())
+        if (t->users_[s] > 0 && !t->isBackground() && !t->isBitmap() && !t->isDirectColor())
             t->uploadSprite(screen);
         if (screen == Engine::Main && t->quadUsers_ > 0)
             t->uploadQuad(); // the 3D texture memory was emptied too (or is new)
@@ -272,6 +277,20 @@ void Texture::releaseBitmap()
     bitmapBlocks.free(copyBlock_);
     copyBlock_ = -1;
     bitmapPixels_ = nullptr;
+}
+
+Texture Texture::directColor(const char *name, int height)
+{
+    DL_ASSERT(height > 0 && height <= 192, "picture '%s': %d rows; a Camera layer has 192", name, height);
+    return Texture(name, height, DirectColor{});
+}
+
+void Texture::showDirect(const uint16_t *pixels)
+{
+    directPixels_ = pixels;
+    bitmapVersion_++;
+    changedTop_ = 0;
+    changedBottom_ = int16_t(height_);
 }
 
 void Texture::markDrawn(int top, int bottom)
@@ -312,6 +331,11 @@ void Texture::release(Engine screen)
 {
     int s = int(screen);
     DL_ASSERT(users_[s] > 0, "texture '%s': released more often than acquired", name_);
+    if (directColor_)
+    {
+        users_[s]--;
+        return;
+    }
     if (isBitmap())
     {
         users_[s]--;

@@ -4,6 +4,7 @@
 // IDs found by registry::verify) prints the message and fails the build.
 
 #include "duality/core/assert.h"
+#include "duality/platform/camera.h"
 #include "duality/platform/platform.h"
 
 #include <cstdarg>
@@ -78,6 +79,12 @@ void setChipChannel(int, int, int, int, int) {}
 void stopChipChannel(int) {}
 void setMicActive(bool) {}
 bool micStarting() { return false; }
+bool hasCameras() { return false; }
+void updateCamera(CameraSource, uint16_t *const[2]) {}
+const uint16_t *cameraPicture() { return nullptr; }
+uint32_t cameraPictureNumber() { return 0; }
+bool cameraStarting() { return false; }
+void stopCamera() {}
 void recordMic(int8_t *, int) {}
 int micRecorded() { return 0; }
 int playSamples(int8_t *, int, int, int, int, int) { return 0; }

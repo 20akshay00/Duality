@@ -13,7 +13,7 @@ ScreenPlan ScreenPlan::standard()
 int ScreenPlan::layerNamed(uint32_t name) const
 {
     for (int bg = 0; bg < BG_COUNT; bg++)
-        if (names[bg] == name && (roles[bg] == LayerRole::Image || roles[bg] == LayerRole::Bitmap))
+        if (names[bg] == name && roleHasName(roles[bg]))
             return bg;
     return -1;
 }
@@ -31,28 +31,36 @@ ScreenPlan ScreenPlan::onSubEngine() const
     ScreenPlan p = *this;
     if (p.roles[0] == LayerRole::ThreeD)
         p.roles[0] = p.roles[1] == LayerRole::Debug ? LayerRole::Off : LayerRole::Debug;
+    for (LayerRole &role : p.roles)
+        if (role == LayerRole::Camera)
+            role = LayerRole::Off;
     return p;
 }
 
 // Block 0 (0-16 KB) holds the small things: the debug text's tiles (a font: under 4 KB, at the
 // start), the text layers' maps (2 KB each, from 4 KB), one Image layer's map (8 KB, from 8 KB).
-// Then, in 16 KB blocks: the labels' tiles (two blocks), the bitmaps (four blocks each, from
+// Then, in 16 KB blocks: the labels' tiles (two blocks), the bitmaps (four blocks each, the camera's six, from
 // the end), the tile pool (the blocks left at the end, contiguous). A second Image layer's map
 // goes in the first free 8 KB below 64 KB (maps can't be higher).
-VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
+VramLayout layoutVram(const ScreenPlan &wanted, const EngineVram &memory)
 {
+    ScreenPlan plan = wanted;
+    if (!memory.mainEngine) // Off there (onSubEngine), also for a check of the plan as it is written
+        for (LayerRole &role : plan.roles)
+            if (role == LayerRole::Camera)
+                role = LayerRole::Off;
     VramLayout out;
     const int blocks = memory.bgBytes / (16 * 1024) < VRAM_BLOCKS ? memory.bgBytes / (16 * 1024) : VRAM_BLOCKS;
     bool used[VRAM_BLOCKS] = {};
-    int debugCount = 0, labelCount = 0, imageCount = 0, bitmapCount = 0;
+    int debugCount = 0, labelCount = 0, imageCount = 0, bitmapCount = 0, cameraCount = 0;
     for (int bg = 0; bg < BG_COUNT; bg++)
     {
         const LayerRole r = plan.roles[bg];
         const bool text = bg < 2;
         if ((r == LayerRole::Debug || r == LayerRole::Labels) && !text)
             return out.problem = "debug text and labels go on BG0 or BG1", out;
-        if ((r == LayerRole::Image || r == LayerRole::Bitmap) && text)
-            return out.problem = "Image and Bitmap layers go on BG2 or BG3 (text layers can't turn)", out;
+        if (roleHasName(r) && text)
+            return out.problem = "Image, Bitmap and Camera layers go on BG2 or BG3 (text layers can't turn)", out;
         // On an engine that doesn't draw 3D (the sub's), BG0 stays off; dual-screen 3D shows the sub's on BG2.
         if (r == LayerRole::ThreeD && bg != 0 && !(bg == 2 && memory.bg2Draws3D))
             return out.problem = memory.bg2Draws3D ? "the 3D picture goes on BG2 on this screen (dual-screen 3D)"
@@ -70,12 +78,18 @@ VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
         labelCount += r == LayerRole::Labels;
         imageCount += r == LayerRole::Image;
         bitmapCount += r == LayerRole::Bitmap;
+        cameraCount += r == LayerRole::Camera;
     }
     if (debugCount > 1 || labelCount > 1)
         return out.problem = "at most one debug layer and one labels layer", out;
+    if (cameraCount > 1)
+        return out.problem = "at most one Camera layer", out;
+    // (A capture bank follows the engine's memory: the rows past the picture's 192 would show it.)
+    if (cameraCount > 0 && memory.bg2ShowsCapture)
+        return out.problem = "a Camera layer doesn't go with a VRAM recipe that captures the 3D picture", out;
     for (int bg = 2; bg < BG_COUNT; bg++)
-        if ((plan.roles[bg] == LayerRole::Image || plan.roles[bg] == LayerRole::Bitmap) && plan.names[bg] == 0)
-            return out.problem = "an Image or Bitmap layer needs a name", out;
+        if (roleHasName(plan.roles[bg]) && plan.names[bg] == 0)
+            return out.problem = "an Image, Bitmap or Camera layer needs a name", out;
     if (plan.names[2] && plan.names[2] == plan.names[3] && plan.roles[2] != LayerRole::Off &&
         plan.roles[3] != LayerRole::Off)
         return out.problem = "two layers with the same name", out;
@@ -102,18 +116,27 @@ VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
             out.mapBase[bg] = nextTextMap++;
             used[1] = used[2] = true;
         }
-    // Bitmaps: four blocks each, from the end down.
+    // Bitmaps: four blocks each, the camera's picture six, from the end down.
     int top = blocks;
     for (int bg = 2; bg < BG_COUNT; bg++)
-        if (plan.roles[bg] == LayerRole::Bitmap)
+        if (plan.roles[bg] == LayerRole::Bitmap || plan.roles[bg] == LayerRole::Camera)
         {
-            const int base = top - BITMAP_BLOCKS;
+            const bool camera = plan.roles[bg] == LayerRole::Camera;
+            const int base = top - (camera ? CAMERA_BLOCKS : BITMAP_BLOCKS);
+            if (camera && blocks < VRAM_BLOCKS) // (its unused rows must fall past the engine's memory)
+                return out.problem = "a Camera layer needs the screen's whole 128 KB of background memory; the VRAM "
+                                     "recipe gives this screen less",
+                       out;
+            if (cameraCount > 0 && bitmapCount > 0)
+                return out.problem = "the camera's picture (96 KB) and a bitmap (64 KB) don't both fit", out;
             if (base < 0)
                 return out.problem = "a bitmap needs 64 KB of background memory; the VRAM recipe gives this screen less",
                        out;
             for (int b = base; b < top; b++)
                 if (used[b])
-                    return out.problem = bitmapCount > 1
+                    return out.problem = camera ? "the camera's picture (96 KB) doesn't fit beside the labels: "
+                                                  "set them Off and use WorldLabel2D for text over it"
+                                         : bitmapCount > 1
                                              ? "two bitmaps take all 128 KB: turn BG0 and BG1 off"
                                              : "a bitmap (64 KB) doesn't fit beside the labels",
                            out;

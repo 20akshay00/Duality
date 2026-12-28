@@ -48,7 +48,7 @@ void initAudio(const uint8_t *bank, uint32_t size)
 }
 
 // The PCM stream: Maxmod plays it on hardware channels of its own and asks for samples
-// from its timer interrupt (timer 0; timers 1-2 are platform::ticks, timer 3 is dswifi's in link builds).
+// from its timer interrupt (timer 0; timer 1 is the sampling profiler's, timers 2 and 3 are libnds's clock).
 namespace {
 
 PcmFill pcmFill = nullptr;

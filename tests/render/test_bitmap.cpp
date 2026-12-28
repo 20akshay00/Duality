@@ -112,6 +112,63 @@ TEST(a_bitmap_layer_copies_only_the_rows_drawn)
     screen_plan::change(Engine::Main, ScreenPlan::standard());
 }
 
+TEST(a_camera_layer_shows_a_direct_colour_picture)
+{
+    host_platform::reset();
+    ScreenPlan p;
+    p.roles[0] = p.roles[1] = p.roles[2] = LayerRole::Off;
+    p.roles[3] = LayerRole::Camera;
+    p.names[3] = core::hashName("Live");
+    screen_plan::change(Engine::Main, p);
+    static uint16_t pictures[2][256 * 192];
+    const uint16_t red = rgb15(31, 0, 0), blue = rgb15(0, 0, 31);
+    pictures[0][20 * 256 + 10] = uint16_t(red | 0x8000);
+    pictures[0][20 * 256 + 11] = red; // bit 15 clear: see-through
+    pictures[1][20 * 256 + 10] = uint16_t(blue | 0x8000);
+
+    static Texture live = Texture::directColor("test/live", 192);
+    CHECK(!live.hasOamForm() && !live.isBitmap());
+    Node2D root;
+    SceneTree tree;
+    tree.setRoot(root);
+    Background2D bg;
+    bg.setTexture(&live);
+    bg.layer = "Live";
+    bg.setScreens(Screens::Top);
+    root.addChild(bg);
+    Renderer renderer;
+    DisplayState display;
+    ScreenLayout layout;
+    tree.propagate();
+    const ImageLayerState &layer = display[Engine::Main].images[1];
+    renderer.build(root, layout, display); // no picture yet
+    CHECK(!layer.directBitmap && !layer.bitmap);
+
+    DisplayEmulator e;
+    e.setPlan(Engine::Main, p);
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
+    live.showDirect(pictures[0]);
+    renderer.build(root, layout, display);
+    CHECK(layer.directBitmap == pictures[0] && layer.fresh && layer.changedBottom == 192);
+    const uint32_t version = layer.version;
+    e.render(display, top.data(), bottom.data());
+    CHECK(top[20 * 256 + 10] == DisplayEmulator::toArgb(red));
+    CHECK(top[20 * 256 + 11] == top[0] && top[0] != DisplayEmulator::toArgb(red));
+
+    renderer.build(root, layout, display); // the same picture: nothing to copy
+    CHECK(layer.version == version);
+    live.showDirect(pictures[1]);
+    renderer.build(root, layout, display);
+    CHECK(layer.version != version && !layer.fresh && layer.directBitmap == pictures[1]);
+    e.render(display, top.data(), bottom.data());
+    CHECK(top[20 * 256 + 10] == DisplayEmulator::toArgb(blue));
+    live.showDirect(nullptr);
+    renderer.build(root, layout, display);
+    CHECK(layer.fresh && !layer.directBitmap);
+    tree.unload();
+    screen_plan::change(Engine::Main, ScreenPlan::standard());
+}
+
 TEST(art_with_too_many_tiles_becomes_a_bitmap)
 {
     // 256 x 256: 1024 cells, every one different (its number in two corner pixels, one of 32 grey

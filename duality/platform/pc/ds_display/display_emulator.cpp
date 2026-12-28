@@ -537,7 +537,7 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                 const LayerRole role = memory.plan.roles[2 + layer];
                 if (role == LayerRole::Image)
                     drawImage(state.images[layer], memory, layer, t, state.lines);
-                else if (role == LayerRole::Bitmap)
+                else if (role == LayerRole::Bitmap || role == LayerRole::Camera)
                     drawBitmap(state.images[layer], memory, layer, t, state.lines);
             }
         for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0 (the debug text: no mosaic)
@@ -801,7 +801,8 @@ void DisplayEmulator::drawBitmap(const ImageLayerState &layer, const ScreenMemor
                                  const RenderTarget &t, const LineTable *lines) const
 {
     const uint8_t *pixels = layer.bitmap;
-    if (!pixels)
+    const uint16_t *direct = layer.directBitmap; // a Camera layer's
+    if (!pixels && !direct)
         return;
     const int w = layer.bitmapWidth, h = layer.bitmapHeight;
     const uint8_t bit = uint8_t(fx_target::BG2 << index);
@@ -828,6 +829,13 @@ void DisplayEmulator::drawBitmap(const ImageLayerState &layer, const ScreenMemor
                 continue;
             if (mx >= w || my >= h)
                 continue;
+            if (direct)
+            {
+                const uint16_t colour = direct[my * w + mx];
+                if (colour & 0x8000)
+                    t.write(y * WIDTH + x, toArgb(colour), bit);
+                continue;
+            }
             const uint8_t i = pixels[my * w + mx];
             if (i)
                 t.write(y * WIDTH + x, toArgb(memory.bgPalette[i]), bit);

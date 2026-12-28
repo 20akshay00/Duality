@@ -19,6 +19,7 @@
 #include "duality/platform/platform.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/text/debug_text.h"
+#include "duality/render/textures/live_camera.h"
 #include "duality/translation/string_table.h"
 
 namespace app {
@@ -200,6 +201,8 @@ void applyStartOver()
         StageClock clock(times);
         input::RawInput raw;
         platform::setMicActive(input::micWanted() || audio::recording()); // only while it's used
+        if (camera::update())
+            idle_frames::requestFrame(); // it has a new picture to show
         platform::pollInput(raw);
         if (replay_.apply && replayFrame_ <= replay_.lastFrame)
             replay_.apply(replayFrame_++, raw);
@@ -356,7 +359,10 @@ void applyStartOver()
         // The lid closed this frame: every node has had onLidClosed() and a frame to
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (!inLockstep && input::lidJustClosed() && os::sleepOnLid())
+        {
+            camera::sleep(); // asleep, its next picture would go into memory nobody watches
             platform::sleepUntilLidOpens();
+        }
         // The power button was pressed this frame: every node has had onPowerButton() and its
         // saves are written. Now the console may reset or turn off.
         if (input::powerButtonJustPressed())

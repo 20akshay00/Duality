@@ -153,6 +153,10 @@ public:
         return Texture(name, width, height, pixels);
     }
 
+    // A picture with a 15-bit colour per pixel (bit 15 set: opaque) for a Camera layer, 256 pixels wide and
+    // at most 192 high. It has nothing to show until showDirect().
+    static Texture directColor(const char *name, int height);
+
     Texture(const Texture &) = delete; // reference counts must not be duplicated
     Texture &operator=(const Texture &) = delete;
     ~Texture(); // leaves the list of textures
@@ -183,6 +187,12 @@ public:
     bool has2D() const { return !data_ || data_->kind != TextureKind::Only3D; }
     // A bitmap (a Bitmap layer's): imported (TextureKind::Bitmap) or a canvas.
     bool isBitmap() const { return canvas_ || (data_ && data_->kind == TextureKind::Bitmap); }
+    // A Camera layer's (Texture::directColor).
+    bool isDirectColor() const { return directColor_; }
+    const uint16_t *directPixels() const { return directPixels_; }
+    // A new picture to show, as a new bitmapVersion() with every row changed; nullptr: nothing. The pixels
+    // must stay as they are until the next call, and the frame it is called in has been presented.
+    void showDirect(const uint16_t *pixels);
     // Nine-patch art (NinePatchRect): its frames are pieces of their own sizes; no quad form.
     const NinePatchData *ninePatch() const { return data_ ? data_->ninePatch : nullptr; }
     // A frame's size: the texture's, or a nine-patch piece's.
@@ -240,7 +250,7 @@ public:
     // Whether a sprite can show it through OAM (a sprite size with a 2D form); else only as a quad.
     bool hasOamForm() const
     {
-        return has2D() && !isBackground() && !isBitmap() && (ninePatch() || isLegalSize(width_, height_));
+        return has2D() && !isBackground() && !isBitmap() && !directColor_ && (ninePatch() || isLegalSize(width_, height_));
     }
     // Whether it can be shown as a quad at all (OAM form or a stored 3D form).
     bool hasQuadForm() const { return hasOamForm() || texture3D() != nullptr; }
@@ -287,6 +297,11 @@ private:
         bitmapPixels_ = canvasPixels;
         canvas_ = true;
     }
+    struct DirectColor {};
+    Texture(const char *name, int height, DirectColor) : Texture(name, 256, height, nullptr, nullptr)
+    {
+        directColor_ = true;
+    }
     Texture(const char *name, const TextureData &imageData) // an image texture
         : Texture(name, imageData.width, imageData.height, nullptr, &imageData)
     {
@@ -305,6 +320,8 @@ private:
     // Bitmaps.
     uint8_t *bitmapPixels_ = nullptr; // a canvas's, or an imported one's remapped copy
     bool canvas_ = false;
+    bool directColor_ = false;
+    const uint16_t *directPixels_ = nullptr;
     bool ownPalette_ = false; // an image texture's: an exclusive palette slot (Texture::image)
     uint32_t bitmapVersion_ = 1;
     int16_t changedTop_ = 0, changedBottom_ = 0;  // the rows of the current version's change
