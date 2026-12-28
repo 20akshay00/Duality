@@ -1,16 +1,16 @@
-"""Draws Falling Catch's art: python draw_art.py [FOLDER]   (needs Pillow)
+"""Draws Falling Catch's art: python draw_art.py   (needs Pillow)
 
 Everything is flat shapes in the one palette below, drawn at 8 times the size. Each pixel then takes the
 colour that covers most of it, never a blend, so backgrounds and sprites get the same crisp edges.
 """
 import math
 import os
-import sys
 
 from PIL import Image, ImageDraw
 
 UP = 8
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "art")
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUTPUTS = [os.path.join(HERE, "art"), os.path.join(HERE, "..", "falling_catch_start", "art")]
 
 PALETTE = {
     "clear": (0, 0, 0),
@@ -84,7 +84,8 @@ def save(name, *frames, pad=0):
     strip = Image.new("RGBA", (width * len(frames), height))
     for i, frame in enumerate(frames):
         strip.paste(frame.pixels(), (i * width + pad, 0))
-    strip.save(os.path.join(OUT, name + ".png"))
+    for folder in OUTPUTS:
+        strip.save(os.path.join(folder, name + ".png"))
 
 
 # ---- The cat: 64x64, facing right, feet on y 62 ----
@@ -199,6 +200,50 @@ def cactus():
     return a
 
 
+# ---- The same things in pieces, on the floor ----
+
+def pieces(shards, chips):
+    """Shards are (x, width, height, lean, colour), standing on y 29; chips are (x, y, colour)."""
+    a = Art(32, 32)
+    for x, wide, high, lean, colour in shards:
+        a.poly([(x - wide / 2, 29), (x + lean, 29 - high), (x + wide / 2, 29)], colour)
+    for x, y, colour in chips:
+        a.box(x, y, x + 2, y + 2, colour)
+    return a
+
+
+def broken_cup():
+    a = pieces([(7, 8, 6, -2, "cream"), (24, 9, 7, 3, "sand"), (16, 11, 9, 1, "cream")],
+               [(2, 25, "cream"), (28, 20, "cream"), (11, 16, "coral")])
+    a.box(13, 25, 19.6, 27, "coral")
+    return a
+
+
+def broken_vase():
+    return pieces([(7, 9, 8, -3, "teal"), (25, 8, 6, 2, "pine"), (16, 11, 11, 2, "teal"), (12, 6, 4, 0, "cream")],
+                  [(2, 23, "teal"), (28, 19, "teal"), (20, 14, "cream")])
+
+
+def broken_clock():
+    a = pieces([(24, 9, 7, 3, "brick"), (6, 7, 5, -2, "coral")], [(2, 21, "lamp"), (27, 18, "coral"), (20, 13, "ink")])
+    a.oval(14, 23, 8, 6, "coral")
+    a.oval(14, 22, 5.6, 4, "cream")
+    a.limb([(14, 22), (11, 20)], 0.7, 0.7, "ink")
+    a.oval(26, 27, 3, 2, "lamp")
+    return a
+
+
+def broken_cactus():
+    a = pieces([(6, 9, 7, -2, "honey"), (26, 9, 8, 2, "oak")], [(1, 22, "honey"), (29, 18, "oak")])
+    a.oval(16, 28, 11, 3, "wood")
+    a.limb([(14, 25), (13, 21), (16, 18)], 5, 4.6, "leaf")
+    a.limb([(20, 25), (25, 20)], 2.4, 2.4, "moss")
+    for x, y in ((11, 20), (15, 17), (15, 23)):
+        a.box(x, y, x + 1, y + 2, "cream")
+    a.oval(18, 13, 3.4, 2.2, "blush")
+    return a
+
+
 # ---- The mouse under its cushion: 48x32 ----
 
 def mouse(step):
@@ -305,6 +350,6 @@ def bottom():
 save("shelf", top())
 save("room", bottom())
 save("cat", cat_walk(-1), cat_walk(1), cat_sit(None, "ahead"), cat_sit((46, 40), "wide"), cat_sit((57, 43), "smug", 4))
-save("crockery", cup(), vase(), clock())
-save("cactus", cactus())
+save("crockery", cup(), vase(), clock(), broken_cup(), broken_vase(), broken_clock())
+save("cactus", cactus(), broken_cactus())
 save("mouse", mouse(-1), mouse(1), pad=8)  # a frame is 8, 16, 32 or 64 pixels a side

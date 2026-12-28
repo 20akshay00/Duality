@@ -5,16 +5,18 @@
       "props": { "texture": "shelf", "layer": "Back", "screens": "Top" } },
     { "name": "Room", "type": "Background2D", "parent": ".",
       "props": { "texture": "room", "layer": "Back", "screens": "Bottom", "position": [0, 256] } },
+    { "name": "Cat", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "cat", "position": [128, 120], "frame": 2 } },
     { "name": "Jingle", "type": "AudioStreamPlayer", "parent": ".",
       "props": { "stream": "game_over", "autoplay": true } },
     { "name": "Title", "type": "Label", "parent": ".",
-      "props": { "text": "Game over", "position": [128, 4], "align": "Center", "font": "ark12_shadow", "color": "#F8ECD0" } },
+      "props": { "text": "Game over", "position": [128, 172], "align": "Center", "color": "#F8ECD0" } },
     { "name": "Score", "type": "Label", "parent": ".",
-      "props": { "text": "", "position": [128, 259], "align": "Center", "font": "ark12_shadow", "color": "#F8ECD0" } },
+      "props": { "text": "", "position": [128, 259], "align": "Center", "color": "#F8ECD0" } },
     { "name": "Best", "type": "Label", "parent": ".",
-      "props": { "text": "", "position": [128, 280], "align": "Center", "font": "ark12_shadow", "color": "#F8D070" } },
+      "props": { "text": "", "position": [128, 280], "align": "Center", "color": "#F8D070" } },
     { "name": "Again", "type": "Label", "parent": ".",
-      "props": { "text": "Tap or press Start to play again", "position": [128, 304], "align": "Center", "font": "ark12_shadow",
+      "props": { "text": "Tap or press Start to play again", "position": [128, 416], "align": "Center",
                  "color": "#F8ECD0" } }
   ]
 }

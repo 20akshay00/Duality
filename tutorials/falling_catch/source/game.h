@@ -50,16 +50,15 @@ public:
 
     void process() override
     {
-        if (over_)
+        if (over_ || !cat->idle())
             return;
-        // Fill a place again a moment after it empties.
+        // The cat has moved on from the place before last, so that one is filled again.
         for (int i = 0; i < Places; i++)
         {
-            if (shelf_[i] == nullptr && --emptyFor_[i] <= 0)
+            if (shelf_[i] == nullptr && i != lastPlace_)
                 stock(i);
         }
-        if (cat->idle())
-            sendCat();
+        sendCat();
     }
 
     /// Connected to the mouse's areaEntered: something landed on the cushion.
@@ -88,27 +87,31 @@ public:
 private:
     static constexpr int Places = 5; // on the shelf, 44 pixels apart
 
+    /// Puts something new in an empty place, never more than two cacti at once.
     void stock(int place)
     {
         Random &rng = Random::game();
         int cacti = 0;
         for (const Falling *thing : shelf_)
-            cacti += thing != nullptr && thing->bad;
+        {
+            if (thing != nullptr && thing->bad)
+                cacti++;
+        }
         const bool cactus = cacti < 2 && rng.chance(1, 3);
-        Falling *thing = (cactus ? cacti_ : crockery_).spawn(*things);
+        ScenePool<Falling> &pool = cactus ? cacti_ : crockery_;
+        Falling *thing = pool.spawn(*things);
         thing->position = {40 + 44 * place, 139};
         if (!cactus)
             thing->sprite->frame = rng.range(0, 3); // cup, vase or clock
         shelf_[place] = thing;
     }
 
-    /// Picks something near the cat for it to knock off. Everything gets faster as the score grows.
+    /// Picks something within two places of the cat. Everything gets faster as the score grows.
     void sendCat()
     {
         const int place = Random::game().range(0, Places);
-        const int steps = place > lastPlace_ ? place - lastPlace_ : lastPlace_ - place;
-        if (shelf_[place] == nullptr || steps > 2)
-            return; // tries another next frame
+        if (shelf_[place] == nullptr || place > lastPlace_ + 2 || place < lastPlace_ - 2)
+            return; // picks again on the next frame
         Falling &thing = *shelf_[place];
         const fx12 speed = 1.25_fx + fx12(score_) / 16;
         thing.speed = speed < 3 ? speed : 3_fx;
@@ -117,7 +120,6 @@ private:
         cat->stareTime = score_ < 36 ? 30 - score_ / 2 : 12;
         cat->goFor(thing);
         shelf_[place] = nullptr; // the cat's now
-        emptyFor_[place] = 150;
         lastPlace_ = place;
     }
 
@@ -142,9 +144,8 @@ private:
 
     ScenePool<Falling> crockery_;
     ScenePool<Falling> cacti_;
-    Falling *shelf_[Places] = {}; // what stands where; nullptr once the cat has picked it
-    int emptyFor_[Places] = {};   // frames until an empty place is filled
-    int lastPlace_ = 2;
+    Falling *shelf_[Places] = {}; // what stands in each place; nullptr once the cat is sent to it
+    int lastPlace_ = 2;           // where the cat was sent last; it starts in the middle
     int score_ = 0;
     bool over_ = false;
 };

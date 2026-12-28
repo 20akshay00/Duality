@@ -3,9 +3,9 @@
 #include "falling.h"
 
 #include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/tree/tween.h"
 
-/// The cat on the shelf. Given something to knock off, it walks there, stares at you with a paw out,
-/// and pushes.
+/// The cat on the shelf. Sent to something, it walks there, stares at you with a paw out, and pushes.
 class Cat : public Sprite2D
 {
     DL_NODE(Cat, Sprite2D)
@@ -19,7 +19,7 @@ public:
     /// True when it has nothing to do.
     bool idle() const { return target_ == nullptr; }
 
-    /// Sends it to knock something off the shelf.
+    /// Sends it to push something off the shelf.
     void goFor(Falling &thing)
     {
         target_ = &thing;
@@ -30,62 +30,52 @@ public:
             side_ = -1;
         if (x > 196)
             side_ = 1;
-        time_ = 0;
+
+        const fx12 goal = x - 26 * side_;
+        const fx12 way = goal - position.x;
+        scale.x = way < 0 ? -1 : 1; // the pictures face right
+        const int frames = ((way < 0 ? -way : way) / speed).toInt() + 1;
+        walking_ = true;
+        createTween()
+            .tweenProperty(*this, "position", Vector2{goal, position.y}, frames)
+            .setTrans(Trans::Linear)
+            .tweenCallback<&Cat::stare>(this)
+            .tweenInterval(stareTime)
+            .tweenCallback<&Cat::push>(this)
+            .tweenInterval(14)
+            .tweenCallback<&Cat::rest>(this);
     }
 
     void process() override
     {
-        if (target_ == nullptr)
-        {
-            frame = Sit;
-            return;
-        }
-        time_++;
-        if (stage_ == Stage::Walk)
-            walk();
-        else if (stage_ == Stage::Stare && time_ >= stareTime)
-        {
-            frame = Push;
-            target_->tip(side_);
-            enter(Stage::Push);
-        }
-        else if (stage_ == Stage::Push && time_ >= 14)
-        {
-            target_ = nullptr;
-            enter(Stage::Walk);
-        }
+        if (walking_)
+            frame = ++steps_ / 6 % 2 == 0 ? StepA : StepB;
     }
 
 private:
-    enum class Stage { Walk, Stare, Push };
     enum Frame { StepA, StepB, Sit, PawOut, Push }; // the pictures in art/cat.png
 
-    void enter(Stage stage)
+    void stare()
     {
-        stage_ = stage;
-        time_ = 0;
+        walking_ = false;
+        scale.x = side_;
+        frame = PawOut;
     }
 
-    void walk()
+    void push()
     {
-        const fx12 goal = target_->position.x - 26 * side_;
-        const fx12 away = goal - position.x;
-        if (away <= speed && away >= -speed)
-        {
-            position.x = goal;
-            scale.x = side_;
-            frame = PawOut;
-            enter(Stage::Stare);
-            return;
-        }
-        const int way = away > 0 ? 1 : -1;
-        position.x += speed * way;
-        scale.x = way;
-        frame = time_ / 6 % 2 == 0 ? StepA : StepB;
+        frame = Push;
+        target_->tip(side_);
+    }
+
+    void rest()
+    {
+        frame = Sit;
+        target_ = nullptr;
     }
 
     Falling *target_ = nullptr;
-    Stage stage_ = Stage::Walk;
-    int side_ = 1; // which way it pushes: 1 right, -1 left
-    int time_ = 0; // frames in this stage
+    int side_ = 1; // which way it pushes: 1 for right, -1 for left
+    int steps_ = 0;
+    bool walking_ = false;
 };

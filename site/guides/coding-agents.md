@@ -38,7 +38,7 @@ or which art files it must leave alone.
 ## Asking for things
 
 Ask for one thing you can see at a time, then look at it before asking for the next. "Add a bat that flies across the
-top screen and costs a life when it touches the cart" gives the agent something to finish and check.
+top screen and costs a life when it touches the mouse" gives the agent something to finish and check.
 
 Say what the player should feel as well as what should happen. An agent can't tell whether a jump feels heavy, and
 without a hint from you it picks a number that works.

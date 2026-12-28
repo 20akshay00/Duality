@@ -1,7 +1,7 @@
 # Lanterns and the wisp
 
 The courtyard needs something to collect and something to run from. The lanterns work like Falling Catch's
-treasure: areas that notice the lamplighter, made once as a scene and placed five times. The wisp is new. It
+crockery: areas that notice the lamplighter, made once as a scene and placed five times. The wisp is new. It
 drifts round the well on a path that you draw in the editor.
 
 ## A lantern as its own scene
