@@ -50,6 +50,14 @@ namespace {
     std::exit(1);
 }
 
+// Arguments come from a script, a terminal or the editor, never from a double click: the message goes where they
+// read it, and no message box waits for someone to close it.
+[[noreturn]] void failArguments(const std::string &message)
+{
+    std::fprintf(stderr, "%s\n", message.c_str());
+    std::exit(1);
+}
+
 // "60,120,300" -> {60, 120, 300}; every frame 0 or above.
 std::vector<int> captureFrames(const char *list)
 {
@@ -60,7 +68,7 @@ std::vector<int> captureFrames(const char *list)
         char *end = nullptr;
         const long f = std::strtol(p, &end, 10);
         if (end == p || f < 0 || f > 1'000'000 || (*end != ',' && *end != '\0'))
-            fail(std::string("--capture needs frames like 60,120, not '") + list + "'");
+            failArguments(std::string("--capture needs frames like 60,120, not '") + list + "'");
         frames.push_back(int(f));
         p = *end == ',' ? end + 1 : end;
     }
@@ -103,7 +111,7 @@ int main(int argc, char **argv)
             for (int &number : window)
                 number = std::atoi(argv[++i]);
             if (window[2] <= 0 || window[3] <= 0)
-                fail("--window needs a position and a size above 0: X Y W H");
+                failArguments("--window needs a position and a size above 0: X Y W H");
             hostOptions().window = window;
         }
         else if (std::strcmp(argv[i], "--player") == 0 && i + 1 < argc)
@@ -118,7 +126,7 @@ int main(int argc, char **argv)
         {
             hostOptions().frames = std::atoi(argv[++i]);
             if (hostOptions().frames <= 0)
-                fail(std::string("--frames needs a number of frames above 0, not '") + argv[i] + "'");
+                failArguments(std::string("--frames needs a number of frames above 0, not '") + argv[i] + "'");
         }
         else if (std::strcmp(argv[i], "--capture") == 0 && i + 2 < argc)
         {
@@ -138,23 +146,23 @@ int main(int argc, char **argv)
 #endif
         }
         else
-            fail(std::string("unknown argument '") + argv[i] +
-                 "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
-                 "[--scale N] [--window X Y W H] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
-                 "[--record FILE] [--print NODE:PROPERTY] [--player N] [--step]");
+            failArguments(std::string("unknown argument '") + argv[i] +
+                          "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
+                          "[--scale N] [--window X Y W H] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
+                          "[--record FILE] [--print NODE:PROPERTY] [--player N] [--step]");
     }
     if (hostOptions().step)
     {
         if (!hostOptions().inputPath.empty() || hostOptions().frames > 0 || !hostOptions().captureFrames.empty() || hostOptions().remote)
-            fail("--step can't be used with --input, --frames, --capture or --remote: its requests do what they do");
+            failArguments("--step can't be used with --input, --frames, --capture or --remote: its requests do what they do");
         step_session::start();
     }
     if (hostOptions().replaying())
     {
         if (hostOptions().startPaused)
-            fail("--paused can't be used in a replay (--input, --frames, --capture): nobody would resume it");
+            failArguments("--paused can't be used in a replay (--input, --frames, --capture): nobody would resume it");
         if (!hostOptions().recordPath.empty() && !hostOptions().step)
-            fail("--record writes your own play: it can't be used in a replay");
+            failArguments("--record writes your own play: it can't be used in a replay");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // frames run faster than sound plays
     }
 

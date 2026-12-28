@@ -4,7 +4,8 @@
 # thicket and climbed the steps onto the ledge (y about 1.77: the ledge's top, 1.2 m, plus half the
 # wizard's height).
 #
-# Needs the look test's PC build (examples/looktest: build pc); skipped without one. A change to the
+# Needs a PC build of the look test (examples/looktest: build pc); skipped without one, and brought up to date
+# first: an old one would test the engine as it was, and not know the newer arguments. A change to the
 # look test's scene, tuning or collision can move the wizard: rerecord the script then
 # (build\pc\looktest.exe --record FILE) or retune it with --print.
 set -e
@@ -16,15 +17,18 @@ if [ ! -x "$EXE" ]; then
     echo "replay test skipped: no PC build of examples/looktest (build pc there)"
     exit 0
 fi
+MAKE="make"
+[ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe
+if ! BUILD=$("$MAKE" -j"$(getconf _NPROCESSORS_ONLN)" -Otarget pc 2>&1); then
+    echo "$BUILD" | tail -n 30
+    echo "replay test FAILED: examples/looktest doesn't build (build pc there)"
+    exit 1
+fi
 
 set +e
 OUT=$("./$EXE" --input replays/walk_up_the_steps.txt --print Wizard:position --print Thicket/Body:position 2>&1)
 CODE=$?
 set -e
-if [ "$CODE" -ne 0 ] && echo "$OUT" | grep -q "unknown argument '--input'"; then
-    echo "replay test FAILED: examples/looktest's PC build is older than replays (build pc there again)"
-    exit 1
-fi
 if [ "$CODE" -ne 0 ]; then
     echo "$OUT"
     echo "replay test FAILED: the PC host exited with code $CODE (2: a panic)"
