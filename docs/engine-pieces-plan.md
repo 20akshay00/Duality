@@ -323,6 +323,10 @@ fits only the DSi's 16 MB.
   - One ghost over the live picture (`examples/ghost`, on a DSi 2026-12-28): the cheap search takes 2.9 ms a
     picture, 3.2 at most, and 11% of 1,280 pictures were lost. The owner: mostly fine; it drifts after moving
     too fast, as expected.
+  - The view where the ghost took its place, remembered as 32x24 cells and searched for in later pictures
+    (`remembered_view.h`), corrects the drift when the player looks there again. On the recording: 49 of 63
+    returned-to views known, 1.2 pixels off, and none of 833 other views taken for it. The column and row sums
+    alone knew 1 in 6. On a DSi the search takes 3 ms a frame over 25 frames. The owner: works.
   - Sending the recording by debug::log crashed twice in dswifi's lwIP, cause not known (the probe's README): a
     debug build that logs a lot may crash on a DSi.
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
