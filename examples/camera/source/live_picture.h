@@ -9,9 +9,6 @@
 #include "duality/platform/platform.h"
 #include "duality/render/textures/live_camera.h"
 
-alignas(32) inline uint16_t cameraPixels[camera::MEMORY_PIXELS];
-inline camera::Memory cameraMemory{cameraPixels};
-
 /// The live picture of one of the DSi's cameras.
 class LivePicture : public Background2D
 {
@@ -20,7 +17,6 @@ class LivePicture : public Background2D
 public:
     void ready() override
     {
-        setTexture(&camera::texture());
         camera::open(camera::Side::Inner);
         askedAt_ = platform::ticks();
         if (!camera::available())

@@ -1,12 +1,14 @@
 // camera: a DSi's cameras, for a game. The live picture is a texture, shown by a Background2D on a Camera
 // layer (platform/screen_plan.h), and its pixels are open to scripts:
 //
-//     alignas(32) inline uint16_t cameraPixels[camera::MEMORY_PIXELS]; // 192 KB
-//     inline camera::Memory cameraMemory{cameraPixels};
+//     "screenPlan": { "BG0": "3D", "BG1": "Off", "BG2": "Off", "BG3": "Camera Live" }
+//     { "name": "Live", "type": "Background2D", "props": { "texture": "camera/live", "layer": "Live" } }
 //
-//     background->setTexture(&camera::texture());   // layer: the plan's "Camera NAME"
 //     camera::open(camera::Side::Outer);
 //     if (camera::newPicture()) ...                 // in process(): about 8 a second
+//
+// The pictures take 192 KB, reserved when the game starts, and only by a game with a Camera layer in its
+// project's or a scene's screen plan (the build looks: dlUsesCameras in scenes.cpp), and only on a DSi.
 //
 // A new picture starts being used at the start of a frame and stays the same until a later frame's, so a
 // script may read it through a whole frame.
@@ -32,14 +34,11 @@ enum class Side : uint8_t
 };
 
 constexpr int WIDTH = platform::CAMERA_WIDTH, HEIGHT = platform::CAMERA_HEIGHT; // of a live picture
-constexpr int MEMORY_PIXELS = 2 * platform::CAMERA_PIXELS;                       // one shown, one on its way
 
-// The pictures' memory: MEMORY_PIXELS on a 32-byte boundary, kept by the caller (a global). A game without
-// one can't open a camera, and pays nothing.
-struct Memory
-{
-    explicit Memory(uint16_t *pixels);
-};
+// The memory for two pictures (one shown, one on its way), for as long as the game runs; nothing on a DS or
+// the second time. main() calls it for a game with a Camera layer. One without, which only reads the pixels,
+// calls it itself before open().
+void reserveMemory();
 
 /// True where the console has cameras: a DSi running the game in DSi mode, and the PC host. On a DS
 /// open() does nothing and the picture stays empty.

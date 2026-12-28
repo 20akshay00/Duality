@@ -1,6 +1,6 @@
 {
   "layout": "Dual",
   "nodes": [
-    { "name": "Live", "type": "LivePicture", "props": { "layer": "Live" } }
+    { "name": "Live", "type": "LivePicture", "props": { "texture": "camera/live", "layer": "Live" } }
   ]
 }

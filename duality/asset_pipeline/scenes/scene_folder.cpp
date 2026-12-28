@@ -7,6 +7,7 @@
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/models/runtime_models.h"
 #include "duality/asset_pipeline/navigation/navigation_baker.h"
+#include "duality/asset_pipeline/project/screen_plan_file.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/keyframe_converter.h"
 #include "duality/asset_pipeline/scenes/scene_budget.h"
@@ -65,6 +66,16 @@ void checkLibraries(const std::string &where, const std::string &text, const std
                          "' is neither a model (models/" + library + ".glb) nor an animation file (animations/" +
                          library + ".anim.json)");
     }
+}
+
+// Whether a scene file's own screen plan has a Camera layer. (The converter reports a plan it can't read.)
+bool planHasCamera(const std::string &text)
+{
+    const nlohmann::ordered_json doc = nlohmann::ordered_json::parse(text, nullptr, false, true);
+    ScreenPlanSpec plan;
+    std::string ignored;
+    return doc.is_object() && doc.contains("screenPlan") && parseScreenPlan(doc["screenPlan"], plan, ignored) &&
+           toScreenPlan(plan).layerWith(LayerRole::Camera) >= 0;
 }
 
 // Whether one of the file's own nodes is of type `typeName` or a type derived from it.
@@ -301,6 +312,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     std::string navigationCpp;
     int bakes = 0;
     bool localPlay = false;
+    bool cameras = projectScreenPlan().layerWith(LayerRole::Camera) >= 0;
     for (const auto &[where, name] : toConvert)
     {
         if (!isIdentifier(name))
@@ -325,6 +337,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
         {
             checkLibraries(where, *text, libraries, errors);
             localPlay = localPlay || hasNodeOfType(*text, "LocalSession");
+            cameras = cameras || planHasCamera(*text);
         }
         if (sourceFiles.count(name)) // a map's or a model's scene: counted where a scene file instances it
         {
@@ -376,6 +389,8 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     out.cpp += "extern const char *const dlStartSceneOther = \"" + in.startOther + "\";\n";
     out.cpp += "// Idle frames from the start (project.json's lowProcessorMode; nodes/tree/idle_frames.h).\n";
     out.cpp += std::string("extern const bool dlLowProcessorMode = ") + (in.lowProcessorMode ? "true" : "false") + ";\n";
+    out.cpp += "// A screen plan has a Camera layer: main() reserves the pictures' memory (render/textures/live_camera.h).\n";
+    out.cpp += std::string("extern const bool dlUsesCameras = ") + (cameras ? "true" : "false") + ";\n";
     // Only these lines name the wireless code, so the linker leaves it out of every other game.
     if (localPlay)
         out.cpp += "// A scene has a LocalSession: this game plays over local wireless.\n"

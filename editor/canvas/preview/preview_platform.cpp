@@ -1,9 +1,11 @@
 #include "editor/canvas/preview/preview_platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/platform/pc/camera_test_card.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/camera.h"
 #include "duality/platform/platform.h"
+#include "duality/render/textures/live_camera.h"
 #include "duality/render/textures/texture.h"
 
 #include <algorithm>
@@ -88,7 +90,17 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
     return emu().upload(screen, tiles, width, height, format, frames);
 }
 void freeTiles(Engine screen, TileHandle tiles) { emu().free(screen, tiles); }
-void setScreenPlan(Engine screen, const ScreenPlan &plan) { emu().setPlan(screen, plan); }
+void setScreenPlan(Engine screen, const ScreenPlan &plan)
+{
+    emu().setPlan(screen, plan);
+    // The canvas has no camera: a test card where the live picture will be.
+    if (plan.layerWith(LayerRole::Camera) >= 0 && !camera::texture().directPixels())
+    {
+        static uint16_t card[CAMERA_PIXELS];
+        drawCameraTestCard(card, true, CAMERA_WIDTH / 2 - 4);
+        camera::texture().showDirect(card);
+    }
+}
 void setVramRecipe(const VramRecipe &recipe) { emu().setRecipe(recipe); }
 TileHandle reserveSpriteBlocks(Engine screen, int blocks) { return emu().reserve(screen, blocks); }
 void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)

@@ -4,7 +4,9 @@
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/asset_costs.h"
 #include "duality/asset_pipeline/project/input_converter.h"
+#include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/scenes/scene_folder.h"
+#include "duality/core/hash.h"
 #include "tests/check.h"
 
 #include <filesystem>
@@ -92,6 +94,36 @@ TEST(scene_run_needs_a_start_scene_among_several)
     in.lowProcessorMode = true;
     run = makeScenesCpp(in, fontsCpp);
     CHECK(run.cpp.find("dlLowProcessorMode = true;") != std::string::npos);
+}
+
+TEST(scene_run_reserves_camera_memory_only_for_a_camera_layer)
+{
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_camera", {"game.scene.json", "photo.scene.json"});
+    in.start = "game";
+    std::string fontsCpp;
+    GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.cpp.find("dlUsesCameras = false;") != std::string::npos);
+
+    // One scene's own plan is enough; the live picture is a texture scene files may name.
+    std::ofstream(in.sceneFiles[1], std::ios::binary)
+        << R"({ "screenPlan": { "BG0": "Off", "BG1": "Off", "BG2": "Off", "BG3": "Camera Live" },
+                "nodes": [ { "name": "Root", "type": "Background2D",
+                             "props": { "texture": "camera/live", "layer": "Live" } } ] })";
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.cpp.find("dlUsesCameras = true;") != std::string::npos);
+
+    // Or the project's.
+    in.sceneFiles.pop_back();
+    const ScreenPlan before = projectScreenPlan();
+    ScreenPlan plan;
+    plan.roles[1] = plan.roles[2] = LayerRole::Off;
+    plan.roles[3] = LayerRole::Camera;
+    plan.names[3] = core::hashName("Live");
+    setProjectScreenPlan(plan);
+    run = makeScenesCpp(in, fontsCpp);
+    setProjectScreenPlan(before);
+    CHECK(run.ok() && run.cpp.find("dlUsesCameras = true;") != std::string::npos);
 }
 
 TEST(scene_run_links_local_wireless_only_for_a_scene_with_a_session)

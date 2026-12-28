@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28, saving included; open: the owner plays `delve` |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
-| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made. E10b: the Camera layer, the DSi driver and `camera::` work on a DSi (`examples/camera`, 2026-12-28); left: the `project.json` switch for the memory, the editor's test card, a showcase scene, a webcam on the PC |
+| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made. E10b: the Camera layer, the DSi driver and `camera::` work on a DSi (`examples/camera`, 2026-12-28); the pictures' memory comes with a Camera layer in a screen plan; the editor's canvas gets a test card (not looked at yet); left: a showcase scene, a webcam on the PC |
 | E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | shelved 2026-12-28 after E12a: no game is near the limit (decision 10) |
 | E13 text beyond Latin-1 | large | E8 | not started |
@@ -292,6 +292,10 @@ fits only the DSi's 16 MB.
     which adds up to 0.17 s; why it happens is not known.
   - The rate stayed at 8.5 pictures a second at every brightness tried.
   - The camera closes when no `Background2D` shows it any more, not when the scene leaves.
+  - No switch in `project.json`: a Camera layer in the project's or any scene's screen plan makes the build
+    reserve the pictures' 192 KB at the start (`dlUsesCameras` in scenes.cpp), on a DSi only. A switch would
+    only repeat the plan, and could be forgotten.
+  - A scene file names the picture as the texture `camera/live`; a script only calls `camera::open()`.
 
   The list it started from:
   - `camera::available()`, `camera::open(Inner / Outer)`, `camera::close()`, and `camera::takePhoto(into)`.

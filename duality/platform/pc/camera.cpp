@@ -4,6 +4,7 @@
 
 #include "duality/platform/camera.h"
 
+#include "duality/platform/pc/camera_test_card.h"
 #include "duality/platform/pc/host_options.h"
 #include "third_party/lodepng/lodepng.h"
 
@@ -27,8 +28,6 @@ int framesLeft = 0;
 int filling = 0;
 const uint16_t *newest = nullptr;
 uint32_t pictureCount = 0;
-
-constexpr uint16_t opaque(int r, int g, int b) { return uint16_t(0x8000 | r | g << 5 | b << 10); }
 
 // --camera's picture at 256x192, its middle part if the shape differs; empty: none, or it can't be read.
 const std::vector<uint16_t> &pictureFile()
@@ -55,26 +54,11 @@ const std::vector<uint16_t> &pictureFile()
             {
                 const size_t from = size_t(top + y * partH / CAMERA_HEIGHT) * w + left + x * partW / CAMERA_WIDTH;
                 const unsigned char *p = &rgba[from * 4];
-                out[size_t(y * CAMERA_WIDTH + x)] = opaque(p[0] >> 3, p[1] >> 3, p[2] >> 3);
+                out[size_t(y * CAMERA_WIDTH + x)] = uint16_t(0x8000 | p[0] >> 3 | (p[1] >> 3) << 5 | (p[2] >> 3) << 10);
             }
         return out;
     }();
     return pixels;
-}
-
-void drawTestCard(uint16_t *to)
-{
-    const int bar = int(pictureCount * 8 % CAMERA_WIDTH);
-    for (int y = 0; y < CAMERA_HEIGHT; y++)
-        for (int x = 0; x < CAMERA_WIDTH; x++)
-        {
-            const int shade = 8 + 16 * x / CAMERA_WIDTH + ((x / 16 + y / 16) & 1) * 4;
-            const bool inner = running == CameraSource::Inner;
-            uint16_t colour = opaque(inner ? shade : shade / 2, shade * 3 / 4, inner ? shade / 2 : shade);
-            if (x >= bar && x < bar + 8)
-                colour = opaque(31, 31, 31);
-            to[y * CAMERA_WIDTH + x] = colour;
-        }
 }
 
 } // namespace
@@ -102,7 +86,7 @@ void updateCamera(CameraSource wanted, uint16_t *const pictures[2])
     if (const std::vector<uint16_t> &file = pictureFile(); !file.empty())
         std::copy(file.begin(), file.end(), to);
     else
-        drawTestCard(to);
+        drawCameraTestCard(to, running == CameraSource::Inner, int(pictureCount * 8 % CAMERA_WIDTH));
     newest = to;
     filling ^= 1;
     pictureCount++;

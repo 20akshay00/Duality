@@ -53,6 +53,10 @@ for each new picture. The camera could write straight into video memory instead,
 picture would read it from slower memory. The price is that labels don't fit on the camera's screen:
 text over the picture is a `WorldLabel2D`.
 
+The build looks for a Camera layer in the project's and the scenes' screen plans. A game with one reserves
+192 KB of RAM for two pictures when it starts on a DSi: one being shown and one arriving. On a DS it
+reserves nothing. A `Background2D` shows the picture as the texture `camera/live`.
+
 The engines run in display mode 5, where BG2 and BG3 are rotation layers with 8-bit tiles and
 extended palettes. The plan picks the mode, and mode 5 stays the only one until a role needs another.
 

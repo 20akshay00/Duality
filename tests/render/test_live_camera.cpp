@@ -8,8 +8,7 @@ using platform::CameraSource;
 
 namespace {
 
-alignas(32) uint16_t pixelMemory[camera::MEMORY_PIXELS];
-camera::Memory memory{pixelMemory};
+uint16_t pixelMemory[256 * 192]; // a picture of the tests' own
 
 void give(uint16_t *picture)
 {
@@ -22,12 +21,14 @@ void give(uint16_t *picture)
 TEST(a_camera_opens_shows_each_picture_once_and_closes)
 {
     host_platform::reset();
+    camera::reserveMemory();
     const host_platform::Counters &c = host_platform::counters();
     CHECK(!camera::update() && c.cameraWanted == CameraSource::Off);
     camera::open(camera::Side::Outer);
     CHECK(camera::isOpen() && !camera::update());
     CHECK(c.cameraWanted == CameraSource::Outer && !camera::pixels());
-    CHECK(c.cameraBuffers[0] == pixelMemory && c.cameraBuffers[1] == pixelMemory + 256 * 192);
+    CHECK(c.cameraBuffers[0] && reinterpret_cast<uintptr_t>(c.cameraBuffers[0]) % 32 == 0);
+    CHECK(c.cameraBuffers[1] == c.cameraBuffers[0] + 256 * 192);
     CHECK(camera::pixel(3, 2) == Color::rgb(0, 0, 0));
 
     pixelMemory[2 * 256 + 3] = uint16_t(0x8000 | rgb15(1, 2, 3));
@@ -50,6 +51,7 @@ TEST(a_camera_opens_shows_each_picture_once_and_closes)
 TEST(a_camera_closes_when_nothing_shows_it_any_more)
 {
     host_platform::reset();
+    camera::reserveMemory();
     const host_platform::Counters &c = host_platform::counters();
     camera::open(camera::Side::Inner);
     camera::update();
@@ -69,6 +71,7 @@ TEST(a_camera_closes_when_nothing_shows_it_any_more)
 TEST(a_camera_comes_back_after_sleep_and_a_ds_has_none)
 {
     host_platform::reset();
+    camera::reserveMemory();
     const host_platform::Counters &c = host_platform::counters();
     camera::open(camera::Side::Inner);
     give(pixelMemory);

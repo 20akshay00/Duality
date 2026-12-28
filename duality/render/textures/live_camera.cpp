@@ -2,6 +2,8 @@
 
 #include "duality/core/assert.h"
 
+#include <cstdlib>
+
 namespace camera {
 
 namespace {
@@ -17,10 +19,15 @@ uint32_t currentNumber = 0;
 
 } // namespace
 
-Memory::Memory(uint16_t *pixels)
+void reserveMemory()
 {
-    DL_ASSERT(reinterpret_cast<uintptr_t>(pixels) % 32 == 0, "camera: its memory must start on a 32-byte boundary");
-    memory = pixels;
+    if (memory || !available())
+        return;
+    // From the heap, at the start: as a global it would take the RAM of a DS too, which has no cameras.
+    const size_t bytes = size_t(2 * platform::CAMERA_PIXELS) * sizeof(uint16_t);
+    void *block = std::malloc(bytes + 31);
+    DL_ASSERT(block, "camera: no room for its pictures (192 KB)");
+    memory = reinterpret_cast<uint16_t *>((reinterpret_cast<uintptr_t>(block) + 31) & ~uintptr_t(31)); // the cache's lines
 }
 
 bool available() { return platform::hasCameras(); }
@@ -29,7 +36,7 @@ void open(Side side)
 {
     if (!available())
         return;
-    DL_ASSERT(memory, "camera::open: the game has no memory for the pictures (camera::Memory)");
+    DL_ASSERT(memory, "camera::open: no screen plan of the game has a Camera layer, so it has no memory for the pictures");
     if (!opened)
         wasShown = false;
     opened = true;

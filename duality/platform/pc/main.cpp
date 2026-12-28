@@ -19,6 +19,7 @@
 #include "duality/app.h"
 #include "duality/nodes/lockstep/local_play.h"
 #include "duality/nodes/tree/idle_frames.h"
+#include "duality/render/textures/live_camera.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/pc_tools/step_session.h"
@@ -74,6 +75,7 @@ int main(int argc, char **argv)
     // --scene alone (Play's "this scene") starts that scene alone; --scene-other adds one.
     std::string start = dlStartScene, other = dlStartSceneOther, dir = "scenes";
     idle_frames::setEnabled(dlLowProcessorMode);
+    camera::reserveMemory(); // for any game: a scene reloaded while it runs may be the first with a camera
     for (int i = 1; i < argc; i++)
     {
         if (std::strcmp(argv[i], "--scene") == 0 && i + 1 < argc)
