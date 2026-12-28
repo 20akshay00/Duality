@@ -312,6 +312,17 @@ fits only the DSi's 16 MB.
   ghosts over the picture. It follows turning, not walking, and drifts, so ghosts wander and reappear. First
   step: record live pictures on a DSi while turning, and try the tracking on the PC with them, to see whether
   8.5 pictures a second is enough. Later, maybe: an object on a textured surface the player taps.
+  - Recorded 2026-12-28 with `hardware_probes/camera_turn/`: 213 pictures of 128x96 in 25 s, one dim room. The
+    shift was found at 64x48, by a careful search (correlation over every shift) and by a cheap one (column
+    and row brightness sums, looked for near the last shift). Error against a direct comparison of the two end
+    pictures, while the camera moved, in pixels of the 256-pixel screen: careful 2 after 0.5 s and 3 after 0.9 s
+    (90%: 6 and 17), cheap 4 and 7 (90%: 9 and 24). Standing still it doesn't drift.
+  - 11% of the steps can't be told: a blank wall (2.5 s of the turn) and blur in quick turns. Drift over a full
+    circle could not be measured. So a ghost holds its place for seconds, not for a turn: it bobs by itself,
+    keeps its last motion and fades when tracking is lost, and reappears near the view.
+  - Not known yet: the cheap search's time on a DSi. Next: one ghost over the live picture.
+  - Sending the recording by debug::log crashed twice in dswifi's lwIP, cause not known (the probe's README): a
+    debug build that logs a lot may crash on a DSi.
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
   repeat exactly.
 - Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.

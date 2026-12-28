@@ -1,0 +1,6 @@
+{
+  "layout": "Dual",
+  "nodes": [
+    { "name": "Live", "type": "TurnRecorder", "props": { "texture": "camera/live", "layer": "Live" } }
+  ]
+}
