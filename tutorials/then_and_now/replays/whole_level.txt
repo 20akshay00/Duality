@@ -1,0 +1,11 @@
+# Drags the two pots and walks to the door.
+10-99 touch 96 150 -> 250 150
+100-236 Right
+237-276 Up
+282-326 Right Up
+327-389 Right
+420-479 touch 220 150 -> 156 150
+480-499 Right Up
+530-629 touch 126 150 -> 250 150
+630-673 Right
+674-760 Right
