@@ -43,7 +43,8 @@ public:
 private:
     bool drawGeneral(const std::vector<std::string> &sceneNames, const std::vector<std::string> &singleScenes,
                      OutputLog &log);
-    bool drawCollisionLayers(OutputLog &log);
+    // A tab of 32 names (collision layers, mesh layers), under what they are for.
+    bool drawLayerNames(std::vector<std::string> &names, const char *help, OutputLog &log);
     bool drawScreenPlan(OutputLog &log);
     void drawInputMap(OutputLog &log);
     bool drawEngineLimits(OutputLog &log);

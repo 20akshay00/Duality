@@ -19,6 +19,8 @@ bool readRom(uint32_t offset, void *to, int bytes)
 
 } // namespace
 
+MapChunkMemory::MapChunkMemory(uint16_t (*chunks)[map_chunks::CELLS]) { MapChunkCache::instance().cells_ = chunks; }
+
 MapChunkCache &MapChunkCache::instance()
 {
     static MapChunkCache cache;
@@ -76,6 +78,12 @@ void MapChunkCache::prefetch(const TileMapData &map, int col0, int row0, int col
         }
 }
 
+void MapChunkCache::overwrite(const TileMapData &map, int chunk, int index, uint16_t cell)
+{
+    if (const uint8_t slot = map.slotOf(chunk))
+        cells_[slot - 1][index] = cell;
+}
+
 void MapChunkCache::newFrame()
 {
     frame_++;
@@ -124,9 +132,12 @@ int MapChunkCache::freeSlot()
 
 const uint16_t *MapChunkCache::load(const TileMapData &map, int chunk)
 {
+    DL_ASSERT(cells_, "Map '%s': no MapChunkMemory (the generated maps.cpp has it when a layer is streamed)", map.name());
     const int i = freeSlot();
     if (!reader_(map.fileOffset() + uint32_t(chunk) * map_chunks::BYTES, cells_[i], map_chunks::BYTES))
         DL_PANIC("Map '%s': can't read its chunk %d from %s in the ROM's files", map.name(), chunk, map_chunks::FILE);
+    if (const CellOverrides *overrides = map.overrides())
+        overrides->applyTo(chunk, cells_[i]);
     slots_[i] = {&map, chunk, frame_};
     map.slotOf(chunk) = uint8_t(i + 1);
     stats_.loads++;

@@ -190,13 +190,41 @@ endif
 # the end (duality/input_replay.h). Only one generated file differs, so the game and engine objects are
 # shared. Its ROM, build/ds-replay/NAME.nds (ds-debug-replay with DEBUG=1, for the DSi's Wi-Fi log), is
 # never the release ROM.
+# With PROFILE=1 the ROM also counts which code the replay runs, and writes the counts to the card for
+# tools/ds_profile.py (duality/platform/nds/sampling_profiler.h): build/ds-profile/NAME.nds.
+PROFILE ?=
+ifeq ($(PROFILE),1)
+    ifeq ($(strip $(REPLAY)),)
+        $(error duality.mk: PROFILE=1 profiles a replay: add REPLAY=replays/FILE.txt)
+    endif
+    ifeq ($(DEBUG),1)
+        $(error duality.mk: PROFILE=1 needs hardware timer 3, which the Wi-Fi link of DEBUG=1 has)
+    endif
+endif
 ifneq ($(strip $(REPLAY)),)
-    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-replay
+    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-$(if $(filter 1,$(PROFILE)),profile,replay)
     ELF           := $(DS_REPLAY_DIR)/$(NAME).elf
     MAP           := $(DS_REPLAY_DIR)/$(NAME).map
     ROM           := $(DS_REPLAY_DIR)/$(NAME).nds
     REPLAY_CPP    := $(DS_REPLAY_DIR)/replay.cpp
     REPLAY_OBJ    := $(DS_REPLAY_DIR)/replay.cpp.o
+endif
+# CHECKS=FILE on the DS: a list of scenes and replays, played one after another, with a report on the card and
+# in the log (duality/replay_checks.h). Its ROM is build/ds-checks/NAME.nds (ds-debug-checks with DEBUG=1), and
+# its saves are in a folder of their own.
+CHECKS ?=
+SAVE_NAME := $(NAME)
+ifneq ($(strip $(CHECKS)),)
+    ifneq ($(strip $(REPLAY)),)
+        $(error duality.mk: REPLAY plays one script and CHECKS a list of them: give one of the two)
+    endif
+    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-checks
+    ELF           := $(DS_REPLAY_DIR)/$(NAME).elf
+    MAP           := $(DS_REPLAY_DIR)/$(NAME).map
+    ROM           := $(DS_REPLAY_DIR)/$(NAME).nds
+    REPLAY_CPP    := $(DS_REPLAY_DIR)/checks.cpp
+    REPLAY_OBJ    := $(DS_REPLAY_DIR)/checks.cpp.o
+    SAVE_NAME     := $(NAME)_checks
 endif
 # LINK=receiver: dlrun (project.json's "link"); its objects apart, as they're built with DL_RECEIVER.
 ifeq ($(LINK),receiver)
@@ -341,8 +369,8 @@ TEXTURE_CACHE     := --texture-cache $(BUILDDIR)/texture_cache
 MODEL_CONVERTER_DIRS := duality/core duality/platform duality/render duality/asset_pipeline/project \
                         duality/asset_pipeline/art duality/asset_pipeline/models third_party tools/dlscene
 MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGINE_DIR)/$(d)/%),$(HOST_OBJS))
-NAME_CPP   := $(BUILDDIR)/game_name.cpp
-NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
+NAME_CPP   := $(if $(strip $(CHECKS)),$(DS_REPLAY_DIR),$(BUILDDIR))/game_name.cpp
+NAME_OBJ   := $(NAME_CPP).o
 
 # The other converters also run only when what they read changed: each has a stamp, touched after
 # a run, and a list, PATH.inputs (build/art.inputs), holding its arguments and the names of the files under the
@@ -376,6 +404,11 @@ ifneq ($(filter 1,$(DEBUG))$(filter receiver,$(LINK)),)
     LIBDIRS    += $(BLOCKSDS)/libs/dswifi
     LIBS       := -ldswifi9 $(LIBS)
     DS_DEFINES := -DDL_LINK
+else
+    # Local wireless play, dswifi without its internet half (LOCAL_PLAY_LIB, below): nothing of it is
+    # linked unless a scene has a LocalSession. Not in LIBDIRS, whose paths are in every engine object's
+    # flags.
+    LIBS       := -ldswifi9_noip $(LIBS)
 endif
 ifeq ($(LINK),receiver)
     DS_DEFINES += -DDL_RECEIVER
@@ -393,17 +426,21 @@ endif
 # in debug builds.
 ifeq ($(DSI_SYSTEM),1)
     DS_DEFINES  += -DDL_DSI_SYSTEM
-    ARM7_DSWIFI := $(filter -DDL_LINK,$(DS_DEFINES))
-    ARM7ELF     := $(BUILDDIR)/arm7$(if $(ARM7_DSWIFI),_dswifi).elf
-    ARM7_SRCS   := $(DUALITY)/third_party/blocksds_arm7/main.c \
-                   $(DUALITY)/duality/platform/nds/arm7/dsi_system_arm7.c
-    ARM7_FLAGS  := -mthumb -mcpu=arm7tdmi -specs=$(BLOCKSDS)/sys/crts/ds_arm7.specs -std=gnu23 -O2 \
-                   -Wall -ffunction-sections -fdata-sections -I$(DUALITY) \
-                   -I$(BLOCKSDS)/libs/libnds/include -I$(BLOCKSDS)/libs/maxmod/include \
-                   $(if $(ARM7_DSWIFI),-DUSE_DSWIFI=1 -I$(BLOCKSDS)/libs/dswifi/include)
-    ARM7_LIBS   := -L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib \
-                   $(if $(ARM7_DSWIFI),-L$(BLOCKSDS)/libs/dswifi/lib -ldswifi7) -lmm7 -lnds7 -lc
+    ARM7ELF     := $(BUILDDIR)/arm7$(if $(filter -DDL_LINK,$(DS_DEFINES)),_dswifi).elf
 endif
+# A game with local wireless play has duality's ARM7 program too, in a form with dswifi that keeps the
+# radio awake (duality/platform/nds/arm7/radio_awake_arm7.c). The ROM's rule takes it when the ARM9
+# program holds dswifi. Not in debug builds, whose radio is the PC link's.
+ARM7ELF_LOCAL_PLAY := $(if $(filter -DDL_LINK,$(DS_DEFINES)),,$(BUILDDIR)/arm7_local_play.elf)
+ARM7_SRCS   := $(DUALITY)/third_party/blocksds_arm7/main.c \
+               $(addprefix $(DUALITY)/duality/platform/nds/arm7/,dsi_system_arm7.c radio_awake_arm7.c)
+ARM7_FLAGS  := -mthumb -mcpu=arm7tdmi -specs=$(BLOCKSDS)/sys/crts/ds_arm7.specs -std=gnu23 -O2 \
+               -Wall -ffunction-sections -fdata-sections -I$(DUALITY) \
+               -I$(BLOCKSDS)/libs/libnds/include -I$(BLOCKSDS)/libs/maxmod/include
+ARM7_LIBS   := -L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib -lmm7 -lnds7 -lc
+$(BUILDDIR)/arm7_dswifi.elf $(BUILDDIR)/arm7_local_play.elf: private ARM7_FLAGS += -DUSE_DSWIFI=1 -I$(BLOCKSDS)/libs/dswifi/include
+$(BUILDDIR)/arm7_dswifi.elf $(BUILDDIR)/arm7_local_play.elf: private ARM7_LIBS := -L$(BLOCKSDS)/libs/dswifi/lib -ldswifi7 $(ARM7_LIBS)
+$(BUILDDIR)/arm7_local_play.elf: private ARM7_FLAGS += -DDL_LOCAL_PLAY
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include) $(INKCPP_INCLUDES)
@@ -418,12 +455,19 @@ INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-s
 
 DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
+# Local wireless play is linked as a library, so the linker takes it only if something names it: the
+# generated scenes.cpp does when a scene has a LocalSession (asset_pipeline/scenes/scene_folder.cpp). As
+# plain objects, LocalSession's registration would keep all of it, and the radio, in every game.
+LOCAL_PLAY_OBJS := $(filter $(DS_ENGINE_DIR)/duality/nodes/lockstep/% $(DS_ENGINE_DIR)/duality/platform/nds/local_link/%,$(ENGINE_OBJS))
+LOCAL_PLAY_LIB  := $(DS_ENGINE_DIR)/local_play.a
+ENGINE_OBJS     := $(filter-out $(LOCAL_PLAY_OBJS),$(ENGINE_OBJS))
+$(DS_ENGINE_DIR)/duality/platform/nds/local_link/%.cpp.o: private CXXFLAGS += -I$(BLOCKSDS)/libs/dswifi/include
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) \
         $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
-DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
+DEPS := $(OBJS:.o=.d) $(LOCAL_PLAY_OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
-LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
+LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS) $(BLOCKSDS)/libs/dswifi,-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
            -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS)
 
 ifeq ($(VERBOSE),1)
@@ -553,23 +597,28 @@ $(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/asset_pipelin
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
-ifeq ($(DSI_SYSTEM),1)
-$(ARM7ELF): $(ARM7_SRCS) $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
+$(BUILDDIR)/arm7.elf $(BUILDDIR)/arm7_dswifi.elf $(BUILDDIR)/arm7_local_play.elf: $(ARM7_SRCS) \
+        $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
 	@echo "  CC7     [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
-endif
 
-$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP) FORCE
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(ARM7ELF_LOCAL_PLAY) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP) FORCE
 	@echo "  NDSTOOL $@"
-	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
+	@# dswifi hangs without its ARM7 half, so the ARM7 program follows what the ARM9 program holds.
+	$(V)arm7=$(ARM7ELF); if [ -n "$(ARM7ELF_LOCAL_PLAY)" ] && $(PREFIX)nm $(ELF) | grep -q ' Wifi_InitDefault$$'; \
+	    then arm7=$(ARM7ELF_LOCAL_PLAY); fi; \
+	    $(NDSTOOL) -c $@ -7 $$arm7 -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
 	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)
 
-$(ELF): $(OBJS) $(GAME_SRCS_LIST)
+$(LOCAL_PLAY_LIB): $(LOCAL_PLAY_OBJS)
+	$(V)rm -f $@.$$$$ && $(PREFIX)ar rcs $@.$$$$ $^ && mv -f $@.$$$$ $@
+
+$(ELF): $(OBJS) $(LOCAL_PLAY_LIB) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
 	@mkdir -p $(@D)
 	@# A response file, as for the PC host's link (PC_EXE): the list nears Windows' 32 KB limit.
-	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(OBJS)),$(OBJS)))
+	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(OBJS) $(LOCAL_PLAY_LIB)),$(OBJS) $(LOCAL_PLAY_LIB)))
 	$(V)$(CC) -o $@ @$@.objects $(LDFLAGS)
 
 $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
@@ -833,9 +882,34 @@ $(REPLAY_CPP): FORCE
 	   printf '#include "duality/input_replay.h"\n\nstatic const char script[] = R"dlreplay('; \
 	   cat "$(REPLAY)"; \
 	   printf ')dlreplay";\nstatic const bool started = startReplay(script, "%s");\n' \
-	       "$(notdir $(REPLAY))"; } > $@.tmp
+	       "$(notdir $(REPLAY))"; \
+	   $(if $(filter 1,$(PROFILE)),printf '\n#include "duality/platform/nds/sampling_profiler.h"\nstatic const bool profiled = profileReplay(sampling_profiler::start, sampling_profiler::finish);\n';) \
+	   } > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
+endif
+
+# CHECKS' list and every script it names, as strings (replay_checks.h).
+ifneq ($(strip $(CHECKS)),)
+$(REPLAY_CPP): FORCE
+	@test -f "$(CHECKS)" || { echo "duality.mk: CHECKS: no file $(CHECKS)"; exit 1; }
+	@mkdir -p $(@D)
+	@names=$$(sed 's/#.*//' "$(CHECKS)" | awk 'NF > 1 { print $$2 }' | sort -u); \
+	 for n in $$names; do \
+	     test -f "$(dir $(CHECKS))$$n" || { echo "duality.mk: $(CHECKS): no script $(dir $(CHECKS))$$n"; exit 1; }; \
+	 done; \
+	 { printf '// Generated by duality.mk from CHECKS=%s (duality/replay_checks.h).\n' "$(CHECKS)"; \
+	   printf '#include "duality/replay_checks.h"\n\nstatic const ReplayCheckScript scripts[] = {\n'; \
+	   for n in $$names; do \
+	       printf '{"%s", R"dlreplay(' "$$n"; cat "$(dir $(CHECKS))$$n"; printf ')dlreplay"},\n'; \
+	   done; \
+	   printf '};\nstatic const char list[] = R"dlreplay('; cat "$(CHECKS)"; \
+	   printf ')dlreplay";\nstatic const bool started = startReplayChecks(list, scripts, sizeof scripts / sizeof *scripts);\n'; \
+	 } > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+endif
+
+ifneq ($(strip $(REPLAY)$(CHECKS)),)
 $(REPLAY_OBJ): $(REPLAY_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
@@ -845,7 +919,7 @@ endif
 # The game's name (platform::gameName), rewritten only when it changes.
 $(NAME_CPP): FORCE
 	@mkdir -p $(@D)
-	@printf 'namespace platform { extern const char *const gameName = "%s"; }\n' "$(NAME)" > $@.tmp
+	@printf 'namespace platform { extern const char *const gameName = "%s"; }\n' "$(SAVE_NAME)" > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(NAME_OBJ): $(NAME_CPP)
@@ -949,9 +1023,11 @@ IMGUI_SRCS     := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_table
 # (third_party/sdl3/sdl3.mk; editor.mk builds the same library in the same place).
 SDL3_ROOT := $(DUALITY)
 include $(DUALITY)/third_party/sdl3/sdl3.mk
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
     SDL_CFLAGS := $(SDL3_CFLAGS)
     SDL_LIBS   := $(SDL3_LIBS)
+    # Windows sockets, for local wireless between games on one PC (platform/pc/local_link/).
+    PC_SOCKET_LIBS := $(if $(filter Windows_NT,$(OS)),-lws2_32)
     ifeq ($(strip $(SDL_LIBS)),)
         $(error duality.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; macOS: brew install sdl3)
     endif
@@ -968,7 +1044,7 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
                  -I$(DUALITY)/third_party/maxmod/source
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
     PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
 endif
 
@@ -1005,7 +1081,7 @@ $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) 
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
 # however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
-PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
+PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libiconv-2.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
 pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS) $(STRINGS_STAMP) $(FILES_STAMP)
@@ -1038,7 +1114,10 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST) $(SDL3_LIB)
 	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
 	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
 	$(shell mkdir -p $(@D))$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
-	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(STATIC_RUNTIME)
+	@# Windows can't overwrite a running program but can rename it: the game running now (the editor's
+	@# Restart on save) keeps running under the other name.
+	@if [ -f $@ ]; then mv -f $@ $@.previous || true; fi
+	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(PC_SOCKET_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"
@@ -1098,7 +1177,7 @@ $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	$(FINISH_OBJECT)
 
 # The converters below run only when their inputs changed, as for the DS (converterInputs).
-ifeq ($(MAKECMDGOALS),pc)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
 $(call converterInputs,$(PCDIR)/fonts,$(DUALITY)/fonts $(FONTDIR),$(FONTS),$(PC_FONTS_CPP))
 $(call converterInputs,$(PCDIR)/art,$(ARTDIR),$(ARTDIR),$(PC_ART_CPP))
 $(call converterInputs,$(PCDIR)/sound,$(SOUNDDIR),$(SOUNDDIR) $(MMUTIL_NATIVE) $(ROMFS_DIR),$(PC_SOUND_CPP))

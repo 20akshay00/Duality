@@ -13,7 +13,7 @@ and the owner maps the addresses to lines afterwards.
 
 **One piece per session.** A session reads this file's *Status*, its own piece, and the files the piece
 names. At the end it updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and
-waits for the owner's approval to commit. Every piece follows CLAUDE.md's rules, including a test for new
+waits for the owner's approval to commit. Every piece follows AGENTS.md's rules, including a test for new
 logic and docs/writing-guide.md for the pages a person reads.
 
 ## Status

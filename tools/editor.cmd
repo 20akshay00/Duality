@@ -3,6 +3,7 @@ rem Build and run the duality editor (docs/editor-plan.md).
 rem   editor                  build, then open the last project
 rem   editor GAME_FOLDER      build, then open that game (a folder with project.json)
 rem   editor build            build only
+rem   editor --new-game FOLDER TITLE [--agent-notes]   build, then make a game in FOLDER, with no window
 setlocal
 set MSYSTEM=UCRT64
 set CHERE_INVOKING=1

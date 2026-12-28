@@ -108,6 +108,14 @@ struct Vector2
     /// removed.
     constexpr Vector2 slide(Vector2 n) const { return *this - n * dot(n); }
 
+    // The vector times t, each component rounded towards zero: up to a contact or just short of it, where
+    // fx12's product rounds down and would end a little past one on a negative motion.
+    constexpr Vector2 scaledTowardZero(fx12 t) const
+    {
+        auto scale = [&](fx12 c) { return fx12::fromRaw(int32_t(int64_t(c.raw()) * t.raw() / fx12::ONE)); };
+        return {scale(x), scale(y)};
+    }
+
     /// The vector rotated clockwise on screen by `angle`, in angle units: 32768 is a full turn
     /// (8192 a quarter).
     constexpr Vector2 rotated(int angle) const

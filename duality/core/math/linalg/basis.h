@@ -106,6 +106,29 @@ struct Basis
                 {divide(c0.z, det), divide(c1.z, det), divide(c2.z, det)}};
     }
 
+    // Where `v` goes when what it is fixed to turns (and scales) from this basis to `to`: to * inverse * v,
+    // rounded to the nearest once. Over many small turns the bases' own rounding cancels, so a point carried
+    // frame by frame doesn't drift, as it would with a rounded inverse. A singular basis leaves v as it is.
+    constexpr Vector3 carriedTo(const Basis &to, Vector3 v) const
+    {
+        auto dot = [](RawVector3 c, Vector3 u) { return c.x * u.x.raw() + c.y * u.y.raw() + c.z * u.z.raw(); };
+        // v in this basis's own axes, as fractions over the determinant (Cramer's rule).
+        const RawVector3 yz = rawCross(y, z);
+        int64_t det = dot(yz, x);
+        int64_t a = dot(yz, v), b = dot(rawCross(z, x), v), c = dot(rawCross(x, y), v);
+        if (det == 0)
+            return v;
+        if (det < 0)
+            det = -det, a = -a, b = -b, c = -c;
+        while (det >> 36) // room for the products below, with bits to spare
+            det >>= 1, a >>= 1, b >>= 1, c >>= 1;
+        auto nearest = [&](fx12 tx, fx12 ty, fx12 tz) {
+            const int64_t sum = tx.raw() * a + ty.raw() * b + tz.raw() * c;
+            return fx12::fromRaw(int32_t(hw::div64by64(sum + (sum < 0 ? -det : det) / 2, det)));
+        };
+        return {nearest(to.x.x, to.y.x, to.z.x), nearest(to.x.y, to.y.y, to.z.y), nearest(to.x.z, to.y.z, to.z.z)};
+    }
+
     // --- Decomposition ---------------------------------------------------
 
     // The columns' lengths; all three negative when the basis is mirrored (Godot's rule).

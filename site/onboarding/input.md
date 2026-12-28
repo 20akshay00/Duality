@@ -1,10 +1,15 @@
 # Input and saves
 
-In Godot, input arrives as events from the operating system, and a save is a file you open under
-`user://` with `FileAccess`. Neither exists on the DS. There's no operating system to send events,
-so the game reads the hardware itself, once a frame. There's no disk either, and where a save
-ends up depends on whether the game runs on a DSi, from a flashcart or in an emulator. duality
-hides most of that, and this chapter is about what it hides and the few places where it can't.
+*Example project: `examples/course/11-input-save`. [Try it](#try-it), at the end, says what to do with it.*
+
+A player types a name, presses Start, shuts the lid and drops the DS in a bag. Tomorrow the name should
+still be there. On a PC the operating system would take care of nearly all of that. It tells the game which
+keys were pressed, writes its files, and puts the machine to sleep.
+
+A DS game has no operating system under it. It reads the buttons and the touch screen itself, once a frame,
+it decides when to sleep, and where its save ends up depends on whether it runs on a DSi, from a flashcart
+or in an emulator. duality hides most of that, and this chapter is about what it hides and the few places
+where it can't.
 
 ## Buttons, the stylus and the lid
 
@@ -23,13 +28,9 @@ when the screens swapped). The panel reports one point at a time, and not as a p
 tapped two crosses in System Settings, and the firmware kept each tap's reading beside the pixel the
 cross was on.
 
-So the conversion is only as good as those two taps. Tap the buttons below, then move the slider
-to make the calibration taps land to the right of the crosses and tap the same places again:
-
-<div data-widget="touch-calibration">This demonstration needs JavaScript.</div>
-
-Every reading moved left by the same amount, so a tap near the edge of a button pressed its
-neighbour. Your game can't fix this, because it receives only the pixel, and the player's
+So the conversion is only as good as those two taps. If the player tapped a little to the right of both
+crosses, every later reading comes out that much too far left, and a tap near the edge of a button presses
+its neighbour. Your game can't fix this, because it receives only the pixel, and the player's
 calibration is the console's setting for every game. What it can do is leave room. A button the
 size of the stylus tip invites near misses on a badly calibrated DS, so make buttons well larger
 than that, with a gap between neighbours, and keep a destructive button (erase, quit) away from a
@@ -38,10 +39,11 @@ common one.
 In duality, `input::touch()` gives the stylus in bottom-screen pixels, x from 0 to 255 and y from 0
 to 191, with `held`, `pressed` on the frame it touched down and `released` on the frame it lifted.
 `startX` and `startY` keep where the touch began and `dragX()` and `dragY()` say how far it has
-moved since, which is most of what a swipe needs. A Button or a Keyboard handles taps for you, so
+moved since. `input::gestures()` goes a step further and says what the touch was: a tap, a double tap, a
+long press, a drag, or a flick with its speed. A Button or a Keyboard handles taps for you, so
 you read the touch yourself only for things like drawing or dragging.
 
-The lid is the input Godot never had to think about. When the player closes it, the console should
+The lid is an input too. When the player closes it, the console should
 go to sleep, and duality owns that. On the frame the lid closes, every node's `onLidClosed()` runs and
 the frame finishes; only then does the console sleep, between frames. A save started in `onLidClosed()`
 is complete before the power drops to sleep, and when the lid opens every node gets `onLidOpened()`.
@@ -49,21 +51,27 @@ is complete before the power drops to sleep, and when the lid opens every node g
 `os::setSleepOnLid(false)` keeps the console awake with the lid shut, for music players. (Sleep on a
 real DSi hasn't been checked yet.) In the PC host, F3 is the lid.
 
+A DSi's power button gets the same treatment. In a game built for the DSi, every node's `onPowerButton()`
+runs before the console leaves the game, so there's a last chance to save. A DS has a switch that cuts the
+power at once, and no game hears about it. In the PC host, F8 is the power button.
+
 That covers the hardware. The next question is how game code should ask about buttons.
 
 ## Actions instead of buttons
 
 You've already met `input.json` in chapter 9, where `{ "blow": ["Mic", "X"] }` made blowing into
-the microphone hold an action. That's duality's version of Godot's input map. Game code asks
+the microphone hold an action. An action is a name for a set of buttons. Game code asks
 `input::pressed("jump")` rather than for button A, so the buttons can change without the code
 changing.
 
-```json
+```{code-block} json
+:caption: input.json
+
 { "jump": ["A", "Up"], "pause": ["Start"] }
 ```
 
-An action is held while any of its buttons is down, and `input::pressed`, `held` and `released`
-work as they do in Godot. Five are built in and used by the GUI: `ui_accept` (A and Start),
+`input::held` is true while any of an action's buttons is down, `input::pressed` only on the frame the first
+goes down, and `input::released` on the frame the last comes up. Six are built in and used by the GUI: `ui_accept` (A and Start),
 `ui_cancel` (B), and `ui_up`, `ui_down`, `ui_left` and `ui_right` on the + pad. A game's
 `input.json` can rebind those too. There's room for 32 actions, the built-in ones included.
 
@@ -75,7 +83,7 @@ nothing while the game runs, because each `"jump"` in your code becomes a number
 `input::bind("jump", {input::Button::B})` changes an action while the game runs, for an options
 screen or left-handed play. `input::buttons("jump")` reads the binding back as one 32-bit number, and
 that number is what you'd save, so the player's choice survives a restart. Touch is the one thing
-that isn't an action, because it's a position rather than a button, the same as in Godot.
+that isn't an action, because it's a position rather than a button.
 
 ## Typing
 
@@ -121,7 +129,9 @@ finds it.
 
 In code, a save is a plain struct with default values, listed in a `DL_SAVE` line:
 
-```cpp
+```{code-block} cpp
+:caption: source/progress.h
+
 struct Progress
 {
     int best = 0;
@@ -132,6 +142,10 @@ struct Progress
 DL_SAVE(Progress, best, musicOn, name, jumpButtons)
 
 inline Progress progress;
+```
+
+```{code-block} cpp
+:caption: source/game.h, in the functions that need them
 
 save::load(progress);    // once, when the game starts
 progress.best = score;
@@ -149,13 +163,18 @@ a whole level's state. A second slot is a second file, `save::store(progress, "s
 
 The struct isn't written as its bytes in memory. Each field goes into the file with its name (as a
 number made from the name) and its type, so a later version of the game can load a save made by an
-earlier one, even if the struct changed. Pick a change to the struct and see what the player's save
-becomes in version 2:
+earlier one, even if the struct changed. Say version 1 saved
+`int best`, and the player's best score is 4210. This is what version 2 loads:
 
-<div data-widget="save-versions">This demonstration needs JavaScript.</div>
+| Version 2's struct | What the player gets |
+|---|---|
+| adds `int games = 0;` | `best` is 4210, `games` is 0 |
+| removes `best` | the saved score is skipped, the rest loads |
+| makes an array longer | the saved values, then the new ones at their default |
+| changes `best` to `fx12` | `best` is back to 0 |
+| renames `best` to `highScore` | `highScore` is 0 |
 
-Adding, removing and growing are safe, and the save carries over. A changed type or a new name is
-treated as a field that's gone, and the player loses that value without any error, so a field's name
+The first three are safe. In the last two the player loses the score without any error, so a field's name
 and type are part of your game's file format once it has shipped. Renaming the struct itself makes
 every old save unreadable, unless `DL_SAVE_AS` lists the old name.
 
@@ -184,7 +203,9 @@ them, the way Catcher's title screen says "no SD card: scores aren't saved".
   run time, `input::bind` and `input::buttons` (see the {doc}`Input page <../reference/input>`).
 - The Keyboard's `font`, `keyColor`, `textColor`, `backColor`, `maxLength` (at most 46) and `layer`
   (see {doc}`Keyboard <../reference/keyboard>`).
-- The lid: `os::setSleepOnLid(false)`, and `onLidClosed()` / `onLidOpened()` in any node.
+- The stylus's gestures: `input::gestures()`, with their thresholds under `"gestures"` in `input.json`.
+- The lid: `os::setSleepOnLid(false)`, and `onLidClosed()` / `onLidOpened()` in any node. On a DSi,
+  `onPowerButton()`.
 - Saves: the `DL_SAVE` struct (see {doc}`Save data <../reference/save-data>`), `save::load`, `store`, `available` and `erase`, slots by name. A bigger
   file: Project Settings > Engine limits > Save file size.
 - In melonDS, an SD card for testing: Config > Emu settings > DLDI, enable it and pick an image file.

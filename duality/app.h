@@ -16,6 +16,8 @@
 
 #include <cstdint>
 
+class FrameWatch;
+
 // The stages of a frame, in the order the loop runs them (app.cpp). Present is
 // not one: on the DS it waits for VBlank, on the PC it also draws the window.
 enum class FrameStage : uint8_t
@@ -79,7 +81,15 @@ struct InputReplay
     void (*apply)(int frame, input::RawInput &raw) = nullptr;
     int lastFrame = -1;
     const char *name = "";
+    // Called once after the last frame; a line to log and show under the times, or nullptr.
+    const char *(*ended)() = nullptr;
 };
-void playReplay(const InputReplay &replay); // before run()
+void playReplay(const InputReplay &replay); // before run(), or from another's `ended`
+// At the end of this frame: both screens emptied, these scenes loaded as run() loads them, the game's
+// random numbers from their start, and `replay` from its first frame, its frame times counted afresh. For a
+// list of replays (replay_checks.h). The names must outlive the call.
+void startOver(const char *sceneName, const char *otherScene, const InputReplay &replay);
+// The frame times since run() or startOver() (frame_watch.h).
+const FrameWatch &frameWatch();
 
 } // namespace app

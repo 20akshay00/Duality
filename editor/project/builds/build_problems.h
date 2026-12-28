@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
+
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,3 +40,17 @@ std::vector<BuildProblem> parseBuildProblems(const std::string &output);
 // A problem's file as a whole path (UTF-8, '/' separators): relative ones are from the
 // game's folder, where the build runs. "" if the problem has no file.
 std::string buildProblemPath(const std::string &projectFolder, const BuildProblem &problem);
+
+// The scene a problem of the scene converter is really in: "(in coin) Sprite: ..." is reported for
+// the scene that instances coin, about coin's own node. "" if the message names none.
+std::string problemScene(const BuildProblem &problem);
+
+// The node a scene problem is about, as SceneDocument selects one.
+struct ProblemNode
+{
+    int node = -1;     // its index in `file`; -1: the message names none it has
+    std::string inner; // the node inside the instance `node` is, "" for the node itself
+};
+// Messages start with what they are about: "Level/Coin: ...", "Level/Coin.speed: ...", the root's
+// name, "nodes[3]: ..." or "connections[2]: ..." (the node the signal is from).
+ProblemNode problemNode(const BuildProblem &problem, const SceneFile &file);

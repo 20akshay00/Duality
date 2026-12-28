@@ -1,87 +1,110 @@
 # The courtyard
 
-A DS has one 3D engine. It draws its picture into background layer 0 of the main 2D engine, so on
-the DS, 3D is one layer among the 2D ones, on one screen. Before the courtyard can show, the project
-has to say so, and give the 3D engine video memory for its textures.
+Before anyone can walk round the courtyard, it has to appear on the screen. The DS has one 3D engine, and it needs
+two things from us: a place among the screen's layers for its picture, and memory for the textures.
 
 ## The project's VRAM recipe and screen plan
 
-The DS's video memory comes in nine banks, and a *VRAM recipe* says which bank does what (the
-course's [chapter on video memory](../onboarding/vram.md) explains the banks). The courtyard's
-texture and the sky's are 96 KB each, stored as Compressed4x4, a texture format with many colours
-at about 3 bits a texel. The recipe called `3D` gives textures 128 KB, which can't hold both.
-`3DBigTextures` gives them 256 KB.
+Textures live in the DS's video memory, 656 KB in nine banks that 2D and 3D have to share. A **VRAM recipe** says
+what each bank is for (the course's [chapter on video memory](../onboarding/vram.md) has the whole story). The
+courtyard's texture and the sky's take 96 KB each. The recipe called `3D` gives textures 128 KB, too little for
+both, so we'll use `3DBigTextures`, which gives them 256 KB.
 
-Open Project > Project settings, go to the Screen plan tab, and pick `3DBigTextures` as the VRAM
-recipe. Below it is the *screen plan*, what each of the four background layers does. Set BG0 to 3D,
-which is where the 3D picture goes, and BG2 and BG3 to Off. The top screen shows only 3D, and a
-layer that is off takes no memory. The settings are saved in `project.json`.
+A screen shows up to four background layers, BG0 to BG3, and the **screen plan** says what each one holds. The 3D
+picture always goes in BG0.
+
+1. Open Project > Project settings and go to the Screen plan tab.
+2. Choose `3DBigTextures` as the VRAM recipe.
+3. In the plan below it, set BG0 to 3D, and BG2 and BG3 to Off. The top screen shows only 3D, and a layer that is
+   off takes no memory.
+
+The settings are saved in `project.json`.
 
 ## A scene for the top screen
 
-Make a new scene with Ctrl+N and click 3D scene for its root, a {doc}`Node3D <../reference/node3d>`.
-Rename it `Courtyard`. A 3D scene works in metres, with y up and the camera looking down -z, as in
-Godot.
+Falling Catch had one scene over both screens. This game has a scene for each, so the courtyard takes only the top
+one:
 
-Falling Catch's scene covered both screens. This game has a separate scene on each screen, so the
-courtyard takes only the top one. Click the scene button in the canvas toolbar (it says Both
-screens) and choose Top screen.
+1. Make a new scene with Ctrl+N and click 3D scene. The root is a {doc}`Node3D <../reference/node3d>`, a node with
+   a place in 3D. Rename it `Courtyard`.
+2. In the canvas toolbar, click the button that says Both screens and choose Top screen.
+
+Positions in a 3D scene are in metres. x goes right, y goes up, and a camera that isn't turned looks along -z, so
+things with a smaller z are further away.
 
 ## The level, the sky and the light
 
-Drag `courtyard.glb` from the FileSystem panel onto `Courtyard` in the Scene panel. The editor adds the
-model as an instance, a node that brings the model's meshes with it. Rename it `Level`. Drag
-`cards.glb` onto `Courtyard` too, for the grass tufts and the vines on the walls.
+Start with the level:
 
-The courtyard's light was worked out in Blender and stored in its texture, shadows and the well's
-glow included, so the DS draws it unlit. That's why it looks lit without a light in the scene. A
-moving thing such as the lamplighter can't be baked, so the scene needs a light for it. Add a
-{doc}`DirectionalLight3D <../reference/directionallight3d>` called `Moon`, with the `rotation` (-42,
--145, 0) and the `lightColor` #a8b8ff. That is where the moon was in the bake, so the lamplighter is
-lit from the same side as the walls.
+1. Drag `courtyard.glb` from the FileSystem panel onto `Courtyard` in the Scene panel. The editor adds the model as
+   an instance. Rename it `Level`.
+2. Drag `cards.glb` onto `Courtyard` too, for the grass tufts and the vines on the walls.
 
-The sky is a dome round the camera that never comes nearer. Add a {doc}`Sky3D <../reference/sky3d>`
-called `Sky`, and drag `sky_mystic.glb` onto it. A Sky3D draws its children behind every other 3D
-thing, with its origin wherever the camera is, so the dome never comes nearer as the camera moves.
+The courtyard's light was worked out beforehand in Blender and stored in its texture, with the shadows and the
+well's glow. That's called **baking**, and it's why the level looks lit in a scene with no light. The lamplighter
+moves, so its light can't be baked, and it needs a real one:
 
-A {doc}`ScreenEnvironment <../reference/screenenvironment>` sets what is around the whole scene. Add
-one with these properties:
+3. Add a {doc}`DirectionalLight3D <../reference/directionallight3d>` called `Moon`, with the `rotation`
+   (-42, -145, 0) and the `lightColor` `#a8b8ff`. That's where the moon was in the bake, so the lamplighter will be
+   lit from the same side as the walls.
+
+Then the sky:
+
+4. Add a {doc}`Sky3D <../reference/sky3d>` called `Sky`, and drag `sky_mystic.glb` onto it.
+
+The sky model is a dome. A Sky3D keeps its children centred on the camera and draws them behind everything else,
+so however far the player walks, the sky never comes nearer.
+
+The fog and the shade belong to the whole scene, and a
+{doc}`ScreenEnvironment <../reference/screenenvironment>` sets them:
+
+5. Add a ScreenEnvironment with these properties:
 
 | Property | Value | What it does |
 |---|---|---|
-| `ambientLightColor` | #6a5aa0 | the violet shade on the sides the moon doesn't reach |
-| `clearColor` | #3a2a68 | the colour behind everything |
+| `ambientLightColor` | `#6a5aa0` | the violet shade on the sides the moon doesn't reach |
+| `clearColor` | `#3a2a68` | the colour behind everything |
 | `antialiasing` | on | smooths the edges of polygons |
 | `fogEnabled` | on | fades what is far into the fog colour |
-| `fogLightColor` | #3a2a68 | the fog's colour, the same as the clear colour |
+| `fogLightColor` | `#3a2a68` | the fog's colour, the same as the clear colour |
 | `fogDepthBegin`, `fogDepthEnd` | 6, 30 | where the fog starts and where it is complete, in metres |
 
-Last, add a {doc}`Particles3D <../reference/particles3d>` called `Motes` at (0, 1.2, 0), with the
-`effect` `motes_mystic`, for specks of light drifting over the courtyard.
+6. For specks of light drifting over the courtyard, add a {doc}`Particles3D <../reference/particles3d>` called
+   `Motes` at (0, 1.2, 0), with the `effect` `motes_mystic`.
 
 ## The materials
 
-A model brings its own materials, and a file in `materials/` replaces one of them by name. The
-starter has three folders, one per model. `materials/sky_mystic/Sky.material.json` replaces the
-material `Sky` of the model `sky_mystic`:
+A **material** says how a surface is drawn: its texture, its colour, and how light and fog affect it. Models bring
+their own, and a file in `materials/` can replace one by name. The starter has three such files, so there's nothing
+to do here, but look at the sky's:
 
-```json
+```{code-block} json
+:caption: materials/sky_mystic/Sky.material.json
+
 { "albedoTexture": "sky_mystic/sky_mystic_panorama", "shadingMode": "Unshaded", "fog": false }
 ```
 
-The sky is drawn unshaded, because its picture already has its light, and outside the fog, which
-would otherwise cover the whole dome. `materials/lantern/Glow.material.json` gives the lantern's
-panes an `emission`, a colour that light can't dim, so they glow in the shade. The lamplighter's
-material comes up in the next chapter, with its shadow.
+It replaces the material `Sky` of the model `sky_mystic`. The sky's picture already has its light, so it's drawn
+unshaded. It's also left out of the fog, which would otherwise cover the whole dome. The lantern's file,
+`materials/lantern/Glow.material.json`, gives the panes an `emission`, a colour that shows even in the dark. The
+third is the lamplighter's, and the next chapter comes back to it.
 
 ## A camera to look
 
-Nothing shows until a camera does. Add a {doc}`Camera3D <../reference/camera3d>` with the
-`position` (0, 2, 6.5), the `rotation` (-20, 0, 0) and `current` on. Set its `zFar` to 30, as far
-as the fog goes, because the 3D engine stops drawing past it.
+Nothing shows until there's a camera. Add a {doc}`Camera3D <../reference/camera3d>` with these properties:
 
-Press F5, call the scene `play` and use it as the start scene. The courtyard appears on the top
-screen with the sky round it, and the bottom screen stays empty for now. Press F4 to open the
-resource monitor. The courtyard takes about 730 of the 2048 polygons the DS draws in a frame, and
-the sky 128. The courtyard's guide, [3D art that looks good on a DS](../guides/baked-3d-art.md),
-explains where those numbers come from.
+| Property | Value | What it does |
+|---|---|---|
+| `position` | (0, 2, 6.5) | above and in front of the courtyard |
+| `rotation` | (-20, 0, 0) | tilts it down a little |
+| `fov` | 55 | how wide it sees, in degrees from the bottom of the picture to the top |
+| `zNear`, `zFar` | 0.25, 30 | nothing nearer or further than this is drawn, in metres; the fog hides everything at 30 |
+| `current` | on | this is the camera the screen shows |
+
+Press F5, call the scene `play`, and press Use play. The courtyard appears on the top screen with the sky round it,
+and the bottom screen stays empty for now.
+
+![The top screen: the empty courtyard with its well, under a violet sky](images/courtyard.png){.ds-screens}
+
+Press F4 in the game to open the resource monitor. The DS can draw 2048 polygons in a frame. The courtyard takes
+about 730 of them and the sky 128, which leaves room for a lamplighter.

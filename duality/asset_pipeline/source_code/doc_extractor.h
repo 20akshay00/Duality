@@ -25,6 +25,7 @@
 // ROM, as registry metadata would be):
 //     /// @range 0 90 [5]      a slider from 0 to 90 (step 5)
 //     /// @flags layers        bits named by the project's collision layers
+//     /// @flags meshLayers    bits named by the project's mesh layers
 //     /// @group Floor         shown under a folding heading
 //     /// @multiline           a text box of several lines
 //     /// @screenLayer         a layer's name in the screen plan: a list of the plan's layers

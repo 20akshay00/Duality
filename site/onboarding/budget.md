@@ -1,11 +1,15 @@
 # Time and memory
 
-Back in chapter 1 you saw the two walls every DS game lives between. A frame has 1,120,380 cycles
-of the ARM9's time, and work that doesn't fit makes the screen show the old picture again. The
-memory is 4 MB with nothing behind it, so duality lays a scene's nodes out in one block and wipes
-it whole. Since then, every chapter has added its own budgets, sprites and tiles and channels, and
-each came with a counter. Time and memory are the two left, and they're the ones a game
-runs out of without any picture going wrong first, so you have to go and look.
+*Example project: `examples/course/10-budget`. [Try it](#try-it), at the end, says what to do with it.*
+
+The game stutters whenever the tenth enemy walks in. Or it stops halfway through a level, on the thirteenth
+bullet. Until that moment nothing on the screen looked wrong.
+
+Chapter 1 showed the two walls every DS game lives between. A frame has 1,120,380 cycles of the ARM9's time,
+and work that doesn't fit makes the screen show the old picture again. The memory is 4 MB with nothing
+behind it, so duality lays a scene's nodes out in one block and wipes it whole. Since then, every chapter has
+added its own budget, sprites and tiles and channels, and each came with a counter. Time and memory are the
+two left, and a game runs out of them without any picture going wrong first, so you have to go and look.
 
 ## Where the frame goes
 
@@ -30,7 +34,9 @@ So when the log names `process`, the question is which node, and for that you me
 `platform::ticks()` reads a free-running clock, so the time some code takes is the
 difference between two readings:
 
-```cpp
+```{code-block} cpp
+:caption: source/enemies.h, inside process()
+
 uint32_t t0 = platform::ticks();
 updateEnemies();
 uint32_t micros = platform::ticksToMicros(platform::ticks() - t0);
@@ -49,9 +55,9 @@ the PC for finding bugs.
 
 ## Memory without a heap
 
-In Godot, `instantiate()` and `queue_free()` cost nothing to think about. The engine asks the
-operating system's {term}`heap` for memory each time it makes an object, gives it back when the
-object goes, and if the heap is ever short there's virtual memory behind it. On a DS, a heap has
+A PC game can make and destroy objects without a thought. It asks the {term}`heap` for memory each
+time it makes an object and gives it back when the object goes, and if memory ever runs short, the
+operating system borrows some from the disk. On a DS, a heap has
 two problems. It fails at a moment nobody can predict, and it can fail with plenty of memory
 free, because of {term}`fragmentation`: objects come and go in any order, the free memory ends up
 in gaps between the ones still alive, and a large object needs one gap that's long enough.
@@ -79,11 +85,12 @@ use what the other doesn't. A Sprite2D takes about 100 bytes, so 64 KB holds rou
 When a scene changes, its end of the block is reset in one go.
 
 Things that come and go while the game runs, bullets and coins and enemies, come from a
-{term}`pool` instead. A `ScenePool` takes a fixed number of slots, each the size of one instance of
-a scene, out of scene memory when its owner's `ready()` runs. Spawning fills a free slot and
+{term}`pool` instead. A `ScenePool` takes slots, each the size of one instance of a scene, out of
+scene memory. Left to itself it takes more whenever they're all in use, and given a number, as in
+this chapter's game, it takes that many when its owner's `ready()` runs and stops there. Spawning fills a free slot and
 `queueFree()` empties it at the end of the frame. Every slot is the same size, so a freed slot
 always fits the next instance, and you can see in the widget that the pools' gaps are never the
-problem. What a pool does have is a size. The 13th bullet in a pool of 12 stops the game with
+problem. What a pool can have is a size. The 13th bullet in a pool of 12 stops the game with
 "ScenePool 'bullet' is full: 12 of 12 instances in use (raise its capacity, or queueFree instances
 sooner)", and it stops at the same spawn every time you play it the same way.
 
@@ -122,13 +129,9 @@ The first is a number read from an address that isn't a multiple of its size. A 
 meant to start on a multiple of 4, and C++ keeps your variables that way. But if you read your own
 binary file, a level format say, and point an `int32_t*` into the middle of it, the value can
 start anywhere. The PC reads it correctly. The ARM9 reads the four bytes at the address rounded
-down to a multiple of 4, and turns them so the byte you pointed at comes first. Choose where the
-enemy's x starts:
-
-<div data-widget="unaligned-load">This demonstration needs JavaScript.</div>
-
-At 1000 + 1 the DS reads 50,331,748 where the file says 100, with no error and no crash, and the
-enemy simply isn't there. Copying the bytes into a variable with `memcpy` gives the right value on
+down to a multiple of 4, and turns them so the byte you pointed at comes first. Say an
+enemy's x is 100 and starts one byte late, after a byte holding 3. The PC reads 100. The DS reads
+50,331,748, with no error and no crash, and the enemy simply isn't there. Copying the bytes into a variable with `memcpy` gives the right value on
 both, and that's how duality reads its own scene files.
 
 The second is {term}`DMA`, the copying unit from chapter 7. It reads main RAM directly and doesn't
@@ -144,7 +147,7 @@ because it doesn't emulate the cache. Only a real DS does.
   project.json, for 128 KB. It comes out of the 4 MB of main RAM, and a scene that needs more
   than 64 KB is often holding something that belongs in a pool.
 - A pool's size: the number given to `ScenePool::init` in `ready()`, usually from a property so it
-  can be changed in the editor.
+  can be changed in the editor. Without a number the pool grows as it needs to.
 - Every other fixed size the same way: the connection and tween pools, the Labels in a tree, a
   Label's length and the rest. The page lists them under Advanced, with what each one costs, and
   the DS's own limits beside them. When a game stops at a limit, its message names the setting.

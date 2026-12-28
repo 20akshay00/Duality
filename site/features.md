@@ -2,16 +2,17 @@
 
 ## Moving and colliding
 
-Bodies and areas work as they do in Godot, with positions in fixed point.
+A script says where a body wants to go, and duality moves it, stops it at walls, and tells the script what it touched.
 
 - [CharacterBody2D](reference/characterbody2d.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
-- [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed (2D).
+- [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` or a [StaticBody3D](reference/staticbody3d.md) moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed.
+- [Crates](reference/characterbody2d.md): a character with a `pushStrength` pushes those with a `weight`, up to four in a row, and they stack and ride lifts. Templates > Crates in the editor adds a crate, or a block that moves by whole cells (2D).
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
 - [RayCast2D](reference/raycast2d.md) and [RayCast3D](reference/raycast3d.md) find the first thing along a line, and [ShapeCast2D](reference/shapecast2d.md) does it for a shape as wide as you like.
 - [Physics queries](reference/physicsserver.md) find every body or area in a circle, in a box, or at a point ([in a sphere](reference/physicsserver3d.md) in 3D), such as the enemies an explosion reaches.
 - [Spikes, water, and ladders](reference/area2d.md) painted into a map in Tiled tell an `Area2D` when it touches them.
 - [Navigation](guides/navigation.md) moves enemies around walls on a grid of cells, in 2D and 3D.
-- [Input actions](tutorial/one-world.md#a-basket-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
+- [Input actions](tutorial/one-world.md#a-cart-on-actions) name what a button does, so a game asks for `"jump"`, not the A button.
 
 ## Pictures in 2D
 
@@ -19,7 +20,7 @@ The DS draws 2D with sprites and up to four image layers a screen, and the engin
 
 - [Sprite2D](reference/sprite2d.md) and [AnimatedSprite2D](reference/animatedsprite2d.md) draw a picture or a strip of frames.
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.
-- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels.
+- [TileMapLayer](reference/tilemaplayer.md) shows a map made in Tiled, of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels. The changes can go into the save file.
 - [Camera2D](reference/camera2d.md) scrolls, and [Parallax2D](reference/parallax2d.md) scrolls far layers slower than near ones.
 - [CanvasLayer](tutorial/score.md#labels-on-a-canvaslayer) keeps a HUD in place while the camera moves.
 - [Particles2D](reference/particles2d.md) makes dust, sparks and explosions from up to 64 small pictures.
@@ -52,26 +53,26 @@ Each screen has its own scene tree, and a game chooses how the two share the DS'
 
 ## Timing and animation
 
-The game runs in frames, about 60 a second, and these count in frames or seconds for you.
+The game runs in frames, about 60 a second, and these count in frames or seconds for you. The guide [Timing and animation](guides/timing.md) helps you choose between them.
 
 - [Tweens](tutorial/score.md#a-sound-and-a-squash) animate a property along an easing curve.
 - [Timer](tutorial/falling.md#dropping-them) fires a signal after a delay, once or repeating.
-- [Coroutines](reference/coroutines.md) let a function wait for a signal, for frames or for a condition, then carry on.
-- [Keyframe animations](reference/animationplayer.md) move any node's properties and call its methods, for doors and cutscenes.
-- [State machines](reference/statemachine.md) keep a script's states as an enum, with each state's code in its own methods.
+- [Coroutines](guides/timing.md#steps-in-order-with-a-coroutine) let a function wait for a signal, for frames or for a condition, then carry on.
+- [Keyframe animations](guides/timing.md#a-keyframe-animation) move any node's properties and call its methods, for doors and cutscenes.
+- [State machines](guides/timing.md#one-state-at-a-time) keep a script's states as an enum, with each state's code in its own methods.
 - [Paths](tutorial-3d/lanterns.md#the-wisp-on-a-path) move a node along a curve, with [Path2D](reference/path2d.md) and [Path3D](reference/path3d.md).
 - [Pausing](reference/pausing.md) stops the world while a menu runs, holds it for a hit-stop, and slows it down.
 - [ScenePool](tutorial/falling.md#dropping-them) creates instances of a scene while the game runs, without allocating.
 
 ## Menus and touch
 
-Controls are drawn by the 2D hardware and work with the buttons and the stylus alike.
+Controls work with the buttons and the stylus alike. The guide [Menus and touch](guides/menus-and-touch.md) builds a menu from them.
 
 - [Button](reference/button.md), [TextureButton](reference/texturebutton.md), [HSlider](reference/hslider.md) and [TextureProgressBar](reference/textureprogressbar.md) for menus and HUDs.
-- [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](reference/scrollcontainer.md) scrolls a list too long for its box.
-- [Focus scopes](reference/control.md) keep the buttons in the menu on top, as a command window over a party window.
+- [BoxContainer](reference/boxcontainer.md) and [GridContainer](reference/gridcontainer.md) lay controls out; [ScrollContainer](guides/menus-and-touch.md#a-list-longer-than-the-screen) scrolls a list too long for its box.
+- [Focus scopes](guides/menus-and-touch.md#a-window-over-a-window) keep the buttons in the menu on top, as a command window over a party window.
 - [Menus to copy in](guides/menus.md): a title screen, a pause menu, options and save slots, yours to restyle.
-- [Gestures](reference/input.md) report taps, long presses, drags and flicks with the stylus.
+- [Gestures](guides/menus-and-touch.md#taps-drags-and-flicks) report taps, long presses, drags and flicks with the stylus.
 - [Keyboard](reference/keyboard.md) is text entry on the touch screen.
 
 ## Talking
@@ -92,15 +93,15 @@ A game's data lives in tables the build checks, and its progress in a save file.
 - [Data tables](guides/game-data.md#a-first-table) in `data/` become typed structs, and [tables can point at other tables](guides/game-data.md#tables-that-point-at-tables).
 - [Items](guides/game-data.md#items) and a bag that holds them.
 - [Flags](guides/game-data.md#flags) record what the player has done.
-- [Save data](tutorial/game-over.md#saving-the-best-score) is a plain struct kept on the SD card, and [it can all be saved together](guides/game-data.md#saving-it-all).
+- [Save data](guides/saving.md) is a plain struct kept on the SD card, and [it can all be saved together](guides/game-data.md#saving-it-all).
 
 ## Sound
 
-The DS mixes 16 channels in hardware.
+The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides/sound.md) starts with a file and ends with both.
 
 - [Sound effects](tutorial/score.md#a-sound-and-a-squash) and music, played by [AudioStreamPlayer](reference/audiostreamplayer.md) nodes.
-- Sounds from a place in the world, panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
-- Separate music and effects volumes for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
+- [Sounds from a place in the world](guides/sound.md#sounds-that-come-from-somewhere), panned between the speakers and fading with distance, with [AudioStreamPlayer2D](reference/audiostreamplayer2d.md) and [AudioStreamPlayer3D](reference/audiostreamplayer3d.md).
+- [Separate music and effects volumes](guides/sound.md#the-players-volumes) for an options menu (`audio::setMusicVolume` and `audio::setEffectsVolume`).
 - [Streamed music](onboarding/sound.md) from recordings longer than ten seconds.
 - [Chip sounds](onboarding/sound.md), tones and noise described by a few numbers and made by the DS's own channels.
 - [The microphone](reference/input.md) is input, so blowing can be an action.
@@ -117,5 +118,7 @@ The DS mixes 16 channels in hardware.
 
 - [The PC host](getting-started/index.md) runs the same game on your desktop, through a model of the DS hardware.
 - [Replays](internals/pc-host.md#replays) play recorded input back without a window, for tests and for timing a scene on the DS.
+- [Stepping](internals/pc-host.md#stepping) lets a program play a few frames at a time and read the nodes in between.
+- [Notes for coding agents](guides/coding-agents.md) can go into a new game, and tell an agent how to write, build and check it.
 - [Logs and checks](reference/debug.md) for development, and [crash reports](internals/releases.md#logs-and-crash-reports) from players.
 - [The DS onboarding course](onboarding/index.md) explains what the hardware costs, chapter by chapter.

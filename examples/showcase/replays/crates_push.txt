@@ -1,0 +1,5 @@
+# The crates scene (E6): the porter pushes one crate into the next and both over the ledge. One
+# lands on the button and the other on top of it, and the porter walks on over them.
+# PC: build\pc\showcase.exe --scene crates --input replays/crates_push.txt --frames 400 --print Button:crates
+# On the DS: build START_SCENE=crates START_SCENE_OTHER= REPLAY=replays/crates_push.txt
+10-300    Right

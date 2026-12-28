@@ -3,13 +3,22 @@
 #include "duality/core/assert.h"
 #include "duality/nodes/tree/scene_tree.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
-void ScenePoolBase::init(Node &owner, const SceneData &scene, int capacity, const TypeInfo &rootType)
+namespace {
+// Slots start at multiples of the strictest alignment, as scene memory itself does.
+constexpr size_t ALIGN = alignof(std::max_align_t);
+// A growing pool takes about this much at a time: few batches to search for small instances,
+// and never more than one unused slot's worth for large ones.
+constexpr size_t GROWTH_BYTES = 1024;
+} // namespace
+
+void ScenePoolBase::init(Node &owner, const SceneData &scene, const TypeInfo &rootType)
 {
     DL_ASSERT(!scene_, "ScenePool '%s': init called twice", scene.name);
-    DL_ASSERT(capacity > 0, "ScenePool '%s': capacity must be positive, got %d", scene.name, capacity);
     SceneTree *tree = owner.tree();
     DL_ASSERT(tree, "ScenePool '%s': init needs its owner '%s' inside the scene tree (call it from ready())",
               scene.name, owner.name());
@@ -21,33 +30,34 @@ void ScenePoolBase::init(Node &owner, const SceneData &scene, int capacity, cons
     DL_ASSERT(info.rootType->inherits(rootType), "ScenePool<%s>: scene '%s' has a %s at its root, not a %s",
               rootType.name, scene.name, info.rootType->name, rootType.name);
 
-    // Slots start at multiples of the strictest alignment, as scene memory itself does.
-    constexpr size_t ALIGN = alignof(std::max_align_t);
     slotBytes_ = (info.memory + ALIGN - 1) / ALIGN * ALIGN;
-    BumpAllocator &memory = *tree->sceneMemory_;
-    block_ = static_cast<uint8_t *>(memory.alloc(slotBytes_ * size_t(capacity), ALIGN));
-    slots_ = static_cast<Slot *>(memory.alloc(sizeof(Slot) * size_t(capacity), alignof(Slot)));
-    for (int i = 0; i < capacity; i++)
-        new (&slots_[i]) Slot(scene.name, block_ + size_t(i) * slotBytes_, slotBytes_);
-
     scene_ = &scene;
     info_ = info;
     tree_ = tree;
-    capacity_ = capacity;
+    grows_ = true;
     next_ = tree->pools_;
     tree->pools_ = this;
+}
+
+void ScenePoolBase::init(Node &owner, const SceneData &scene, int capacity, const TypeInfo &rootType)
+{
+    DL_ASSERT(capacity > 0, "ScenePool '%s': capacity must be positive, got %d", scene.name, capacity);
+    init(owner, scene, rootType);
+    grows_ = false;
+    addSlots(capacity);
 }
 
 ScenePoolBase::~ScenePoolBase()
 {
     if (!scene_)
         return;
-    for (int i = 0; i < capacity_; i++)
-        if (slots_[i].loaded.root)
-        {
-            slots_[i].loaded.root->removeFromParent(); // leaves the tree, if still in it
-            destroy(slots_[i]);
-        }
+    for (SlotBatch *b = batches_; b; b = b->next)
+        for (int i = 0; i < b->count; i++)
+            if (b->slots[i].loaded.root)
+            {
+                b->slots[i].loaded.root->removeFromParent(); // leaves the tree, if still in it
+                destroy(b->slots[i]);
+            }
     for (ScenePoolBase **p = &tree_->pools_; *p; p = &(*p)->next_)
         if (*p == this)
         {
@@ -57,48 +67,112 @@ ScenePoolBase::~ScenePoolBase()
     // Slot memory belongs to scene memory: freed with the scene, nothing to do.
 }
 
+// --- Slots --------------------------------------------------------------------------------
+
+size_t ScenePoolBase::batchBytes(size_t slotBytes, int count)
+{
+    return (slotBytes + sizeof(Slot)) * size_t(count) + sizeof(SlotBatch);
+}
+
+void ScenePoolBase::addSlots(int count)
+{
+    // Each part's size is a multiple of the next one's alignment, so they follow without gaps.
+    static_assert(alignof(Slot) <= ALIGN && alignof(SlotBatch) <= alignof(Slot));
+    uint8_t *block = static_cast<uint8_t *>(tree_->sceneMemory_->alloc(batchBytes(slotBytes_, count), ALIGN));
+    Slot *slots = reinterpret_cast<Slot *>(block + slotBytes_ * size_t(count));
+    for (int i = 0; i < count; i++)
+        new (&slots[i]) Slot(scene_->name, block + size_t(i) * slotBytes_, slotBytes_);
+
+    SlotBatch **last = &batches_;
+    while (*last)
+        last = &(*last)->next;
+    *last = new (slots + count) SlotBatch{block, slots, count, nullptr};
+    capacity_ += count;
+}
+
+int ScenePoolBase::slotsToGrowBy() const
+{
+    if (!grows_)
+        return 0;
+    size_t available = tree_->sceneMemory_->available();
+    available -= std::min(available, ALIGN - 1); // what aligning the batch may take
+    if (batchBytes(slotBytes_, 1) > available)
+        return 0;
+    const size_t room = (available - sizeof(SlotBatch)) / (slotBytes_ + sizeof(Slot));
+    const size_t wanted = std::max(GROWTH_BYTES / slotBytes_, size_t(1));
+    return int(std::min(room, wanted));
+}
+
+bool ScenePoolBase::full() const { return scene_ && active_ == capacity_ && slotsToGrowBy() == 0; }
+
+void ScenePoolBase::panicFull() const
+{
+    if (!grows_)
+        DL_PANIC("ScenePool '%s' is full: %d of %d instances in use (raise its capacity, or "
+                 "queueFree instances sooner)", scene_->name, active_, capacity_);
+
+    // Any pool may have taken the memory, so name them all with their live instances.
+    char pools[160] = "";
+    size_t length = 0;
+    for (const ScenePoolBase *p = tree_->pools_; p && length < sizeof pools; p = p->next_)
+        length += size_t(std::snprintf(pools + length, sizeof pools - length, "%s%s %d", length ? ", " : "",
+                                       p->scene_->name, p->active_));
+    DL_PANIC("ScenePool '%s': no scene memory for another instance (%u B, %u B free). Live instances: %s. "
+             "queueFree instances sooner, or raise Project Settings > Engine limits > Scene memory",
+             scene_->name, unsigned(batchBytes(slotBytes_, 1)), unsigned(tree_->sceneMemory_->available()), pools);
+}
+
+ScenePoolBase::Slot *ScenePoolBase::slotAt(const void *address) const
+{
+    // As integers: comparing pointers into different objects with < isn't defined.
+    const uintptr_t a = reinterpret_cast<uintptr_t>(address);
+    for (const SlotBatch *b = batches_; b; b = b->next)
+    {
+        const uintptr_t start = reinterpret_cast<uintptr_t>(b->block);
+        if (a >= start && a < start + slotBytes_ * size_t(b->count))
+            return &b->slots[(a - start) / slotBytes_];
+    }
+    return nullptr;
+}
+
+// --- Spawning and freeing -----------------------------------------------------------------
+
 Node *ScenePoolBase::spawnNode(Node &parent)
 {
     DL_ASSERT(scene_, "ScenePool: spawn before init");
+    if (active_ == capacity_)
+    {
+        const int more = slotsToGrowBy();
+        if (more == 0)
+            panicFull();
+        addSlots(more);
+    }
     Slot *slot = nullptr;
-    for (int i = 0; i < capacity_ && !slot; i++)
-        if (!slots_[i].loaded.root)
-            slot = &slots_[i];
-    DL_ASSERT(slot, "ScenePool '%s' is full: %d of %d instances in use (raise its capacity, or "
-              "queueFree instances sooner)", scene_->name, active_, capacity_);
+    for (SlotBatch *b = batches_; b && !slot; b = b->next)
+        for (int i = 0; i < b->count && !slot; i++)
+            if (!b->slots[i].loaded.root)
+                slot = &b->slots[i];
 
     slot->memory.reset();
     slot->loaded = loadScene(*scene_, slot->memory, &info_);
     active_++;
-    parent.addChild(*slot->loaded.root); // enters the tree if parent is in it: ready() runs
-    return slot->loaded.root;
+    Node *root = slot->loaded.root;
+    parent.addChild(*root); // enters the tree if parent is in it: ready() runs
+    return root;
 }
 
 bool ScenePoolBase::isInstanceRoot(const Node &node) const
 {
     // Compares addresses only: `node` may be any node, even one already destroyed.
-    if (!contains(&node))
-        return false;
-    size_t index = size_t(reinterpret_cast<const uint8_t *>(&node) - block_) / slotBytes_;
-    return slots_[index].loaded.root == &node;
+    const Slot *slot = slotAt(&node);
+    return slot && slot->loaded.root == &node;
 }
 
-void ScenePoolBase::release(Node &instanceRoot)
-{
-    size_t index = size_t(reinterpret_cast<uint8_t *>(&instanceRoot) - block_) / slotBytes_;
-    destroy(slots_[index]);
-}
+void ScenePoolBase::release(Node &instanceRoot) { destroy(*slotAt(&instanceRoot)); }
 
 void ScenePoolBase::destroy(Slot &slot)
 {
     destroyScene(slot.loaded); // destructors, last node first
     slot.loaded = LoadedScene{};
     active_--;
-}
-
-bool ScenePoolBase::contains(const void *address) const
-{
-    // As integers: comparing pointers into different objects with < isn't defined.
-    uintptr_t a = reinterpret_cast<uintptr_t>(address), start = reinterpret_cast<uintptr_t>(block_);
-    return a >= start && a < start + slotBytes_ * size_t(capacity_);
 }

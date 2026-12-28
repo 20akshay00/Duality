@@ -1,13 +1,13 @@
 # The DS for game developers
 
-If you've made a game in Godot, you already know most of what making a DS game takes, like
-scenes, nodes, scripts and signals. duality works the same way on purpose. What you probably haven't met is
-the machine underneath, a handheld from 2004 with two screens, 4 MB of memory and a 67 MHz
-processor, and that's where the surprises are.
+You can make a small game in duality without knowing much about the DS. Sooner or later, though, a sprite
+goes missing, a picture won't load or the game slows down, and the reason is in the machine: a handheld
+from 2004 with two screens, 4 MB of memory and a 67 MHz processor.
 
 None of it is hard once you've seen it. Each chapter takes one part of the DS, shows you how it
 works with things you can poke at right on the page, and ends with a small project to run on the
-real thing (or in an emulator). You don't need to know anything about graphics hardware to start.
+real thing (or in an emulator). You don't need to know anything about graphics hardware to start. If words
+like node and scene are new to you, read the [key concepts](../getting-started/key-concepts.md) first.
 
 1. [The machine at a glance](machine.md): the two processors, memory, and how much time you get
    for a frame.
@@ -38,6 +38,7 @@ If you meet a word you don't know, it's in the
 
 ```{toctree}
 :hidden:
+:numbered: 1
 
 machine
 screens
@@ -50,6 +51,4 @@ layers
 sound
 budget
 input
-numbers
-glossary
 ```

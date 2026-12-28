@@ -3,7 +3,8 @@
     py site/make.py setup       once: a Python environment in site/.venv with Sphinx and the theme
     py site/make.py serve       live preview at http://127.0.0.1:8000, rebuilt on every change
     py site/make.py build       the whole site into build/site/html
-    py site/make.py reference   only the class reference pages (site/reference/, generated)
+    py site/make.py reference   only the class reference: the site's pages (site/reference/) and the plain
+                                ones for coding agents (reference/), both generated
 
 Any Python 3 starts it; it reruns itself in site/.venv. The reference needs dldoc
 (build/tools/dldoc.exe, built by any game's build) and a game's registry.json: the newest
@@ -76,8 +77,9 @@ def reference(registry):
         return code
     reg = registry_json(registry)
     print(f"  registry: {reg.relative_to(REPO).as_posix()}")
-    return run([sys.executable, REPO / "tools" / "make_reference.py", "--docs", DOCS_JSON,
-                "--registry", reg, "--out", SITE / "reference"])
+    inputs = ["--docs", DOCS_JSON, "--registry", reg]
+    return run([sys.executable, REPO / "tools" / "make_reference.py", *inputs, "--out", SITE / "reference"]) or \
+        run([sys.executable, REPO / "tools" / "plain_reference.py", *inputs, "--out", REPO / "reference"])
 
 
 def main():

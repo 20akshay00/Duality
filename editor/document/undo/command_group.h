@@ -27,6 +27,20 @@ public:
             (*it)->revert(file);
     }
     std::string label() const override { return label_; }
+    bool movesNodes() const override
+    {
+        for (const auto &c : commands_)
+            if (c->movesNodes())
+                return true;
+        return false;
+    }
+    std::string pathAfter(const std::string &path) const override
+    {
+        std::string at = path;
+        for (const auto &c : commands_)
+            at = c->pathAfter(at);
+        return at;
+    }
 
 private:
     std::string label_;

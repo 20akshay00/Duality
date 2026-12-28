@@ -1,6 +1,6 @@
 #pragma once
 
-#include "basket.h"
+#include "cart.h"
 #include "falling.h"
 #include "high_score.h"
 
@@ -13,57 +13,55 @@
 #include "duality/nodes/tree/timer.h"
 #include "duality/save/save.h"
 
-/// The game: drops fruit and rocks from the tree and counts what the basket catches.
+/// The game: drops treasure and fireballs from the ledge and counts what the cart catches.
 class Game : public Node2D
 {
     DL_NODE(Game, Node2D)
 
 public:
-    /// The scene each fruit is made from.
-    const SceneData *fruitScene = nullptr;
-    /// The scene each rock is made from.
-    const SceneData *rockScene = nullptr;
+    /// The scene each piece of treasure is made from.
+    const SceneData *treasureScene = nullptr;
+    /// The scene each fireball is made from.
+    const SceneData *fireballScene = nullptr;
     /// Where the falling things are added.
     NodeRef<Node2D> things;
-    /// The basket, which bounces on a catch.
-    NodeRef<Basket> basket;
+    /// The cart, which bounces on a catch.
+    NodeRef<Cart> cart;
     /// Shows the score.
     NodeRef<Label> scoreLabel;
     /// Shows the lives left.
     NodeRef<Label> livesLabel;
     /// Shows the best score so far.
     NodeRef<Label> bestLabel;
-    /// Lives at the start; a caught rock takes one.
+    /// Lives at the start; a caught fireball takes one.
     int lives = 3;
 
     void ready() override
     {
         save::load(highScore); // with no save yet, highScore keeps its defaults
-        fruits_.init(*this, *fruitScene, 12);
-        rocks_.init(*this, *rockScene, 6);
+        treasures_.init(*this, *treasureScene);
+        fireballs_.init(*this, *fireballScene);
         showHud();
     }
 
-    /// Connected to the timer's timeout: drops a fruit, or one time in four a rock.
+    /// Connected to the timer's timeout: drops treasure, or one time in four a fireball.
     void dropSomething(Timer &)
     {
         if (over_)
             return;
         Random &rng = Random::game();
-        const bool rock = rng.chance(1, 4);
-        ScenePool<Falling> &pool = rock ? rocks_ : fruits_;
-        if (pool.active() == pool.capacity())
-            return;
+        const bool fireball = rng.chance(1, 4);
+        ScenePool<Falling> &pool = fireball ? fireballs_ : treasures_;
         Falling *thing = pool.spawn(*things);
-        thing->position = {rng.range(16, 240), -8};
+        thing->position = {rng.range(16, 240), -16};
         // Faster as the score grows, up to 3 pixels a frame.
         const fx12 speed = rng.fx(1_fx, 1.5_fx) + fx12(score_) / 16;
         thing->speed = speed < 3 ? speed : 3_fx;
-        if (!rock)
-            thing->sprite->frame = rng.range(0, 3); // apple, pear or plum
+        if (!fireball)
+            thing->sprite->frame = rng.range(0, 3); // coin, gem or crown
     }
 
-    /// Connected to the basket's areaEntered: something reached the rim.
+    /// Connected to the cart's areaEntered: something reached the rim.
     void caught(Area2D &area)
     {
         Falling *thing = area.as<Falling>();
@@ -81,7 +79,7 @@ public:
         {
             score_++;
             audio::play("catch");
-            basket->bounce();
+            cart->bounce();
         }
         showHud();
     }
@@ -106,8 +104,8 @@ private:
         tree()->changeScene("game_over", Transition::fade(30));
     }
 
-    ScenePool<Falling> fruits_;
-    ScenePool<Falling> rocks_;
+    ScenePool<Falling> treasures_;
+    ScenePool<Falling> fireballs_;
     int score_ = 0;
     bool over_ = false;
 };

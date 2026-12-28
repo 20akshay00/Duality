@@ -17,6 +17,8 @@ public:
     SceneDocument *open(const std::string &path, std::string &error);
     // A new untitled scene (no file, no root), made active.
     SceneDocument &openUntitled();
+    // For every scene opened from now on (SceneDocument::setNodeRefSource).
+    void setNodeRefSource(NodeRefSource source) { nodeRefs_ = std::move(source); }
     void close(SceneDocument &doc); // unsaved changes are the caller's to ask about
 
     int count() const { return int(docs_.size()); }
@@ -30,4 +32,5 @@ public:
 private:
     std::vector<std::unique_ptr<SceneDocument>> docs_;
     SceneDocument *active_ = nullptr;
+    NodeRefSource nodeRefs_;
 };

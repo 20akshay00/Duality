@@ -53,6 +53,9 @@ public:
     // Every material under `root` (files with errors skipped, their messages in `errors`).
     void load(const std::string &root, const std::vector<std::string> &textureNames, std::vector<std::string> &errors);
     void add(const ConvertedMaterial &converted);
+    // Changes the one of that name in place: nodes may go on pointing at it (the editor's material
+    // inspector). Its texture is looked up again at the next find(). False if there is none.
+    bool replace(const ConvertedMaterial &converted);
     void clear();
     std::vector<std::string> names() const;
 

@@ -27,6 +27,7 @@ CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
     const Basis &b = global.basis;
     WorldShape w;
     w.centre = global.origin;
+    w.place = global;
     w.up = b.y.normalized();
     switch (shape)
     {
@@ -60,7 +61,6 @@ CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
     {
         // Its world bounds as two corners about their middle (boundsHalf reads them); radius 0.
         w.mesh = collisionMesh;
-        w.place = global;
         {
             // Push-out works in the mesh's metres, with the radius scaled once: only for an even scale.
             const fx12 sx = b.x.length(), sy = b.y.length(), sz = b.z.length();

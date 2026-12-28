@@ -1,6 +1,6 @@
 #include "duality/asset_pipeline/project/engine_limits_table.h"
 
-#include "duality/asset_pipeline/project/project_file.h" // MAX_COLLISION_LAYERS
+#include "duality/asset_pipeline/project/project_file.h" // MAX_LAYER_NAMES
 #include "duality/core/memory/engine_limits.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
@@ -108,7 +108,12 @@ const std::vector<EngineLimit> &engineLimits()
          "Pieces of 32x32 cells of large maps (wider or taller than 64 cells) kept in RAM at once, 2 KB each. "
          "Such maps are read from the card piece by piece as the camera nears them. Too few for the screens' "
          "map layers and pieces are read again and again, which costs time (the resource monitor's map chunk "
-         "stalls); more costs RAM."},
+         "stalls); more costs RAM. A game without such a map takes none."},
+        {"changedCells", "DL_CHANGED_CELLS", "2D drawing", "Changed cells", DL_CHANGED_CELLS_DEFAULT, 16, 65536, 1, 0, 0,
+         false,
+         "Cells that code can change in one large map read from the card (a TileMapLayer with changeableCells). "
+         "Each such layer takes 6 bytes of scene memory per cell of this limit, 6 KB for 1024. Once that many "
+         "different cells have changed, setCell() returns false for any other. Maps kept in RAM have no such limit."},
 
         // --- 3D drawing ---------------------------------------------------------------------------
         {"geometryWords", "DL_GEOMETRY_WORDS", "3D drawing", "3D command list", DL_GEOMETRY_WORDS_DEFAULT, 1024, 65536, 1, 4,
@@ -177,7 +182,7 @@ const std::vector<HardwareLimit> &hardwareLimits()
         {"Directional lights", DirectionalLight3D::MAX_LIGHTS, "The 3D engine has four light slots."},
         {"SubViewport pictures", SubViewport::MAX_VIEWPORTS, "What the ViewportCapture VRAM bank holds."},
         {"Sound channels", 16, "The sound hardware mixes 16 channels; music and effects share them."},
-        {"Collision layers", MAX_COLLISION_LAYERS, "A layer and mask are one 32-bit number each."},
+        {"Collision layers", MAX_LAYER_NAMES, "A layer and mask are one 32-bit number each."},
     };
     return limits;
 }

@@ -32,6 +32,9 @@ constexpr int SLOT_BYTES = 4 + stream_format::BLOCK_BYTES; // the slot's frames:
 constexpr int RING_BYTES = SLOTS * SLOT_BYTES;
 constexpr int START_BLOCKS = 4;      // read by start(): about 1/8 s at 32 kHz stereo, 7 frames
 constexpr int BLOCKS_PER_UPDATE = 4; // at most, by one update(): several times what a frame plays
+// While a DSi's microphone starts (platform::micStarting), a read would stop the game: update() leaves the
+// ring alone unless fewer blocks than this are left (1/8 s). The start takes a third of the ring.
+constexpr int BLOCKS_WHILE_MIC_STARTS = 4;
 
 // The generated sound.cpp hands over the ring with one of these (a global).
 struct BufferRegistration

@@ -150,7 +150,10 @@ void stopChipChannel(int channel);
 // up to `capacity`, until recordMic(nullptr, 0); micRecorded() is how many so far (written from
 // an interrupt on the DS: read it, don't cache it).
 constexpr int MIC_RATE = 8192;
-void setMicActive(bool on);
+void setMicActive(bool on); // every frame
+// The microphone was turned on and doesn't hear yet. On a DSi that takes a third of a second the first time,
+// in which the ARM7 answers nobody: a card read made meanwhile stops the game until it is over.
+bool micStarting();
 void recordMic(int8_t *to, int capacity);
 int micRecorded();
 // 8-bit signed samples played as an effect (a recording): `count` samples (the DS plays whole
@@ -322,7 +325,8 @@ void present(const DisplayState &state);
 void presentIdle();
 
 // Whether every frame must run: the 3D picture is captured each frame (dual-screen 3D, SubViewports,
-// multipass), and the captures alternate between pictures, so a left-out frame would freeze half of them.
+// multipass), and the captures alternate between pictures, so a left-out frame would freeze half of them. Also
+// the frame after a 3D list that wasn't sent (three_d/late_swap.h), whose picture would never be shown.
 bool needsEveryFrame();
 
 } // namespace platform

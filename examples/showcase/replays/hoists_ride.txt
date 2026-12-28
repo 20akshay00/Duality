@@ -1,0 +1,9 @@
+# The hoists scene (E5b): the rider jumps onto the first platform, rides it, walks off round the others, and is
+# caught by the press.
+# PC: build\pc\showcase.exe --scene hoists --input replays/hoists_ride.txt --frames 660 --print Rider:crushes
+# On the DS: build START_SCENE=hoists START_SCENE_OTHER= REPLAY=replays/hoists_ride.txt
+10-60     Right
+14        A       # onto the platform
+260-300   Down    # off its near side
+300-473   Right   # past the others
+473-513   Up      # under the press

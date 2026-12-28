@@ -1,6 +1,6 @@
 # Scenes, scene files, instances and the scene stage
 
-A scene is a tree of nodes stored as data, as in Godot. A person or the editor writes it as a JSON
+A scene is a tree of nodes stored as data. A person or the editor writes it as a JSON
 file, `scenes/NAME.scene.json`. The build checks each file against the game's type registry and
 compiles it to a compact binary that goes into the ROM. At run time the loader builds the nodes from
 that binary in a block of memory reserved for the scene, and a `SceneTree` runs them. The DS never
@@ -8,7 +8,7 @@ parses JSON, and the same loader runs on the DS and in the PC host.
 
 ## Scene files
 
-A scene file has the shape of Godot's `.tscn` in JSON syntax. It holds a flat list of nodes and,
+A scene file is JSON. It holds a flat list of nodes and,
 optionally, a list of signal connections:
 
 ```json
@@ -74,8 +74,7 @@ therefore outlive its nodes, which arrays in the ROM do.
 
 ## Instances
 
-A node with `"instance"` in place of `"type"` places another scene here, as Godot's instanced scenes
-do:
+A node with `"instance"` in place of `"type"` places another scene here:
 
 ```json
 { "name": "Coin1", "instance": "coin", "parent": ".",
@@ -84,7 +83,7 @@ do:
 ```
 
 `"props"` apply to the instance's root and `"overrides"` to its other nodes, by path. When the first
-node of a file is an instance, the file extends that scene, as Godot's inherited scenes do. Later
+node of a file is an instance, the file extends that scene. Later
 nodes, `NodeRef`s and connections may name nodes inside an instance (`"Coin1/Sprite"`). A scene that
 contains itself, directly or through others, is an error.
 
@@ -127,21 +126,28 @@ the transition's closing half covers the screen, loads the new scene, and opens 
 
 ## Spawning at run time
 
-`ScenePool<T>` creates instances of a scene while the game runs, as Godot's
-`PackedScene.instantiate()` does:
+`ScenePool<T>` creates instances of a scene while the game runs:
 
 ```cpp
 ScenePool<Fruit> pool;
-void ready() override { pool.init(*this, *fruitScene, 12); }
+void ready() override { pool.init(*this, *fruitScene); }
 void process() override { Fruit *f = pool.spawn(*this); }
 ```
 
-`init` runs the loader's check pass once, takes room for twelve instances from the owner's scene
-memory, and checks that the scene's root is a `Fruit`. `spawn` loads the scene into a free slot with
-the ordinary loader, skipping the check, and adds it to the parent. `queueFree()` on an instance's
-root returns its slot at the end of the frame. A full pool stops the game with the scene's name and
-the capacity. The pool's memory belongs to the scene that holds it and is released with it. A pool
-inside a pooled instance is not supported.
+`init` runs the loader's check pass once and checks that the scene's root is a `Fruit`. `spawn` loads
+the scene into a free slot with the ordinary loader, skipping the check, and adds it to the parent.
+When no slot is free, the pool takes more from the owner's scene memory, about 1 KB at a time and at
+least one slot. `queueFree()` on an instance's root returns its slot to the pool at the end of the
+frame. The pool keeps its slots until the scene that holds it unloads. A pool inside a pooled
+instance is not supported.
+
+`init(*this, *fruitScene, 12)` takes exactly twelve slots at once and never more, so any spawn within
+the twelve has its memory.
+
+`full()` says whether the next `spawn` would fail, because a pool with a capacity has reached it or
+because scene memory has no room for another slot. A game asks it before spawning something it can do
+without. Spawning from a full pool stops the game, and the message names the scene and its capacity,
+or lists every pool of the tree with its live instances when scene memory ran out.
 
 ## The scene stage
 
@@ -188,6 +194,13 @@ a complete schema, so the file does not carry value types as Godot's `.tscn` doe
 **Check everything before constructing anything.** A broken scene stops with a message naming the
 scene and node, and never leaves a half-built tree. The cost is reading every record twice per load,
 which `ScenePool` avoids by checking once.
+
+**A pool grows unless it is given a capacity.** A script rarely knows its peak count in advance, and a
+guess is either too small, which stops the game, or too large, which wastes scene memory. A growing
+pool ends up with the slots its real peak needed, and at most about 1 KB unused. The cost is that
+running out of memory shows at a spawn during play, where a fixed pool that does not fit shows as the
+scene loads. Requiring a capacity was rejected because it put that guess into every script, and a
+script that wants the guarantee can still give one.
 
 **Instances are flattened by the converter.** The loader stays a single loop over records, and the
 DS spends nothing on resolving instances. Keeping instances in the binary was rejected because the

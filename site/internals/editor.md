@@ -1,7 +1,7 @@
 # The editor: the document, commands and the live preview
 
-The editor is one PC program for every game, an SDL3 window drawn with Dear ImGui's docking branch
-and laid out like Godot's. It links the engine, the PC host's display emulator and the asset
+The editor is one PC program for every game, an SDL3 window drawn with Dear ImGui's docking branch.
+It links the engine, the PC host's display emulator and the asset
 pipeline's converters, so its preview of a scene is the real engine's picture of it. It never runs
 a game's own code. Builds, the PC host and the emulators run as child processes, and their output
 comes back to the Output panel through pipes.
@@ -105,6 +105,13 @@ reloads `registry.json` and refreshes the Inspector. A new property in a script 
 without a restart of the editor. When the game runs in the PC host, the editor talks to it over the
 host's standard input and output, one message per line.
 
+"Restart on save", in the list beside the Play button and off by default, makes that same build
+produce the PC game as well. The old game runs until the new one is linked, and a failed build leaves
+it running. The game reports its scenes and its window's place whenever they change, so the new
+process opens in the same scene and the same spot, without taking the keyboard. The scene starts from
+its beginning: variables and positions are not carried over. Two players begin again where Play began,
+since a restart ends their wireless session.
+
 ## Decisions
 
 **The editor links the engine.** The preview is the engine's own loader, renderer and display
@@ -134,6 +141,13 @@ animates (`EditorApp::movingOnItsOwn`: a build or the running game, a preview pl
 turning, a drag, a text cursor), the main loop waits for an event, waking four times a second (ten
 while the DSi is watched) for what it polls. The cost is that something new that animates without
 input must be added to that list, or it moves at four frames a second.
+
+**NodeRefs follow at the document.** A command that moves or renames nodes reports where each path
+went (`SceneCommand::pathAfter`), and `SceneDocument::execute` wraps it in `FollowNodeRefsCommand`,
+which rewrites the `NodeRef` values that no longer lead to their node. Undo takes back both as one
+step. A new tree command only has to report its paths. The document layer doesn't know the game's
+types, so the app tells it which properties are `NodeRef`s. The cost is a pass over the scene's
+properties for each move or rename, and paths in other files are left as they are.
 
 **Pipes, not sockets.** The editor always launches the game, so the child process's standard input
 and output are already there. Pipes need no ports and raise no firewall prompts, and the PC host

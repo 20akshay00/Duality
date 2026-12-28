@@ -8,17 +8,15 @@ can add, remove or reorder rows and still load old saves.
 
 ## Data tables
 
-Each table is a file with `"columns"`, a name and type for each, and `"rows"`, an id and cells for
-each. The types are `int`, `fx` (written as a decimal and kept to 1/4096), `bool`, `text`, `tags`,
-`ref TABLE` (a row of another table, written as its id and read as a pointer), and `weighted TABLE`
-(rows of another table with weights). A cell a row leaves out is zero, empty or none.
+Each table is a file with `"columns"` and `"rows"`. The guide [Monsters, items and
+flags](../guides/game-data.md) gives the column types, shows how scripts use tables, items and flags, and
+says what each costs.
 
 The build's tables run (`asset_pipeline/tables/tables_converter.h`) writes `build/tables/tables.h`,
 which scripts include, and `tables.cpp`, which holds the rows. Each table becomes a namespace with a
 `Row` struct and a constant per row, so `tables::monsters::slime.hp` is a load that the compiler
-checks, and a misspelled row or column fails to compile. `find("bat")` and `find(hash)` look a row up
-by a linear search over the hashes, meant for events and not every frame. A row costs its fields plus
-8 bytes.
+checks, and a misspelled row or column fails to compile. `find("bat")` and `find(hash)` search
+the hashes in order.
 
 All tables share one header, so `ref` columns can point either way between tables. The tables run
 is built as dltables, the same program as dlscene but linked without the game's sources: dlscene
@@ -27,8 +25,8 @@ could not be built before the header exists.
 
 A `weighted` cell is a `WeightedRows<Row>` (`core/weighted_rows.h`), pairs of a row and a whole-number
 weight. `pick()` draws one number below the total and walks the choices, in integers only, so the DS
-and the PC draw the same rows from the same seed. `Random::game()` is the generator it uses, seeded
-from the clock at start-up, and fixed in a replay so that a replay draws the same rows on every run.
+and the PC draw the same rows from the same seed. It draws from
+`Random::game()`.
 
 ## Items
 
@@ -36,37 +34,32 @@ from the clock at start-up, and fixed in a replay so that a replay draws the sam
 the engine's item kinds (`items/item_table.h`), and whose other columns are the game's own, such as a
 price or a heal amount. `ItemBag<N>` (`items/item_bag.h`) holds up to N stacks of an item and a count,
 in the order first added, with no heap. A bag is a member of the save struct and saves itself, by
-item hash. An item gone from the table drops out of a bag when it loads. A bag costs 16 bytes plus 8 a
-stack.
-
-`max`, the most one bag holds, is the only rule the engine enforces. Slots, weight, grids, equipment
-and shops vary by genre and stay with the game, carried by `tags` and the table's own columns. A bag
-is not a node, so it has no signals. Its `changes()` counter goes up at every change, and a view
-redraws when the counter differs from what it last drew. The inventory view is a template a game
+item hash. `max` is the only rule the engine enforces. A bag is not a node, so it has no signals, and a
+view watches its `changes()` counter instead. The inventory view is a template a game
 copies in (`templates/items/`).
 
 ## Flags
 
-Progress that the game reads later, such as "boss beaten" or "times the smith was visited", is a
-flag. `data/flags.json` lists them, with an optional `start` column for each flag's value before the
-game sets it. Every flag is a whole number, so a flag can be on or off or count. `GameFlags<N>`
+`data/flags.json` lists the game's flags, whole numbers that record progress. `GameFlags<N>`
 (`flags/game_flags.h`) holds only the flags that differ from their start, as pairs of a hash and a
 value, so a flag set back to its start frees its slot, and a save keeps working when a start value
-changes. A full set stops the game rather than lose progress.
+changes.
 
-Ink stories read and write the same flags through functions, `get_flag`, `set_flag` and `add_flag`,
-and items through `has_item`, `item_count`, `give_item` and `take_item`. The build declares these
+Ink stories read and write the same flags and items through
+[functions](../guides/conversations.md#the-story-and-the-game) that every story has. The build declares these
 functions in every story and checks names written as literals against the tables, reporting a miss
 at its line in the story.
 
 ## Save data
 
+The guide [Saving the game](../guides/saving.md) shows how a game uses it.
+
 A game lists the members of a plain struct to save with `DL_SAVE(Progress, best, musicOn, name)`
 (`save/save.h`). Each member is written as a record named by the hash of its member's name. A record
 with no matching member is skipped, a member with no record keeps its default, and arrays and strings
 take what fits. A later version of the game may therefore add, remove, reorder or resize members and
-still load older saves, in both directions. Types that save themselves, such as `ItemBag` and
-`GameFlags`, store an array record.
+still load older saves, in both directions. Types that save themselves, such as `ItemBag`,
+`GameFlags`, and `MapChanges` ([Maps that change](rendering-2d.md#maps-that-change)), store an array record.
 
 The file lives on the SD card: the DSi's own slot, a flashcart's card on a DS, or a folder on the PC.
 A store writes `save.tmp`, renames `save.sav` to `save.bak` and `save.tmp` to `save.sav`, and removes

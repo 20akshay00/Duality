@@ -393,7 +393,8 @@ when the build finishes.
 
   The game runs as its own process, muted if you choose, beside the editor. Saving a scene while
   it runs hot-reloads it (exists). The editor can tell the host directly on save instead of the
-  host polling files.
+  host polling files. Saving a script rebuilds and restarts it in its scene, with "Restart on save"
+  ticked (E11e, 2026-12-24).
 - **v1:** **Play on DS:** build the ROM and launch melonDS on it. The emulator's path is set in
   editor settings; the DS or DSi mode follows the project.
   - "Play this scene" works the same way: the build passes a start scene override.
@@ -643,11 +644,12 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - The preview uses the game's scene and frame memory but the default for every other engine
     limit: a scene past a raised count (more Labels than the default) stops in the preview with
     the limit's message, and Labels are cut at the default length.
-  - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
-    as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
-    unlike collision layers).
-  - The 3D view's handles (3D-13, docs/learning/3d.html 5l) move only the main selected node (2D moves the
-    others along; 3D doesn't yet), and arrow keys don't nudge 3D nodes. A scene (not a model)
+  - A material (`materials/*.material.json`) is edited in the Inspector while its file is selected in
+    FileSystem. Its undo is its own, kept until another file is selected, and has no preview besides the
+    scene's meshes that use it. A material inside a model is edited by adding a file of its name
+    (`materials/MODEL/NAME.material.json`).
+  - In the 3D view several selected nodes turn and scale each about its own origin (no shared pivot), and a
+    box takes only what shows in it, not what is hidden behind. A scene (not a model)
     dropped into the 3D view gets a 3D position even if its root is 2D (the converter then
     reports it: undo). A camera's or light's own settings (fov, size) have no handles: use the
     inspector. The 3D view draws on the CPU at the canvas's size,
@@ -657,8 +659,9 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
   - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
     active or the layout or choice changes: edits to it in another tab show after switching
     back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
-  - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
-    of the node they name. The converter reports a broken one when the game builds.
+  - NodeRef values follow a rename or a move of the node they name within their own scene file. The
+    tracks of a keyframe animation file don't, nor do paths in other scenes that reach into this one
+    through an instance, nor NodeRefs of a script class the types update hasn't compiled yet.
   - Nodes added inside an instance (3D-14 part 2): Paste and the canvas's drops put a node under
     the instance itself, not under the selected node inside it (Add Node, Instance Scene and the
     tree's drops do place it there). Only a node of the instance's own scene can take added
@@ -757,7 +760,7 @@ Moved here from archive/architecture.md on 2026-12-22. Remove an entry when it i
     limits that are set (an unset one is typed first). Parallax2D's children show unscrolled in
     the world view (scrolled in the Screens view). Side by side moves VS Code only on Windows.
   - With several nodes selected, the inspector shows the main one's values (Godot shows the
-    shared properties, blank where they differ); rotate and scale handles, gizmos, Save branch,
+    shared properties, blank where they differ); 2D rotate and scale handles, gizmos, Save branch,
     Change type and Attach script act on the main one only. A box selects images and labels,
     not shapes without a sprite (bodies), nor nodes inside a closed instance.
   - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn

@@ -93,7 +93,7 @@ std::string newGameName(const std::string &typed)
 }
 
 std::string createGame(const std::string &parentFolder, const std::string &typed, const std::string &engineFolder,
-                       std::string &gameFolder)
+                       bool agentNotes, std::string &gameFolder)
 {
     const std::string name = newGameName(typed);
     if (name.empty())
@@ -118,6 +118,10 @@ std::string createGame(const std::string &parentFolder, const std::string &typed
               writeFile(folder / "run.cmd", engineScript("run.cmd", "Build this game and run it:  run  /  run desmume  /  run pc"));
     ok = ok && fs::create_directory(folder / "source", ec) && fs::create_directory(folder / "scenes", ec);
     ok = ok && fs::copy_file(utf8Path(engineFolder) / "tools" / "icon.bmp", folder / "icon.bmp", ec);
+    if (agentNotes)
+        ok = ok &&
+             fs::copy_file(utf8Path(engineFolder) / "tools" / "new_game" / "game_agents.md", folder / "AGENTS.md", ec) &&
+             writeFile(folder / "CLAUDE.md", "@AGENTS.md\n");
     if (!ok)
     {
         std::error_code ignored;

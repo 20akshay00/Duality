@@ -1,6 +1,0 @@
-{
-  "nodes": [
-    { "name": "Fruit", "type": "Falling", "props": { "shape": "Circle", "radius": 6, "layer": 2, "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "fruit", "screens": "Both" } }
-  ]
-}

@@ -68,6 +68,15 @@ platforms and a press, all `StaticBody2D`s: one goes across, one up and down, on
 Each platform carries a passenger. A jump from one keeps its speed, and the press crushes the rider, who
 starts again. `replays/lifts_ride.txt` rides the first lift and is crushed once.
 
+Crates (`crates`, top screen) is not in the hub: `run pc crates` or `build START_SCENE=crates START_SCENE_OTHER=`.
+The porter pushes two crates over a ledge, one of them onto a button, and a stack of three rides a lift.
+`replays/crates_push.txt` does it. Blocks (`blocks`, top screen) is a room seen from above with blocks that move by
+whole cells (`replays/blocks_push.txt`). The crate and the block are copies of duality's `templates/crates/`.
+
+Hoists (`hoists`, top screen) is the same in 3D, and not in the hub either: `run pc hoists` or `build
+START_SCENE=hoists START_SCENE_OTHER=`. One platform goes across, one up and down, one spins, and one rocks,
+each with a passenger. `replays/hoists_ride.txt` rides the first and is crushed once by the press.
+
 Harbour (`harbour`, bottom screen) is not in the hub: `run pc harbour` or `build START_SCENE=harbour
 START_SCENE_OTHER=`. It joins the title screen and the save slots of the editor's Templates > Menus, and a
 slot opens `voyage`, where a boat counts miles and Start opens the pause menu. Quit saves the miles in the
@@ -91,6 +100,12 @@ Rooms and tunnels are dug from a seed into an empty map (`TileMapLayer::makeEmpt
 B puts rock there, and X digs another warren. Two moles follow the digger with `NavigationAgent2D`s: walled off,
 they stop, and they set out again when a way opens. `replays/warren_dig.txt` closes the tunnel to the first room
 and opens it again. The tile set is made by `python make_warren_map.py`.
+
+Delve (`delve`, top screen) is not in the hub: `run pc delve` or `build START_SCENE=delve START_SCENE_OTHER=`.
+A mine of 160x120 tiles, read from the card in chunks, that the delver digs through: B digs ahead, or up or
+down with the d-pad held, and hard rock takes three blows. X saves the tunnels (`MapChanges`), Y goes back to the
+last save, and they are there again the next time the game starts. `replays/delve_dig.txt` digs, saves, digs
+on, and goes back. The map and its tile set are made by `python make_delve_map.py`.
 
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).

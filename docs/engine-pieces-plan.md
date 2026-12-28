@@ -17,20 +17,20 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 
 | Piece | Size | Depends on | State |
 |---|---|---|---|
-| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
-| E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
-| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus, and a run on a DSi |
+| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS, run on a DSi 2026-12-28 |
+| E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS, and heard by the owner on a DSi 2026-12-28; open: the owner looks at the Inspector's Sound section and the range circle |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus. Harbour run on a DSi 2026-12-28 |
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
-| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
-| E5b moving platforms, 3D | medium | E5a | not started |
-| E6 pushing | medium | E5a (stacks ride on it) | not started |
-| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
-| E7b streamed maps that change, and saving changes | medium | E7a | not started |
+| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS, run on a DSi 2026-12-28 |
+| E5b moving platforms, 3D | medium | E5a | merged 2026-12-27. Tested on the PC and in melonDS; run on a DSi 2026-12-28; open: the owner plays `hoists` |
+| E6 pushing | medium | E5a (stacks ride on it) | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner adds a crate from the editor's Templates > Crates. Run on a DSi 2026-12-28 |
+| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28; open: the owner plays `warren` |
+| E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28, saving included; open: the owner plays `delve` |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
-| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
+| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made; next E10b |
-| E11 editor conveniences | five small pieces | | not started |
-| E12 art loaded per scene | large | | not started; E12a (measuring) comes first |
+| E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
+| E12 art loaded per scene | large | | shelved 2026-12-28 after E12a: no game is near the limit (decision 10) |
 | E13 text beyond Latin-1 | large | E8 | not started |
 
 The table is in the suggested order. E1 comes first because the templates, and every later node that
@@ -54,7 +54,10 @@ Each has a recommendation. A piece starts once its decisions are made.
    presses), a jump keeps the platform's speed by default, and E5 is split into 2D (E5a) and 3D (E5b).
 5. E6: pushing as a new node, `PushableBody2D`, or as a setting on `CharacterBody2D`. Recommended: the new
    node, so a crate carries its own weight and friction, and a character states only how hard it pushes.
-6. E6: whether 3D gets pushing now. Recommended: no. Only spheres and capsules move in 3D today, so a
+   Decided 2026-12-27, against that recommendation: no new node. `weight` and `pushStrength` are properties of
+   `CharacterBody2D`, and a crate is a template with its gravity and friction in a script
+   (site/internals/physics.md, "Decisions").
+6. E6: whether 3D gets pushing now. Decided 2026-12-27 as recommended: no. Only spheres and capsules move in 3D today, so a
    crate first needs moving boxes, which is its own piece of physics work.
 7. E8: text in the world as hardware sprites or on the text layer. Decided 2026-12-24: sprites. A sprite moves for
    free once its text is drawn, while the text layer redraws a label whenever it crosses pixels within a
@@ -64,9 +67,19 @@ Each has a recommendation. A piece starts once its decisions are made.
    for a game that needs them.
 9. E10, decided 2026-12-28 as recommended: what a DS game does with a camera node. `camera::available()` is false and the node
    shows nothing, so one ROM can run on both consoles.
-10. E12: which assets leave RAM first. Decide after E12a's numbers.
+10. E12: which assets leave RAM first. Decided 2026-12-28 on E12a's numbers: none until a game runs short of RAM,
+    and then the 3D textures first.
 11. E13: which languages. Recommended: Japanese, Cyrillic, and Greek. Right-to-left scripts and scripts
     whose letters change shape (Arabic, Hindi) stay out.
+12. E11c: several nodes in the 3D view. Decided 2026-12-24 as recommended: a move shifts them together, and
+    each turns or scales about its own origin. Arrow keys nudge along the two ground axes closest to the
+    view by 0.1 m, or by the snap step with Shift; Page Up and Page Down nudge up and down.
+13. E11d: materials. Decided 2026-12-24 as recommended: edited in the Inspector when the file is selected in
+    FileSystem, with the 3D view following. Mesh layer names are a `meshLayers` list in `project.json`,
+    apart from the collision layers'.
+14. E11e: restarting the running game when a script is saved. Decided 2026-12-24 as recommended: a "Restart on
+    save" switch in the Play options, off by default. The game returns to its scene with fresh state.
+    The time from save to running is measured first.
 15. E7, decided 2026-12-24 as recommended:
     - The mark is `changeableCells`, since `editable` already means something else in scene files.
     - `makeEmptyMap(columns, rows)` keeps the tile set of the layer's map, so no new property type is needed.
@@ -177,6 +190,8 @@ A `CharacterBody2D` standing on a body that moves is left behind, or falls throu
 
 Bodies stop at each other today, and a rigid-body solver stays out (site/internals/physics.md).
 
+- Built differently: decision 5 replaced the node with two properties and a template, `gridStep` became the
+  template's grid block, and `bounce` was left out.
 - `PushableBody2D`: a body with `weight`, `friction`, `gravity`, and `bounce`. It falls, slides to a stop, and
   is moved by what pushes it.
 - `CharacterBody2D::pushStrength`, 0 by default. A body that runs into a crate gives it the motion that
@@ -199,14 +214,14 @@ puzzle boards, and generated dungeons.
   message that names it.
 - E7a, an empty map made in code: a size and a tile set, for a generated level.
 - E7b, streamed maps: a table of changed cells, laid over each chunk as it loads. Its size is an engine limit,
-  and a full table stops with a message.
+  and a full table refuses the change (decision 15).
 - A change in view writes that cell into the window instead of rebuilding it (a rebuild is about
   2.3 ms).
 - Collision reads the same cells and follows at once. The 2D navigation region updates the cell's bit, and
   agents whose path crosses it plan again.
 - E7b, saving: `forEachChangedCell` and a compact form for `DL_SAVE`, which needs care with the 4 KB save limit.
 - Choosing edge tiles automatically (Tiled's terrains, at run time) is left for a later piece.
-- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b).
+- Check: a generated dungeon (E7a, the `warren` scene) and a digging game on a streamed map (E7b, the `delve` scene).
 
 ## E8 Label wrapping, long text, and text in the world
 
@@ -294,7 +309,8 @@ fits only the DSi's 16 MB.
 Five small pieces, each its own commit. Known limitations are in docs/editor-plan.md, section 12.
 
 - E11a, a Problems panel: errors from the compiler and the converters as a list. A click opens the file at
-  the line, or selects the node in its scene.
+  the line, or selects the node in its scene. (The panel existed when this plan was written; only the
+  node's selection was missing.)
 - E11b, `NodeRef` values that follow a renamed or moved node, in one undo step. Connections do already.
 - E11c, the 3D view: handles move every selected node, arrow keys nudge, and a box selects.
 - E11d, a material inspector: edit `materials/*.material.json` with the 3D view as preview, and name the mesh
@@ -302,6 +318,10 @@ Five small pieces, each its own commit. Known limitations are in docs/editor-pla
 - E11e, code changes without losing your place: after a rebuild the PC game starts again in the same scene.
   Measure the time from save to running first. Swapping code inside the running game (docs/roadmap.md) is
   worth its own design only if the build itself turns out to be the short part.
+  Measured 2026-12-24 on showcase, with other builds running on the PC: `build registry` then `build pc`
+  took 27.5 s, both in one make 14.2 s, and the restarted game reported its scene 0.3 s later. A build with
+  nothing to do takes about 13 s, nearly all of it make reading `duality.mk` and the dependency files, so
+  that is what to shorten next; swapping code in the running game would not avoid it.
 
 ## E12 Art loaded per scene
 
@@ -310,6 +330,24 @@ for the whole run (site/internals/assets-and-memory.md). This is the largest pie
 
 - E12a, measure: for the largest games we have, how many bytes are textures, models, animations, and
   effects, and how much each scene uses. Read speeds from the ROM file system on the DSi and in melonDS.
+  Measured 2026-12-28 from the linker's map files, in KB of the DS's 4096. Heap use at run time is not included, and
+  neither are the read speeds, which matter only if this piece goes on:
+
+  | Game | Textures | Models, animations | Sounds | Code and other data | Zeroed blocks | Total |
+  |---|---|---|---|---|---|---|
+  | wizard (3D, two levels) | 0 | 585 | 111 | 804 | 696 | 2196 (54%) |
+  | showcase (42 scene files) | 75 | 0 | 48 | 1276 | 826 | 2225 (54%) |
+  | launcher | 397 | 0 | 65 | 824 | 852 | 2137 (52%) |
+  | lantern_courtyard (3D) | 19 | 300 | 166 | 739 | 680 | 1904 (46%) |
+  | falling_catch (2D) | 106 | 0 | 132 | 793 | 699 | 1729 (42%) |
+
+  - A baked 3D level costs about 250 KB. 200 KB of it is the ground's and the sky's Compressed4x4 textures, which only
+    go to video memory. The wizard has about 1.8 MB left, room for about seven more such levels.
+  - 2D art is small: the platformer's map takes 8 KB, and all of falling_catch's pictures take 106 KB.
+  - The engine's own zeroed blocks, about 690 KB, are larger than any game's art. Two were reserved in games that had
+    no use for them: 128 KB for the pixels of imported bitmaps and 64 KB for the pieces of large maps. Since 2026-12-28
+    the generated code brings them only where they are needed (site/internals/assets-and-memory.md), and the wizard takes
+    190 KB less than in the table.
 - E12b, design with the owner. The questions:
   - Who lists a scene's assets. The scene run already adds up a scene's textures and polygons, so the
     build could write the list, plus names that scripts load in code.

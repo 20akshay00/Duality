@@ -9,12 +9,15 @@
 #include "duality/pc_tools/monitor/effect_log.h"
 #include "duality/pc_tools/monitor/monitor_window.h"
 #include "duality/pc_tools/node_values.h"
+#include "duality/pc_tools/remote_answers.h"
 #include "duality/pc_tools/remote_link.h"
 #include "duality/pc_tools/scene_files.h"
+#include "duality/pc_tools/step_session.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
 
+#include <array>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -164,6 +167,19 @@ void effectStarted(int id, int rate, int handle)
 
 void effectStopped(int handle) { tools().effects.stop(handle); }
 
+void answerEditor()
+{
+    remote_link::answerRequests();
+    // A minimised window's place is off the desktop: the last one it had is kept.
+    static std::array<int, 4> window{};
+    if (SDL_Window *w = tools().gameWindow; w && !(SDL_GetWindowFlags(w) & SDL_WINDOW_MINIMIZED))
+    {
+        SDL_GetWindowPosition(w, &window[0], &window[1]);
+        SDL_GetWindowSize(w, &window[2], &window[3]);
+    }
+    remote_link::reportPlace(remote_answers::place(scene_files::running(), window));
+}
+
 void quitting()
 {
     // Unload the scene first, while the platform is alive: sprites release their
@@ -200,10 +216,11 @@ void install()
     h.effectStarted = effectStarted;
     h.effectStopped = effectStopped;
     h.quitting = quitting;
+    h.nextStep = step_session::next;
     if (hostOptions().remote)
     {
         remote_link::start();
-        h.answerEditor = remote_link::answerRequests;
+        h.answerEditor = answerEditor;
     }
     // Scenes are converted here as the game runs, so no navigation bake is compiled in: bake on the spot.
     NavigationRegion3D::bakeMissing = bakeLive;

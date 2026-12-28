@@ -1,5 +1,7 @@
 #include "editor/project/builds/build_problems.h"
 
+#include "editor/document/scene_queries/scene_paths.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -129,4 +131,92 @@ std::string buildProblemPath(const std::string &projectFolder, const BuildProble
     const fs::path folder(std::u8string(projectFolder.begin(), projectFolder.end()));
     const std::u8string whole = (file.is_absolute() ? file : folder / file).lexically_normal().generic_u8string();
     return std::string(whole.begin(), whole.end());
+}
+
+namespace {
+
+// "(in coin) Sprite: ..." -> "coin", and `rest` "Sprite: ..."; else "" and the whole message.
+std::string takeScenePrefix(const std::string &message, std::string &rest)
+{
+    const std::string start = "(in ";
+    const size_t end = message.find(") ");
+    if (message.compare(0, start.size(), start) != 0 || end == std::string::npos)
+    {
+        rest = message;
+        return "";
+    }
+    rest = message.substr(end + 2);
+    return message.substr(start.size(), end - start.size());
+}
+
+// "nodes[12]" with `list` "nodes" -> 12; -1 if it isn't one.
+int listIndex(const std::string &where, const std::string &list)
+{
+    const size_t digits = list.size() + 1;
+    if (where.compare(0, digits, list + "[") != 0)
+        return -1;
+    const size_t end = where.find(']', digits);
+    if (end == std::string::npos || end == digits || end - digits > 6 ||
+        where.find_first_not_of("0123456789", digits) != end)
+        return -1;
+    return std::stoi(where.substr(digits, end - digits));
+}
+
+ProblemNode nodeAt(const SceneFile &file, const std::string &path)
+{
+    ProblemNode out;
+    out.node = scene_paths::owner(file, path, out.inner);
+    if (out.node < 0)
+        out.inner.clear();
+    return out;
+}
+
+} // namespace
+
+std::string problemScene(const BuildProblem &problem)
+{
+    std::string rest;
+    return takeScenePrefix(problem.message, rest);
+}
+
+ProblemNode problemNode(const BuildProblem &problem, const SceneFile &file)
+{
+    std::string rest;
+    takeScenePrefix(problem.message, rest);
+    const size_t colon = rest.find(": ");
+    if (colon == std::string::npos || colon == 0 || file.nodes.empty())
+        return {};
+    std::string where = rest.substr(0, colon);
+
+    if (const int i = listIndex(where, "nodes"); i >= 0)
+        return i < int(file.nodes.size()) ? ProblemNode{i, ""} : ProblemNode{};
+    if (const int i = listIndex(where, "connections"); i >= 0)
+    {
+        if (i >= int(file.connections.size()))
+            return {};
+        const OrderedJson &c = file.connections[size_t(i)].value;
+        if (!c.contains("from") || !c["from"].is_string())
+            return {};
+        const std::string from = c["from"].get<std::string>();
+        return nodeAt(file, from == "." ? "" : from);
+    }
+    // A path, perhaps with ".property" after it: the longest part that is a node.
+    while (true)
+    {
+        // The root's name before what an instance at the root may hold (owner takes any path there).
+        if (scene_paths::find(file, where) < 0 && where == scene_paths::nameOf(file, 0))
+            return {0, ""};
+        if (ProblemNode found = nodeAt(file, where); found.node >= 0)
+        {
+            // Inside an instance this file can't tell a name from a property: ".speed" is a property.
+            const size_t dot = found.inner.rfind('.');
+            if (dot != std::string::npos && dot > 0 && found.inner.find('/', dot) == std::string::npos)
+                found.inner.resize(dot);
+            return found;
+        }
+        const size_t dot = where.rfind('.');
+        if (dot == std::string::npos || dot == 0)
+            return {};
+        where.resize(dot);
+    }
 }

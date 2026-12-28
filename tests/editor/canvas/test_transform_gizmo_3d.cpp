@@ -245,3 +245,63 @@ TEST(gizmo_changes_name_the_step_and_write_the_files_form)
     CHECK(TransformGizmo3D::rotationValue({-0.004f, 190, 12.346f}).dump() == "[0,-170,12.35]");
     CHECK(TransformGizmo3D::positionValue({0.12345f, -2, 0}).dump() == "[0.123,-2,0]");
 }
+
+TEST(gizmo_followers_move_as_far_in_the_world)
+{
+    const OrbitCamera c = front();
+    TransformGizmo3D g;
+    Transform3DValues main, other;
+    other.position = {1, 0, 0};
+    // The main node's parent is twice as big, the other's turned a quarter about y: 2 m along the world's x.
+    const Affine3f big = Affine3f::of({{}, {}, {2, 2, 2}}), turned = Affine3f::of({{5, 0, 0}, {0, 90, 0}});
+    g.place(big, main);
+    g.begin(Gizmo3DHandle::MoveX, false, c, W, H, onScreen(c, {0, 0, 0}));
+    const Transform3DValues now = g.drag(c, W, H, onScreen(c, {2, 0, 0}), {false});
+    CHECK(near(now.position, {1, 0, 0}, 0.01f));
+    const Transform3DValues moved = g.follow(turned, other, now);
+    const Vec3f went = turned.apply(moved.position) - turned.apply(other.position);
+    CHECK(near(went, {2, 0, 0}, 0.02f) && near(moved.rotation, other.rotation) && near(moved.scale, other.scale));
+}
+
+TEST(gizmo_followers_turn_and_scale_about_their_own_origin)
+{
+    const OrbitCamera c = front();
+    Transform3DValues main, other;
+    other.position = {3, 1, 0};
+    other.rotation = {0, 90, 0};
+    other.scale = {1, 2, 4};
+    for (bool local : {false, true})
+    {
+        TransformGizmo3D g;
+        g.place(Affine3f{}, main);
+        // A quarter turn about z, counter-clockwise from the front.
+        g.begin(Gizmo3DHandle::RotateZ, local, c, W, H, onScreen(c, {1, 0, 0}));
+        const Transform3DValues now = g.drag(c, W, H, onScreen(c, {0, 1, 0}), {false});
+        CHECK(near(now.rotation, {0, 0, 90}, 0.1f));
+        const Transform3DValues turned = g.follow(Affine3f{}, other, now);
+        CHECK(near(turned.position, other.position) && near(turned.scale, other.scale));
+        const Matrix3f quarter = Matrix3f::fromEulerDegrees({0, 0, 90}), before = Matrix3f::fromEulerDegrees(other.rotation);
+        // World axes: the same turn in the world. Its own axes: about its own z.
+        CHECK(near(Matrix3f::fromEulerDegrees(turned.rotation), local ? before * quarter : quarter * before, 0.01f));
+    }
+    TransformGizmo3D g;
+    g.place(Affine3f{}, main);
+    g.begin(Gizmo3DHandle::ScaleX, false, c, W, H, onScreen(c, {1, 0, 0}));
+    const Transform3DValues now = g.drag(c, W, H, onScreen(c, {1.5f, 0, 0}), {false});
+    const Transform3DValues scaled = g.follow(Affine3f{}, other, now);
+    CHECK(near(scaled.scale, {1.5f, 2, 4}, 0.02f) && near(scaled.position, other.position));
+}
+
+TEST(ground_steps_go_along_the_axis_closest_to_the_view)
+{
+    OrbitCamera c = front();
+    CHECK(near(groundStep(c, 1, 0), {1, 0, 0}) && near(groundStep(c, 0, 1), {0, 0, -1}));
+    c.setView(OrbitView::Right); // from +x: right on the screen is -z, ahead is -x
+    CHECK(near(groundStep(c, 1, 0), {0, 0, -1}) && near(groundStep(c, 0, 1), {-1, 0, 0}));
+    c.setView(OrbitView::Back);
+    CHECK(near(groundStep(c, 1, 0), {-1, 0, 0}) && near(groundStep(c, 0, 1), {0, 0, 1}));
+    c.setView(OrbitView::Top); // up on the screen is -z
+    CHECK(near(groundStep(c, 1, 0), {1, 0, 0}) && near(groundStep(c, 0, 1), {0, 0, -1}));
+    c.yaw = 0.6f; // a little off the axes
+    CHECK(near(groundStep(c, -1, 0), {-1, 0, 0}));
+}

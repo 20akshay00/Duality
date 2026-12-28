@@ -4,6 +4,8 @@
 #include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
+#include "duality/nodes/3d/node3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/gui/screen_anchor2d.h"
 
 #include "duality/audio/audio.h"
@@ -278,6 +280,15 @@ void SceneTree::pinScreens(Node &node) const
     p->set(node, &value);
 }
 
+void SceneTree::countNodeKind(const Node &node, int step)
+{
+    const TypeInfo &type = node.type();
+    if (Node::typeIs<Node3D>(type))
+        nodes3D_ += step;
+    else if (Node::typeIs<SubViewport>(type))
+        subViewports_ += step;
+}
+
 // --- Process pass ----------------------------------------------------------------
 
 void SceneTree::process()
@@ -396,7 +407,10 @@ void SceneTree::propagate()
     if (root_)
         root_->propagateTree(root_->receivedFromParent()); // the root's parent is "the world"
     if (!editorMode())
+    {
         physics_.carryCharacters(*frameMemory_);
+        physics3d_.carryCharacters(*frameMemory_);
+    }
 }
 
 void SceneTree::propagateFrom(Node &node) { node.propagateTree(node.receivedFromParent()); }

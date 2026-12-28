@@ -2,6 +2,7 @@
 // and in slow motion; what waits with them; and what a node that was held reads from input::.
 
 #include "duality/core/input/input.h"
+#include "duality/core/input/player_input.h"
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/gui/button.h"
@@ -380,6 +381,58 @@ TEST(held_nodes_get_the_presses_they_missed_once)
     g.tapKey(Key::A);
     g.frames(4);
     CHECK(world.presses == 3);
+    g.frames(3);
+    CHECK(world.releases == 3 && !input::hasHeldOver());
+}
+
+// In a game several consoles play, input::player(n) keeps them as well.
+TEST(held_nodes_get_a_players_presses_they_missed)
+{
+    struct PlayerCounting : Node2D
+    {
+        int presses = 0, releases = 0, touches = 0;
+        void process() override
+        {
+            const input::Player &in = input::player(1);
+            presses += in.pressed("ui_accept");
+            releases += in.released("ui_accept");
+            touches += in.touch().pressed;
+        }
+    };
+    Game g;
+    PlayerCounting world, always;
+    always.setProcessMode(ProcessMode::Always);
+    g.root.addChild(world);
+    g.root.addChild(always);
+    g.start();
+    const uint32_t accept = 1u << input::actionIndex("ui_accept");
+    const auto frames = [&](int count, uint32_t actions, bool touching) {
+        for (int i = 0; i < count; i++)
+        {
+            input::PlayerInput players[input::MAX_PLAYERS];
+            players[1].actions = actions;
+            players[1].touching = touching;
+            input::setPlayers(players, 0b11);
+            g.frame();
+        }
+    };
+    frames(2, 0, false);
+    pausing::freezeFor(6);
+    frames(2, accept, true);
+    frames(4, 0, false);
+    CHECK(always.presses == 1 && always.releases == 1 && world.presses == 0);
+    frames(4, 0, false);
+    CHECK(world.presses == 1 && world.releases == 1 && world.touches == 1 && !input::hasHeldOver());
+
+    pausing::setPaused(true); // a press in the pause is the menu's
+    frames(1, 0, false);
+    frames(2, accept, false);
+    pausing::setPaused(false);
+    frames(3, accept, false);
+    CHECK(always.presses == 2 && world.presses == 1);
+    frames(2, 0, false);
+    CHECK(world.releases == 2);
+    input::clearPlayers();
 }
 
 TEST(held_nodes_see_one_tap_for_a_tap_they_missed)

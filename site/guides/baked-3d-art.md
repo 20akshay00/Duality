@@ -1,33 +1,31 @@
 # 3D art that looks good on a DS
 
-In Godot you'd light a level at run time with lamps, shadows and global illumination, and the engine
-would work out each pixel's light every frame. The DS can't. Its 3D hardware lights a vertex from up to
-four directional lights, with no lamps that light what's near them, no shadows from the sun and no light
-bounced between surfaces. A level lit that way looks flat. duality's examples do the lighting in Blender
-instead. Cycles, Blender's path tracer, works out the light arriving at every texel of the level's
-texture, multiplies it by the surface's colour, and writes the result into the texture. The DS then draws
-that texture with no lighting at all, so the level's look is limited by texture memory, not by the
-hardware's lights.
+A level lit by the DS alone looks flat. The 3D hardware has four lights, and each shines from one direction on
+everything alike. A lamp can't brighten the wall beside it, the sun casts no shadows, and no light bounces from
+a green lawn onto a white column.
+
+All of that can be worked out beforehand on a PC and stored in the level's texture, which is called **baking**.
+Blender's renderer, Cycles, finds the light that reaches every texel (a pixel of a texture), multiplies it by the
+surface's colour, and writes down the result. The DS then draws the texture with no lighting at all, and the level
+looks as good as its texture memory allows.
 
 ![Left, Cycles' picture from the game's starting view; right, the game's top screen as it starts, on the PC host](media/clearing-cycles-and-game.png)
 
-Baked light doesn't move. The wizard walking through the clearing is lit at run time by a
-{doc}`DirectionalLight3D <../reference/directionallight3d>` and casts its shadow with a
-{doc}`ShadowVolume3D <../reference/shadowvolume3d>`. A light that changes, such as a spell lighting a
-dark room, needs a second bake of the room swapped in. The bake also leaves out glossy reflections,
-because they depend on where the eye is. What's left looks the same from every direction, so the camera
-can go anywhere.
+Baked light doesn't move, so it suits what stands still. The wizard walking through the clearing is lit by the
+DS, with a {doc}`DirectionalLight3D <../reference/directionallight3d>`, and casts its shadow with a
+{doc}`ShadowVolume3D <../reference/shadowvolume3d>`. A light that changes, such as a spell lighting a dark room,
+needs a second bake of the room swapped in. The bake also leaves out glossy reflections, because they depend on
+where the eye is. What's left looks the same from every direction, so the camera can go anywhere.
 
-This guide follows `examples/wizard`, a cartoony clearing on a floating island, measured on the DS in
-melonDS. Its art is made by Python scripts that Blender runs without a window. `examples/looktest`
-makes a realistic ruin the same way, and it's named below where it differs. You can build a level by
-hand in Blender too; the bake settings below work the same from Blender's menus.
+We'll follow `examples/wizard`, a cartoony clearing on a floating island. Its art is made by Python scripts that
+Blender runs without a window, and you need to know your way around Blender a little. If you'd rather build a
+level by hand, the bake settings below work the same from Blender's menus. A second example,
+`examples/looktest`, is a realistic ruin made the same way. The timings come from melonDS, a DS emulator.
 
 ## The budget for one area
 
-{doc}`Chapter 8 of the course <../onboarding/3d>` explains the DS's limits: 2048 polygons and 6144
-vertices a frame, and texture memory taken from the video memory banks. Here's how the wizard's play
-scene spends them:
+The DS draws at most 2048 polygons and 6144 vertices a frame, and its textures share the video memory with 2D
+([chapter 8 of the course](../onboarding/3d.md) explains both). The wizard's `play` scene spends them like this:
 
 | Per frame | Polygons | Texture memory |
 |---|---|---|
@@ -41,20 +39,22 @@ That leaves about 850 polygons for spell effects and anything else. Plan on 1000
 level. A glTF export turns every quad into two triangles, and the converter joins pairs back into quads
 where it can, so the clearing's 998 triangles cost 824 polygons. The build prints each model's count.
 
-Compressed4x4 is the texture format for baked art. It stores about 3 bits a texel and still allows many
-colours in each 4 by 4 block, so a 512 by 512 texture takes 96 KB (64 KB of texels and 32 KB of block
-indices). The hardware puts limits on where it lives. Its texels must sit in texture slot 0 or 2 and
-its indices in slot 1, and the project's `"vramRecipe"` decides which slots exist. The wizard uses
-`"3DBigTextures"`, which gives slots 0 and 1, 256 KB in all. Slot 0 then holds exactly two 512 by 512
-Compressed4x4 textures (the clearing and the sky), and everything in another format shares the 64 KB
-left in slot 1. A texture that doesn't fit stops the game as the scene loads, with "3D texture memory
-full". The build doesn't check this yet, so add up the table above for your own scene.
+Compressed4x4 is the texture format for baked art. It stores about 3 bits a texel and still allows many colours
+in each 4 by 4 block, so a 512 by 512 texture takes 96 KB (64 KB of texels and 32 KB of block indices). The
+hardware is particular about where it lives. Texture memory comes in up to four slots of 128 KB, and the
+project's [VRAM recipe](../onboarding/vram.md#recipes) decides how many there are. The texels must sit in slot 0
+or 2, and the indices in slot 1. The wizard uses `"3DBigTextures"`, which gives slots 0 and 1, 256 KB in all.
+Slot 0 then holds exactly two 512 by 512 Compressed4x4 textures (the clearing and the sky), and everything in
+another format shares the 64 KB left in slot 1. The build adds this up for every scene. A texture that doesn't
+fit stops it with "3D texture memory full" and a list of what took the room.
 
 ## A level from a script
 
-The clearing comes from `models/clearing_blender.py`. You run it from the `models/` folder:
+The clearing comes from `models/clearing_blender.py`. To run it, open a terminal in the `models/` folder:
 
-```text
+```{code-block} text
+:caption: in examples/wizard/models
+
 "C:/Program Files/Blender Foundation/Blender 4.4/blender.exe" --background --factory-startup \
     --python clearing_blender.py -- clearing.glb
 ```
@@ -64,11 +64,11 @@ level breaks a budget. Commit the script, the `.glb` it writes and its reference
 the game never needs Blender and every change to the level is a reviewable change to numbers.
 
 To make a new level, copy `clearing_blender.py` and change its layout. The pieces come from a kit of
-modules beside it, listed in `examples/wizard/CLAUDE.md`: `level_shapes.py` has columns, steps,
+modules beside it, listed in `examples/wizard/AGENTS.md`: `level_shapes.py` has columns, steps,
 boulders, leaf clumps and the jagged grass lip round an outline; `level_bake.py` joins, unwraps, bakes
 and exports, in that order. A piece a second level could use goes into the kit.
 
-A few habits keep the polygon count down and the look up:
+A few habits keep the polygon count down and the level good to look at:
 
 - Bevel blocks and push them about with noise (`roughen`). Edges then catch the light and nothing is a
   perfect box. A bevel with one segment costs about 44 triangles a block and looks almost as good once
@@ -89,7 +89,9 @@ camera sees most. It scales each face's islands by a weight before packing them 
 
 The level's import settings sit beside it in `models/clearing.import.json`:
 
-```json
+```{code-block} json
+:caption: examples/wizard/models/clearing.import.json
+
 { "maxTextureSize": 512, "format3d": "Compressed4x4" }
 ```
 
@@ -222,7 +224,9 @@ Each script saves Cycles' picture from the game's starting view at the DS's 256 
 `clearing_cycles.png`. Look at it before building, and compare it with the game's own picture.
 `build pc` and a replay save the game's screens with no window:
 
-```text
+```{code-block} text
+:caption: in examples/wizard
+
 build pc
 build\pc\wizard.exe --mute --input replays\walk_to_the_tier.txt --frames 120 --capture 2,60 shots
 ```
@@ -239,7 +243,7 @@ the scene runs on a DSi, are still open; the numbers above are melonDS's.
 
 ## Try it
 
-Open `examples/wizard`, run `build`, then `run` to play it in melonDS. Walk to the thicket at the foot of
-the steps, burn it with A, and climb onto the tier (B jumps, L and R turn the camera). Then change a number in `models/style_materials.py`, such as a grass
-colour, run the clearing's script again and rebuild. The {doc}`3D rendering internals
-<../internals/rendering-3d>` explain what the engine does with the model once it's built.
+Open `examples/wizard`, run `build`, then `run` to play it in melonDS. Walk to the thicket at the foot of the
+steps, burn it with A, and climb onto the tier (B jumps, L and R turn the camera). Then change a number in
+`models/style_materials.py`, such as a grass colour, run the clearing's script again and rebuild. The {doc}`3D
+rendering internals <../internals/rendering-3d>` explain what the engine does with the model once it's built.

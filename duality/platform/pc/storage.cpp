@@ -3,6 +3,7 @@
 // DUALITY_SAVE_DIR if it is set. The card (readCardFile, listCardFolder): DUALITY_CARD_DIR.
 
 #include "duality/platform/file_part.h"
+#include "duality/platform/pc/host_options.h"
 #include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
@@ -26,13 +27,16 @@ bool storageAvailable()
 {
     if (state_ == 0)
     {
+        // A second player's game beside the first (--player 2) is another console: another card.
+        const int player = hostOptions().player;
+        const std::string folder = std::string(gameName) + (player > 1 ? "-player" + std::to_string(player) : "");
         if (const char *env = std::getenv("DUALITY_SAVE_DIR"); env && env[0])
         {
             dir_ = env;
             if (dir_.back() != '/' && dir_.back() != '\\')
                 dir_ += '/';
         }
-        else if (char *pref = SDL_GetPrefPath("duality", gameName)) // created if missing
+        else if (char *pref = SDL_GetPrefPath("duality", folder.c_str())) // created if missing
         {
             dir_ = pref;
             SDL_free(pref);

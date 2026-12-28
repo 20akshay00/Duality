@@ -89,14 +89,19 @@ bytes requested and the bytes in use, never with silent corruption.
   block is reset when its scene unloads. The two screens' trees share one block from its two ends.
 - **Frame memory**, 16 KB by default, is scratch space reset every frame. The tree's
   per-frame list of nodes lives there.
-- **Pools** hold objects with their own lifetimes. A `ScenePool` takes its slots from scene memory;
-  tweens, signal connections, coroutines, group memberships and cameras each have a fixed pool.
+- **Pools** hold objects with their own lifetimes. A `ScenePool` takes its slots from scene memory as
+  spawns need them, or a fixed number at once ([scenes](scenes.md#spawning-at-run-time)); tweens, signal connections, coroutines, group memberships and cameras each have a fixed pool.
 
 Every size the engine reserves is a macro in `core/memory/engine_limits.h` with a default.
 A game changes them in `project.json`'s `"limits"`, which the editor shows under Project Settings,
 Engine limits, with each one's cost in RAM and the hardware's own limits beside them. The build passes
 them as compiler definitions, so a game with its own limits gets its own copy of the engine's objects.
 Every panic at a limit names the setting to raise.
+
+Three blocks are in a ROM only when the game has something for them, because the converters write them into the
+generated code: the ring of streamed music (32 KB, `sound.cpp`), the chunks of large maps (64 KB, `maps.cpp`), and the
+pixels of imported bitmaps (`art.cpp`, 64 KB for one bitmap and 128 KB for more). Each is handed to the engine by a
+global object, such as `MapChunkMemory` in `render/2d/map_chunk_cache.h`.
 
 The ARM9's stack is 16 KB in fast on-chip memory (DTCM). Three limits sit on the stack, and the editor
 counts their cost against it.
@@ -114,11 +119,17 @@ which caps a DS game's program and assets at 4 MB together. Only assets read in 
 chunks, stories, strings) use the ROM's files. Loading art per scene from the ROM's files would lift
 the cap, and is not built.
 
-**Fixed blocks instead of the heap.** A bump allocator allocates in a few instructions, cannot leak or
-fragment, and `used()` against `capacity()` is an exact budget the editor and the resource monitor
-can show. The heap was rejected for gameplay because allocating object by object on a 4 MB machine risks
-leaks, use-after-free and fragmentation, and most objects share a lifetime with others anyway. The cost is that a game must size its blocks, and a limit it meets stops the game
-until the setting is raised.
+**Fixed blocks instead of the heap.** A scene's nodes are created together and discarded together, so
+unloading a scene runs their destructors and resets one block, and a node a script forgot to free
+cannot outlive its scene. A scene that does not fit stops the game as it loads. A script that spawns
+without end stops when scene memory is full, with every pool's live count in the message, or at its
+pool's capacity if it has one. `used()` against `capacity()` is an exact budget the resource monitor
+can show. Allocating each node from the heap was rejected because a runaway script would go on until
+some unrelated allocation failed, far from the cause. The heap would waste less memory, since a pool
+keeps the slots of its peak count even when few instances are alive. Fragmentation is a minor reason
+at this size: 64 KB of nodes would rarely fragment a heap with hundreds of kilobytes free, and it
+matters only to a game that nearly fills main RAM. A limit a game meets stops it until the setting is
+raised.
 
 **Limits are compile-time constants.** The pools stay static arrays, so the DS pays no indirection
 and no allocation at start. Sizing them at run time from `project.json` was rejected for that cost.

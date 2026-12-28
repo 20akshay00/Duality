@@ -50,4 +50,14 @@ void answerRequests()
     std::fflush(stdout);
 }
 
+void reportPlace(const std::string &place)
+{
+    static std::string sent;
+    if (place == sent)
+        return;
+    sent = place;
+    std::printf("%c%s\n", remote_messages::ANSWER_MARK, place.c_str());
+    std::fflush(stdout);
+}
+
 } // namespace remote_link

@@ -5,6 +5,7 @@
 
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/platform/three_d/geometry_list.h"
+#include "duality/platform/three_d/late_swap.h"
 #include "duality/platform/three_d/gx_command.h"
 #include "duality/platform/vram_recipe.h"
 #include "tests/check.h"
@@ -291,4 +292,46 @@ TEST(geometry_list_narrows_a_second_view_projection_too)
     CHECK(int32_t(words[skyStart + 4]) == 2 * 409 - 709 && int32_t(words[skyStart + 5]) == 509);
     list.drawHalf(ScreenHalf::Whole);
     CHECK(int32_t(words[skyStart + 4]) == 409);
+}
+
+namespace {
+
+// Some frames of a game against the geometry engine, in ticks of a 1000-tick frame: the CPU's work, then the
+// list, which waits for the last swap. Returns how many of the last 20 pictures were a frame late.
+int latePictures(int cpu, int engine, bool recover, int &leftOut)
+{
+    constexpr int FRAME = 1000, FRAMES = 60;
+    LateSwap late;
+    int swapAt = 0; // the VBlank at which the last list's swap happens, and the engine is free
+    int count = 0, engineTicks = 0;
+    leftOut = 0;
+    for (int f = 0; f < FRAMES; f++)
+    {
+        const int start = f * FRAME, work = f == 0 ? FRAME - 10 : cpu; // the first frame is slow
+        const int present = start + work;
+        if (recover && late.leaveOut(swapAt > present, uint32_t(engineTicks), uint32_t(FRAME - work), 60))
+        {
+            leftOut++;
+            continue;
+        }
+        const int begins = swapAt > present ? swapAt : present, ends = begins + engine;
+        engineTicks = engine;
+        swapAt = (ends / FRAME + 1) * FRAME;
+        if (f >= FRAMES - 20 && swapAt > start + FRAME)
+            count++;
+    }
+    return count;
+}
+
+} // namespace
+
+TEST(late_swap_leaves_out_one_list_and_the_rest_are_on_time)
+{
+    int leftOut = 0;
+    CHECK(latePictures(300, 90, false, leftOut) == 20); // without it, a slow first frame makes every one late
+    CHECK(latePictures(300, 90, true, leftOut) == 0 && leftOut == 1);
+    // Frame and list together longer than a frame: the overlap stays, and every frame has its picture.
+    CHECK(latePictures(800, 300, true, leftOut) == 20 && leftOut == 0);
+    // Too near the limit to be sure.
+    CHECK(latePictures(870, 90, true, leftOut) == 20 && leftOut == 0);
 }

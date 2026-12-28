@@ -1,15 +1,16 @@
 # Sprites
 
-In Godot, a `Sprite2D` is a textured rectangle that the graphics card draws along with everything
-else, and you can have thousands of them before anyone notices. The card doesn't care whether a
-picture is a character, a bullet or a tree.
+*Example project: `examples/course/05-sprites`. [Try it](#try-it), at the end, says what to do with it.*
 
-On the DS a {term}`sprite` is something the hardware itself knows about. Besides its four
-background layers, each 2D engine can draw small pictures anywhere on the screen, over or between
-the layers, moving them costs the processor nothing, and duality's `Sprite2D` is exactly one of
-these. That makes sprites very cheap, as long as you stay inside the hardware's limits, and there
-are four of them: how many sprites, how many can be turned, what shapes they come in, and how much
-the engine can draw on one line.
+Give a boss a turret that sprays bullets and it looks fine until the screen fills up. Then some of the
+bullets point the wrong way, one blinks out now and again, and strips go missing from the boss behind them.
+Your code is doing exactly what it did a minute ago.
+
+What ran out is the hardware's room for {term}`sprites <sprite>`. Besides its four background layers, each
+2D engine can draw small pictures anywhere on the screen, over or between the layers, and moving them costs
+the processor next to nothing. duality's `Sprite2D` is one of these. They're very cheap as long as you stay
+inside the hardware's limits, and there are four of them: how many sprites, how many can be turned, what
+shapes they come in, and how much the engine can draw on one line.
 
 ## The sprite table
 
@@ -45,9 +46,8 @@ angle and scale can use the same one, and duality works that out for you: two sp
 identical rotation and scale get one matrix between them. When they run out, duality draws the
 rest of the turned sprites upright (and the monitor counts those too).
 
-This is where a Godot habit breaks. In Godot you'd give every bullet its exact angle without a
-second thought. Here's a turret doing that on the DS, each bullet a sprite turned the way it
-flies. Start with 8 directions, then switch to any angle:
+That's what went wrong with the bullets pointing the wrong way. Here's the turret, each bullet a
+sprite turned the way it flies. Start with 8 directions, then switch to any angle:
 
 <div data-widget="rotation-settings">This demonstration needs JavaScript.</div>
 
@@ -63,7 +63,8 @@ shares the same one.
 One more detail shows up when a sprite turns. Its picture is drawn inside its box, and a square
 turned by 45 degrees sticks out of the box at the corners, which would be cut off. So the hardware
 can draw an affine sprite in a box twice as wide and twice as tall, its {term}`double size`,
-and duality always turns that on for turned and scaled sprites. That bigger box comes back to bite
+and duality turns that on for turned and scaled sprites (except right at the bottom edge, where the
+doubled box would wrap round to the top of the screen). That bigger box comes back to bite
 us later, when we count what the engine can draw on one line. First, though, what goes in a box at
 all.
 
@@ -82,7 +83,8 @@ blocks, so it takes 128 bytes.
 duality's art import makes these choices when it reads your image. It picks the box, and it picks
 16 or 256 colours from how many colours the picture uses (chapter 6 is about palettes). A picture
 bigger than 64 pixels in either direction can't be a sprite at all; the import turns it into a
-background image for a `Background2D`. If you want something that big to move like a sprite, you
+background image for a `Background2D`. (A sheet of small frames in one big image is fine, once its
+import settings give the `frameSize` to cut it by.) If you want something that big to move like a sprite, you
 cut it into pieces that move together, or draw it on the 3D screen, which we'll get to at the end.
 
 So every image takes some whole number of blocks. Where do the blocks come from?
@@ -91,7 +93,9 @@ So every image takes some whole number of blocks. Where do the blocks come from?
 
 The images are in the engine's sprite memory, which comes out of the VRAM banks, so the
 {term}`VRAM recipe` decides how much there is. With the default recipe each screen has 128 KB.
-With the 3D recipe the top screen has 64 KB, and with 3DBigTextures or 3DAllVram only 16 KB.
+The recipes that show 3D have less to give. With the one called 3D the top screen has 64 KB, and with
+3DBigTextures, 3DAllVram, 3DDual or 3DViewport only 16 KB. Some take from the bottom screen too, and
+3DMultipass leaves it no sprites at all.
 
 What matters most is that an image is paid for once, not once per sprite. A sprite's entry points
 into sprite memory, and a hundred bullets can all point at the same bullet image. duality copies an

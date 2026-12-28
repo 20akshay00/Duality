@@ -222,6 +222,7 @@ TEST(doc_extractor_reads_hints_and_rejects_bad_ones)
     std::map<std::string, std::string> hints;
     std::string problem;
     CHECK(parseHint("@range 0 90 5", hints, problem) && hints["range"] == "0 90 5");
+    CHECK(parseHint("@flags meshLayers", hints, problem) && hints["flags"] == "meshLayers");
     CHECK(parseHint("@flags layers", hints, problem) && parseHint("@group Floor", hints, problem) &&
           parseHint("@multiline", hints, problem) && hints["group"] == "Floor" && hints.count("multiline"));
     CHECK(parseHint("@animation", hints, problem) && parseHint("@bone", hints, problem) && hints.count("bone"));

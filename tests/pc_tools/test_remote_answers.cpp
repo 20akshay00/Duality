@@ -108,3 +108,52 @@ TEST(a_remote_node_that_left_the_tree_is_gone)
     CHECK(a["gone"] == true);
     CHECK(ask({&level, nullptr}, json("nonsense"))["error"] == "not a request");
 }
+
+TEST(nodes_are_found_by_path_and_answer_only_what_is_asked)
+{
+    Node3D level, wizard;
+    Label score;
+    wizard.setName("Wizard");
+    score.setName("Score");
+    level.addChild(wizard);
+    wizard.addChild(score);
+    const remote_answers::SceneRoots roots{&level, nullptr};
+
+    json a = ask(roots, {{"ask", "node"}, {"path", "Wizard/Score"}, {"properties", {"text", "width"}}});
+    CHECK((a["values"] == json{{"text", ""}, {"width", 0}}));
+    CHECK(!a.contains("readOnly"));
+    CHECK(ask(roots, {{"ask", "node"}, {"path", "."}})["node"].get<uint64_t>() == idOf(level));
+    CHECK(ask(roots, {{"ask", "node"}, {"path", "Wizrd"}})["error"] == "no node 'Wizrd'");
+
+    a = ask(roots, {{"ask", "set"}, {"path", "Wizard"}, {"property", "position"}, {"value", {1, 2, 3}}, {"properties", json::array()}});
+    CHECK(wizard.position == (Vector3{fx12(1), fx12(2), fx12(3)}));
+    CHECK(a["edited"] == "position" && a["values"].empty());
+}
+
+TEST(nodes_of_a_type_are_listed_with_those_derived_from_it)
+{
+    Node3D level, wizard;
+    Label score;
+    wizard.setName("Wizard");
+    score.setName("Score");
+    level.addChild(wizard);
+    wizard.addChild(score);
+    const remote_answers::SceneRoots roots{&level, nullptr};
+
+    json a = ask(roots, {{"ask", "nodes"}, {"type", "Node3D"}, {"properties", {"visible"}}});
+    CHECK(a["nodes"].size() == 2);
+    CHECK(a["nodes"][0]["path"] == ".");
+    CHECK(a["nodes"][1]["path"] == "Wizard" && a["nodes"][1]["values"]["visible"] == true);
+    a = ask(roots, {{"ask", "nodes"}, {"type", "Node2D"}});
+    CHECK(a["nodes"].size() == 1 && a["nodes"][0]["type"] == "Label" && a["nodes"][0]["path"] == "Wizard/Score");
+    CHECK(ask(roots, {{"ask", "nodes"}})["nodes"].size() == 3);
+    CHECK(ask(roots, {{"ask", "nodes"}, {"type", "Wizrd"}})["error"] == "no node type 'Wizrd'");
+    CHECK(ask(roots, {{"ask", "nodes"}, {"type", "Label"}, {"properties", {"speed"}}})["error"] ==
+          "a Label has no property 'speed'");
+}
+
+TEST(the_games_place_names_its_scenes_and_its_window)
+{
+    const json place = json::parse(remote_answers::place({"level2", "map"}, {10, 20, 768, 1152}));
+    CHECK((place == json{{"scenes", {"level2", "map"}}, {"window", {10, 20, 768, 1152}}}));
+}

@@ -67,6 +67,8 @@ int pollMicrophone(bool blowKey)
 
 namespace platform {
 
+bool micStarting() { return false; }
+
 void setMicActive(bool on)
 {
     PcConsole &c = pcConsole();

@@ -1,9 +1,12 @@
 #include "duality/nodes/servers/physics_server3d.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/memory/bump_allocator.h"
 #include "duality/nodes/3d/physics/area3d.h"
-#include "duality/nodes/3d/physics/physics_body3d.h"
+#include "duality/nodes/3d/physics/character_body3d.h"
+#include "duality/nodes/3d/physics/static_body3d.h"
 #include "duality/nodes/tree/pausing.h"
+#include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
 
@@ -19,6 +22,7 @@ void PhysicsServer3D::add(CollisionObject3D &o)
     (last_ ? last_->next_ : first_) = &o;
     last_ = &o;
     o.world_ = o.computeWorldShape();
+    characterCount_ += o.rides_;
     o.worldInputs_.stamp = 0; // computed before it entered the tree, perhaps: again at the next update
 }
 
@@ -39,6 +43,11 @@ void PhysicsServer3D::remove(CollisionObject3D &o, bool notify)
             emit(p, false);
         i = 0;
     }
+    characterCount_ -= o.rides_;
+    if (characterCount_ > 0)
+        for (CollisionObject3D *c = first_; c; c = c->next_)
+            if (c->rides_ && c != &o && static_cast<CharacterBody3D *>(c)->floor_ == &o)
+                static_cast<CharacterBody3D *>(c)->floor_ = nullptr;
     (o.prev_ ? o.prev_->next_ : first_) = o.next_;
     (o.next_ ? o.next_->prev_ : last_) = o.prev_;
     o.prev_ = o.next_ = nullptr;
@@ -272,29 +281,157 @@ int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const Collisio
                                 int capacity) const
 {
     DL_ASSERT(capacity <= DL_NEAR_PIECES, "piecesNear: capacity %d over DL_NEAR_PIECES", capacity);
-    const Vector3 centre = (lo + hi) / 2, half = (hi - lo) / 2;
     int count = 0;
     for (CollisionObject3D *o = first_; o; o = o->next_)
-    {
-        if (o == exclude || !(mask & o->layer) || !o->is<PhysicsBody3D>())
-            continue;
-        if (!mayReach(centre, {}, half, o->world_, o->shape))
-            continue;
-        if (o->shape == CollisionShape3D::Mesh)
-        {
-            if (!o->world_.mesh)
-                continue;
-            uint16_t triangles[DL_NEAR_PIECES];
-            const int n = trianglesNear(*o->world_.mesh, o->world_.placeInverse, lo, hi, triangles, capacity - count);
-            for (int i = 0; i < n; i++)
-                out[count++] = {o, triangles[i]};
-            continue;
-        }
-        DL_ASSERT(count < capacity, "more than %d bodies and triangles near one moving body (Project Settings > Engine limits > Pieces near a body)",
-                  capacity);
-        out[count++] = {o, -1};
-    }
+        if (o != exclude && (mask & o->layer) && o->is<PhysicsBody3D>())
+            count += piecesOf(*o, lo, hi, out + count, capacity - count);
     return count;
+}
+
+int PhysicsServer3D::piecesOf(CollisionObject3D &o, Vector3 lo, Vector3 hi, NearPiece *out, int capacity)
+{
+    if (!mayReach((lo + hi) / 2, {}, (hi - lo) / 2, o.world_, o.shape))
+        return 0;
+    if (o.shape == CollisionShape3D::Mesh)
+    {
+        if (!o.world_.mesh)
+            return 0;
+        uint16_t triangles[DL_NEAR_PIECES];
+        const int n = trianglesNear(*o.world_.mesh, o.world_.placeInverse, lo, hi, triangles, capacity);
+        for (int i = 0; i < n; i++)
+            out[i] = {&o, triangles[i]};
+        return n;
+    }
+    DL_ASSERT(capacity > 0, "more than %d bodies and triangles near one moving body (Project Settings > Engine limits > Pieces near a body)",
+              DL_NEAR_PIECES);
+    out[0] = {&o, -1};
+    return 1;
+}
+
+// --- Moving platforms (as PhysicsServer's: physics_server.cpp) --------------------------------
+
+namespace {
+
+bool withinCarry(Vector3 motion)
+{
+    constexpr int MOST = PhysicsServer3D::MAX_CARRY;
+    return abs(motion.x) <= MOST && abs(motion.y) <= MOST && abs(motion.z) <= MOST;
+}
+
+// Stopped short of the whole motion, by more than the push-out's rounding.
+bool fellShort(Vector3 done, Vector3 motion)
+{
+    constexpr int32_t ROUNDING = 8; // fx12 raw: 2 mm
+    const Vector3 d = done - motion;
+    return abs(d.x).raw() > ROUNDING || abs(d.y).raw() > ROUNDING || abs(d.z).raw() > ROUNDING;
+}
+
+} // namespace
+
+// A static body that moved this frame, and the global transform it had.
+struct PhysicsServer3D::MovedBody
+{
+    const MovedBody *next;
+    StaticBody3D *body; // world_ is this frame's already
+    Transform3D was;
+
+    // How far the body's point that was at `p` moved.
+    Vector3 motionAt(Vector3 p) const
+    {
+        const Transform3D &now = body->worldShape().place;
+        if (now.basis == was.basis)
+            return now.origin - was.origin;
+        return now.origin + was.basis.carriedTo(now.basis, p - was.origin) - p;
+    }
+};
+
+void PhysicsServer3D::carryCharacters(BumpAllocator &scratch)
+{
+    if (characterCount_ == 0)
+        return;
+
+    // Every moved body first, so that the characters are tested against this frame's places only.
+    const size_t mark = scratch.used();
+    const MovedBody *moved = nullptr;
+    for (CollisionObject3D *o = first_; o; o = o->next_)
+    {
+        if (o->detects_ || o->rides_ || o->worldShapeCurrent())
+            continue; // most bodies
+        StaticBody3D *body = o->as<StaticBody3D>();
+        if (!body)
+            continue;
+        const Transform3D was = o->world_.place;
+        o->world_ = o->computeWorldShape();
+        o->rememberWorldShapeInputs();
+        if (o->world_.place != was)
+            moved = scratch.make<MovedBody>(MovedBody{moved, body, was});
+    }
+
+    for (CollisionObject3D *o = first_; o; o = o->next_)
+    {
+        if (!o->rides_ || !pausing::runs(*o))
+            continue;
+        CharacterBody3D &c = static_cast<CharacterBody3D &>(*o);
+        const bool slid = c.slid_;
+        c.slid_ = c.crushed_ = false;
+
+        // Moved since its own last move: by its parent, or put elsewhere by the game.
+        Vector3 before = o->world_.centre;
+        if (c.globalTransform().origin != before)
+            o->world_ = o->computeWorldShape();
+        const Vector3 drift = o->world_.centre - before;
+        if (!withinCarry(drift))
+            before = o->world_.centre;
+
+        const Vector3 start = c.position;
+        const MovedBody *floor = nullptr;
+        if (slid && c.onFloor_)
+        {
+            for (const MovedBody *m = moved; m && c.floor_; m = m->next)
+                if (m->body == c.floor_)
+                    floor = m;
+            // It rides by the centre of its round end on the floor. That point keeps its distance to the floor
+            // as the floor tilts, so the body needs no setting down on it afterwards.
+            const Vector3 axis = o->world_.halfAxis;
+            const fx12 lean = c.floorNormal_.dot(axis);
+            const Vector3 foot = before - (lean > 0 ? axis : lean < 0 ? -axis : Vector3{});
+            const Vector3 motion = floor ? floor->motionAt(foot) : Vector3{};
+            c.platformVelocity_ = withinCarry(motion) ? motion : Vector3{};
+            // A character that something else moved this frame isn't carried: its parent is the platform or
+            // moves with it, or the game put it somewhere.
+            if (c.platformVelocity_ == Vector3{} || drift != Vector3{})
+                floor = nullptr;
+            else if (fellShort(c.shove(c.platformVelocity_, *floor->body), c.platformVelocity_) &&
+                     c.isInside(*floor->body))
+                c.crushed_ = true;
+        }
+        for (const MovedBody *m = moved; m; m = m->next)
+            if (m != floor && (c.mask & m->body->layer))
+                push(c, before, *m);
+        if (c.position != start)
+            c.tree()->propagateFrom(c);
+    }
+    scratch.rewind(mark);
+}
+
+void PhysicsServer3D::push(CharacterBody3D &character, Vector3 before, const MovedBody &mover)
+{
+    // Too far apart for any motion within MAX_CARRY: most pairs, before the turn's divisions.
+    constexpr int REACH = 2 * MAX_CARRY; // the mover's motion, and the character's since `before`
+    const WorldShape &me = character.worldShape();
+    const Vector3 half = CollisionObject3D::boundsHalf(me, character.shape) + Vector3{REACH, REACH, REACH};
+    if (!mayReach(me.centre, {}, half, mover.body->worldShape(), mover.body->shape))
+        return;
+    // As the mover sees it, it stays put and the character moves: from where the mover's motion would have
+    // taken it, to where it is.
+    const Vector3 motion = mover.motionAt(before);
+    if (!withinCarry(motion))
+        return;
+    const Vector3 out = character.pushAlong(me.centre - (before + motion), *mover.body);
+    if (out == Vector3{})
+        return;
+    if (fellShort(character.shove(out, *mover.body), out) && character.isInside(*mover.body))
+        character.crushed_ = true;
 }
 
 template <class T>

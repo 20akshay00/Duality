@@ -1,11 +1,6 @@
----
-orphan: true
----
-
 # The widget kit
 
-For people writing the course's chapters: how a page shows an interactive demonstration. Not
-linked from the site's menus.
+For people writing pages for this site: how a page shows an interactive demonstration.
 
 ## Embedding a widget
 

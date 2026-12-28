@@ -52,6 +52,58 @@ template <typename Visit> void forEachProperty(const Node &node, Visit visit)
                 visit(t->properties[i]);
 }
 
+std::string pathOf(const Node &node)
+{
+    if (!node.parent())
+        return ".";
+    std::string path = node.name();
+    for (const Node *p = node.parent(); p->parent(); p = p->parent())
+        path = std::string(p->name()) + "/" + path;
+    return path;
+}
+
+Node *findPath(const remote_answers::SceneRoots &roots, const std::string &path)
+{
+    for (Node *root : {roots.main, roots.sub})
+        if (root)
+            if (Node *node = path == "." ? root : root->findNode(path.c_str()))
+                return node;
+    return nullptr;
+}
+
+// The values of the properties a request lists; "" or what is wrong with the list.
+std::string listedValues(const Node &node, const json &names, json &values)
+{
+    values = json::object();
+    if (!names.is_array())
+        return "\"properties\" is a list of names";
+    for (const json &name : names)
+    {
+        const std::string text = name.is_string() ? name.get<std::string>() : "";
+        const Property *p = node.type().findProperty(text.c_str());
+        if (!p || !p->get)
+            return std::string("a ") + node.type().name + " has no property '" + text + "'";
+        values[text] = propertyJson(*p, node);
+    }
+    return "";
+}
+
+// "nodes": every node of the type, or derived from it, under `node`. "" or why not.
+std::string addNodes(const Node &node, const TypeInfo *type, const json &names, json &out)
+{
+    if (!type || node.type().inherits(*type))
+    {
+        json values;
+        if (const std::string problem = listedValues(node, names, values); !problem.empty())
+            return problem;
+        out.push_back({{"id", idOf(node)}, {"path", pathOf(node)}, {"type", node.type().name}, {"values", std::move(values)}});
+    }
+    for (Node &child : node.children())
+        if (const std::string problem = addNodes(child, type, names, out); !problem.empty())
+            return problem;
+    return "";
+}
+
 json nodeAnswer(const Node &node)
 {
     json values = json::object(), readOnly = json::array();
@@ -210,6 +262,11 @@ std::string setFromJson(Node &node, const Property &p, const json &v)
     }
 }
 
+std::string place(const std::vector<std::string> &scenes, const std::array<int, 4> &window)
+{
+    return line(json{{"scenes", scenes}, {"window", window}});
+}
+
 std::string answer(const SceneRoots &roots, std::string_view request)
 {
     const json r = json::parse(request, nullptr, false);
@@ -226,14 +283,35 @@ std::string answer(const SceneRoots &roots, std::string_view request)
             }
         return line(json{{"tree", std::move(trees)}});
     }
-    if ((ask == "node" || ask == "set") && r.contains("id") && r["id"].is_number_unsigned())
+    if (ask == "nodes")
     {
-        const uint64_t id = r["id"].get<uint64_t>();
-        Node *node = find(roots.main, id);
-        if (!node)
-            node = find(roots.sub, id);
-        if (!node)
-            return line(json{{"node", id}, {"gone", true}});
+        const std::string name = r.contains("type") && r["type"].is_string() ? r["type"].get<std::string>() : "";
+        const TypeInfo *type = name.empty() ? nullptr : registry::find(name.c_str());
+        if (r.contains("type") && !type)
+            return line(json{{"error", "no node type '" + name + "'"}});
+        json nodes = json::array();
+        for (const Node *root : {roots.main, roots.sub})
+            if (root)
+                if (const std::string problem = addNodes(*root, type, r.value("properties", json::array()), nodes); !problem.empty())
+                    return line(json{{"error", problem}});
+        return line(json{{"nodes", std::move(nodes)}});
+    }
+    const bool byId = r.is_object() && r.contains("id") && r["id"].is_number_unsigned();
+    const bool byPath = r.is_object() && r.contains("path") && r["path"].is_string();
+    if ((ask == "node" || ask == "set") && (byId || byPath))
+    {
+        Node *node = nullptr;
+        if (byId)
+        {
+            const uint64_t id = r["id"].get<uint64_t>();
+            node = find(roots.main, id);
+            if (!node)
+                node = find(roots.sub, id);
+            if (!node)
+                return line(json{{"node", id}, {"gone", true}});
+        }
+        else if (node = findPath(roots, r["path"].get<std::string>()); !node)
+            return line(json{{"error", "no node '" + r["path"].get<std::string>() + "'"}});
         std::string error;
         if (ask == "set")
         {
@@ -244,7 +322,16 @@ std::string answer(const SceneRoots &roots, std::string_view request)
             else
                 error = setFromJson(*node, *p, r.contains("value") ? r["value"] : json());
         }
-        json a = nodeAnswer(*node);
+        json a;
+        if (r.contains("properties"))
+        {
+            json values;
+            if (const std::string problem = listedValues(*node, r["properties"], values); !problem.empty() && error.empty())
+                error = problem;
+            a = {{"node", idOf(*node)}, {"type", node->type().name}, {"values", std::move(values)}};
+        }
+        else
+            a = nodeAnswer(*node);
         if (ask == "set")
             a["edited"] = r.value("property", "");
         if (!error.empty())

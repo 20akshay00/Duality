@@ -136,8 +136,8 @@ bool forTrianglesAlong(const CollisionMesh &m, Vector3 a, Vector3 b, Visit visit
         int64_t u0 = 0, u1 = 4096; // fractions, raw fx12
         if (d.z != 0)
         {
-            const int64_t ua = int64_t((z0 - a.z).raw()) * 4096 / d.z.raw();
-            const int64_t ub = int64_t((z1 - a.z).raw()) * 4096 / d.z.raw();
+            const int64_t ua = hw::div64by64(int64_t((z0 - a.z).raw()) * 4096, d.z.raw());
+            const int64_t ub = hw::div64by64(int64_t((z1 - a.z).raw()) * 4096, d.z.raw());
             u0 = std::max<int64_t>(std::min(ua, ub), 0);
             u1 = std::min<int64_t>(std::max(ua, ub), 4096);
             if (u0 > u1)
@@ -225,9 +225,9 @@ bool castRayMesh(const CollisionMesh &mesh, const Transform3D &place, const Tran
     if (best < 0)
         return false;
     const WorldTriangle tri(mesh, place, best);
-    hit.t = fx12::fromRaw(int32_t((bestAbove << 12) / bestDrop));
+    hit.t = fx12::fromRaw(int32_t(hw::div64by64(bestAbove << 12, bestDrop)));
     // Finer than motion * t on a long ray: each part of the motion scaled by the fraction exactly.
-    auto part = [&](fx12 m) { return fx12::fromRaw(int32_t(int64_t(m.raw()) * bestAbove / bestDrop)); };
+    auto part = [&](fx12 m) { return fx12::fromRaw(int32_t(hw::div64by64(int64_t(m.raw()) * bestAbove, bestDrop))); };
     hit.travel = {part(motion.x), part(motion.y), part(motion.z)};
     hit.normal = tri.normals[0].dot(motion) <= 0 ? tri.normals[0] : tri.normals[1]; // the face it met
     hit.depth = 0;
@@ -281,7 +281,7 @@ bool castMesh(const CollisionMesh &mesh, const Transform3D &place, const Transfo
         const int64_t along = offset.rawDot(motion), travelSq = motion.rawDot(motion);
         const fx12 nearest = along <= 0 || travelSq == 0 ? fx12(0)
                              : along >= travelSq         ? fx12(1)
-                                                         : fx12::fromRaw(int32_t((along << 12) / travelSq));
+                                                         : fx12::fromRaw(int32_t(hw::div64by64(along << 12, travelSq)));
         const Vector3 apart = offset - motion * nearest;
         const int64_t touchAt = coreReach + hw::sqrt64(uint64_t(spreadSq));
         if (apart.rawDot(apart) > touchAt * touchAt)
@@ -313,7 +313,7 @@ bool meshNear(const CollisionMesh &mesh, const Transform3D &place, const Transfo
     const bool byPlanes = smallestScale > 0 && mesh.planes;
     const Vector3 la = placeInverse * a, lb = placeInverse * b;
     const int64_t reach =
-        byPlanes ? (int64_t(radius.raw()) * 4096 + smallestScale - 1) / smallestScale + 2 * PLANE_MARGIN : 0;
+        byPlanes ? hw::div64by64(int64_t(radius.raw()) * 4096 + smallestScale - 1, smallestScale) + 2 * PLANE_MARGIN : 0;
     return forTrianglesNear(mesh, placeInverse, lo, hi, [&](int t) {
         if (byPlanes && mesh.planes[t].normal != Vector3{})
         {

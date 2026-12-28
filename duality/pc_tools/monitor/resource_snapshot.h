@@ -185,6 +185,7 @@ struct PoolRow
     const char *scene;
     int active, capacity;
     size_t bytes; // capacity x slot bytes
+    bool grows;   // takes more slots when they are all in use: full slots are no warning
 };
 
 // A node's meshes drawn this frame (its calls in the 3D command list), summed.

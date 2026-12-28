@@ -13,6 +13,19 @@
 //                                                     "readOnly":["texture", ...]}  or  {"node":N,"gone":true}
 //   {"ask":"set","id":N,"property":"speed",          the node's answer as above, with "edited":"speed", and
 //    "value":3}                                        "error":"why" when the value wasn't set
+//   {"ask":"nodes","type":"Enemy",             {"nodes":[{"id":N,"path":"Enemies/Bat","type":"Bat",
+//    "properties":["position"]}                  "values":{"position":[12,40]}}, ...]}: that type and those
+//                                                 derived from it; without "type" every node, without
+//                                                 "properties" no values
+//   (unasked, whenever it changes)                   {"scenes":["level2","map"],"window":[X,Y,W,H]}
+//
+// The last one is what a restart needs to come back to the same place (--scene, --scene-other,
+// --window): the scenes running, the main engine's first, and the game window's place on the desktop.
+// Unasked, so the editor has it even when the game has since panicked and answers nothing.
+//
+// "node" and "set" take "path" in place of "id", as a scene file writes it ("." is the root; the main
+// engine's tree is searched first), and "properties", a list, to be answered with those alone. A program
+// that steps the game (step_session.h) asks these too.
 //
 // N is the node's address in the host: stable while the node lives; once it is freed the id is
 // "gone", unless a new node took its memory, which then answers for it (its type says so).

@@ -22,11 +22,13 @@ std::string read(const fs::path &p)
     return s.str();
 }
 
-// A stand-in engine folder: createGame copies only its tools/icon.bmp.
+// A stand-in engine folder: the two files createGame copies.
 fs::path fakeEngine(const fs::path &root)
 {
     fs::create_directories(root / "engine" / "tools");
     std::ofstream(root / "engine" / "tools" / "icon.bmp", std::ios::binary) << "BM icon";
+    fs::create_directories(root / "engine" / "tools" / "new_game");
+    std::ofstream(root / "engine" / "tools" / "new_game" / "game_agents.md", std::ios::binary) << "the notes";
     return root / "engine";
 }
 
@@ -48,7 +50,7 @@ TEST(new_game_writes_a_game_the_list_and_the_build_read)
     const fs::path engine = fakeEngine(root);
 
     std::string folder;
-    CHECK(createGame((root / "games").generic_string(), "My Game", engine.generic_string(), folder).empty());
+    CHECK(createGame((root / "games").generic_string(), "My Game", engine.generic_string(), false, folder).empty());
     CHECK(folder == normalProjectFolder((root / "games" / "my_game").generic_string()));
 
     ProjectFile settings;
@@ -68,13 +70,33 @@ TEST(new_game_writes_a_game_the_list_and_the_build_read)
 
     // A second game of the same name: refused, the first left as it was.
     std::string again;
-    CHECK(createGame((root / "games").generic_string(), "my game", engine.generic_string(), again)
+    CHECK(createGame((root / "games").generic_string(), "my game", engine.generic_string(), false, again)
               .find("already exists") != std::string::npos);
     CHECK(fs::exists(root / "games/my_game/project.json"));
     // A failed copy (no icon in the engine) leaves no folder behind.
-    CHECK(!createGame((root / "games").generic_string(), "Other", (root / "nowhere").generic_string(), again).empty());
+    CHECK(!createGame((root / "games").generic_string(), "Other", (root / "nowhere").generic_string(), false, again).empty());
     CHECK(!fs::exists(root / "games/other"));
-    CHECK(!createGame((root / "missing").generic_string(), "Game", engine.generic_string(), again).empty());
+    CHECK(!createGame((root / "missing").generic_string(), "Game", engine.generic_string(), false, again).empty());
+    fs::remove_all(root);
+}
+
+TEST(new_game_has_agent_notes_only_when_asked)
+{
+    const fs::path root = fs::temp_directory_path() / "duality_new_game_notes";
+    fs::remove_all(root);
+    fs::create_directories(root / "games");
+    const std::string games = (root / "games").generic_string();
+    const fs::path engine = fakeEngine(root);
+    std::string folder;
+    CHECK(createGame(games, "Plain", engine.generic_string(), false, folder).empty());
+    CHECK(!fs::exists(root / "games/plain/AGENTS.md") && !fs::exists(root / "games/plain/CLAUDE.md"));
+    CHECK(createGame(games, "Noted", engine.generic_string(), true, folder).empty());
+    CHECK(read(root / "games/noted/AGENTS.md") == "the notes");
+    CHECK(read(root / "games/noted/CLAUDE.md") == "@AGENTS.md\n");
+    // An engine without the notes: refused, and nothing left behind.
+    fs::remove(engine / "tools" / "new_game" / "game_agents.md");
+    CHECK(!createGame(games, "Missing", engine.generic_string(), true, folder).empty());
+    CHECK(!fs::exists(root / "games/missing"));
     fs::remove_all(root);
 }
 
@@ -100,7 +122,7 @@ TEST(new_game_gets_its_start_scene_from_the_editor)
     fs::remove_all(root);
     fs::create_directories(root / "games");
     std::string folder;
-    CHECK(createGame((root / "games").generic_string(), "Start", fakeEngine(root).generic_string(), folder).empty());
+    CHECK(createGame((root / "games").generic_string(), "Start", fakeEngine(root).generic_string(), false, folder).empty());
     EditorProject project;
     std::string error;
     CHECK(project.open(folder, error) && project.settings().startScene.empty());

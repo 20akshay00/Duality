@@ -4,7 +4,8 @@
 // A map layer wider or taller than 64 cells isn't compiled into the program: the build writes it
 // to the ROM file `maps/chunks.bin` in chunks of 32x32 cells (2 KB, edge chunks padded), and a
 // TileMapData (tile_map_data.h) reads its cells through this cache. There is one cache for every
-// streamed layer, DL_MAP_CHUNKS slots, reserved before the game starts.
+// streamed layer, DL_MAP_CHUNKS slots of 2 KB. The generated maps.cpp has their memory and hands it over
+// with a MapChunkMemory, only when the game has a streamed layer.
 //
 // Two ways in:
 //   - `prefetch`: the renderer asks for the chunks under a layer's window and a margin around it
@@ -12,6 +13,8 @@
 //     margin are limited per frame (PREFETCH_PER_FRAME); those under the window always load.
 //   - `cells`: a read through TileMapData::cell. A chunk not loaded is read at once: a stall,
 //     counted for the resource monitor (collision or code far from the camera).
+// The cells a game changed (cell_overrides.h) are written over each chunk as it loads, and into a loaded one
+// by `overwrite`.
 // When the cache is full the chunk used longest ago is dropped, and its map forgets it.
 //
 // Not thread-safe; everything runs in the main loop.
@@ -33,6 +36,9 @@ constexpr int BYTES = CELLS * 2;               // bytes per chunk, in the file a
 constexpr const char *FILE = "maps/chunks.bin"; // the ROM file of every streamed layer
 constexpr int PREFETCH_PER_FRAME = 2;          // margin chunks read per frame at most
 
+// Where a map's cell (x, y) is in its chunk's cells.
+constexpr int indexInChunk(int x, int y) { return (y & (SIZE - 1)) << SHIFT | (x & (SIZE - 1)); }
+
 // Reads `bytes` at `offset` of the chunk file into `to`; false if it can't. The default reads the
 // ROM's files (platform::readRomFile); tests set their own.
 using Reader = bool (*)(uint32_t offset, void *to, int bytes);
@@ -46,6 +52,12 @@ struct Stats
 
 } // namespace map_chunks
 
+// The cache's memory: DL_MAP_CHUNKS chunks (a global).
+struct MapChunkMemory
+{
+    explicit MapChunkMemory(uint16_t (*chunks)[map_chunks::CELLS]);
+};
+
 class MapChunkCache
 {
 public:
@@ -57,6 +69,8 @@ public:
     // those inside [inner...) always, the rest only while this frame's prefetch budget lasts.
     void prefetch(const TileMapData &map, int col0, int row0, int col1, int row1, int innerCol0, int innerRow0,
                   int innerCol1, int innerRow1);
+    // Writes a changed cell into chunk `chunk` of `map` if it is loaded; if not, loading it will.
+    void overwrite(const TileMapData &map, int chunk, int index, uint16_t cell);
     // A new frame: the prefetch budget is refilled, and chunks used from now on count as newer.
     void newFrame();
     // Drops every chunk of `map` (when its data goes away: tests, the editor's reloads).
@@ -76,11 +90,12 @@ private:
         uint32_t lastUse = 0; // the frame it was last read
     };
 
+    friend struct MapChunkMemory;
     const uint16_t *load(const TileMapData &map, int chunk);
     int freeSlot();
 
     Slot slots_[DL_MAP_CHUNKS];
-    uint16_t cells_[DL_MAP_CHUNKS][map_chunks::CELLS];
+    uint16_t (*cells_)[map_chunks::CELLS] = nullptr; // the MapChunkMemory's
     map_chunks::Reader reader_;
     map_chunks::Stats stats_;
     uint32_t frame_ = 1;

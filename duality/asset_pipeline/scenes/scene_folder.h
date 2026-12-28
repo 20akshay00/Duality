@@ -6,6 +6,7 @@
 //     static const uint8_t level1_bytes[] = { ... };
 //     DL_SCENE(level1, level1_bytes);
 //     extern const char *const dlStartScene = "level1";   // read by the engine's main()
+//     void dlStartLocalPlay() { ... }   // links local wireless, if a scene has a LocalSession
 
 #pragma once
 

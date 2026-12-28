@@ -2,7 +2,8 @@
 
 These helpers spread a game's logic over time: timers, coroutines, keyframe animations, state
 machines, paths and 2D particles. They count whole frames, because the engine runs one fixed step a
-frame, and none of them allocates on the heap. Tweens are covered on the [frame](frame.md) page.
+frame, and none of them allocates on the heap. Tweens are covered on the [frame](frame.md) page. The
+guide [Timing and animation](../guides/timing.md) shows how a game uses them.
 
 ## Timer
 
@@ -16,8 +17,8 @@ where `waitTime * 60` still fits in `fx12`.
 ## Coroutines
 
 A node's member function that returns `Coroutine` (`nodes/object/coroutine.h`) can `co_await` a
-signal, another coroutine, `waitFrames(n)`, `waitSeconds(s)` or `waitUntil(condition)`. This is
-Godot's `await`, built on C++20 coroutines.
+signal, another coroutine, `waitFrames(n)`, `waitSeconds(s)` or `waitUntil(condition)`. The
+engine builds them on C++20's coroutines.
 
 - The compiler stores a coroutine's locals and its resume point in a frame, which comes from a pool
   of `DL_COROUTINES` (8) slots of `DL_COROUTINE_FRAME_BYTES` (256). A frame that is too big, or one
@@ -72,7 +73,7 @@ table written by hand was the first version and proved tedious.
 
 ## Paths
 
-`Path2D` and `Path3D` hold a chain of cubic Bezier segments with handles, as in Godot, optionally
+`Path2D` and `Path3D` hold a chain of cubic Bezier segments with handles, optionally
 closed into a loop. A `PathFollow2D` or `PathFollow3D` child places itself `progress` units along the
 curve and can turn to face along it. Followers are placed in the propagation pass, so a script or
 tween that moves `progress` moves the follower in the same frame.
@@ -91,7 +92,7 @@ costs 4 µs a follower a frame.
 `Particles2D` (`nodes/2d/particles/`) is a `Sprite2D` drawn once per living particle. The renderer
 adds one sprite per particle at its offset from the node, with no turning or scaling.
 `ParticleEmitter2D` keeps up to 64 particles in an array inside the node and moves them in
-`engineProcess`. Emission runs in cycles one `lifetime` long, as in Godot, and `oneShot` runs one
+`engineProcess`. Emission runs in cycles one `lifetime` long, and `oneShot` runs one
 cycle and emits `finished` after the last particle dies.
 
 The texture's frames carry the look over a particle's life. With `frameRate` 0, a particle plays the

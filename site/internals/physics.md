@@ -2,7 +2,8 @@
 
 Duality has no physics engine of its own and vendors none. It has collision shapes, a per-tree
 physics server that reports overlaps and answers queries, and kinematic bodies that a script moves
-and that stop or slide against solid things. There are no rigid bodies, no stacking and no joints.
+and that stop or slide against solid things. Characters can push each other and stand on each other, but
+there are no rigid bodies and no joints.
 Path finding runs on grids, built from tile maps in 2D and baked from the level's static bodies in 3D.
 All of it is integer maths, so the PC tests predict the DS bit for bit.
 
@@ -104,7 +105,7 @@ with `castShape` and a shape of its own.
 
 The 3D nodes mirror the 2D ones in `nodes/3d/physics/`, in metres. A level's collision comes from its
 model. A glTF node whose name ends in `-col` is drawn and collides, and one ending in `-colonly` only
-collides, as in Godot's import hints. The converter files the mesh's triangles into a grid of cells
+collides. The converter files the mesh's triangles into a grid of cells
 on the X/Z plane, sized to hold about 8 triangles a cell, and a query tests only the cells under its
 path.
 
@@ -137,15 +138,48 @@ In melonDS the pass adds 0.64 ms to the worst second of the showcase's `lifts` s
 and five characters ride, stand, or are pushed. That is about 0.13 ms a character, close to what its own
 `moveAndSlide` costs.
 
+In 3D, `PhysicsServer3D::carryCharacters` follows the same rules for `StaticBody3D` and `CharacterBody3D`, with
+the push-out of `moveAndSlide` in place of the casts. A mover pushes a character along the path the character
+takes as the mover sees it, in steps of half the character's radius, so a fast door can't pass through it. A
+rider is carried by the centre of its round end on the floor. That point keeps its distance to a floor that
+tilts, so the rider needs no setting down afterwards. A rider on a turntable goes round with it and keeps
+facing the same way, because a script usually sets where a character looks. `Basis::carriedTo` rounds a turn
+once, as `MovedBody::turn` does in 2D. `crushed()` needs 2 cm inside the mover, and a move of more than 1 metre
+in a frame is a jump to a new place.
+
+In melonDS the 3D pass costs about 1.1 ms in the worst second of the showcase's `hoists` scene, with five moving
+bodies and five characters, or 0.22 ms a character. It adds 1.5 ms to propagation and takes 0.4 ms off the
+overlap pass, which finds the moved shapes already computed.
+
+## Pushing
+
+A `CharacterBody2D` with a `pushStrength` pushes the ones with a `weight` that `moveAndSlide` runs into
+sideways, or in any direction in a top-down game. The pushed one moves at the share strength / weight of the
+pusher's speed, up to all of it. If it runs into another with a weight, the two weights add up, and so on for at
+most four in a row. `pushAlong` moves the row from its far end and returns how far each one went. The pusher
+then moves only into the room that was made, so it never overlaps a crate that a wall stops.
+
+A character with a weight also carries what stands on it. Unlike a static body it moves at any point in the
+frame, when it is pushed, falls, or runs its own script. So a rider remembers where its crate was when it last
+stood on it, and `PhysicsServer::follow` moves it by the difference, once at the start of its `moveAndSlide` and
+once in `carryCharacters`. That pass settles a crate before the ones on top of it, and a whole stack rides a lift
+in the same frame. While a crate is pushed or carried, those standing on it don't block it, since they follow.
+
+In melonDS, 16 crates cost about 4.1 ms a frame in all, or 0.26 ms each, with 12 of them in three stacks on a
+moving lift and four pushed in a row. Most of that is their own `moveAndSlide`. Pushing adds 36 bytes to every
+`CharacterBody2D` on the DS (580 to 616).
+
 ## Navigation
+
+The guide [Enemies that find their way](../guides/navigation.md) covers what a game sets up, and what the
+search costs in time and memory.
 
 `core/navigation/` is plain integer C++. `NavigationGrid` holds one bit a cell, with 8 neighbours,
 costs of 10 and 14, and no cutting of corners. `PathSearch` is A* with a binary heap. Its
 `step(budget)` gives the same path however the work is split over frames. `StringPull` then turns
-the cells into at most 32 straight runs. `NavigationQueue` serves the requests of a region's agents
-in order within a budget of `expansionsPerFrame`, 200 by default, which keeps navigation under 1 ms
-of the frame. The search memory, 16 bytes a cell of the largest region, is allocated when a region
-builds its grid on its first frame and only grows when a larger map loads.
+the cells into straight runs. `NavigationQueue` serves the requests of a region's agents
+in order within a budget of `expansionsPerFrame`. All regions share one search memory. It is allocated
+when a region builds its grid on its first frame and only grows when a larger map loads.
 
 `NavigationRegion2D` builds its grid from a `TileMapLayer`, where a tile whose shape is on a layer in
 `collisionMask` blocks. `NavigationAgent2D` steers its parent `CharacterBody2D` and plans again when
@@ -168,8 +202,7 @@ instead.
 
 `PathSearch::step` runs from ITCM as 32-bit ARM code, with everything it calls inlined, and the
 grid's rows are a power of two apart, so a cell's x and y come from a mask and a shift. The ARM9 has
-no divide instruction, and division had been a fifth of the cost. A unit of work, one expansion or
-one cell looked at by string pulling, costs about 4.4 µs on average in melonDS.
+no divide instruction, and division had been a fifth of the cost.
 
 ## Decisions
 
@@ -182,6 +215,14 @@ kinematic bodies cover them. The cost is that there are no rigid bodies.
 Here a lift needs no other node type or setting, since a body that stays still costs one comparison a frame.
 The cost is that a door made of a `StaticBody2D` pushes a character in its way, which a game avoids with the
 layers.
+
+**Crates are characters.** A `PushableBody2D` node was planned, with gravity, friction and bounce of its own. It
+would have repeated falling, slopes, riding and being crushed, and an enemy or a second player could not have
+been pushed. So `CharacterBody2D` has `weight` and `pushStrength`, and the engine does only what scripts can't do
+well, which is to move two bodies together. What makes a crate a crate is a short script in the editor's
+templates (`templates/crates/`). The cost is that a game copies that script, and later fixes to the template
+don't reach the copy. Blocks that move by whole cells are a template too: a tween moves them, and an engine push
+would leave them between cells.
 
 **Riders move after the platforms.** Godot carries a character inside its own `move_and_slide`. Tweens run
 after `process()` here, so a rider moved that way would be drawn one step of the platform behind, inside a
@@ -216,6 +257,7 @@ into a tree in editor mode, with the models' collision meshes.
 - `duality/core/math/geometry/`: casts, convex polygons, grown cores, collision meshes
 - `duality/nodes/servers/physics_server.*`, `physics_server3d.*`: the overlap pass and the queries
 - `duality/nodes/2d/physics/`, `nodes/3d/physics/`: collision objects, areas, bodies, ray casts
+- `templates/crates/`: the crate and the grid block a game copies in
 - `duality/core/navigation/`: grids, the search, string pulling, the queue
 - `duality/nodes/2d/navigation/`, `nodes/3d/navigation/`: regions and agents
 - `duality/asset_pipeline/navigation/`: the 3D bake

@@ -16,7 +16,7 @@
 #include "editor/document/open_scenes/scene_document.h"
 #include "editor/document/scene_queries/instance_paths.h"
 #include "editor/output_log/output_log.h"
-#include "editor/panels/scene/property_editor.h"
+#include "editor/widgets/property_fields/property_editor.h"
 #include "editor/project/node_types/type_catalog.h"
 
 #include <map>

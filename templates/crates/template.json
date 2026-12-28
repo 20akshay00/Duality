@@ -1,0 +1,16 @@
+{
+  // Things to push, which a game copies in (the editor: Templates > Crates). Each lists its files, relative to
+  // this folder and to the game's; the editor never copies over a file that exists. make_art.py draws the art
+  // and is not copied.
+  "menu": "Crates",
+  "views": [
+    { "name": "Crate",
+      "description": "A crate that falls, stacks, and is pushed by characters with a pushStrength.",
+      "scene": "scenes/crate.scene.json",
+      "files": ["source/crate.h", "scenes/crate.scene.json", "art/crates/crate.png"] },
+    { "name": "Grid block",
+      "description": "A block for puzzles seen from above, which moves by one whole cell when it is pushed.",
+      "scene": "scenes/grid_block.scene.json",
+      "files": ["source/grid_block.h", "scenes/grid_block.scene.json", "art/crates/block.png"] }
+  ]
+}

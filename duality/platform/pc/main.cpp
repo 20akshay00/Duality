@@ -1,28 +1,35 @@
 // The PC host's entry point.
 //
 //   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute] [--card DIR]
-//                 [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
+//                 [--window X Y W H] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
+//                 [--player N] [--step]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
 // game runs. It starts in --scene, or the Makefile's START_SCENE, or the only
-// scene there is. The last four are debug options (host_options.h), which the editor's
+// scene there is. The options after --scenes are debug options (host_options.h), which the editor's
 // Play passes; --mute plays no sound (SDL's dummy audio driver); --card names a folder standing
 // in for the SD card (save/card.h; or DUALITY_CARD_DIR). The replay options (host_options.h):
 // --input plays an input script (platform/pc/input_script/), --frames quits after N frames,
 // --capture saves both screens at the given frames, --show shows a replay's window, --record
 // writes the play as a script, --print writes a node's property when the host quits
-// (pc_tools/node_values.h).
+// (pc_tools/node_values.h). --step lets a program play, a few frames at a time, over stdin and stdout
+// (pc_tools/step_session.h). --player tells apart games that run side by side to play together.
 
 #include "duality/app.h"
+#include "duality/nodes/lockstep/local_play.h"
 #include "duality/nodes/tree/idle_frames.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/pc_tools/scene_files.h"
+#include "duality/pc_tools/step_session.h"
 #include "duality/platform/pc/host_options.h"
+#include "duality/platform/pc/local_link/udp_link.h"
+#include "duality/platform/platform.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h> // lets SDL adapt main() where a platform needs it
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -84,10 +91,23 @@ int main(int argc, char **argv)
             hostOptions().startPaused = true;
         else if (std::strcmp(argv[i], "--monitor") == 0)
             hostOptions().openMonitor = true;
+        else if (std::strcmp(argv[i], "--step") == 0)
+            hostOptions().step = true;
         else if (std::strcmp(argv[i], "--remote") == 0)
             hostOptions().remote = true;
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
             hostOptions().scale = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--window") == 0 && i + 4 < argc)
+        {
+            std::array<int, 4> window;
+            for (int &number : window)
+                number = std::atoi(argv[++i]);
+            if (window[2] <= 0 || window[3] <= 0)
+                fail("--window needs a position and a size above 0: X Y W H");
+            hostOptions().window = window;
+        }
+        else if (std::strcmp(argv[i], "--player") == 0 && i + 1 < argc)
+            hostOptions().player = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else if (std::strcmp(argv[i], "--input") == 0 && i + 1 < argc)
@@ -120,17 +140,26 @@ int main(int argc, char **argv)
         else
             fail(std::string("unknown argument '") + argv[i] +
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
-                 "[--scale N] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
-                 "[--record FILE] [--print NODE:PROPERTY]");
+                 "[--scale N] [--window X Y W H] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
+                 "[--record FILE] [--print NODE:PROPERTY] [--player N] [--step]");
+    }
+    if (hostOptions().step)
+    {
+        if (!hostOptions().inputPath.empty() || hostOptions().frames > 0 || !hostOptions().captureFrames.empty() || hostOptions().remote)
+            fail("--step can't be used with --input, --frames, --capture or --remote: its requests do what they do");
+        step_session::start();
     }
     if (hostOptions().replaying())
     {
         if (hostOptions().startPaused)
             fail("--paused can't be used in a replay (--input, --frames, --capture): nobody would resume it");
-        if (!hostOptions().recordPath.empty())
+        if (!hostOptions().recordPath.empty() && !hostOptions().step)
             fail("--record writes your own play: it can't be used in a replay");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // frames run faster than sound plays
     }
+
+    static UdpLink link; // local wireless between games on this PC
+    LocalPlay::console().useLink(&link, platform::gameName);
 
     pc_tools::install(); // the resource monitor, scene-file reloading, overlays
 

@@ -2,7 +2,7 @@
 // 5.14), a tab beside Output. Builds report here, each replacing its own list when it
 // ends: Play's build, the game's types update (the `build registry` after a source
 // file is saved), and the Story panel's compile (inklecate's errors). A click on a problem opens its file at its line: a scene in its tab,
-// anything else in the code editor. The tab's title counts them ("Problems (3)").
+// with the node it names selected, anything else in the code editor. The tab's title counts them ("Problems (3)").
 //
 // The lines come from editor/project/builds/build_problems.h.
 

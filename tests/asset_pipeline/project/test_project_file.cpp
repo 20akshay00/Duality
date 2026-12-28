@@ -43,13 +43,14 @@ TEST(project_file_reports_every_problem)
     ProjectFile p;
     std::vector<std::string> errors;
     CHECK(!readProjectFile(R"({ "name": "My Game", "titel": "x", "author": 3,
-                                "collisionLayers": [1] })",
+                                "collisionLayers": [1], "meshLayers": 3 })",
                            p, errors));
     CHECK(hasError(errors, "needs \"title\""));
     CHECK(hasError(errors, "unknown key 'titel'"));
     CHECK(hasError(errors, "lower-case letters"));
     CHECK(hasError(errors, "\"author\" must be text"));
     CHECK(hasError(errors, "each layer is a name"));
+    CHECK(hasError(errors, "\"meshLayers\": a list of at most 32 names"));
     CHECK(!readProjectFile(R"({ "name": "a", "title": "x;y" })", p, errors) && hasError(errors, "no ';'"));
     CHECK(!readProjectFile("{ \"name\": ", p, errors) && hasError(errors, "not JSON"));
 }
@@ -57,10 +58,12 @@ TEST(project_file_reports_every_problem)
 TEST(project_file_writes_back_what_it_read)
 {
     const std::string text = "// The platformer's settings.\n{\n  \"name\": \"platformer\",\n  \"title\": \"Duality: Platformer\",\n"
-                             "  \"startScene\": \"world\",\n  \"collisionLayers\": [\"world\", \"player\"]\n}\n";
+                             "  \"startScene\": \"world\",\n  \"collisionLayers\": [\"world\", \"player\"],\n"
+                             "  \"meshLayers\": [\"world\", \"\", \"cave\"]\n}\n";
     ProjectFile p;
     std::vector<std::string> errors;
     CHECK(readProjectFile(text, p, errors));
+    CHECK(p.meshLayers.size() == 3 && p.meshLayers[2] == "cave");
     CHECK(p.leadingComment == "// The platformer's settings.\n");
     CHECK(writeProjectFile(p) == text);
 

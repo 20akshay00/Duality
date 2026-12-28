@@ -1,0 +1,8 @@
+# From the hub into Lantern, which listens to the microphone, back, and in again. Turning a DSi's microphone on once
+# stopped the game for a third of a second, each time (duality/platform/nds/microphone.cpp).
+# On a DSi: build CHECKS=replays/mic.list DEBUG=1
+60-64     A       # Lantern
+240-244   Start   # back to the hub
+360-364   A       # Lantern again
+540-544   Start   # and back: the light there follows the microphone, so the room's noise would change the state
+660       L       # nothing presses L: the replay's end

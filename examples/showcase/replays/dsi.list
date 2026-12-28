@@ -1,0 +1,24 @@
+# What to check on a DSi, in one ROM (duality/replay_checks.h): build CHECKS=replays/dsi.list
+# scene, script, a frame to run on to, save slots to erase first. The harbour comes last: it leaves the game in
+# French.
+nightwalk   nightwalk_pause.txt    300
+nightwalk   nightwalk_slow.txt     300
+pond        pond_walk.txt
+quarry      quarry_run.txt         420
+lifts       lifts_ride.txt         600
+hoists      hoists_ride.txt        660
+crates      crates_push.txt        400
+blocks      blocks_push.txt
+warren      warren_dig.txt
+delve       delve_dig.txt          1050   erase=delve
+clash       clash_run.txt
+letters     letters_read.txt       100
+roam        roam_all_ways.txt
+chase       chase_guards.txt
+duel        duel_fight.txt
+shelf       shelf_scroll.txt
+skim        skim_gestures.txt      300
+talk        talk_views.txt         560
+satchel     satchel_save_load.txt  120    erase=satchel
+title+menu  hub_tour.txt
+harbour     harbour_buttons.txt    700    erase=settings,voyage1,voyage2,voyage3

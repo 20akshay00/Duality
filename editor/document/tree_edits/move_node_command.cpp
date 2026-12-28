@@ -4,6 +4,8 @@
 
 void MoveNodeCommand::change(SceneFile &file)
 {
+    from_.clear();
+    to_.clear();
     const int count = int(file.nodes.size());
     if (node_ <= 0 || node_ >= count || newParent_ < 0 || newParent_ >= count)
         return;
@@ -29,6 +31,8 @@ void MoveNodeCommand::change(SceneFile &file)
     for (size_t k = 1; k < taken.size(); k++)
         taken[k].value["parent"] = scene_paths::moved(taken[k].value.value("parent", std::string(".")), from, to);
     scene_paths::movePaths(file, from, to);
+    from_ = from;
+    to_ = to;
 
     const int at = scene_paths::insertionIndexAt(file, parentPath, position_);
     file.nodes.insert(file.nodes.begin() + at, taken.begin(), taken.end());

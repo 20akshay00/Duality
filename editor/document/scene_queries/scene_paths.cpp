@@ -18,6 +18,21 @@ void moveString(OrderedJson &object, const char *key, const std::string &from, c
         object[key] = moved(object[key].get<std::string>(), from, to);
 }
 
+// "a/b" -> a, b (empty names left out).
+std::vector<std::string> segments(const std::string &path)
+{
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (start <= path.size())
+    {
+        const size_t slash = std::min(path.find('/', start), path.size());
+        if (slash > start)
+            out.push_back(path.substr(start, slash - start));
+        start = slash + 1;
+    }
+    return out;
+}
+
 } // namespace
 
 std::string nameOf(const SceneFile &file, int node) { return text(file.nodes[size_t(node)].value, "name", ""); }
@@ -203,18 +218,6 @@ std::vector<int> outermost(const SceneFile &file, std::vector<int> nodes)
 
 std::string relativePath(const std::string &from, const std::string &to)
 {
-    const auto segments = [](const std::string &path) {
-        std::vector<std::string> out;
-        size_t start = 0;
-        while (start <= path.size())
-        {
-            const size_t slash = std::min(path.find('/', start), path.size());
-            if (slash > start)
-                out.push_back(path.substr(start, slash - start));
-            start = slash + 1;
-        }
-        return out;
-    };
     const std::vector<std::string> a = segments(from), b = segments(to);
     size_t common = 0;
     while (common < a.size() && common < b.size() && a[common] == b[common])
@@ -225,6 +228,26 @@ std::string relativePath(const std::string &from, const std::string &to)
     for (size_t i = common; i < b.size(); i++)
         out += (out.empty() ? "" : "/") + b[i];
     return out.empty() ? "." : out;
+}
+
+std::optional<std::string> pathFrom(const std::string &from, const std::string &relative)
+{
+    std::vector<std::string> at = segments(from);
+    for (const std::string &segment : segments(relative))
+    {
+        if (segment == ".")
+            continue;
+        if (segment != "..")
+            at.push_back(segment);
+        else if (at.empty())
+            return std::nullopt;
+        else
+            at.pop_back();
+    }
+    std::string out;
+    for (const std::string &name : at)
+        out += (out.empty() ? "" : "/") + name;
+    return out;
 }
 
 std::vector<int> selfAndAncestors(const SceneFile &file, int node)

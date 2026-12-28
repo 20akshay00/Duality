@@ -8,7 +8,7 @@
 #
 # The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
 # emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels;
-# platform/pc/input_script/: the replay recorder)
+# platform/pc/input_script/: the replay recorder; platform/pc/local_link/: local wireless over UDP)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
 # node_values.cpp (--print's text) and remote_answers.cpp (the Remote tree's answers), plain C++. Also the
@@ -28,13 +28,13 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/exact_case_path.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp duality/platform/pc/local_link/*.cpp duality/platform/pc/exact_case_path.cpp duality/platform/pc/crash_report/crash_text.cpp duality/platform/pc/crash_report/crash_report.cpp) \
         duality/pc_tools/node_values.cpp duality/pc_tools/remote_answers.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp editor/output_log/log_file.cpp editor/output_log/crash_report_folder.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
-        editor/project/node_types/type_catalog.cpp editor/project/node_types/asset_loader.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
-        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/builds/remote_scene.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
+        editor/project/node_types/type_catalog.cpp editor/project/node_types/asset_loader.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp editor/project/node_types/material_fields.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/builds/remote_scene.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/game_folder/material_text.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
         editor/project/stories/story_outline.cpp editor/project/stories/story_playthrough.cpp editor/project/stories/registered_item_table.cpp editor/project/stories/registered_flag_table.cpp editor/project/strings/string_sheet.cpp editor/project/strings/key_rename.cpp editor/panels/story/ink_tokens.cpp \
         remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
@@ -73,7 +73,7 @@ all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe) $(TEST_S
 # the compiler's DLLs on PATH.
 $(OUT)/host_tests.exe: $(OBJS)
 	@echo "  LD      $@"
-	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS)
+	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS) $(if $(filter Windows_NT,$(OS)),-lws2_32)
 
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"
