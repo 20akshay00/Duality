@@ -56,6 +56,7 @@ guides/menus-and-touch
 guides/menus
 guides/conversations
 guides/baked-3d-art
+guides/dsi
 guides/coding-agents
 ```
 

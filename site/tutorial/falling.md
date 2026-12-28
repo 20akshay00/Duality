@@ -216,7 +216,8 @@ the timer.
 The signal sends the other area, which could be any Area2D. `area.as<Falling>()` gives it back as a `Falling`, or
 gives `nullptr`, C++'s "no object", if it's something else. The second half of the `if` is there because
 `queueFree()` removes a thing only at the end of the frame, and one that's already caught shouldn't count again.
-`debug::log` prints a line in the editor's Output panel.
+`debug::log` prints a line in the editor's Output panel, and does the same from a DSi
+([Testing on a DSi](../guides/dsi.md)).
 
 Press F5 and catch a few. Each one disappears into the cart, and the Output panel says what it was. The game
 still doesn't care whether you catch the gold or the fire, so next it gets a score and lives.
