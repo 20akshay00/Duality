@@ -320,7 +320,9 @@ fits only the DSi's 16 MB.
   - 11% of the steps can't be told: a blank wall (2.5 s of the turn) and blur in quick turns. Drift over a full
     circle could not be measured. So a ghost holds its place for seconds, not for a turn: it bobs by itself,
     keeps its last motion and fades when tracking is lost, and reappears near the view.
-  - Not known yet: the cheap search's time on a DSi. Next: one ghost over the live picture.
+  - One ghost over the live picture (`examples/ghost`, on a DSi 2026-12-28): the cheap search takes 2.9 ms a
+    picture, 3.2 at most, and 11% of 1,280 pictures were lost. The owner: mostly fine; it drifts after moving
+    too fast, as expected.
   - Sending the recording by debug::log crashed twice in dswifi's lwIP, cause not known (the probe's README): a
     debug build that logs a lot may crash on a DSi.
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
