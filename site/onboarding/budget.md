@@ -85,11 +85,12 @@ use what the other doesn't. A Sprite2D takes about 100 bytes, so 64 KB holds rou
 When a scene changes, its end of the block is reset in one go.
 
 Things that come and go while the game runs, bullets and coins and enemies, come from a
-{term}`pool` instead. A `ScenePool` takes a fixed number of slots, each the size of one instance of
-a scene, out of scene memory when its owner's `ready()` runs. Spawning fills a free slot and
+{term}`pool` instead. A `ScenePool` takes slots, each the size of one instance of a scene, out of
+scene memory. Left to itself it takes more whenever they're all in use, and given a number, as in
+this chapter's game, it takes that many when its owner's `ready()` runs and stops there. Spawning fills a free slot and
 `queueFree()` empties it at the end of the frame. Every slot is the same size, so a freed slot
 always fits the next instance, and you can see in the widget that the pools' gaps are never the
-problem. What a pool does have is a size. The 13th bullet in a pool of 12 stops the game with
+problem. What a pool can have is a size. The 13th bullet in a pool of 12 stops the game with
 "ScenePool 'bullet' is full: 12 of 12 instances in use (raise its capacity, or queueFree instances
 sooner)", and it stops at the same spawn every time you play it the same way.
 
@@ -146,7 +147,7 @@ because it doesn't emulate the cache. Only a real DS does.
   project.json, for 128 KB. It comes out of the 4 MB of main RAM, and a scene that needs more
   than 64 KB is often holding something that belongs in a pool.
 - A pool's size: the number given to `ScenePool::init` in `ready()`, usually from a property so it
-  can be changed in the editor.
+  can be changed in the editor. Without a number the pool grows as it needs to.
 - Every other fixed size the same way: the connection and tween pools, the Labels in a tree, a
   Label's length and the rest. The page lists them under Advanced, with what each one costs, and
   the DS's own limits beside them. When a game stops at a limit, its message names the setting.

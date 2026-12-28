@@ -852,6 +852,11 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
               << ", " << l.height << ", dlMapCells" << n << ");\n";
             n++;
         }
+    if (chunkFile && !chunkFile->empty())
+        o << "\n// The chunks of streamed layers that are in RAM.\n"
+             "#include \"duality/render/2d/map_chunk_cache.h\"\n"
+             "static uint16_t dlMapChunks[DL_MAP_CHUNKS][map_chunks::CELLS];\n"
+             "static const MapChunkMemory dlMapChunkMemory(dlMapChunks);\n";
     return o.str();
 }
 

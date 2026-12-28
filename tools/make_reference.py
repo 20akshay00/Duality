@@ -353,7 +353,7 @@ class Site:
                         sig = e["name"] + reg_signals.get(e["name"], {}).get("args", "")
                     head = self.signature(sig, e["name"]) if sig else f"**{md_escape(e['name'])}**"
                 lines += [f"({targets[id(e)]})=", "{.dl-sig}", head, ""]
-                if e.get("setter"):
+                if e.get("setter", "").startswith("set"):  # others are the scene loader's (Label::pointAtText)
                     setter = self.setter_signature(t, e["setter"])
                     lines += ["{.dl-accessors}",
                               f"- {self.signature(setter, e['setter'])}",

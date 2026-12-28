@@ -4,7 +4,8 @@
 // A map layer wider or taller than 64 cells isn't compiled into the program: the build writes it
 // to the ROM file `maps/chunks.bin` in chunks of 32x32 cells (2 KB, edge chunks padded), and a
 // TileMapData (tile_map_data.h) reads its cells through this cache. There is one cache for every
-// streamed layer, DL_MAP_CHUNKS slots, reserved before the game starts.
+// streamed layer, DL_MAP_CHUNKS slots of 2 KB. The generated maps.cpp has their memory and hands it over
+// with a MapChunkMemory, only when the game has a streamed layer.
 //
 // Two ways in:
 //   - `prefetch`: the renderer asks for the chunks under a layer's window and a margin around it
@@ -51,6 +52,12 @@ struct Stats
 
 } // namespace map_chunks
 
+// The cache's memory: DL_MAP_CHUNKS chunks (a global).
+struct MapChunkMemory
+{
+    explicit MapChunkMemory(uint16_t (*chunks)[map_chunks::CELLS]);
+};
+
 class MapChunkCache
 {
 public:
@@ -83,11 +90,12 @@ private:
         uint32_t lastUse = 0; // the frame it was last read
     };
 
+    friend struct MapChunkMemory;
     const uint16_t *load(const TileMapData &map, int chunk);
     int freeSlot();
 
     Slot slots_[DL_MAP_CHUNKS];
-    uint16_t cells_[DL_MAP_CHUNKS][map_chunks::CELLS];
+    uint16_t (*cells_)[map_chunks::CELLS] = nullptr; // the MapChunkMemory's
     map_chunks::Reader reader_;
     map_chunks::Stats stats_;
     uint32_t frame_ = 1;

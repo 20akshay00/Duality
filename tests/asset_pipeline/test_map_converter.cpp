@@ -246,7 +246,9 @@ TEST(map_streams_large_layers_in_chunks)
     CHECK(cpp.find("static uint8_t dlMapSlots0[3] = {};") != std::string::npos);
     CHECK(cpp.find("static TileMapData dlMap0(\"wide/Ground\", dlTileSet0, 70, 2, 0u, dlMapSlots0);") !=
           std::string::npos);
+    CHECK(cpp.find("MapChunkMemory") != std::string::npos);
     CHECK(mapsToCpp(sets, {m}).find("dlMapCells0") != std::string::npos); // no chunk file: compiled in
+    CHECK(mapsToCpp(sets, {m}).find("MapChunkMemory") == std::string::npos); // and no memory for chunks
 
     std::ofstream("build/tests/maps/wide.import.json") << R"({ "stream": false })";
     ConvertedMap kept;

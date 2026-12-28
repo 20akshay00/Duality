@@ -5,7 +5,7 @@ parts. docs/game-features-plan.md left wireless play out; this plan takes it up.
 
 **One piece per session.** A session reads this file's *Status*, its own piece, and the files the piece
 names. At the end it updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/), and
-waits for the owner's approval to commit. Every piece follows the engine's rules in CLAUDE.md: engine,
+waits for the owner's approval to commit. Every piece follows the engine's rules in AGENTS.md: engine,
 scene file and editor in one piece, a test for new engine logic, `///` docs on everything registered, DS
 costs measured in melonDS. The DSi is touched only in RAM and on its SD card, never its NAND.
 
@@ -126,7 +126,7 @@ ARM7 (`I2CREGPM_PWRIF`, `IRQ_I2C` in libnds' headers). duality links its own ARM
 3. The engine writes the stores a game marked (`DL_SAVE` gets a flag, or the game connects to an
    `os` signal; decide in step 1) and answers the ARM7.
 4. Measure on the DSi how long the write takes and how long the button allows. A test ROM prints the
-   raw register values and the times (see the hardware rules in CLAUDE.md).
+   raw register values and the times (see the hardware rules in AGENTS.md).
    **Answer (2026-12-22, the owner's DSi, hardware_probes/power_button/: its ARM7 never acts on a
    press; the PC read the log over Wi-Fi, listen.py).** Register 0x10 first reads 0x08 (bit 3) when the
    button goes down, then 0x01 on release after a tap (150 ms later), or 0x02 once it is held (420 ms

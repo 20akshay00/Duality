@@ -328,7 +328,7 @@ void Catcher::process()
 
 void Catcher::onSpawnTimer(Timer &timer)
 {
-    if (pool_.active() < pool_.capacity())
+    if (!pool_.full())
         spawn();
     const fx12 wait = firstWait_ - 0.05_fx * level(); // 3 frames sooner each level
     timer.waitTime = wait < 0.2_fx ? 0.2_fx : wait;   // from the next wait on

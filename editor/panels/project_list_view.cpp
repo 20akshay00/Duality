@@ -3,6 +3,7 @@
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "editor/project/project_list/new_game.h"
+#include "editor/widgets/editor_checkbox.h"
 #include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "third_party/lodepng/lodepng.h"
@@ -344,6 +345,7 @@ void ProjectListView::openNewGame(const std::string &parent)
     newGameName_.clear();
     newGameParent_ = parent;
     newGameProblem_.clear();
+    newGameAgentNotes_ = false;
     openNewGame_ = true;
 }
 
@@ -411,13 +413,17 @@ void ProjectListView::drawNewGame(std::optional<ProjectListAction> &action, SDL_
     else
         wrappedLine(muted, "Makes " + normalProjectFolder(newGameParent_) + "/" + folderName + ", with " + folderName +
                                ".nds");
+    ImGui::SetCursorPosX(fieldX);
+    editor_checkbox::draw("Add notes for coding agents", &newGameAgentNotes_);
+    ImGui::SetItemTooltip("Adds AGENTS.md, which tells a coding agent how a duality game is written, built and checked,\n"
+                          "and a CLAUDE.md that points Claude Code to it. You can edit or delete both.");
     if (!newGameProblem_.empty())
         wrappedLine(ImGui::GetColorU32(monitor_style::ERR), newGameProblem_);
     ImGui::Spacing();
     ImGui::BeginDisabled(folderName.empty() || newGameParent_.empty());
     if (ImGui::Button("Create") || (enter && !folderName.empty() && !newGameParent_.empty()))
     {
-        action = ProjectListAction{ProjectListAction::Kind::Create, newGameParent_, newGameName_};
+        action = ProjectListAction{ProjectListAction::Kind::Create, newGameParent_, newGameName_, newGameAgentNotes_};
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndDisabled();

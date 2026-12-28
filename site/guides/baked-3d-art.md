@@ -64,7 +64,7 @@ level breaks a budget. Commit the script, the `.glb` it writes and its reference
 the game never needs Blender and every change to the level is a reviewable change to numbers.
 
 To make a new level, copy `clearing_blender.py` and change its layout. The pieces come from a kit of
-modules beside it, listed in `examples/wizard/CLAUDE.md`: `level_shapes.py` has columns, steps,
+modules beside it, listed in `examples/wizard/AGENTS.md`: `level_shapes.py` has columns, steps,
 boulders, leaf clumps and the jagged grass lip round an outline; `level_bake.py` joins, unwraps, bakes
 and exports, in that order. A piece a second level could use goes into the kit.
 

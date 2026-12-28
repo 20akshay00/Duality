@@ -39,6 +39,7 @@ struct ProjectListAction
     } kind;
     std::string folder;
     std::string text;
+    bool agentNotes = false; // Create: notes for coding agents too (new_game.h)
 };
 
 class ProjectListView
@@ -85,6 +86,7 @@ private:
     // another thread, so behind a mutex).
     std::string newGameName_, newGameParent_, newGameProblem_;
     bool openNewGame_ = false;
+    bool newGameAgentNotes_ = false; // the dialog's tick, off each time it opens
     std::mutex chosenMutex_;
     std::optional<std::string> chosenParent_; // guarded by chosenMutex_
 };

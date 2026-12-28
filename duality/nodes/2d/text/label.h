@@ -93,6 +93,7 @@ public:
     /// instead.
     /// @multiline
     const char *text() const { return source_; }
+    /// Shows `text` as it is ('%' is just a character), cut at 47 characters (Engine limits). It is copied.
     void setText(const char *text);
     // The scene loader's: shows `text` without copying it, so of any length. It must stay valid while the
     // label may show it (a scene's data does; the PC host keeps a reloaded scene's old data).

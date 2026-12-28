@@ -7,7 +7,7 @@ where the engine made a game work around it. This file lists each gap as a piece
 the piece names; docs/baked-3d-art.md explains the art pipeline the gaps were met in. At the end the session
 updates *Status* (one line: date, commit), records decisions on its subsystem's internals page (site/internals/) (and docs/3d-plan.md's
 "Decisions" if they touch 3D), and waits for the owner's approval to commit. Every piece follows the
-engine's rules in CLAUDE.md: a test for new engine logic, `///` docs on everything registered, the layer
+engine's rules in AGENTS.md: a test for new engine logic, `///` docs on everything registered, the layer
 check, DS costs measured in melonDS before the piece is called done.
 
 The pieces are independent unless *Depends* says so. Suggested order: G1, G2, G3 first (they make every
@@ -21,7 +21,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G2 build-time budgets | done 2026-12-17, branch g2-budgets (f06e689 + merge of main: Sprite3D, group memberships, limits named by setting); look test: look 1095 polygons, play 1465, slot 0 full; wizard: mystic 1583, play 1369 |
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
 | G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (archive/architecture.md, "Debug tools") |
-| G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |
+| G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; the DS freeze while casting into the thicket was found and fixed 2026-12-12 (libnds' `oamUpdate` took DMA 3 from the 3D list: `platform.cpp`, `copySpriteTable`) |
 | G5 groups | done 2026-12-11, commit "G5: groups" |
 | G6 follow camera that stays out of walls | done 2026-12-11, commit "G6: SpringArm3D, a follow camera that stays out of walls" |
 | G7 sky node | done 2026-12-12, commit "G7: Sky3D, a sky drawn behind everything" |

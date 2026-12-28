@@ -235,13 +235,8 @@ bool EditorApp::init()
     ImGui_ImplSDL3_InitForSDLRenderer(window_, renderer_);
     ImGui_ImplSDLRenderer3_Init(renderer_);
 
-    // The engine for the canvas's preview. The editor lives in the duality folder's
-    // build/editor/, so the engine's own files (fonts/) are two levels up.
-    std::filesystem::path engine = (utf8Path(SDL_GetBasePath()) / ".." / "..").lexically_normal();
-    engineFolder_ = utf8Text(engine);
-    std::replace(engineFolder_.begin(), engineFolder_.end(), '\\', '/');
-    while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
-        engineFolder_.pop_back();
+    // The engine for the canvas's preview, with the engine's own files (fonts/).
+    engineFolder_ = editorEngineFolder();
     // For games made by New game: their build.cmd / run.cmd find the engine through this record.
     if (const std::string problem = writeEngineFolderRecord(settings_.folder(), engineFolder_); !problem.empty())
         log_.warning("The engine's folder isn't recorded for new games' build.cmd: " + problem);
@@ -485,7 +480,8 @@ void EditorApp::projectListAction(const ProjectListAction &action)
     case Kind::Create:
     {
         std::string folder;
-        if (const std::string problem = createGame(action.folder, action.text, engineFolder_, folder); !problem.empty())
+        if (const std::string problem = createGame(action.folder, action.text, engineFolder_, action.agentNotes, folder);
+            !problem.empty())
             projectList_.newGameFailed(problem);
         else
             openProject(folder);

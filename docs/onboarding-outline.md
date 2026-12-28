@@ -29,7 +29,7 @@ needs them is approved (each has a "measure" line below):
 
 Numbers: *Processors and memory*, *The display and the frame*.
 Read: `docs/learning/pc-host.html` (section 6), `duality/platform/nds/platform.cpp` (`init`, `requireDSi`),
-`duality/core/memory/bump_allocator.h`, CLAUDE.md's *Rules*.
+`duality/core/memory/bump_allocator.h`, AGENTS.md's *Rules*.
 
 1. Two processors: the ARM9 runs the game, the ARM7 runs sound, touch, X/Y, the lid, Wi-Fi.
    They share main RAM and pass messages (the IPC FIFO, named only).
@@ -291,9 +291,9 @@ Facts (collected 2026-12-06 from archive/architecture.md and the code; a chapter
   engine's books except node sizes, which are the PC's (8-byte pointers); Time is PC microseconds, not
   DS time (archive/architecture.md, *Debug tools*). It doesn't show RAM as a whole (docs/learning/phase-log.md, "Not done").
 - Measuring: `platform::ticks()` / `ticksToMicros`, `app::frameTimes()` (raw ticks, 11 timer reads a
-  frame) (CLAUDE.md, archive/architecture.md *Debug tools*).
+  frame) (AGENTS.md, archive/architecture.md *Debug tools*).
 - PC vs DS: the ARM9 silently misreads unaligned 32-bit loads (archive/architecture.md, line ~239); melonDS
-  emulates neither the cache nor DMA's view of it, and DMA can't read DTCM (the stack) (CLAUDE.md
+  emulates neither the cache nor DMA's view of it, and DMA can't read DTCM (the stack) (AGENTS.md
   *Rules*; the Keyboard's blank tiles, archive/architecture.md *Phase 10*).
 - Found in O-10: the load check is `loadScene`'s pass 1 ("scene '%s': needs %lu bytes of %s memory,
   only %lu of %lu free", `nodes/io/scene_loader.cpp`); it ignored the other screen's share of

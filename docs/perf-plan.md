@@ -324,9 +324,18 @@ The earlier suspects (`SpringArm3D`, `BoneAttachment3D`, and `updateCameras`) ar
   functions. No single one stands out.
 - `forEachCamera` still walks the tree, 40 µs in the wizard.
 - The hub's return from Paint is unchanged: 23.6 ms once, 18.7 of it the scene change.
-- On the PC host the platformer's `crowd` scene no longer loads: it needs 67,102 bytes of scene memory and has
-  65,536. The DS's smaller pointers still fit.
 
-### Owner checks (pass 4)
+### On a DSi (2026-12-28)
 
-- On a DSi: the wizard replay ROM. "3d send" should read about 1.5 ms, not about 10.
+`build CHECKS=replays/dsi.list` in examples/showcase, twice, and the wizard's replay, all sent by tools/dsi_session.py.
+All 21 replays ended in melonDS's states both times, and the owner found picture and sound fine.
+
+- The wizard's "3d send" is at most 1.9 ms, so the late-list fix holds. Its frames average 5.7 to 7.1 ms.
+- Frames take about 1.5 to 2.5 times as long as in melonDS, which has no model of the memory cache. The heaviest
+  scene, `hoists`, peaks at 9.4 ms.
+- Saving to or loading from the card takes one frame of 19 to 32 ms, and opening the first ROM file 23.5 ms.
+- **Starting the microphone stopped the game for 328 ms**, seen on entering the showcase's Lantern: libnds waits for
+  the ARM7, which spends 320 ms in a loop while a DSi's audio codec powers up. Fixed the same day
+  (`duality/platform/nds/microphone.cpp`; site/internals/sound.md, "The microphone"). In a second run the microphone
+  took 330 ms to start, no frame near it took more than 18.3 ms, and a second visit had no slow start. The owner saw the
+  light follow their breath both times and heard no gap in the music.

@@ -784,6 +784,15 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
 
 // --- art.cpp -----------------------------------------------------------------------------------
 
+int bitmapMemoryBytes(const std::vector<BakedArt> &art)
+{
+    int bytes = 0;
+    for (const BakedArt &a : art)
+        if (a.bitmap)
+            bytes += (a.width * a.height + BitmapMemory::BLOCK - 1) / BitmapMemory::BLOCK * BitmapMemory::BLOCK;
+    return std::min(bytes, BitmapMemory::MOST_BYTES);
+}
+
 std::string artToCpp(const std::vector<BakedArt> &art)
 {
     std::ostringstream o;
@@ -906,6 +915,10 @@ std::string artToCpp(const std::vector<BakedArt> &art)
         const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";
     }
+    if (const int bytes = bitmapMemoryBytes(art))
+        o << "\n// Where the bitmaps' pixels are copied while they are shown.\n"
+             "alignas(4) static uint8_t dlBitmapMemory[" << bytes << "];\n"
+             "static const BitmapMemory dlBitmaps(dlBitmapMemory, sizeof dlBitmapMemory);\n";
     return o.str();
 }
 

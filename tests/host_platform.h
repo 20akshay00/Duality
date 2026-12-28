@@ -54,6 +54,7 @@ struct Counters
     uint32_t ticksPerRead = 0;
     uint32_t tickClock = 0;
     bool micActive = false;    // setMicActive
+    bool micStarting = false;  // micStarting's answer
     int8_t *recordTo = nullptr; // recordMic
     int recordCapacity = 0, recorded = 0;
     int battery = 15;          // batteryLevel's answer

@@ -34,10 +34,13 @@ struct HostOptions
     int player = 0; // --player N: one of several games side by side on this PC, each a console of its own:
                     // its owner is "Player N", 1 is on the left and 2 on the right, and from 2 on its
                     // saves are its own
+    bool step = false;   // --step: a program plays, a few frames at a time, over stdin and stdout (pc_tools/step_session.h)
     bool remote = false; // --remote: the editor asks about the running tree on stdin (pc_tools/remote_messages.h)
 
     // A replay: the host runs on its own, with nobody at the window.
-    bool replaying() const { return !inputPath.empty() || frames > 0 || !captureFrames.empty(); }
+    bool replaying() const { return scripted() || frames > 0 || !captureFrames.empty(); }
+    // Its input comes from an input script, not the keyboard and mouse: --input's, or the one each step brings.
+    bool scripted() const { return !inputPath.empty() || step; }
     bool headless() const { return replaying() && !showReplay; }
 };
 

@@ -12,7 +12,8 @@ at the end of this page cover that behaviour.
 
 1. `tools/check_layers.py`: includes point down the layers only, and no folder holds more than 25
    code files.
-2. `tools/check_notes.py`: every backticked path in a `CLAUDE.md` still exists.
+2. `tools/check_notes.py`: every backticked path in an `AGENTS.md` still exists, and each
+   `CLAUDE.md` only imports the `AGENTS.md` beside it.
 3. `tools/check_spacing.py`: the editor's gaps and paddings come from its metrics.
 4. The unit tests, `build/tests/host_tests.exe`, built incrementally by `tools/test.mk` from
    `tests/`, whose folders mirror the source folders. They cover the engine, the asset pipeline,
@@ -57,6 +58,14 @@ never drops a frame.
   frame. `--function NAME` shows one function by instruction, and `--thumb` lists the costliest Thumb code. In
   melonDS, the tool also reads the card's image. The stage times say which part of a frame is slow, and the
   profile says why. Use it before changing code for speed. Other ROMs hold none of it.
+- `build CHECKS=replays/LIST.list` makes one ROM that plays a list of scenes and scripts in turn
+  (`duality/replay_checks.h`). After each it reports the frame times and a checksum of the game's state, on the card in
+  `duality_checks.txt` and in the log. `python tools/compare_checks.py EXPECTED REPORT` compares two consoles'
+  reports of the same build, usually melonDS's with a DSi's. A scene that ends in another state on the DSi shows a
+  difference between the hardware and the emulator, or a script that depends on the clock or on the card. The
+  checksum says nothing about the picture or the sound. `examples/showcase/replays/dsi.list` covers most of the
+  showcase in four minutes. `python tools/dsi_session.py FOLDER ROM...` sends such ROMs, built with `DEBUG=1`, to a
+  DSi in turn over Wi-Fi and keeps their logs.
 - The DSi runs its ARM9 at 134 MHz against the DS's 67 MHz, so a frame that fits on a DSi may
   drop frames on a DS. melonDS and DeSmuME run at the DS's speed by default.
 

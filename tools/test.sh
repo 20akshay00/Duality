@@ -16,7 +16,7 @@ HOST_CXX="${HOST_CXX:-g++}"
 MAKE="make"
 [ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe
 
-# Includes follow the layers; folders past the size limit are listed (CLAUDE.md "Keeping it navigable").
+# Includes follow the layers; folders past the size limit are listed (AGENTS.md "Keeping it navigable").
 python3 tools/check_layers.py
 python3 tools/check_notes.py
 python3 tools/check_spacing.py
@@ -31,6 +31,7 @@ fi
 ./build/tests/host_tests.exe
 # A replay of the look test in the PC host, end to end (needs its PC build).
 bash tools/replay_test.sh
+python3 tools/plain_reference.py --test
 # The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).
 if [ -f ./build/tests/dldoc_tests.exe ]; then
     ./build/tests/dldoc_tests.exe

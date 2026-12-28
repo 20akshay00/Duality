@@ -87,10 +87,38 @@ frames and what is held, such as `0-59 Right` or `240-250 touch 40 96 -> 200 96`
 after N frames, `--capture F1,F2 PATH` saves both screens at those frames as PNG files, `--print
 NODE:PROPERTY` writes a property when the host quits, and `--record FILE` writes a person's play as
 a script. A replay's window is hidden, its frames run as fast as the PC can go, it has no sound, and
-a panic exits with code 2 instead of waiting at a message box. With the environment variable
+a panic exits with code 2 instead of waiting at a message box. A capture past the replay's last frame is an
+error, because frames count from 0. On Windows `run replay ARGS` in a game's folder builds the game and passes
+these arguments and the exit code through. It keeps the replay's saves in `build/replay-saves`, emptied
+first, so a replay always starts the same and leaves the player's saves alone; `DUALITY_SAVE_DIR` picks
+another folder. With the environment variable
 `DUALITY_AUDIO_DUMP` naming a file, a replay mixes one frame's sound per frame into it (raw signed 8-bit
 stereo at 32,768 Hz), so a script can check levels and panning without a sound device. The same script format plays on the
 DS in a replay build (`build REPLAY=`).
+
+## Stepping
+
+With `--step` a program plays the game. The game stands still until a line of JSON on its standard input asks
+for something, and each request is answered by one line on its standard output; everything else the host prints
+goes to standard error. `run step ARGS` in a game's folder builds the game and starts it this way.
+
+| Request | Does |
+|---|---|
+| `{"ask":"step","frames":30,"hold":"A Right"}` | runs 30 frames with those buttons held, and answers with the last frame's number and the scenes running |
+| `{"ask":"nodes","type":"Enemy","properties":["position"]}` | lists the nodes of a type and of those derived from it, with those values |
+| `{"ask":"node","path":"Hud/Score","properties":["text"]}` | one node's values; all of them without `properties` |
+| `{"ask":"set","path":"Boat","property":"position","value":[128,360]}` | changes a value through its setter |
+| `{"ask":"tree"}` | the whole node tree |
+| `{"ask":"capture","path":"build/look"}` | saves both screens as build/look.png |
+| `{"ask":"quit"}` | quits, as the end of the input does |
+
+`hold` is written as in an input script, so `touch 40 96 -> 200 96` drags the stylus over the step's frames.
+`--record FILE` saves what was played as an input script, without what `set` changed. The seed is fixed as in a
+replay, so the same steps give the same game. With `--show` the window is visible and the game keeps the DS's
+speed. A panic ends the host with exit code 2 and its message on standard error.
+
+`tools/replay_test.sh` plays the look test's walk in steps, replays the recording, and checks that both end
+exactly where the plain replay does.
 
 ## Two games side by side
 
@@ -123,11 +151,17 @@ because they would take RAM and time on every DS build.
 desktop, so it can run beside other work and in the tests. `tools/replay_test.sh` replays the look
 test, rather than a game kept only for the test.
 
+**A stepped game talks over standard input and output.** The program that steps it starts it and ends it, so
+nothing is left running. A background game that separate commands connect to was rejected: it needs a port and
+cleaning up, and a moment in a game can be reached again by replaying up to it. The requests are the Remote
+tree's messages (`duality/pc_tools/remote_messages.h`) with a few more, and a step's input is read by the input
+script's own reader, so a step and a replay can't differ.
+
 ## Folders
 
 - `duality/platform/pc/`: the platform, `main.cpp`, crash handling, the input-script recorder
 - `duality/platform/pc/ds_display/`: `DisplayEmulator`, `GeometryEngine`, `RenderingEngine`
 - `duality/platform/pc/ds_sound/`: the tone and noise channels
-- `duality/pc_tools/`: the resource monitor, scene reloading, collision shapes, node values, the Remote tree
+- `duality/pc_tools/`: the resource monitor, scene reloading, collision shapes, node values, the Remote tree, stepping
 - `duality/core/input/input_script.h`: the input-script reader shared with the DS
 - `tests/platform/`: the models' tests, with melonDS captures

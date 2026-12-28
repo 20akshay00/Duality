@@ -44,3 +44,47 @@ if [ -z "$Y" ] || ! awk -v y="$Y" 'BEGIN { exit !(y > 1.7 && y < 1.85) }'; then
     exit 1
 fi
 echo "replay test passed: the wizard climbed onto the ledge (y = $Y)"
+
+# The same walk played in steps (--step, duality/pc_tools/step_session.h) and recorded: the steps, the replay
+# above and a replay of the recording must all end in the same place, to the last digit.
+WANT=$(echo "$OUT" | grep '^Wizard:position')
+TEMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TEMP_DIR"' EXIT
+STEPS=$("./$EXE" --step --record "$TEMP_DIR/steps.txt" --print Wizard:position 2>"$TEMP_DIR/log" <<'END' | tr -d '\r'
+{"ask":"step","frames":60,"hold":"Up"}
+{"ask":"step","frames":41,"hold":"Left"}
+{"ask":"step","frames":12,"hold":"Up"}
+{"ask":"step","frames":7}
+{"ask":"nodes","type":"MeshInstance3D"}
+{"ask":"step","frames":81,"hold":"A"}
+{"ask":"step","frames":9}
+{"ask":"step","frames":5,"hold":"Right"}
+{"ask":"step","frames":18}
+{"ask":"step","frames":0}
+{"ask":"step","frames":27,"hold":"Up"}
+{"ask":"step","frames":16,"hold":"Up Right"}
+{"ask":"step","frames":24,"hold":"Up"}
+{"ask":"step","frames":16,"hold":"Up Right"}
+{"ask":"step","frames":24,"hold":"Up"}
+{"ask":"step","frames":11,"hold":"Up Right"}
+{"ask":"step","frames":69,"hold":"Up"}
+{"ask":"node","path":"Wizard","properties":["position"]}
+{"ask":"quit"}
+END
+)
+STEPPED=$(tr -d '\r' < "$TEMP_DIR/log" | grep '^Wizard:position')
+REPLAYED=$("./$EXE" --input "$TEMP_DIR/steps.txt" --frames 420 --print Wizard:position 2>&1 | tr -d '\r' | grep '^Wizard:position')
+WANT=$(echo "$WANT" | tr -d '\r')
+if [ "$STEPPED" != "$WANT" ] || [ "$REPLAYED" != "$WANT" ]; then
+    echo "$STEPS"
+    echo "step test FAILED: the replay ends at $WANT, the steps at $STEPPED, their recording at $REPLAYED"
+    exit 1
+fi
+# Only answers on stdout, one a request (quit has none), and the bad step refused without stopping the game.
+if [ "$(echo "$STEPS" | wc -l)" -ne 18 ] || echo "$STEPS" | grep -qv '^{' ||
+    ! echo "$STEPS" | grep -q '^{"error":"\\"frames\\"' || ! echo "$STEPS" | grep -q '"frame":419'; then
+    echo "$STEPS"
+    echo "step test FAILED: the answers aren't as expected"
+    exit 1
+fi
+echo "step test passed: steps, their recording and the replay agree ($WANT)"

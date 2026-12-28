@@ -25,6 +25,7 @@
 #include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/input_script/input_recorder.h"
+#include "duality/platform/pc/screen_capture.h"
 #include "duality/platform/pc/local_link/udp_link.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
@@ -86,8 +87,8 @@ struct HostState
     // Replays and recordings (host_options.h). Frames are numbered as input scripts count them:
     // `frame` is the number of the frame whose input is read next.
     int frame = 0;
-    InputScript script;                      // --input
-    int lastFrame = -1;                      // a replay ends once this frame is shown
+    InputScript script;                      // --input, or the step under way (--step)
+    int lastFrame = -1;                      // a replay ends, or a step is done, once this frame is shown
     bool replayDone = false;                 // ... and quits when the next frame would begin
     std::unique_ptr<InputRecorder> recorder; // --record
 };
@@ -145,6 +146,8 @@ void startReplay()
 {
     HostState &h = host();
     const HostOptions &o = hostOptions();
+    if (o.step)
+        return; // each step brings its own script and last frame (pollInput)
     if (!o.inputPath.empty())
     {
         std::ifstream file(o.inputPath, std::ios::binary);
@@ -171,10 +174,27 @@ void startReplay()
             h.lastFrame = f > h.lastFrame ? f : h.lastFrame;
         h.lastFrame = h.lastFrame < 0 ? 0 : h.lastFrame;
     }
+    for (int f : o.captureFrames)
+        if (f > h.lastFrame)
+        {
+            std::fprintf(stderr, "--capture %d: the replay's last frame is %d (--frames %d, counted from 0)\n", f,
+                         h.lastFrame, o.frames);
+            std::exit(1);
+        }
 }
 
-// --capture: both screens as the console shows them (top above bottom) in one 256x384 PNG.
 void saveCapture(int frame)
+{
+    const std::string path = hostOptions().capturePath + "-" + std::to_string(frame) + ".png";
+    if (const std::string problem = pc_host::saveScreens(path); !problem.empty())
+        std::fprintf(stderr, "duality: %s\n", problem.c_str());
+    else
+        std::printf("duality: frame %d saved to %s\n", frame, path.c_str());
+}
+
+} // namespace
+
+std::string pc_host::saveScreens(const std::string &path)
 {
     HostState &h = host();
     const std::vector<uint32_t> &top = h.pixels[h.mainOnBottom ? 1 : 0], &bottom = h.pixels[h.mainOnBottom ? 0 : 1];
@@ -187,16 +207,16 @@ void saveCapture(int frame)
         rgba[i * 4 + 2] = uint8_t(argb);
         rgba[i * 4 + 3] = 255;
     }
-    const std::string path = hostOptions().capturePath + "-" + std::to_string(frame) + ".png";
     const std::filesystem::path folder = std::filesystem::path(path).parent_path();
     std::error_code ignored;
     if (!folder.empty())
         std::filesystem::create_directories(folder, ignored);
     if (const unsigned error = lodepng::encode(path, rgba, SCREEN_W, SCREEN_H * 2))
-        std::fprintf(stderr, "duality: can't write %s (%s)\n", path.c_str(), lodepng_error_text(error));
-    else
-        std::printf("duality: frame %d saved to %s\n", frame, path.c_str());
+        return "can't write " + path + " (" + lodepng_error_text(error) + ")";
+    return "";
 }
+
+namespace {
 
 // Keyboard layout of common DS emulators.
 struct KeyMap
@@ -385,6 +405,8 @@ void pollInput(input::RawInput &raw)
     HostState &h = host();
     if (h.replayDone)
         quit();
+    if (hostOptions().step && h.frame > h.lastFrame && !pcToolHooks().nextStep(h.frame, h.script, h.lastFrame))
+        quit();
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
@@ -415,10 +437,12 @@ void pollInput(input::RawInput &raw)
     if (pcToolHooks().answerEditor)
         pcToolHooks().answerEditor();
 
-    if (!hostOptions().inputPath.empty())
+    if (hostOptions().scripted())
     {
         h.script.apply(h.frame++, raw);
         h.lidClosed = raw.lidClosed;
+        if (h.recorder) // a stepped game's
+            h.recorder->add(raw);
         return;
     }
 
@@ -558,13 +582,18 @@ void sleepUntilLidOpens()
 {
     // Like the DS asleep: both screens dark, no sound, nothing runs, until F3.
     HostState &h = host();
-    if (!hostOptions().inputPath.empty())
+    if (hostOptions().scripted())
     {
         // A replay sleeps through the script's frames with the lid shut (no frame is shown).
         while (h.script.lidClosedAt(h.frame) && h.frame <= h.lastFrame)
-            h.frame++;
+        {
+            input::RawInput raw;
+            h.script.apply(h.frame++, raw);
+            if (h.recorder)
+                h.recorder->add(raw);
+        }
         h.lidClosed = false;
-        h.replayDone = h.frame > h.lastFrame;
+        h.replayDone = h.frame > h.lastFrame && !hostOptions().step;
         return;
     }
     pc_audio::setPaused(true);
@@ -673,7 +702,7 @@ void finishFrame()
 {
     HostState &h = host();
     pc_audio::frameShown();
-    if (hostOptions().replaying())
+    if (hostOptions().replaying() && !hostOptions().step)
     {
         const int shown = h.frame - 1;
         for (int f : hostOptions().captureFrames)

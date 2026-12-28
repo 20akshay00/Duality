@@ -3,7 +3,7 @@
 // them in the scene tree, the inspector and the Problems panel.
 //
 // A table of rules over a node's data (its type, its property values, its children's
-// types), not code in the node classes: the DS pays nothing for them (CLAUDE.md, "Tooling
+// types), not code in the node classes: the DS pays nothing for them (AGENTS.md, "Tooling
 // must not cost the DS space or time"). PC only (duality/asset_pipeline/). The rules:
 //
 //   Sprite2D, Background2D   no texture         draws nothing
