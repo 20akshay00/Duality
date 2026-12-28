@@ -334,7 +334,8 @@ All 21 replays ended in melonDS's states both times, and the owner found picture
 - Frames take about 1.5 to 2.5 times as long as in melonDS, which has no model of the memory cache. The heaviest
   scene, `hoists`, peaks at 9.4 ms.
 - Saving to or loading from the card takes one frame of 19 to 32 ms, and opening the first ROM file 23.5 ms.
-- **Open: starting the microphone stops the game for 328 ms**, seen on entering the showcase's Lantern. libnds's
-  `soundMicRecord` waits for the ARM7, whose `micSetAmp_TWL` powers the DSi's audio codec up and then waits in a
-  fixed loop of 0x28E91F turns (320 ms) with its interrupts off. A DS's microphone has no such wait, and neither has
-  a DSi's that is already on, but `soundMicOff` turns it off again.
+- **Starting the microphone stopped the game for 328 ms**, seen on entering the showcase's Lantern: libnds waits for
+  the ARM7, which spends 320 ms in a loop while a DSi's audio codec powers up. Fixed the same day
+  (`duality/platform/nds/microphone.cpp`; site/internals/sound.md, "The microphone"). In a second run the microphone
+  took 330 ms to start, no frame near it took more than 18.3 ms, and a second visit had no slow start. The owner saw the
+  light follow their breath both times and heard no gap in the music.

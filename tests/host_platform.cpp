@@ -213,6 +213,7 @@ void setChipChannel(int channel, int rate, int volume, int pan, int duty)
 }
 void stopChipChannel(int channel) { host_platform::counters().audio.push_back("chip stop " + std::to_string(channel)); }
 void setMicActive(bool on) { host_platform::counters().micActive = on; }
+bool micStarting() { return host_platform::counters().micStarting; }
 void recordMic(int8_t *to, int capacity)
 {
     host_platform::Counters &c = host_platform::counters();

@@ -150,7 +150,10 @@ void stopChipChannel(int channel);
 // up to `capacity`, until recordMic(nullptr, 0); micRecorded() is how many so far (written from
 // an interrupt on the DS: read it, don't cache it).
 constexpr int MIC_RATE = 8192;
-void setMicActive(bool on);
+void setMicActive(bool on); // every frame
+// The microphone was turned on and doesn't hear yet. On a DSi that takes a third of a second the first time,
+// in which the ARM7 answers nobody: a card read made meanwhile stops the game until it is over.
+bool micStarting();
 void recordMic(int8_t *to, int capacity);
 int micRecorded();
 // 8-bit signed samples played as an effect (a recording): `count` samples (the DS plays whole
