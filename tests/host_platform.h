@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "duality/platform/camera.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
@@ -55,6 +56,14 @@ struct Counters
     uint32_t tickClock = 0;
     bool micActive = false;    // setMicActive
     bool micStarting = false;  // micStarting's answer
+    // The cameras (updateCamera): what was asked for, and what the tests make of it.
+    bool hasCameras = true;
+    platform::CameraSource cameraWanted = platform::CameraSource::Off;
+    uint16_t *cameraBuffers[2] = {};
+    const uint16_t *cameraPicture = nullptr;
+    uint32_t cameraPictureNumber = 0;
+    bool cameraStarting = false;
+    int cameraStops = 0; // stopCamera
     int8_t *recordTo = nullptr; // recordMic
     int recordCapacity = 0, recorded = 0;
     int battery = 15;          // batteryLevel's answer

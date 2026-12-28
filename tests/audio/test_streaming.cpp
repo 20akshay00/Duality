@@ -197,6 +197,21 @@ TEST(a_stream_starts_with_a_few_blocks_and_tops_up_a_few_an_update)
     music_stream::stop();
 }
 
+TEST(a_stream_holds_off_its_reads_while_a_camera_starts)
+{
+    host_platform::reset();
+    putFile("sounds/long.dls", encodeStream(sweep(100000, 16000, 1), 0));
+    CHECK(music_stream::start("sounds/long.dls", false));
+    music_stream::update(); // 8 blocks
+    host_platform::counters().cameraStarting = true;
+    for (int i = 0; i < 10; i++)
+        music_stream::update();
+    pull(8 * stream_format::framesPerBlock(1), 1, 0);
+    CHECK(music_stream::gaps() == 0);
+    CHECK(pull(100, 1, 0)[50] == 0 && music_stream::gaps() == 1);
+    music_stream::stop();
+}
+
 // A DSi's ARM7 answers nobody while the microphone starts, so a card read then stops the game.
 TEST(a_stream_holds_off_its_reads_while_the_microphone_starts)
 {

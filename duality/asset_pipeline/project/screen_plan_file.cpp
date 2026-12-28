@@ -3,12 +3,12 @@
 #include "duality/core/hash.h"
 
 namespace {
-const char *const ROLE_NAMES[LAYER_ROLE_COUNT] = {"Off", "Debug", "Labels", "Image", "Bitmap", "3D"};
+const char *const ROLE_NAMES[LAYER_ROLE_COUNT] = {"Off", "Debug", "Labels", "Image", "Bitmap", "3D", "Camera"};
 
 // The structural rules only (which BG takes which role): what fits depends on the VRAM recipe
 // and the screen, which the converter checks (scene_converter.cpp).
 // (3D on BG2 too: dual-screen 3D's sub engine; the recipe's own check comes later.)
-constexpr EngineVram ANY_ENGINE{128 * 1024, 128 * 1024, 0x0F, true, true, false, true};
+constexpr EngineVram ANY_ENGINE{128 * 1024, 128 * 1024, 0x0F, true, true, false, true, true};
 } // namespace
 
 const char *roleName(LayerRole role) { return ROLE_NAMES[int(role)]; }
@@ -33,7 +33,7 @@ bool parseScreenPlan(const nlohmann::ordered_json &value, ScreenPlanSpec &out, s
         }
         if (!it.value().is_string())
         {
-            error = key + ": \"Off\", \"Debug\", \"Labels\", \"Image NAME\", \"Bitmap NAME\" or \"3D\"";
+            error = key + ": \"Off\", \"Debug\", \"Labels\", \"Image NAME\", \"Bitmap NAME\", \"Camera NAME\" or \"3D\"";
             return false;
         }
         const std::string text = it.value().get<std::string>();
@@ -45,14 +45,14 @@ bool parseScreenPlan(const nlohmann::ordered_json &value, ScreenPlanSpec &out, s
                 found = r;
         if (found < 0)
         {
-            error = key + ": unknown role \"" + role + "\" (Off, Debug, Labels, Image, Bitmap, 3D)";
+            error = key + ": unknown role \"" + role + "\" (Off, Debug, Labels, Image, Bitmap, Camera, 3D)";
             return false;
         }
         const LayerRole r = LayerRole(found);
-        const bool named = r == LayerRole::Image || r == LayerRole::Bitmap;
+        const bool named = roleHasName(r);
         if (named && name.empty())
         {
-            error = key + ": an " + role + " layer needs a name (\"" + role + " Sky\"): nodes say it in `layer`";
+            error = key + ": " + (r == LayerRole::Image ? "an " : "a ") + role + " layer needs a name (\"" + role + " Sky\"): nodes say it in `layer`";
             return false;
         }
         if (!named && !name.empty())

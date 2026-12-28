@@ -58,6 +58,27 @@ TEST(two_bitmaps_need_the_text_layers_off)
     CHECK(l.ok() && l.bitmapBase[2] == 4 && l.bitmapBase[3] == 0 && l.poolTiles == 0);
 }
 
+TEST(the_cameras_picture_takes_96_kb_of_the_main_engine)
+{
+    const VramLayout l = layout2D(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Image, LayerRole::Camera));
+    CHECK(l.ok());
+    CHECK(l.bitmapBase[3] == 2);                  // 32-128 KB: its rows past the 192nd fall outside
+    CHECK(l.mapBase[2] == 4 && l.poolBase == 1 && l.poolTiles == 256);
+    CHECK(layoutWith(plan(LayerRole::ThreeD, LayerRole::Off, LayerRole::Off, LayerRole::Camera), VramRecipe::threeD()).ok());
+
+    const ScreenPlan labels = plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Off, LayerRole::Camera);
+    CHECK(!layout2D(labels).ok());
+    CHECK(!layout2D(plan(LayerRole::Off, LayerRole::Off, LayerRole::Bitmap, LayerRole::Camera)).ok());
+    CHECK(!layout2D(plan(LayerRole::Off, LayerRole::Off, LayerRole::Camera, LayerRole::Camera)).ok());
+    CHECK(!layout2D(plan(LayerRole::Off, LayerRole::Camera, LayerRole::Off, LayerRole::Off)).ok());
+    CHECK(!layoutWith(plan(LayerRole::ThreeD, LayerRole::Off, LayerRole::Off, LayerRole::Camera), VramRecipe::dual3D()).ok());
+
+    // The sub engine has none: Off, so the labels stay.
+    CHECK(labels.onSubEngine().roles[3] == LayerRole::Off);
+    const VramLayout sub = layoutWith(labels, VramRecipe::twoD(), Engine::Sub);
+    CHECK(sub.ok() && sub.bitmapBase[3] == -1 && sub.tileBase[1] == 1);
+}
+
 TEST(plans_that_break_the_rules_are_refused)
 {
     CHECK(!layout2D(plan(LayerRole::Image, LayerRole::Labels, LayerRole::Off, LayerRole::Off)).ok()); // BG0 can't turn

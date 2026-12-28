@@ -14,7 +14,7 @@ void Background2D::setTexture(Texture *texture)
 {
     if (texture == texture_)
         return;
-    DL_ASSERT(!texture || texture->isBackground() || texture->isBitmap(),
+    DL_ASSERT(!texture || texture->isBackground() || texture->isBitmap() || texture->isDirectColor(),
               "'%s': texture '%s' is a sprite image (64x64 or smaller); a Background2D needs one larger than "
               "64x64 (or a bitmap: a canvas, or art with too many tiles for a tiled layer)",
               name(), texture->name());

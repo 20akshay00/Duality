@@ -125,6 +125,8 @@ int main(int argc, char **argv)
             hostOptions().captureFrames = captureFrames(argv[++i]);
             hostOptions().capturePath = argv[++i];
         }
+        else if (std::strcmp(argv[i], "--camera") == 0 && i + 1 < argc)
+            hostOptions().cameraPath = argv[++i];
         else if (std::strcmp(argv[i], "--print") == 0 && i + 1 < argc)
             hostOptions().prints.push_back(argv[++i]);
         else if (std::strcmp(argv[i], "--show") == 0)

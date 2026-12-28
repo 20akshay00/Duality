@@ -4,6 +4,7 @@
 // start-up (platform.cpp, init), and here it is pointed at the file and entered. Builds without it
 // (no START_PROGRAMS, no debug link) keep no loader and refuse.
 
+#include "duality/platform/camera.h"
 #include "duality/platform/platform.h"
 #include "duality/platform/unlaunch_autoload.h"
 #include "duality/platform/dsi_launcher_param.h"
@@ -59,6 +60,7 @@ const char *rebootWithAutoload(const uint8_t *block)
     // Everything for the next program (this block, flags at 0x02000000) must be in RAM, not in
     // the data cache, before the reset.
     DC_FlushAll();
+    stopCamera();
     // The ARM7 writes the power-management chip: warm boot (register 0x70), then reset (0x11).
     systemReboot();
     for (int frame = 0; frame < 60; frame++)
@@ -101,6 +103,7 @@ const char *rebootWithLauncherParam(const uint8_t *block)
         return "the warm-boot block's CRC differs from the BIOS's";
     std::memcpy(reinterpret_cast<void *>(DSI_LAUNCHER_PARAM_ADDRESS), block, DSI_LAUNCHER_PARAM_SIZE);
     DC_FlushAll(); // the block must be in RAM, not in the data cache, before the reset
+    stopCamera();
     fifoSendValue32(DL_FIFO_DSI_SYSTEM, DL_DSI_RESET_WARM);
     for (int frame = 0; frame < 60; frame++)
         swiWaitForVBlank();

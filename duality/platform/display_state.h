@@ -249,6 +249,9 @@ struct ImageLayerState
     // cleared first (another picture, or none). The placement as an Image layer's.
     const uint8_t *bitmap = nullptr;
     uint16_t bitmapWidth = 0, bitmapHeight = 0;
+    // A Camera layer: its picture, an rgb15 per pixel, 256 a row (bit 15 set: opaque), instead of `bitmap`; the rest
+    // of the above is the same.
+    const uint16_t *directBitmap = nullptr;
     uint16_t changedTop = 0, changedBottom = 0;
     bool fresh = false;
 };

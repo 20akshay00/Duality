@@ -28,7 +28,7 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 | E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28, saving included; open: the owner plays `delve` |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
 | E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
-| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made; next E10b |
+| E10 DSi cameras | large | | E10a: the probe (`hardware_probes/camera/`) ran on a DSi 2026-12-28, numbers below. Decisions 8 and 9 made. E10b: the Camera layer, the DSi driver and `camera::` work on a DSi (`examples/camera`, 2026-12-28); left: the `project.json` switch for the memory, the editor's test card, a showcase scene, a webcam on the PC |
 | E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | shelved 2026-12-28 after E12a: no game is near the limit (decision 10) |
 | E13 text beyond Latin-1 | large | E8 | not started |
@@ -284,7 +284,16 @@ fits only the DSi's 16 MB.
   - Photo: 0.12 to 0.13 s to enter capture mode, then about 0.15 s to the first picture. RGB works at
     640x480, so the 150 ms conversion from YUV isn't needed. Back to a live picture: about 0.28 s.
   - 600 KB to the SD card: 0.1 s.
-- E10b, the engine:
+- E10b, the engine. Built so far (2026-12-28), with what differs from the list below:
+  - The picture goes through RAM and is copied in VBlank (site/internals/rendering-2d.md): one VRAM bank instead
+    of two, for 1.5 ms per picture. The screen plan role is `Camera`, on the main engine only.
+  - Opening a camera is spread over frames; the first picture comes after 0.6 to 0.8 s, after a change 0.27 s.
+  - After a change of camera the port often reports an error and stops. The driver starts the picture again,
+    which adds up to 0.17 s; why it happens is not known.
+  - The rate stayed at 8.5 pictures a second at every brightness tried.
+  - The camera closes when no `Background2D` shows it any more, not when the scene leaves.
+
+  The list it started from:
   - `camera::available()`, `camera::open(Inner / Outer)`, `camera::close()`, and `camera::takePhoto(into)`.
   - `CameraTexture`, which a `Background2D` shows. It needs a new screen plan role for a picture with a
     colour per pixel. A 256x256 one fills a 128 KB bank by itself, so the plan must say what it displaces.
@@ -294,9 +303,11 @@ fits only the DSi's 16 MB.
   - The camera closes when the lid shuts or the scene leaves, and opens again after.
 - E10c, photos: save to the SD card as a file a PC opens, and load one back as a picture. Choose the format
   by its cost on the DS (BMP needs no encoder, JPEG is far smaller).
-- E10d, an AR demo (the owner's idea, 2026-12-28; not designed yet): a 3D object standing on a printed square
-  marker. The script finds the marker's four corners in the live picture, works out where the camera is from
-  them, and the 3D engine draws the object over the picture. First step: time the marker search on a DSi.
+- E10d, an AR demo without markers (agreed with the owner 2026-12-28): catch ghosts that float around the
+  player. The shift between one live picture and the next turns the `Camera3D`, and the 3D engine draws the
+  ghosts over the picture. It follows turning, not walking, and drifts, so ghosts wander and reappear. First
+  step: record live pictures on a DSi while turning, and try the tracking on the PC with them, to see whether
+  8.5 pictures a second is enough. Later, maybe: an object on a textured surface the player taps.
 - PC host: a webcam, or a picture or folder given with `--camera PATH`. Replays use the pictures, so tests
   repeat exactly.
 - Editor: the picture's place on the canvas shows a test card, and Project Settings holds the switch.

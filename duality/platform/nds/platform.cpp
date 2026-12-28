@@ -943,6 +943,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
             subLine = nullptr;
         if (role == LayerRole::Bitmap)
             imageIds[s][layer] = init(bg, BgType_Bmp8, BgSize_B8_256x256, layout.bitmapBase[bg], 0);
+        else if (role == LayerRole::Camera) // 256 rows to the hardware: the last 64 are past the engine's memory
+            imageIds[s][layer] = init(bg, BgType_Bmp16, BgSize_B16_256x256, layout.bitmapBase[bg], 0);
         else
             imageIds[s][layer] = init(bg, BgType_ExRotation, BgSize_ER_512x512,
                                       role == LayerRole::Image ? layout.mapBase[bg] : 4,
@@ -958,7 +960,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
         if (role == LayerRole::Image)
             clearVram(bgGetMapPtr(imageIds[s][layer]), IMAGE_MAP_CELLS * IMAGE_MAP_CELLS * 2);
         else
-            clearVram(bgGetGfxPtr(imageIds[s][layer]), BITMAP_BLOCKS * 16 * 1024);
+            clearVram(bgGetGfxPtr(imageIds[s][layer]),
+                      (role == LayerRole::Camera ? CAMERA_BLOCKS : BITMAP_BLOCKS) * 16 * 1024);
         bgShow(imageIds[s][layer]);
     }
     if (main && captures.mainBank >= 0) // BG2 (Off in the plan) shows the MainCapture bank on the others' frames
@@ -981,6 +984,17 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     }
     else
         imageVram[s].setLimit(0);
+}
+
+// A Camera layer's picture: 96 KB by DMA, 1.5 ms on a DSi (hardware_probes/camera), about a third of VBlank.
+void copyCameraPicture(int s, int layer, const ImageLayerState &image)
+{
+    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[s][layer]));
+    const uint32_t bytes = image.directBitmap ? uint32_t(image.bitmapHeight) * 512 : 0;
+    if (image.fresh && bytes < CAMERA_BLOCKS * 16 * 1024) // (only what the copy leaves: no time for both)
+        clearVram(vram + bytes, CAMERA_BLOCKS * 16 * 1024 - bytes);
+    if (bytes > 0)
+        copyToVram(image.directBitmap, vram, bytes);
 }
 
 // A Bitmap layer's changed rows into its VRAM (256 bytes a row), during VBlank; the whole
@@ -1579,6 +1593,8 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Bitmap))
                 copyBitmap(s, layer, state.screens[s].images[layer]);
+            else if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Camera))
+                copyCameraPicture(s, layer, state.screens[s].images[layer]);
             else if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Image))
             {
                 copyImageMap(state.screens[s][ImageLayer(layer)], imageCopies[s][layer],
