@@ -5,6 +5,7 @@
 // only tells Maxmod where it is; it's done once per sound, on first use. Recorded music
 // is a PCM stream (startPcmStream), decoded by audio/music_stream.cpp.
 
+#include "duality/platform/nds/microphone.h"
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
@@ -222,6 +223,7 @@ void reserveChipChannels(uint16_t channels) { mmLockChannels(channels); }
 
 void startChipChannel(int channel, bool noise, int rate, int volume, int pan, int duty)
 {
+    waitForMicrophone(); // its reply comes on the same channel
     if (noise)
         soundPlayNoiseChannel(channel, u16(rate), u8(volume), u8(pan));
     else

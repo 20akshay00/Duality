@@ -197,6 +197,29 @@ TEST(a_stream_starts_with_a_few_blocks_and_tops_up_a_few_an_update)
     music_stream::stop();
 }
 
+// A DSi's ARM7 answers nobody while the microphone starts, so a card read then stops the game.
+TEST(a_stream_holds_off_its_reads_while_the_microphone_starts)
+{
+    host_platform::reset();
+    const std::vector<uint8_t> bytes = encodeStream(sweep(100000, 16000, 1), 0);
+    putFile("sounds/long.dls", bytes);
+    const int fpb = stream_format::framesPerBlock(1);
+    CHECK(music_stream::start("sounds/long.dls", false));
+    music_stream::update(); // 8 blocks
+    host_platform::counters().micStarting = true;
+    for (int i = 0; i < 10; i++)
+        music_stream::update();
+    const std::vector<int16_t> once = decodeFile(bytes);
+    std::vector<int16_t> heard = pull(5 * fpb, 1, 0);
+    CHECK(music_stream::gaps() == 0);
+    music_stream::update(); // 3 blocks left: read all the same, rather than fall silent
+    const std::vector<int16_t> more = pull(7 * fpb, 1, 0);
+    heard.insert(heard.end(), more.begin(), more.end());
+    CHECK(std::equal(heard.begin(), heard.end(), once.begin()) && music_stream::gaps() == 0);
+    CHECK(pull(100, 1, 0)[50] == 0 && music_stream::gaps() == 1); // 12 blocks in all: the ten updates read none
+    music_stream::stop();
+}
+
 TEST(a_stream_plays_at_its_volume_and_rejects_other_files)
 {
     host_platform::reset();

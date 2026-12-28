@@ -17,17 +17,17 @@ Costs below marked "estimate" come from arithmetic on sizes. Nothing in this pla
 
 | Piece | Size | Depends on | State |
 |---|---|---|---|
-| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
-| E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner listens on a DSi with headphones, and looks at the Inspector's Sound section and the range circle |
-| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus, and a run on a DSi |
+| E1 pausing, hit-stop, and slow motion | medium | | merged 2026-12-24. Tested on the PC and in melonDS, run on a DSi 2026-12-28 |
+| E2 sound panning and volumes | medium | | merged 2026-12-24. Tested on the PC and in melonDS, and heard by the owner on a DSi 2026-12-28; open: the owner looks at the Inspector's Sound section and the range circle |
+| E3 menu templates: title, pause, options, save slots | medium | E1, E2 | merged 2026-12-24. Tested on the PC and in melonDS (`harbour_buttons.txt`: no dropped frame, slowest 10.1 ms, a scene change); open: the owner adds each view from the editor's Templates > Menus. Harbour run on a DSi 2026-12-28 |
 | E4 shape queries, and areas that detect tiles | medium | | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/physics.md); open: the owner tries the `quarry` scene and the ShapeCast2D handles in the editor |
-| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: a run on a DSi |
-| E5b moving platforms, 3D | medium | E5a | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner plays `hoists`, and a run on a DSi |
-| E6 pushing | medium | E5a (stacks ride on it) | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner adds a crate from the editor's Templates > Crates, and a run on a DSi |
-| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `warren`, and a run on a DSi |
-| E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); open: the owner plays `delve`, and a run on a DSi, saving included |
+| E5a moving platforms, 2D | medium | | merged 2026-12-24. Tested on the PC and in melonDS, run on a DSi 2026-12-28 |
+| E5b moving platforms, 3D | medium | E5a | merged 2026-12-27. Tested on the PC and in melonDS; run on a DSi 2026-12-28; open: the owner plays `hoists` |
+| E6 pushing | medium | E5a (stacks ride on it) | merged 2026-12-27. Tested on the PC and in melonDS; open: the owner adds a crate from the editor's Templates > Crates. Run on a DSi 2026-12-28 |
+| E7a maps that change, in RAM | large | E4 for its tile signals | merged 2026-12-24. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28; open: the owner plays `warren` |
+| E7b streamed maps that change, and saving changes | medium | E7a | merged 2026-12-27. Tested on the PC and measured in melonDS (site/internals/rendering-2d.md, "Maps that change"); run on a DSi 2026-12-28, saving included; open: the owner plays `delve` |
 | E8 label wrapping, long text, and text in the world | medium | | merged 2026-12-24. Tested on the PC and in melonDS; open: the owner drags the width handle in the editor |
-| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; open: the `letters` scene on a DSi from the SD card, and a file dropped on `files/` in the editor |
+| E9 a game's own files in the ROM | small | | merged 2026-12-24. Tested on the PC and in melonDS, where a 300 KB file read the same bytes; the same bytes on a DSi from its SD card 2026-12-28; open: a file dropped on `files/` in the editor |
 | E10 DSi cameras | large | | not started; E10a (the probe) can run at any time |
 | E11 editor conveniences | five small pieces | | merged 2026-12-27. Tested on the PC, and a restart checked on the PC host with showcase; open: the owner tries all five in the editor |
 | E12 art loaded per scene | large | | not started; E12a (measuring) comes first |

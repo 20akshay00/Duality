@@ -179,6 +179,7 @@ void startChipChannel(int, bool, int, int, int, int) {}
 void setChipChannel(int, int, int, int, int) {}
 void stopChipChannel(int) {}
 void setMicActive(bool) {}
+bool micStarting() { return false; }
 void recordMic(int8_t *, int) {}
 int micRecorded() { return 0; }
 int playSamples(int8_t *, int, int, int, int, int) { return 0; }

@@ -157,7 +157,13 @@ void stop()
     ended_ = true;
 }
 
-void update() { refill(BLOCKS_PER_UPDATE); }
+void update()
+{
+    const uint32_t left = written_.load(std::memory_order_relaxed) - played_.load(std::memory_order_acquire);
+    if (platform::micStarting() && left >= uint32_t(BLOCKS_WHILE_MIC_STARTS))
+        return;
+    refill(BLOCKS_PER_UPDATE);
+}
 
 bool active() { return file_ >= 0 && !ended_.load(std::memory_order_acquire); }
 

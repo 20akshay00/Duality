@@ -94,8 +94,15 @@ held while the level is above a threshold, so an action such as `"blow": ["Mic",
 a console without a microphone. A recording is sound, so `audio::startRecording` and
 `audio::playRecording` handle it, into a buffer the game owns. The DS samples at 8192 Hz into a
 double buffer of 2 x 128 samples, and each half is invalidated in the ARM9's cache before it is
-read, because the ARM7 writes it behind the cache. The microphone is powered only in frames that
+read, because the ARM7 writes it behind the cache. The microphone listens only in frames that
 ask for it (`input::micWanted()`).
+
+Turning on a DSi's microphone takes the ARM7 a third of a second the first time, because libnds waits in a loop
+for the audio codec to power up. The engine sends the request itself and takes the reply on a later frame, since
+libnds's `soundMicRecord` stops the game until then. During that time the ARM7 answers nothing else, so the stylus,
+X, Y, and new sounds can lag, and a card read makes the game wait. A streamed song holds off its reads and plays
+from its buffer. After a slow first start, the microphone stays on at 512 samples a second when nobody listens,
+which takes about 3% of the ARM7's time, so a later start is quick.
 
 ## The PC host
 
