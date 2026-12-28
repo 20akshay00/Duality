@@ -103,4 +103,4 @@ These are the files in your game's folder:
 | `Makefile`, `build.cmd`, `run.cmd` | for building without the editor |
 
 Next, a whole game: [Falling Catch](../tutorial/index.md) takes five short chapters, and you've already done the
-first few steps.
+first few steps. If something here didn't work, see [When something goes wrong](troubleshooting.md).

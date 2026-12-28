@@ -117,6 +117,7 @@ The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides
 ## Testing and shipping
 
 - [The PC host](getting-started/index.md) runs the same game on your desktop, through a model of the DS hardware.
+- [Sharing a game](guides/sharing.md): exporting the `.nds` file, and playing it from an SD card.
 - [Replays](internals/pc-host.md#replays) play recorded input back without a window, for tests and for timing a scene on the DS.
 - [Stepping](internals/pc-host.md#stepping) lets a program play a few frames at a time and read the nodes in between.
 - [Notes for coding agents](guides/coding-agents.md) can go into a new game, and tell an agent how to write, build and check it.

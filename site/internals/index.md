@@ -7,7 +7,8 @@ asset pipeline run only on the PC and never end up in a ROM.
 
 These pages describe the design as it stands, the reasons behind it, and the alternatives that were
 rejected. They are written for people changing the engine. People writing games should start with
-the [getting started](../getting-started/index.md) guide instead.
+the [getting started](../getting-started/index.md) guide instead. How to set up, test and send a change is in
+[CONTRIBUTING.md](https://github.com/20akshay00/Duality/blob/main/CONTRIBUTING.md).
 
 ## The core of the engine
 

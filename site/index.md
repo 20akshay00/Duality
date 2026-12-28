@@ -22,7 +22,8 @@ sprites, 3D and sound, with demonstrations you can try on the page.
 **Look something up.** [What duality can do](features.md) lists every feature and where it is explained.
 The [class reference](reference/index.md) has every node, property, signal and function.
 
-To work on the engine itself, read the [internals](internals/index.md).
+To work on the engine itself, read the [internals](internals/index.md) and
+[CONTRIBUTING.md](https://github.com/20akshay00/Duality/blob/main/CONTRIBUTING.md).
 
 ```{toctree}
 :hidden:
@@ -33,6 +34,7 @@ getting-started/install
 getting-started/key-concepts
 getting-started/index
 getting-started/from-godot
+getting-started/troubleshooting
 ```
 
 ```{toctree}
@@ -57,6 +59,7 @@ guides/menus
 guides/conversations
 guides/baked-3d-art
 guides/dsi
+guides/sharing
 guides/coding-agents
 ```
 
