@@ -95,7 +95,11 @@ bytes requested and the bytes in use, never with silent corruption.
 Every size the engine reserves is a macro in `core/memory/engine_limits.h` with a default.
 A game changes them in `project.json`'s `"limits"`, which the editor shows under Project Settings,
 Engine limits, with each one's cost in RAM and the hardware's own limits beside them. The build passes
-them as compiler definitions, so a game with its own limits gets its own copy of the engine's objects.
+them as compiler definitions. `dllimits` lists the engine sources that name a changed limit or include a header
+that does, and the game compiles those into a folder of its own. It shares every other engine object with the
+other games, so changing a limit recompiles between 1 and about 50 files of each kind of build. A source
+missing from the list would disagree with the game about a class's size and corrupt memory, so
+`tools/check_limit_reach.sh` compares the list with what the compilers' preprocessors see.
 Every panic at a limit names the setting to raise.
 
 Three blocks are in a ROM only when the game has something for them, because the converters write them into the
@@ -107,6 +111,12 @@ The ARM9's stack is 16 KB in fast on-chip memory (DTCM). Three limits sit on the
 counts their cost against it.
 
 ## Decisions
+
+**A game's limits recompile only the files they reach.** Limits are compiler definitions because several set
+the size of a class or an array on the stack. A full copy of the engine for each game with its own limits was
+simpler and safe, but one changed number recompiled every file. Handing the engine its pools at run time was
+rejected because those limits can't move there, and each pool that did would cost a pointer and a size read
+on the DS.
 
 **Converters run on the PC, at build time.** The DS spends no time decoding PNG, parsing JSON or
 resampling sound, and the ROM holds no decoder for any of those formats. Loading source formats on the

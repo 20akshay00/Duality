@@ -657,8 +657,8 @@ void EditorApp::pollRegistry()
     inspector_.engineProgress = engine.text();
     if (engine.total() > 0 && !engineCompileSaid_)
         log_.info("Compiling the engine for this game: " + std::to_string(engine.total()) +
-                  " files, which can take several minutes. This happens on the first build, after an update and "
-                  "after a change to the engine limits; later builds reuse the result.");
+                  " files. The first build after an install or an update can take several minutes, and a change "
+                  "to the engine limits compiles the part that uses them; later builds reuse the result.");
     engineCompileSaid_ = engine.total() > 0;
 }
 

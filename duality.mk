@@ -57,8 +57,9 @@
 # as object files, never as a static library: from an archive the linker would drop
 # self-registering code that nothing references directly, which the type registry
 # relies on. Per-game values the engine needs (the game's name) are generated
-# files in the game's build/, not compiler flags. `build clean-engine` removes the
-# shared objects (of every game).
+# files in the game's build/, not compiler flags. A game with engine limits of its own compiles only the
+# engine files they reach into a second folder, and shares the rest (LIMITED_SRCS). `build clean-engine`
+# removes the shared objects (of every game).
 #
 # Adapted from the BlocksDS ARM9 template (CC0, Antonio Nino Diaz), reduced to
 # what duality uses: C++20, no asset conversion, NitroFS for the build's own files.
@@ -127,7 +128,7 @@ CONSOLE       ?= DS
 LINK          ?=
 
 # Engine limits (project.json's "limits", duality/core/memory/engine_limits.h): -DDL_...=N flags.
-# Engine objects built with them get their own folder (engineDir hashes the flags). The game's own
+# The engine files they reach get their own folder (engineDir hashes the flags). The game's own
 # objects are not named by the flags, so they depend on LIMITS_LIST, rewritten only when the flags
 # change: a game object built with other limits would disagree with the engine about the size of
 # its classes (a Label's text, the renderer's lists).
@@ -138,6 +139,24 @@ ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
 $(shell mkdir -p build; echo "$(LIMIT_DEFINES)" > $(LIMITS_LIST).new; \
         cmp -s $(LIMITS_LIST).new $(LIMITS_LIST) || cp $(LIMITS_LIST).new $(LIMITS_LIST); rm -f $(LIMITS_LIST).new)
 endif
+
+# LIMITED_SRCS: the engine sources compiled with the game's limits. dllimits lists those that name a limit's
+# macro or include a header that does (tools/dllimits, tools/check_limit_reach.sh); the others don't depend
+# on it and come from the shared folder. Every source (%) until there is a list for these limits: one missed
+# would disagree with the game about a class's size. (`include`, not `-include`: a dllimits that fails stops
+# the build.)
+DLLIMITS      := $(DUALITY)/build/tools/dllimits$(if $(filter Windows_NT,$(OS)),.exe,)
+LIMIT_REACH   := build/limit_reach.mk
+LIMITED_SRCS  :=
+LIMITS_KNOWN  := 1
+ifneq ($(strip $(LIMIT_DEFINES)),)
+ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
+    include $(LIMIT_REACH)
+    LIMITS_KNOWN := $(if $(LIMIT_SOURCES_FOR),$(if $(filter-out $(LIMIT_SOURCES_FOR),$(LIMIT_DEFINES))$(filter-out $(LIMIT_DEFINES),$(LIMIT_SOURCES_FOR)),,1))
+    LIMITED_SRCS := $(if $(LIMITS_KNOWN),$(addprefix $(DUALITY)/,$(LIMIT_SOURCES)),%)
+endif
+endif
+withoutLimits = $(filter-out $(LIMIT_DEFINES),$(1))
 
 # The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
 # program fits the DS's 4 MB (the linker says when it doesn't). DSi: DSi only; the program
@@ -265,7 +284,11 @@ GAME_OBJS   := $(patsubst %.cpp,$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_S
 ENGINE_ROOT := $(DUALITY)/build/engine
 
 # The shared folder for a set of flags: $(call engineDir,ds,FLAGS) -> .../ds-1a2b3c4d
-engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(2))' | md5sum | cut -c1-8)
+# (strip: the flags with the limits taken out must read the same as a game's that has none.)
+engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(strip $(2)))' | md5sum | cut -c1-8)
+# Engine sources' objects: $(call engineObjects,SOURCES,SHARED FOLDER,FOLDER FOR THE GAME'S LIMITS), in the
+# sources' order. The two folders are one when the game has no limits of its own.
+engineObjects = $(foreach s,$(1),$(patsubst $(DUALITY)/%,$(if $(filter $(LIMITED_SRCS),$(s)),$(3),$(2))/%.o,$(s)))
 
 # --- Scenes and the converter (built and run on the PC) -----------------------------
 
@@ -306,7 +329,8 @@ HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path 
                     $(wildcard $(DUALITY)/duality/platform/pc/ds_sound/*.cpp) \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
 HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES) $(INKCPP_INCLUDES)
-HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
+HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(call withoutLimits,$(HOST_CXXFLAGS)))
+HOST_LIMITS_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md); in the
 # converter and the PC host, never in the ROM.
 PTEXCONV_ROOT    := $(DUALITY)
@@ -318,9 +342,7 @@ include $(DUALITY)/third_party/cgltf/cgltf.mk
 MESHOPT_ROOT     := $(DUALITY)
 include $(DUALITY)/third_party/meshoptimizer/meshoptimizer.mk
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) $(HOSTDIR)/tables.cpp.o \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
-                    $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
+                    $(call engineObjects,$(HOST_ENGINE_SRCS) $(PTEXCONV_SRCS) $(CGLTF_SRCS) $(MESHOPT_SRCS) $(INKCPP_SRCS),$(HOST_ENGINE_DIR),$(HOST_LIMITS_DIR))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 DOCS_JSON  := $(BUILDDIR)/docs.json
@@ -368,7 +390,7 @@ TEXTURE_CACHE     := --texture-cache $(BUILDDIR)/texture_cache
 # change still counts, since it recompiles the objects that include it.
 MODEL_CONVERTER_DIRS := duality/core duality/platform duality/render duality/asset_pipeline/project \
                         duality/asset_pipeline/art duality/asset_pipeline/models third_party tools/dlscene
-MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGINE_DIR)/$(d)/%),$(HOST_OBJS))
+MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGINE_DIR)/$(d)/% $(HOST_LIMITS_DIR)/$(d)/%),$(HOST_OBJS))
 NAME_CPP   := $(if $(strip $(CHECKS)),$(DS_REPLAY_DIR),$(BUILDDIR))/game_name.cpp
 NAME_OBJ   := $(NAME_CPP).o
 
@@ -381,7 +403,7 @@ NAME_OBJ   := $(NAME_CPP).o
 # elsewhere) is not seen: `build clean` then. Each converter also reruns when the converter's
 # engine part changes (CONVERTER_OBJS: dlscene without the game's sources); those that check names
 # against the type registry depend on dlscene itself, which relinks when a game source changes.
-CONVERTER_OBJS := $(filter $(HOST_ENGINE_DIR)/%,$(HOST_OBJS))
+CONVERTER_OBJS := $(filter $(HOST_ENGINE_DIR)/% $(HOST_LIMITS_DIR)/%,$(HOST_OBJS))
 converterInputs = $(shell mkdir -p $(dir $(1)); list=$(1).inputs; stamp=$(1).stamp; \
     { echo '$(subst ','\'',$(3))'; find -L $(2) -type f -not -path "*/__pycache__/*" 2>/dev/null | LC_ALL=C sort; } > $$list.new; \
     cmp -s $$list.new $$list || cp $$list.new $$list; rm -f $$list.new; \
@@ -453,15 +475,15 @@ CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(DS_DEFINES) $
 INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-sections -fdata-sections \
                    -fno-exceptions -fno-rtti -specs=$(SPECS)
 
-DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
-ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
+DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(call withoutLimits,$(CXXFLAGS)))
+DS_LIMITS_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
+ENGINE_OBJS   := $(call engineObjects,$(ENGINE_SRCS),$(DS_ENGINE_DIR),$(DS_LIMITS_DIR))
 # Local wireless play is linked as a library, so the linker takes it only if something names it: the
 # generated scenes.cpp does when a scene has a LocalSession (asset_pipeline/scenes/scene_folder.cpp). As
 # plain objects, LocalSession's registration would keep all of it, and the radio, in every game.
-LOCAL_PLAY_OBJS := $(filter $(DS_ENGINE_DIR)/duality/nodes/lockstep/% $(DS_ENGINE_DIR)/duality/platform/nds/local_link/%,$(ENGINE_OBJS))
-LOCAL_PLAY_LIB  := $(DS_ENGINE_DIR)/local_play.a
+LOCAL_PLAY_OBJS := $(filter $(foreach d,$(DS_ENGINE_DIR) $(DS_LIMITS_DIR),$(d)/duality/nodes/lockstep/% $(d)/duality/platform/nds/local_link/%),$(ENGINE_OBJS))
+LOCAL_PLAY_LIB  := $(DS_LIMITS_DIR)/local_play.a
 ENGINE_OBJS     := $(filter-out $(LOCAL_PLAY_OBJS),$(ENGINE_OBJS))
-$(DS_ENGINE_DIR)/duality/platform/nds/local_link/%.cpp.o: private CXXFLAGS += -I$(BLOCKSDS)/libs/dswifi/include
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) \
         $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
@@ -481,6 +503,17 @@ endif
 .PHONY: all clean clean-engine
 
 all: $(ROM) $(DOCS_JSON)
+
+ifneq ($(strip $(LIMIT_DEFINES)),)
+$(LIMIT_REACH): $(LIMITS_LIST) $(DLLIMITS) $(shell find -L $(DUALITY)/duality $(DUALITY)/tools/dlscene -name '*.h' -o -name '*.cpp')
+	$(V)$(DLLIMITS) $(DUALITY) $@ $(LIMIT_DEFINES)
+endif
+
+$(DLLIMITS): $(DUALITY)/tools/dllimits/main.cpp $(DUALITY)/duality/asset_pipeline/source_code/limit_reach.cpp \
+             $(DUALITY)/duality/asset_pipeline/source_code/limit_reach.h
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
 ifeq ($(strip $(GAME_SUBTITLE)),)
     GAME_FULL_TITLE := $(GAME_TITLE);$(GAME_AUTHOR)
@@ -627,18 +660,33 @@ $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
+# The rules for engine objects are written once and read for each folder: the shared one, whose flags leave
+# the limits out, then the game's own when it has limits. ($(value): the text as it is here. Reading it puts
+# RULES_DIR in the targets at once; the recipes wait until they run, as everywhere.)
+define DS_ENGINE_RULES
+$(RULES_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
 # (More specific than the rule above: vendored C++ without the engine's flags.)
-$(DS_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+$(RULES_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  CXX     [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(INKCPP_DS_FLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
+endef
+RULES_DIR := $(DS_ENGINE_DIR)
+$(eval $(value DS_ENGINE_RULES))
+ifneq ($(DS_LIMITS_DIR),$(DS_ENGINE_DIR))
+RULES_DIR := $(DS_LIMITS_DIR)
+$(eval $(value DS_ENGINE_RULES))
+endif
+$(DS_ENGINE_DIR)/%: private INKCPP_DS_FLAGS := $(call withoutLimits,$(INKCPP_DS_FLAGS))
+$(DS_ENGINE_DIR)/%: private CXXFLAGS := $(call withoutLimits,$(CXXFLAGS))
+$(DS_LIMITS_DIR)/duality/platform/nds/local_link/%: private CXXFLAGS := $(CXXFLAGS) -I$(BLOCKSDS)/libs/dswifi/include
+$(DS_ENGINE_DIR)/duality/platform/nds/local_link/%: private CXXFLAGS := $(call withoutLimits,$(CXXFLAGS)) -I$(BLOCKSDS)/libs/dswifi/include
 
 # --- Scenes ---------------------------------------------------------------------------
 
@@ -648,7 +696,8 @@ $(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
+define HOST_ENGINE_RULES
+$(RULES_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  HOSTCXX [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
@@ -656,23 +705,32 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 
 # (More specific than the rule above: vendored C++ without the engine's flags.) The converter links
 # inkcpp because DialogueRunner, registered like every node type, uses it.
-$(HOST_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+$(RULES_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  HOSTCXX [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
+$(RULES_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
+$(RULES_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  HOSTCC  [duality] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
+endef
+RULES_DIR := $(HOST_ENGINE_DIR)
+$(eval $(value HOST_ENGINE_RULES))
+ifneq ($(HOST_LIMITS_DIR),$(HOST_ENGINE_DIR))
+RULES_DIR := $(HOST_LIMITS_DIR)
+$(eval $(value HOST_ENGINE_RULES))
+endif
+$(HOST_ENGINE_DIR)/%: private HOST_CXXFLAGS := $(call withoutLimits,$(HOST_CXXFLAGS))
+$(HOST_ENGINE_DIR)/%: private DEFINES := $(call withoutLimits,$(DEFINES))
 
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
@@ -1045,7 +1103,9 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
 ifneq ($(filter pc,$(MAKECMDGOALS)),)
-    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
+    PC_ENGINE_FLAGS := $(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS)
+    PC_ENGINE_DIR := $(call engineDir,pc,$(call withoutLimits,$(PC_ENGINE_FLAGS)))
+    PC_LIMITS_DIR := $(call engineDir,pc,$(PC_ENGINE_FLAGS))
 endif
 
 # Every set of flags leaves its own engine folder (100 MB or more for the PC), and old ones are never
@@ -1054,7 +1114,7 @@ endif
 # the engine once. A folder without .used (made before this rule) gets one, so it has the full time.
 ENGINE_KEEP_DAYS ?= 14
 ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
-$(shell for d in $(DS_ENGINE_DIR) $(HOST_ENGINE_DIR) $(PC_ENGINE_DIR); do mkdir -p $$d && touch $$d/.used; done; \
+$(shell for d in $(sort $(DS_ENGINE_DIR) $(DS_LIMITS_DIR) $(HOST_ENGINE_DIR) $(HOST_LIMITS_DIR) $(PC_ENGINE_DIR) $(PC_LIMITS_DIR)); do mkdir -p $$d && touch $$d/.used; done; \
         for d in $(ENGINE_ROOT)/*/; do \
             if [ ! -f $$d.used ]; then touch $$d.used; \
             elif [ -n "$$(find $$d.used -mtime +$(ENGINE_KEEP_DAYS))" ]; then rm -rf $$d; fi; \
@@ -1063,11 +1123,7 @@ endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o $(PCDIR)/tables.cpp.o \
                   $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_KEYFRAMES_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
-PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
-                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-                  $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS)) \
-                  $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
+PC_ENGINE_OBJS := $(call engineObjects,$(PC_ENGINE_SRCS) $(MAXMOD_SRCS) $(PTEXCONV_SRCS) $(CGLTF_SRCS) $(MESHOPT_SRCS) $(IMGUI_SRCS),$(PC_ENGINE_DIR),$(PC_LIMITS_DIR))
 # The resource monitor's IBM Plex fonts as C++ arrays (pc_tools/monitor/monitor_style.cpp), written
 # by embed_bytes, which editor.mk builds in the same place: what #embed would do, for compilers without it.
 EMBED_BYTES    := $(DUALITY)/build/tools/embed_bytes$(EXE_SUFFIX)
@@ -1078,12 +1134,12 @@ PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
 # A build that must compile much of the engine says so first, with the count: it takes minutes. The editor
 # reads this line and counts the files off (editor/project/builds/engine_compile_progress.h). Fewer than 20
-# files take seconds: no line. Nor on the pass before build/project.mk exists (no NAME yet), whose flags
-# lack the game's limits. A changed header isn't counted: only make's own run finds those files.
+# files take seconds: no line. Nor on a pass before build/project.mk (no NAME yet) or the limits' list
+# (LIMITS_KNOWN) exists. A changed header isn't counted: only make's own run finds those files.
 ENGINE_BUILD_OBJS := $(if $(filter registry pc,$(MAKECMDGOALS)),$(CONVERTER_OBJS)) \
                      $(if $(filter pc,$(MAKECMDGOALS)),$(PC_ENGINE_OBJS)) \
                      $(if $(filter-out all,$(MAKECMDGOALS)),,$(CONVERTER_OBJS) $(ENGINE_OBJS) $(LOCAL_PLAY_OBJS))
-ENGINE_MISSING    := $(if $(strip $(NAME)),$(filter-out $(wildcard $(ENGINE_BUILD_OBJS)),$(ENGINE_BUILD_OBJS)))
+ENGINE_MISSING    := $(if $(and $(strip $(NAME)),$(LIMITS_KNOWN)),$(filter-out $(wildcard $(ENGINE_BUILD_OBJS)),$(ENGINE_BUILD_OBJS)))
 ifneq ($(word 20,$(ENGINE_MISSING)),)
     $(info $()  ENGINE  $(words $(ENGINE_MISSING)) engine files to compile: the first build with these settings, later ones reuse them)
 endif
@@ -1137,7 +1193,8 @@ $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
+define PC_ENGINE_RULES
+$(RULES_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
@@ -1145,48 +1202,61 @@ $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 
 # (More specific than the rule above.) The DS display model works pixel by pixel and was most of
 # a frame's time at -O1 with UBSan; -O2 without it. The tests still build it with UBSan.
-$(PC_ENGINE_DIR)/duality/platform/pc/ds_display/%.cpp.o: $(DUALITY)/duality/platform/pc/ds_display/%.cpp
+$(RULES_DIR)/duality/platform/pc/ds_display/%.cpp.o: $(DUALITY)/duality/platform/pc/ds_display/%.cpp
 	@echo "  PCCXX   [duality] platform/pc/ds_display/$*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(DS_DISPLAY_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
 # (More specific than the rule above, so make picks it for ImGui's files.)
-$(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
+$(RULES_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+$(RULES_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
 	@echo "  PCCXX   [inkcpp] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(PC_OPT) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
+$(RULES_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  PCCXX   [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/third_party/cgltf/%.c.o: $(DUALITY)/third_party/cgltf/%.c
+$(RULES_DIR)/third_party/cgltf/%.c.o: $(DUALITY)/third_party/cgltf/%.c
 	@echo "  PCCC    [cgltf] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(CGLTF_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
+$(RULES_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
 	@echo "  PCCC    [ptexconv] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
 
-$(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
+$(RULES_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) $(COMPILE_FLAGS_TO_TEMP)
 	$(FINISH_OBJECT)
+endef
+# (Only `build pc` has the folders' names.)
+ifneq ($(filter pc,$(MAKECMDGOALS)),)
+RULES_DIR := $(PC_ENGINE_DIR)
+$(eval $(value PC_ENGINE_RULES))
+ifneq ($(PC_LIMITS_DIR),$(PC_ENGINE_DIR))
+RULES_DIR := $(PC_LIMITS_DIR)
+$(eval $(value PC_ENGINE_RULES))
+endif
+$(PC_ENGINE_DIR)/%: private PC_CXXFLAGS := $(call withoutLimits,$(PC_CXXFLAGS))
+$(PC_ENGINE_DIR)/%: private DS_DISPLAY_CXXFLAGS := $(call withoutLimits,$(DS_DISPLAY_CXXFLAGS))
+$(PC_ENGINE_DIR)/%: private DEFINES := $(call withoutLimits,$(DEFINES))
+endif
 
 # The converters below run only when their inputs changed, as for the DS (converterInputs).
 ifneq ($(filter pc,$(MAKECMDGOALS)),)

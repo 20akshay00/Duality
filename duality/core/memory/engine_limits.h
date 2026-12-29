@@ -2,8 +2,9 @@
 // reserves before the game starts (no heap during gameplay). Each is a macro with a default
 // (DL_..._DEFAULT: the tools read that, since some are built with other values).
 // A game sets them in project.json's "limits" (the editor's Project Settings > Engine limits);
-// the build passes them as -DDL_...=N, and engine objects built with other values are kept
-// apart (duality.mk names their folder by a hash of the flags).
+// the build passes them as -DDL_...=N and compiles the engine files they reach for that game, apart
+// from the objects games share. dllimits finds those files by a limit's name in the text, so use a limit by its
+// name, never in an #if or pasted together with ## (tools/check_limit_reach.sh checks the result).
 //
 // What each one costs, its allowed range and its help text: asset_pipeline/project/engine_limits_table.cpp
 // (the editor and the build read that). A new limit goes in both places.

@@ -32,7 +32,7 @@ only, and update *Status* at the end.
 - docs/docs-site-plan.md: the online docs site and DS onboarding course (read its *Catching up*).
 - docs/docs-overhaul-plan.md: the rework of that site (menu, audience, look); wins over docs-site-plan.md.
 - docs/agents-plan.md: duality for coding agents: these notes, notes for games, checking a game from a terminal.
-- docs/engine-limits-build-plan.md: changing an engine limit without compiling the whole engine again (agreed, not built).
+- docs/engine-limits-build-plan.md: changing an engine limit without compiling the whole engine again (done).
 - docs/perf-plan.md: the 2026-12-23 performance pass (editor and DS frame), its measurements and what is open.
 
 Not split into pieces: docs/2d-todo.md (what 2D still lacks) and docs/editor-plan.md (the editor's design,
@@ -42,7 +42,7 @@ agreed 2026-11-26).
 
 | What | Command |
 |---|---|
-| Build a game | `build` in its folder (`build clean`, `build pc` for the PC host, `build registry`). Engine objects are shared in `duality/build/engine/`; after an engine change one DS + one PC build and the tests are enough |
+| Build a game | `build` in its folder (`build clean`, `build pc` for the PC host, `build registry`). Engine objects are shared in `duality/build/engine/`, but for the files a game's own engine limits reach (`tools/dllimits`; `bash tools/check_limit_reach.sh` in the MSYS2 shell after changing how limits are used, and before a release); after an engine change one DS + one PC build and the tests are enough |
 | Run | `run` (melonDS), `run desmume`, `run pc`; `run level3` starts in another scene. PC host keys: F2 shapes, F3 lid, F4 resource monitor, F5 restart, F6 pause, F7 step; `--mute --paused --monitor --scale N`. Replays (no window, no focus): `--input SCRIPT --frames N --capture F1,F2 PATH --print NODE:PROPERTY`, `--record SCRIPT` (site/internals/pc-host.md, "Replays"). `run step`: a program plays it frame by frame, reading nodes in between ("Stepping"). On the DS: `build REPLAY=SCRIPT` -> `build/ds-replay/NAME.nds` plays it and shows the worst second's frame times at the end; with `PROFILE=1` too, what the time goes to (`tools/ds_profile.py`; use it before optimising). `build CHECKS=LIST` plays a list of them in one ROM and reports a checksum of the game's state after each (`duality/replay_checks.h`, `tools/compare_checks.py`) |
 | Tests | `tools\test.cmd` (`tools/test.mk`: the engine, `editor/document` and the editor's other plain-C++ parts) |
 | Editor | `tools\editor.cmd [GAME_FOLDER]`; `tools\editor.cmd build` builds only (fails to link while the editor runs) |

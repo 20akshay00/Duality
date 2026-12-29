@@ -1,11 +1,16 @@
 # Engine limits without a second engine
 
-A game that sets its own engine limits in `project.json` compiles a full copy of the engine for each kind of
-build: the converter (278 files), the PC host (322), and the ROM (230). This plan makes that copy small.
+Before this plan, a game that set its own engine limits in `project.json` compiled a full copy of the engine for each kind of
+build: the converter (278 files), the PC host (322), and the ROM (230). The plan makes that copy small.
 
 ## Status
 
-Agreed on 2026-12-30: option A. Nothing is built yet.
+Option A was agreed and built on 2026-12-30. `tools/dllimits` lists the files, and `duality.mk` compiles them
+into a second folder. The check differs from the one proposed below: `tools/check_limit_reach.sh` runs the
+compilers' preprocessors on every engine source and looks for limits that `dllimits` missed, which takes
+about a minute.
+
+The design as it stands is in `site/internals/assets-and-memory.md`. The rest of this page is the proposal.
 
 ## What a limit reaches
 
