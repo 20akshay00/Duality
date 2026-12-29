@@ -293,7 +293,7 @@ void applyStartOver()
         clock.lap(FrameStage::Process);
         stage_.propagate(base); // global transforms, then the cameras follow
         clock.lap(FrameStage::Propagate);
-        stage_.updatePhysics(); // areaEntered / areaExited
+        stage_.updatePhysics(); // areaEntered / areaExited, screenEntered / screenExited
         clock.lap(FrameStage::Physics);
         stage_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);

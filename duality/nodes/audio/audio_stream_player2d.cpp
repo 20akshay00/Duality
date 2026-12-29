@@ -1,7 +1,7 @@
 #include "duality/nodes/audio/audio_stream_player2d.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
-#include "duality/nodes/2d/canvas/screen_place.h"
+#include "duality/nodes/2d/on_screen/screen_place.h"
 #include "duality/nodes/tree/idle_frames.h"
 #include "duality/nodes/tree/scene_tree.h"
 

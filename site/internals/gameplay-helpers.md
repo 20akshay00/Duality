@@ -101,6 +101,17 @@ and alpha per particle were rejected because they would use the screen's 32 matr
 sprites. Each particle is one of the screen's 128 sprites. Moving 64 particles takes 92 µs a frame in
 melonDS, and drawing them adds about 1.15 ms.
 
+## What is on the screen
+
+A `VisibleOnScreenNotifier2D` (`nodes/2d/on_screen/`) sends a signal when its box comes into view and
+when it leaves. `SceneTree` keeps a list of those in the tree and checks each once a frame, after the
+cameras have moved and before the frees, so a bullet freed by `screenExited` is gone the same frame. The
+views of the two screens are worked out once for the whole list. A handler may remove any notifier, so
+the tree remembers which one it checks next and moves on if that one leaves.
+
+It is a node of its own because a signal takes 12 bytes on the DS. Two signals on `Node2D` would have
+added 24 bytes to every sprite and label, whether a game used them or not.
+
 ## Folders
 
 - `duality/nodes/tree/`: `Timer`, tweens, `keyframe_animation.h`
@@ -109,4 +120,5 @@ melonDS, and drawing them adds about 1.15 ms.
 - `duality/core/state_machine.h`: `StateMachine`; `asset_pipeline/source_code/script_scanner.cpp` finds the state methods
 - `duality/nodes/2d/paths/`, `nodes/3d/paths/`, `core/math/geometry/evenly_spaced_curve.h`: paths
 - `duality/nodes/2d/particles/`: `Particles2D` and its emitter
+- `duality/nodes/2d/on_screen/`: `VisibleOnScreenNotifier2D`, and where a node shows (`screen_place.h`)
 - `duality/asset_pipeline/scenes/keyframe_converter.*`: animation files into data

@@ -1,6 +1,6 @@
 #include "duality/nodes/gui/screen_anchor2d.h"
 
-#include "duality/nodes/2d/canvas/screen_place.h"
+#include "duality/nodes/2d/on_screen/screen_place.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/tree/scene_tree.h"

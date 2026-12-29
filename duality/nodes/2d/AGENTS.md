@@ -10,6 +10,9 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   screen (sprites, backgrounds, tile map layers) and what places the view (`Camera2D`,
   `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `canvas/sprite2d.h`.
   Walkthroughs: docs/learning/art.html, docs/learning/tilemaps.html, docs/learning/text.html.
+- `on_screen/`: where a node shows on the screens (`screen_place.h`, used by sound players and anchors too)
+  and `VisibleOnScreenNotifier2D`, which the SceneTree checks once a frame. site/internals/gameplay-helpers.md,
+  "What is on the screen".
 - `text/`: `Label` (a line, or lines wrapped at a `width`, on the text layer), `WorldLabel2D` (a Label drawn as a
   sprite, `render/2d/sprite_text.h`) and `RichTextLabel` (wrapped lines, baked
   markup, a reveal; docs/dialogue-plan.md, D2). Both draw through `render/text/label_text.h`. A text

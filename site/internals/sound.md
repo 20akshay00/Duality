@@ -45,7 +45,7 @@ levels it started with, because Maxmod drops the handle of an effect it may inte
 | `AudioStreamPlayer2D` | `maxDistance` pixels from the middle of the screen the node is on | the node's x across that screen, full at its edges |
 | `AudioStreamPlayer3D` | `maxDistance` metres from the current `Camera3D` | the sound's direction along the camera's right axis, eased to the middle within a metre |
 
-The 2D node finds its screen with `screenPlaceOf` (`nodes/2d/canvas/screen_place.h`), which
+The 2D node finds its screen with `screenPlaceOf` (`nodes/2d/on_screen/screen_place.h`), which
 `ScreenAnchor2D` also uses, so a `Camera2D` moves the sound and a `CanvasLayer` holds it still. A camera
 has no view until the end of its first frame, so a 2D sound started before then waits for it. In melonDS a playing 2D sound costs the ARM9 about 25 µs
 a frame and a 3D one about 35 µs. The 3D node walks the tree to find the current camera, so its cost grows
