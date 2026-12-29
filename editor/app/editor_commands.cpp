@@ -344,7 +344,7 @@ void EditorApp::registerCommands()
     commands_.add({"play.stop", "Stop the game", ImGuiKey_F8, true,
                    [this] {
                        pendingPlay_.reset();
-                       // On the DSi: the game is asked to quit (back to dlrun, D9).
+                       // On the DSi: the game is asked to quit (back to dlreceive, D9).
                        if (runner_.target() == PlayTarget::DsiWifi && runner_.state() == GameRunner::State::Running)
                            runner_.quitOnDsi();
                        else

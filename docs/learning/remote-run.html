@@ -123,7 +123,7 @@ through a session. The NAND write counter is the one that matters for bricking.<
     </div>
     <div class="panel"><h4>SD card</h4>
       <div class="cell" id="s-tw">TWiLight Menu++, your games, saves</div>
-      <div class="cell" id="s-rx">sd:/duality/dlrun.nds (receiver)</div>
+      <div class="cell" id="s-rx">sd:/duality/dlreceive.nds (receiver)</div>
       <div class="cell" id="s-tmp">sd:/duality/run.nds.part</div>
       <div class="cell" id="s-run">sd:/duality/run.nds</div>
     </div>
@@ -151,29 +151,29 @@ through a session. The NAND write counter is the one that matters for bricking.<
 has to do it: it resets the DS, reads the file from the SD card into RAM and jumps to its start.</p>
 <p>We don't bring our own. When TWiLight Menu++ starts a homebrew program, it leaves its loader at
 the top of main RAM, behind a "bootstub", so the program can quit back to the menu. The loader's
-header names the file to start (by its first FAT cluster) and its arguments. dlrun changes those
+header names the file to start (by its first FAT cluster) and its arguments. dlreceive changes those
 two to <code>run.nds</code> and quits; the loader then starts the build instead of the menu. It
 is TWiLight's own mechanism, run once more, so it carries the same (absent) risk.</p>
 <p>Why not copy a loader in: the usual one (devkitPro's nds-bootloader, which TWiLight's is based
 on) is GPL-2.0+, and duality is MIT. Following its header layout copies no code
-(<code>duality/platform/nds/remote/resident_loader.h</code>). TWiLight's stub and loader header each
+(<code>duality/platform/nds/dsi_link/resident_loader.h</code>). TWiLight's stub and loader header each
 have more words than devkitPro's (measured on the owner's DSi, then read in TWiLight's source);
-dlrun knows both layouts, checks the one it finds before changing anything (a branch at word 0,
+dlreceive knows both layouts, checks the one it finds before changing anything (a branch at word 0,
 flags 0 or 1, the DLDI marker where the header says) and refuses anything else. On the owner's DSi
 the header reads <code>EA00000C 0FFFFFFF 1 0 00003590 0 0 1 1</code>: no file chosen yet
 (<code>0FFFFFFF</code> means BOOT.NDS, i.e. TWiLight), and no DLDI area (offset 0), because
 TWiLight's DSi loader reads the SD card itself. The loader lies under the ARM9's DTCM (BlocksDS
-maps it at 0x02FF4000), so dlrun copies it first thing and changes only the copy.</p>
-<p>dlrun must be started from TWiLight (or the homebrew menu); from Unlaunch directly there is no
-loader in RAM, and dlrun says so.</p>
+maps it at 0x02FF4000), so dlreceive copies it first thing and changes only the copy.</p>
+<p>dlreceive must be started from TWiLight (or the homebrew menu); from Unlaunch directly there is no
+loader in RAM, and dlreceive says so.</p>
 <p>The loader survives into the program it starts: TWiLight's loader clears main RAM only below
 0x02FF4000 (its <code>bootloader_app/source/boot.c</code>, <code>resetMemory_ARM7</code>), never
 writes its own header, and passes the argv strings on unchanged. (One branch does clear the stub:
 when it patches a DLDI driver, which needs <code>wantToPatchDLDI</code> = 1; the owner's DSi has 0.)
-So a debug build can point the loader again (R3). dlrun starts a build with a second argument,
-<code>--return-to=&lt;dlrun's path&gt;</code>; the build points the loader back at dlrun as soon as it
-starts. From then on any quit lands in dlrun: the DSi's power button (a short press), or
-L+R+START+SELECT held. START in dlrun points the loader at "no file" (0x0FFFFFFF, which the loader
+So a debug build can point the loader again (R3). dlreceive starts a build with a second argument,
+<code>--return-to=&lt;dlreceive's path&gt;</code>; the build points the loader back at dlreceive as soon as it
+starts. From then on any quit lands in dlreceive: the DSi's power button (a short press), or
+L+R+START+SELECT held. START in dlreceive points the loader at "no file" (0x0FFFFFFF, which the loader
 reads as BOOT.NDS) and quits to TWiLight. Step through it:</p>
 <div class="panel">
   <div class="btns" id="quitBtns"></div>
@@ -185,19 +185,19 @@ TWiLight as always.</p>
 
 <h2 id="link">The link</h2>
 <p>Two halves we write: the <b>sender</b> in the editor (and a <code>tools/dlsend</code> command line),
-and the <b>receiver</b> on the DSi. The receiver exists twice: as <code>dlrun.nds</code>, which you
+and the <b>receiver</b> on the DSi. The receiver exists twice: as <code>dlreceive.nds</code>, which you
 start once from TWiLight, and inside every debug build, so the next Play replaces the running game
 without touching the DSi.</p>
 <table>
   <tr><th>Message</th><th>Direction</th><th>Content</th></tr>
-  <tr><td>Find / Hello</td><td>PC → everyone (UDP broadcast on each of the PC's networks, e.g. 192.168.137.255), answered DSi → PC</td><td>The DSi answers with its link version, its MAC address (which never changes, unlike its IP address) and its owner's name. Not the pairing code: everyone on the network hears the answer. The PC asks, rather than listening for the DSi: Windows Firewall lets a direct answer to the PC's own broadcast in for 3 s, so no firewall rule is needed (measured: asking works, listening for the DSi's broadcast doesn't). Linux and macOS run the same code over BSD sockets (<code>remote_run/pc_socket.h</code>), not yet tried with a DSi; a Linux firewall may treat the answer to a broadcast as unasked-for and need the link's UDP port opened.</td></tr>
-  <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Pairing code, size, CRC-32. The DSi answers <code>go</code> or an error (wrong code, too big, SD card not writable); then the bytes. The DSi checks the CRC of what arrived and of what it reads back from the SD card, then answers <code>ok</code> or an error. Formats: <code>remote_run/protocol.h</code>.</td></tr>
+  <tr><td>Find / Hello</td><td>PC → everyone (UDP broadcast on each of the PC's networks, e.g. 192.168.137.255), answered DSi → PC</td><td>The DSi answers with its link version, its MAC address (which never changes, unlike its IP address) and its owner's name. Not the pairing code: everyone on the network hears the answer. The PC asks, rather than listening for the DSi: Windows Firewall lets a direct answer to the PC's own broadcast in for 3 s, so no firewall rule is needed (measured: asking works, listening for the DSi's broadcast doesn't). Linux and macOS run the same code over BSD sockets (<code>dsi_link/send/pc_socket.h</code>), not yet tried with a DSi; a Linux firewall may treat the answer to a broadcast as unasked-for and need the link's UDP port opened.</td></tr>
+  <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Pairing code, size, CRC-32. The DSi answers <code>go</code> or an error (wrong code, too big, SD card not writable); then the bytes. The DSi checks the CRC of what arrived and of what it reads back from the SD card, then answers <code>ok</code> or an error. Formats: <code>dsi_link/protocol.h</code>.</td></tr>
   <tr><td>Watch</td><td>PC → DSi (TCP), then DSi → PC until either side closes</td><td>Pairing code; the DSi answers <code>watching</code>, then sends messages, each a 4-byte header (kind, length) and its payload. The kinds follow. One watcher at a time: a second takes over and the first is told (Replaced) and doesn't come back. Something goes out every second (Alive), so the PC notices a DSi that went away within 5 s, finds it again and reconnects.</td></tr>
-  <tr><td>Program</td><td>DSi → PC, first</td><td>Who is talking: <code>dlrun</code> or the game's name. A new one clears the last panic from Problems.</td></tr>
+  <tr><td>Program</td><td>DSi → PC, first</td><td>Who is talking: <code>dlreceive</code> or the game's name. A new one clears the last panic from Problems.</td></tr>
   <tr><td>Log</td><td>DSi → PC</td><td>One <code>debug::log</code> line. Queued on the DSi (8 KB) until a PC watches, so the PC that connects late still sees the start. Lines that don't fit are counted and reported (Dropped).</td></tr>
   <tr><td>Panic</td><td>DSi → PC</td><td>Message, file, line. An error in Output and an entry in Problems. The game stays on its crash screen with the link running: the next Play replaces it. (Registers would come from a CPU exception, which halts everything; those show on the DSi's screen only.)</td></tr>
   <tr><td>Frames</td><td>DSi → PC, once a second</td><td>Frames shown and dropped; CPU time per frame, mean and slowest; the link's own share; 3D polygon and vertex counts. <code>dlsend --watch --frames</code> prints them; the editor shows only the seconds with dropped frames (they arrive as log lines).</td></tr>
-  <tr><td>Quit</td><td>PC → DSi (TCP)</td><td>Pairing code; a game answers <code>ok</code> and quits back to dlrun (as L+R+START+SELECT does); dlrun answers an error (no game to quit). The editor's Stop sends it. Link version 3.</td></tr>
+  <tr><td>Quit</td><td>PC → DSi (TCP)</td><td>Pairing code; a game answers <code>ok</code> and quits back to dlreceive (as L+R+START+SELECT does); dlreceive answers an error (no game to quit). The editor's Stop sends it. Link version 3.</td></tr>
   <tr><td>Shot</td><td>PC → DSi, answered DSi → PC</td><td>The display capture unit copies a screen into a VRAM bank (256 × 192 × 2 bytes = 96 KB) and sends it</td></tr>
 </table>
 <p>The pairing code is four digits the receiver makes once and keeps in
@@ -205,17 +205,17 @@ without touching the DSi.</p>
 in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
 <h3>Trying it (R1)</h3>
 <ol>
-  <li>Build <code>remote_run/receiver</code> (<code>build</code> in that folder) and copy <code>dlrun.nds</code>
+  <li>Build <code>dsi_link/receive</code> (<code>build</code> in that folder) and copy <code>dlreceive.nds</code>
   to the SD card, anywhere TWiLight Menu++ lists it.</li>
-  <li>Turn on the Mobile Hotspot, start dlrun from TWiLight. It shows its address and pairing code.</li>
+  <li>Turn on the Mobile Hotspot, start dlreceive from TWiLight. It shows its address and pairing code.</li>
   <li>On the PC: <code>tools\dlsend --find</code> lists the DSi; <code>tools\dlsend GAME.nds --code 1234</code>
   sends a build (later sends need no <code>--code</code>).</li>
-  <li>The DSi saves it as <code>sd:/duality/run.nds</code> and starts it (R2). SELECT in dlrun
+  <li>The DSi saves it as <code>sd:/duality/run.nds</code> and starts it (R2). SELECT in dlreceive
   starts the saved one without a send.</li>
 </ol>
 <h3>Trying it (R3)</h3>
 <ol>
-  <li>Copy the new <code>remote_run/receiver/dlrun.nds</code> to the SD card (link version 2: the old dlrun
+  <li>Copy the new <code>dsi_link/receive/dlreceive.nds</code> to the SD card (link version 2: the old dlreceive
   refuses the new dlsend, and the other way round). Start it from TWiLight. Its bottom screen
   shows <code>argv[0]</code>, the path it will tell builds to return to.</li>
   <li>Build a debug ROM: <code>build DEBUG=1</code> in the game's folder writes
@@ -227,21 +227,21 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
   watcher). It starts, and its <code>debug::log</code> lines appear in Output ("DSi: ..."); the
   editor's watch reconnects on its own. Send it again while it runs: it is replaced. Sending from
   the editor itself: R5, below.</li>
-  <li>L+R+START+SELECT quits back to dlrun. Quitting dlrun then goes to TWiLight Menu++ (dlrun points
+  <li>L+R+START+SELECT quits back to dlreceive. Quitting dlreceive then goes to TWiLight Menu++ (dlreceive points
   the loader at the menu when it starts).</li>
 </ol>
 <h3>Trying it (R3b)</h3>
 <ol>
-  <li>On the PC first: <code>run pc</code> in <code>remote_run/receiver</code> shows both screens with
+  <li>On the PC first: <code>run pc</code> in <code>dsi_link/receive</code> shows both screens with
   made-up values. "Run last build" (or SELECT) plays a pretend build arriving: three seconds of
   progress, then the check.</li>
-  <li><code>build</code> in <code>remote_run/receiver</code> writes <code>dlrun.nds</code> (a duality
+  <li><code>build</code> in <code>dsi_link/receive</code> writes <code>dlreceive.nds</code> (a duality
   project now: <code>project.json</code>, <code>scenes/receiver.scene.json</code>,
   <code>source/receiver.h</code>; <code>python make_art.py</code> redraws its art). Copy it over
   the old one on the SD card. The link version is unchanged: builds and dlsend from R3 still
   work with it.</li>
   <li>Start it from TWiLight, send a build: the bar fills while it arrives and while it is read
-  back, then the build starts. Quitting the build returns to the new dlrun.</li>
+  back, then the build starts. Quitting the build returns to the new dlreceive.</li>
   <li>"Quit to menu" (or START) goes to TWiLight Menu++.</li>
 </ol>
 <p><b>Known limitations</b> (seen on the DSi, 2026-12-05, not yet explained):</p>
@@ -253,10 +253,10 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
   <li>Once, while quitting repeatedly, both CPUs stopped: the game's picture frozen, its sound stuck.
   Not reproducible so far; a long press of the power button turns the DSi off.</li>
 </ul>
-<p>The pieces: <code>duality/platform/nds/remote/</code> holds the DSi's end, shared by dlrun and
+<p>The pieces: <code>duality/platform/nds/dsi_link/</code> holds the DSi's end, shared by dlreceive and
 debug builds (<code>link_server</code>: Wi-Fi, Find, connections; <code>rom_receiver</code>: the SD
 card; <code>watch_queue</code>: messages waiting for the PC; <code>resident_loader</code>;
-<code>debug_link</code>: what a debug build does with it). The PC's end is <code>remote_run/</code>
+<code>debug_link</code>: what a debug build does with it). The PC's end is <code>dsi_link/</code>
 (<code>sender</code>, <code>dsi_watcher</code>, <code>watch_stream</code>), used by
 <code>tools/dlsend</code> and <code>editor/project/builds/dsi_watch</code>.</p>
 <p>The swap on the SD card: FAT can't rename over an existing file, so a build takes three moves:
@@ -271,14 +271,14 @@ all of them, is open (decision D5).</p>
 <p>Before R5 a DSi round took a terminal (<code>build DEBUG=1</code>, <code>dlsend</code>) and a menu
 (Watch the DSi). R5 makes it the editor's third Play target, beside the PC host and melonDS: pick
 "DSi (Wi-Fi)", press F5, and the game starts on the DSi with its lines in Output. R5 is PC-side only:
-it uses the messages and the dlrun of R3 as they are (no new link version), so it doesn't depend on
+it uses the messages and the dlreceive of R3 as they are (no new link version), so it doesn't depend on
 R3b and doesn't disturb it.</p>
 <table>
   <tr><th>Play stage</th><th>What the editor does</th><th>When it fails, Output says</th></tr>
   <tr><td>1. Build</td><td><code>build DEBUG=1 [START_SCENE=SCENE]</code> in the project, as melonDS's Play does without <code>DEBUG</code>; writes <code>build/ds-debug/NAME.nds</code>. The target's label counts the seconds ("Building 12 s", every target), Output gives the time when it ends. Errors go to Problems as for any build.</td><td>The compiler's errors</td></tr>
-  <tr><td>2. Find</td><td>Find broadcast, 1 s of answers. Takes the DSi this project sent to last (its MAC, kept in the editor's settings); with no last one, the only paired DSi; with several, asks once (a list: owner name, MAC).</td><td>"No DSi answered: is the hotspot on and dlrun (or a debug build) running?"</td></tr>
+  <tr><td>2. Find</td><td>Find broadcast, 1 s of answers. Takes the DSi this project sent to last (its MAC, kept in the editor's settings); with no last one, the only paired DSi; with several, asks once (a list: owner name, MAC).</td><td>"No DSi answered: is the hotspot on and dlreceive (or a debug build) running?"</td></tr>
   <tr><td>3. Pair</td><td>Only for a DSi never paired: a small window asks for the four digits on its screen, then keeps them (<code>paired-dsi.txt</code>, as dlsend does).</td><td>"Wrong pairing code" and the window again</td></tr>
-  <tr><td>4. Send</td><td><code>remote::sendRom</code> on the Play thread; the stage in the target's label ("DSi connecting", "DSi 45 %", "DSi saving") and a line in Output for each. The DSi's dlrun, or the debug build running there, takes it and restarts.</td><td>The DSi's own words (too big, SD card not writable, CRC); a link version mismatch says to copy the new <code>dlrun.nds</code></td></tr>
+  <tr><td>4. Send</td><td><code>dsi_link::sendRom</code> on the Play thread; the stage in the target's label ("DSi connecting", "DSi 45 %", "DSi saving") and a line in Output for each. The DSi's dlreceive, or the debug build running there, takes it and restarts.</td><td>The DSi's own words (too big, SD card not writable, CRC); a link version mismatch says to copy the new <code>dlreceive.nds</code></td></tr>
   <tr><td>5. Watch</td><td>Turns Watch the DSi on if it is off (it then reconnects by itself across the restart, as in R3). Play's state is "Running on the DSi" until the next Play or Stop.</td><td>Watch's own lines</td></tr>
 </table>
 <p>The Frames figures, which the editor dropped before R5, get a <b>DSi panel</b>: the last 60 seconds as
@@ -287,25 +287,25 @@ vertices), the bar for a second with dropped frames in red, the figures for the 
 mouse. Where a scene spends its frame on the hardware is the one thing melonDS can't tell
 (it doesn't count cycles exactly).</p>
 <p>Code: <code>PlayTarget::DsiWifi</code> and its stages in <code>editor/project/builds/game_runner</code>;
-the choice of DSi in <code>remote_run/dsi_choice</code>; the editor's setting <code>playTarget</code>
+the choice of DSi in <code>dsi_link/send/dsi_choice</code>; the editor's setting <code>playTarget</code>
 (<code>pc</code>, <code>emulator</code>, <code>dsi</code>; the older yes/no <code>playOnDs</code> is
 still read) and <code>dsiByProject</code> (the last DSi per project); the question window in
 <code>EditorApp::drawDsiQuestion</code>; the panel in <code>editor/panels/output/dsi_panel</code>, fed by
-<code>DsiWatch</code> through <code>remote_run/frames_history</code>. Tests: <code>tests/remote_run</code>
+<code>DsiWatch</code> through <code>dsi_link/send/frames_history</code>. Tests: <code>tests/dsi_link</code>
 (the choice of DSi, the history).</p>
 <h3>Trying it (R5)</h3>
 <ol>
-  <li>Hotspot on, dlrun started on the DSi (the R3 dlrun is enough).</li>
+  <li>Hotspot on, dlreceive started on the DSi (the R3 dlreceive is enough).</li>
   <li>In the editor, the target beside Play: <b>DSi (Wi-Fi)</b>. F5 (or F6 for the open scene).</li>
   <li>Output shows <code>build DEBUG=1</code>, then "sending N KB to ...'s DSi"; Output has a line
   for each stage (looking, connecting, every quarter sent, "the DSi is saving it ... and checking it"),
   and the target shows the stage ("Finding DSi", "DSi connecting", "DSi 45 %", "DSi saving"). A DSi never paired asks for its code first.</li>
   <li>The game starts on the DSi; Output gets its lines, and the <b>DSi</b> tab beside Output its
   frame figures (hover a bar). F5 again replaces it. Stop (F8) asks the game to quit (Quit): it goes
-  back to dlrun, as with the combo.</li>
-  <li>However the game ends (Stop, the combo, the power button), dlrun announces itself on the watch;
+  back to dlreceive, as with the combo.</li>
+  <li>However the game ends (Stop, the combo, the power button), dlreceive announces itself on the watch;
   the editor then ends Play ("the game on the DSi ended") and the DSi panel stops taking figures
-  (dlrun's own say nothing about the game).</li>
+  (dlreceive's own say nothing about the game).</li>
 </ol>
 
 <h2 id="costs">Costs</h2>
@@ -351,46 +351,46 @@ first probe did exactly that). The engine's frame wait must yield in debug build
   <tr><td>D4</td><td>Link in which builds?</td><td class="rec">Debug only; a compile-time switch, so release code has no Wi-Fi at all. The switch is <code>DEBUG=1</code>, as for the PC host; on the DS it stays -O2 (decided 2026-12-05).</td></tr>
   <tr><td>D5</td><td>Screenshots when the game uses every VRAM bank?</td><td>Not needed: R4 is dropped (2026-12-05). Options were: borrow a bank for one frame (the picture glitches for that frame), or refuse.</td></tr>
   <tr><td>D6</td><td>How does a debug build quit?</td><td class="rec">The power button, plus L+R+START+SELECT held (decided 2026-12-05). The stock BlocksDS ARM7 program already quits on that combo in every build; the ARM9 only had to survive it (<code>exit_in_interrupt.cpp</code>: libnds calls <code>exit</code> inside the FIFO interrupt, which crashed with "Using TLS from IRQ").</td></tr>
-  <tr><td>D7</td><td>Where does the DSi's end live?</td><td class="rec">In the engine, <code>duality/platform/nds/remote/</code>, built only with <code>DL_LINK</code>; dlrun compiles the same files (decided 2026-12-05).</td></tr>
+  <tr><td>D7</td><td>Where does the DSi's end live?</td><td class="rec">In the engine, <code>duality/platform/nds/dsi_link/</code>, built only with <code>DL_LINK</code>; dlreceive compiles the same files (decided 2026-12-05).</td></tr>
   <tr><td>D8</td><td>Where do the DSi's logs show in R3?</td><td class="rec">In the editor's Output already (Project → Watch the DSi), and in <code>dlsend --watch</code>; Play's DSi target stays R5 (decided 2026-12-05).</td></tr>
-  <tr><td>D9</td><td>What does Stop do while the game runs on the DSi?</td><td class="rec">Ends a build or send in progress; with a game running, sends Quit and the game goes back to dlrun, as with L+R+START+SELECT (link version 3, after R3b; decided 2026-12-05). The watch stays on: it hears dlrun come back.</td></tr>
+  <tr><td>D9</td><td>What does Stop do while the game runs on the DSi?</td><td class="rec">Ends a build or send in progress; with a game running, sends Quit and the game goes back to dlreceive, as with L+R+START+SELECT (link version 3, after R3b; decided 2026-12-05). The watch stays on: it hears dlreceive come back.</td></tr>
   <tr><td>D10</td><td>Which DSi, when several answer?</td><td class="rec">The one this project last sent to (its MAC in the editor's settings), else the only paired one, else ask once with a list.</td></tr>
-  <tr><td>D11</td><td>Does R5 change the link (protocol.h, dlrun)?</td><td class="rec">No. R5 is the editor's side only, so it runs alongside R3b (dlrun's new face) without either waiting for the other.</td></tr>
-  <tr><td>D12</td><td>How does dlrun, as a duality project, become the receiver?</td><td class="rec">project.json's <code>"link": "receiver"</code>: every build has the link and <code>DL_RECEIVER</code> (its own path from argv[0] for builds to return to; the loader pointed at the menu at start). Its script reads <code>duality/platform/dsi_link.h</code>, which the link writes once a frame and the PC host fills with made-up values (decided 2026-12-05).</td></tr>
-  <tr><td>D13</td><td>Does dlrun's screen freeze while a build arrives?</td><td class="rec">No: <code>RomReceiver</code> works in steps with a time budget, 12 ms of each frame in dlrun, so the progress bar moves. Debug games still take a build in one go (budget 0) after stopping their sound (decided 2026-12-05).</td></tr>
-  <tr><td>D14</td><td>dlrun's layout?</td><td class="rec">Top: logo, the pairing code in large digits, address, Wi-Fi, owner, "PC watching". Bottom: the build card with its progress bar, the newest four events, touch buttons "Run last build" and "Quit to menu" (SELECT and START still work). The loader's diagnostics go to the PC's log only (decided 2026-12-05).</td></tr>
+  <tr><td>D11</td><td>Does R5 change the link (protocol.h, dlreceive)?</td><td class="rec">No. R5 is the editor's side only, so it runs alongside R3b (dlreceive's new face) without either waiting for the other.</td></tr>
+  <tr><td>D12</td><td>How does dlreceive, as a duality project, become the receiver?</td><td class="rec">project.json's <code>"link": "receiver"</code>: every build has the link and <code>DL_RECEIVER</code> (its own path from argv[0] for builds to return to; the loader pointed at the menu at start). Its script reads <code>duality/platform/dsi_link.h</code>, which the link writes once a frame and the PC host fills with made-up values (decided 2026-12-05).</td></tr>
+  <tr><td>D13</td><td>Does dlreceive's screen freeze while a build arrives?</td><td class="rec">No: <code>RomReceiver</code> works in steps with a time budget, 12 ms of each frame in dlreceive, so the progress bar moves. Debug games still take a build in one go (budget 0) after stopping their sound (decided 2026-12-05).</td></tr>
+  <tr><td>D14</td><td>dlreceive's layout?</td><td class="rec">Top: logo, the pairing code in large digits, address, Wi-Fi, owner, "PC watching". Bottom: the build card with its progress bar, the newest four events, touch buttons "Run last build" and "Quit to menu" (SELECT and START still work). The loader's diagnostics go to the PC's log only (decided 2026-12-05).</td></tr>
 </table>
 
 <h2 id="steps">Steps</h2>
 <table>
   <tr><th>Step</th><th>What</th><th>Done when</th></tr>
   <tr><td>R0</td><td>Wi-Fi probe: a tiny ROM joins the saved network, shows its IP address and answers a ping from the PC. Measures RAM and CPU cost.</td><td>You see the address on the DSi and the PC gets an answer</td></tr>
-  <tr><td>R1</td><td><code>dlrun.nds</code> + <code>dlsend</code>: Hello, Rom, save via <code>.part</code> + rename</td><td>A build sent from the PC is on the SD card, checksum matching. <b>Done 2026-12-05</b> on the owner's DSi: the showcase (1.3 MB) in 6.6 s, 202 KB/s, both checksums matching</td></tr>
-  <tr><td>R2</td><td>Relaunch through the loader TWiLight leaves in RAM</td><td>The sent build starts by itself. <b>Done 2026-12-05</b> on the owner's DSi: SELECT in dlrun started the showcase (the start right after a send uses the same code, not yet seen)</td></tr>
-  <tr><td>R3</td><td>Link in debug builds (<code>DEBUG=1</code>): Watch with Log, Panic, Frames; receives the next Rom. <b>Quit returns to dlrun</b>: dlrun passes its own path to the build (argv), and a debug build points the loader back at dlrun when it starts (RAM only, like R2). The editor's Output shows the DSi's lines (Project → Watch the DSi). <b>Works on the DSi 2026-12-05</b> (send, Output, replace, quit to dlrun; see the known limitations)</td><td>A second send replaces the running game; its logs in the editor; the power button or L+R+START+SELECT in a debug build shows dlrun</td></tr>
-  <tr><td>R3b</td><td>dlrun gets a proper face: rebuilt as a duality project (a scene with the logo, status panels, pairing code), using the engine's own link from R3. Look inspired by the DSi's system menus, drawn by us (no Nintendo art). D12-D14. <b>Works on the DSi 2026-12-05</b> (a build sent from the editor's DSi (Wi-Fi) Play arrives with the live bar and starts; see "Trying it (R3b)"). The first try halted with "Maxmod not initialized": dlrun has no sounds, and the link stopped the sound before receiving; the stops now wait for Maxmod to be started</td><td>dlrun looks like a finished app</td></tr>
+  <tr><td>R1</td><td><code>dlreceive.nds</code> + <code>dlsend</code>: Hello, Rom, save via <code>.part</code> + rename</td><td>A build sent from the PC is on the SD card, checksum matching. <b>Done 2026-12-05</b> on the owner's DSi: the showcase (1.3 MB) in 6.6 s, 202 KB/s, both checksums matching</td></tr>
+  <tr><td>R2</td><td>Relaunch through the loader TWiLight leaves in RAM</td><td>The sent build starts by itself. <b>Done 2026-12-05</b> on the owner's DSi: SELECT in dlreceive started the showcase (the start right after a send uses the same code, not yet seen)</td></tr>
+  <tr><td>R3</td><td>Link in debug builds (<code>DEBUG=1</code>): Watch with Log, Panic, Frames; receives the next Rom. <b>Quit returns to dlreceive</b>: dlreceive passes its own path to the build (argv), and a debug build points the loader back at dlreceive when it starts (RAM only, like R2). The editor's Output shows the DSi's lines (Project → Watch the DSi). <b>Works on the DSi 2026-12-05</b> (send, Output, replace, quit to dlreceive; see the known limitations)</td><td>A second send replaces the running game; its logs in the editor; the power button or L+R+START+SELECT in a debug build shows dlreceive</td></tr>
+  <tr><td>R3b</td><td>dlreceive gets a proper face: rebuilt as a duality project (a scene with the logo, status panels, pairing code), using the engine's own link from R3. Look inspired by the DSi's system menus, drawn by us (no Nintendo art). D12-D14. <b>Works on the DSi 2026-12-05</b> (a build sent from the editor's DSi (Wi-Fi) Play arrives with the live bar and starts; see "Trying it (R3b)"). The first try halted with "Maxmod not initialized": dlreceive has no sounds, and the link stopped the sound before receiving; the stops now wait for Maxmod to be started</td><td>dlreceive looks like a finished app</td></tr>
   <tr><td>R4</td><td>Shot (after D5). <b>Dropped</b> (owner, 2026-12-05): not needed for now. Notes kept: the capture unit sees only the main engine's picture, and needs a free VRAM bank (A-D)</td><td>A DSi screenshot appears on the PC</td></tr>
-  <tr><td>R5</td><td>Editor: Play target "DSi (Wi-Fi)" (a debug build, sent, watched), pairing in the editor, the Frames figures in a DSi panel (see "Play on the DSi"; D9-D11). PC-side only, independent of R3b. <b>Works on the DSi 2026-12-05</b> (with R3b's dlrun; owner's feedback added stage lines in Output, "Building N s" in the target's label, and Stop ending the watch)</td><td>F5 on the DSi from the editor</td></tr>
+  <tr><td>R5</td><td>Editor: Play target "DSi (Wi-Fi)" (a debug build, sent, watched), pairing in the editor, the Frames figures in a DSi panel (see "Play on the DSi"; D9-D11). PC-side only, independent of R3b. <b>Works on the DSi 2026-12-05</b> (with R3b's dlreceive; owner's feedback added stage lines in Output, "Building N s" in the target's label, and Stop ending the watch)</td><td>F5 on the DSi from the editor</td></tr>
 </table>
 </main>
 
 <script>
 // ---- quit widget: what the loader in RAM would start if the running program quit now ----
 const quitSteps = [
-  { label: "1. TWiLight starts dlrun", running: "dlrun", file: "0FFFFFFF (none)", argv: "sd:/nds/dlrun.nds", quit: "TWiLight Menu++ (BOOT.NDS)",
-    text: "TWiLight leaves its loader in RAM with no file chosen. Quitting dlrun now would start TWiLight, as with any homebrew." },
-  { label: "2. A build arrives", running: "dlrun", file: "run.nds", argv: "sd:/duality/run.nds, --return-to=sd:/nds/dlrun.nds", quit: "run.nds",
-    text: "dlrun saves run.nds, points the loader at it with two arguments, and quits into the loader." },
-  { label: "3. The build starts", running: "your game (debug)", file: "dlrun.nds", argv: "sd:/nds/dlrun.nds", quit: "dlrun",
-    text: "First thing, the debug build finds --return-to and points the loader back at dlrun. The power button or L+R+START+SELECT now lands in dlrun." },
-  { label: "4. Next Play, while it runs", running: "your game (debug)", file: "run.nds", argv: "sd:/duality/run.nds, --return-to=sd:/nds/dlrun.nds", quit: "run.nds (the new build)",
+  { label: "1. TWiLight starts dlreceive", running: "dlreceive", file: "0FFFFFFF (none)", argv: "sd:/nds/dlreceive.nds", quit: "TWiLight Menu++ (BOOT.NDS)",
+    text: "TWiLight leaves its loader in RAM with no file chosen. Quitting dlreceive now would start TWiLight, as with any homebrew." },
+  { label: "2. A build arrives", running: "dlreceive", file: "run.nds", argv: "sd:/duality/run.nds, --return-to=sd:/nds/dlreceive.nds", quit: "run.nds",
+    text: "dlreceive saves run.nds, points the loader at it with two arguments, and quits into the loader." },
+  { label: "3. The build starts", running: "your game (debug)", file: "dlreceive.nds", argv: "sd:/nds/dlreceive.nds", quit: "dlreceive",
+    text: "First thing, the debug build finds --return-to and points the loader back at dlreceive. The power button or L+R+START+SELECT now lands in dlreceive." },
+  { label: "4. Next Play, while it runs", running: "your game (debug)", file: "run.nds", argv: "sd:/duality/run.nds, --return-to=sd:/nds/dlreceive.nds", quit: "run.nds (the new build)",
     text: "The game itself receives the new build (the link runs inside it), points the loader at it with the same return path, and quits into it. Back to step 3 with the new build." },
-  { label: "5. Quit the game", running: "dlrun", file: "dlrun.nds", argv: "sd:/nds/dlrun.nds", quit: "dlrun",
-    text: "The loader starts dlrun, as step 3 set. dlrun waits for the next build." },
-  { label: "6. START in dlrun", running: "TWiLight Menu++", file: "0FFFFFFF (none)", argv: "(none)", quit: "TWiLight Menu++",
-    text: "dlrun sets the loader back to no file and quits: TWiLight starts. All of this lived in RAM: power off, and nothing of it remains." },
+  { label: "5. Quit the game", running: "dlreceive", file: "dlreceive.nds", argv: "sd:/nds/dlreceive.nds", quit: "dlreceive",
+    text: "The loader starts dlreceive, as step 3 set. dlreceive waits for the next build." },
+  { label: "6. START in dlreceive", running: "TWiLight Menu++", file: "0FFFFFFF (none)", argv: "(none)", quit: "TWiLight Menu++",
+    text: "dlreceive sets the loader back to no file and quits: TWiLight starts. All of this lived in RAM: power off, and nothing of it remains." },
   { label: "What if: a debug build started from TWiLight", running: "your game (debug)", file: "0FFFFFFF (none)", argv: "its own path", quit: "TWiLight Menu++",
-    text: "No --return-to: the build leaves the loader alone, so quitting goes back to TWiLight as usual. A build sent to it is saved and started; it then has no way back to dlrun (none was given)." },
+    text: "No --return-to: the build leaves the loader alone, so quitting goes back to TWiLight as usual. A build sent to it is saved and started; it then has no way back to dlreceive (none was given)." },
 ];
 const quitBtns = document.getElementById("quitBtns");
 function showQuit(i) {
@@ -438,8 +438,8 @@ drawNet(0);
 // ---- memory widget ----
 // each step: {label, text, r: [ids read], w: [ids written], gone: [ids], broken: [ids], nand: writes added}
 const steps = [
-  { label: "1. Start dlrun from TWiLight", r: ["n-sys", "s-tw", "s-rx"], w: ["r-rx"],
-    text: "Unlaunch and TWiLight start as always. TWiLight reads dlrun.nds from the SD card into RAM. Nothing is written except RAM." },
+  { label: "1. Start dlreceive from TWiLight", r: ["n-sys", "s-tw", "s-rx"], w: ["r-rx"],
+    text: "Unlaunch and TWiLight start as always. TWiLight reads dlreceive.nds from the SD card into RAM. Nothing is written except RAM." },
   { label: "2. Join the hotspot", r: ["n-wifi", "n-chip"], w: ["r-radio"],
     text: "dswifi reads the saved Wi-Fi settings and the chip's firmware file from NAND (read only) and loads the firmware into the Wi-Fi chip's own RAM, as the DSi menu does at every start." },
   { label: "3. Receive a build", r: [], w: ["s-tmp"],

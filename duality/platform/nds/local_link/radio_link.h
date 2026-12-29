@@ -9,7 +9,7 @@
 // dswifi takes about 45 KB of heap when the first session starts, and keeps it and the radio on, idle
 // between sessions, until the console is switched off (radio_link.cpp, startRadio, says why). If it
 // can't start, host() and search() return false. A DSi plays in DS mode. Debug builds use the radio for the PC link
-// (remote/debug_link.h), and the two can't run together: there, host() and search() return false.
+// (dsi_link/debug_link.h), and the two can't run together: there, host() and search() return false.
 
 #pragma once
 

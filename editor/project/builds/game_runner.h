@@ -8,10 +8,10 @@
 //             Remote tree, and the second ends with it.
 //   emulator  `build [START_SCENE=SCENE]`, then one of the user's emulators on NAME.nds
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
-//             (docs/learning/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
+//             (docs/learning/remote-run.html, step R5): Find, choose the DSi (dsi_link/send/dsi_choice.h), ask
 //             for its pairing code if it has none saved, send. The game then runs on the DSi
-//             and the app watches it (DsiWatch). Stop asks the game to quit (back to dlrun,
-//             quitOnDsi); when dlrun speaks up again, the app ends Play (dsiGameEnded).
+//             and the app watches it (DsiWatch). Stop asks the game to quit (back to dlreceive,
+//             quitOnDsi); when dlreceive speaks up again, the app ends Play (dsiGameEnded).
 //   export    `build`, then NAME.nds copied into a chosen folder (Project > Export ROM)
 //
 // All write into the Output panel as they go: the build's lines (errors and warnings
@@ -27,7 +27,7 @@
 #include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
 #include "editor/project/builds/run_process.h"
-#include "remote_run/sender.h"
+#include "dsi_link/send/sender.h"
 
 #include <atomic>
 #include <cstdint>
@@ -60,7 +60,7 @@ struct PlayRequest
 // the pairing code its screen shows (one never paired, or a code the DSi refused).
 struct DsiQuestion
 {
-    std::vector<remote::FoundDsi> choices; // one or more; the first is preselected
+    std::vector<dsi_link::FoundDsi> choices; // one or more; the first is preselected
     std::string why;                       // "", or why it asks again ("The DSi refused code 1234")
     bool askCode = false;                  // ask for a code even when one is saved
 };
@@ -99,7 +99,7 @@ public:
     // Stop on the DSi target: asks the game to quit (link Quit), on the worker; Play is over at
     // once, the answer arrives in Output.
     void quitOnDsi();
-    // The DSi is back in dlrun (its watch said so): Play's "running" ends. True if it was running.
+    // The DSi is back in dlreceive (its watch said so): Play's "running" ends. True if it was running.
     bool dsiGameEnded();
     // The MAC of the DSi a build was just sent to, once (the app remembers it and watches it).
     std::optional<std::string> takeSentDsi();

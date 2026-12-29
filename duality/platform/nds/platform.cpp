@@ -13,9 +13,9 @@
 #include "duality/platform/nds/vblank_wait.h"
 #include "duality/platform/vram_write_queue.h"
 #if defined(DL_LINK)
-#include "duality/platform/nds/remote/debug_link.h"
+#include "duality/platform/nds/dsi_link/debug_link.h"
 #elif defined(DL_START_PROGRAMS)
-#include "duality/platform/nds/remote/resident_loader.h"
+#include "duality/platform/nds/dsi_link/resident_loader.h"
 #endif
 
 #include <initializer_list>
@@ -1085,11 +1085,11 @@ void init()
     disableSleep();   // the engine sleeps when the lid closes, between frames (os.cpp)
     consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
 #if defined(DL_LINK)
-    debug_link::start(); // debug builds: the Wi-Fi link to the PC (remote/debug_link.h)
+    debug_link::start(); // debug builds: the Wi-Fi link to the PC (dsi_link/debug_link.h)
 #elif defined(DL_START_PROGRAMS)
     // os::startProgram reuses the loader TWiLight left in RAM: copy it before anything can
-    // overwrite it (remote/resident_loader.h). Started some other way, there is none to keep.
-    if (!remote::keepResidentLoader())
+    // overwrite it (dsi_link/resident_loader.h). Started some other way, there is none to keep.
+    if (!dsi_link::keepResidentLoader())
         debug::log("startProgram: no loader in RAM (not started from TWiLight Menu++)");
 #endif
 }
@@ -1533,7 +1533,7 @@ void present(const DisplayState &state)
     // 3. Wait for VBlank (its interrupt has armed the line DMAs), then copy to the hardware
     // while nothing is being drawn: first the registers, then the copies (OAM, palettes,
     // tiles), which may take most of VBlank. Debug builds do the link's work first, and wait
-    // in a way that lets the Wi-Fi thread run (remote/debug_link.h).
+    // in a way that lets the Wi-Fi thread run (dsi_link/debug_link.h).
 #if defined(DL_LINK)
     debug_link::beforeVBlank();
     debug_link::waitForVBlank();
