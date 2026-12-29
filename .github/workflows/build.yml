@@ -1,6 +1,6 @@
-# Builds and tests duality on Linux, Windows and macOS, and builds the DS ROMs (dlrun.nds, the
+# Builds and tests duality on Linux, Windows and macOS, and builds the DS ROMs (dlreceive.nds, the
 # examples) on Linux. Each system's job packs a release zip (tools/package_release.sh). Releases are
-# made only by hand: Run workflow on a v* tag puts them and dlrun.nds in a draft GitHub release.
+# made only by hand: Run workflow on a v* tag puts them and dlreceive.nds in a draft GitHub release.
 # Pushing a tag runs nothing.
 #
 #   Linux    Ubuntu 22.04 container (GCC 11, glibc 2.35: the oldest Linux the release runs on; SDL3
@@ -83,11 +83,11 @@ jobs:
       - name: Editor and dlsend
         run: |
           make -f editor.mk PROFILE=release -j"$(nproc)"
-          make -f remote_run/dlsend.mk
-      - name: DS ROMs (dlrun and the examples)
+          make -f dsi_link/send/dlsend.mk
+      - name: DS ROMs (dlreceive and the examples)
         run: |
           export PATH=/opt/wonderful/bin:$PATH
-          make -C remote_run/receiver -j"$(nproc)"
+          make -C dsi_link/receive -j"$(nproc)"
           for d in examples/*/; do
             [ -f "$d/Makefile" ] && make -C "$d" -j"$(nproc)"
           done
@@ -112,8 +112,8 @@ jobs:
           path: dist/symbols/*.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: dlrun
-          path: remote_run/receiver/dlrun.nds
+          name: dlreceive
+          path: dsi_link/receive/dlreceive.nds
       - uses: actions/upload-artifact@v4
         with:
           name: example-roms
@@ -144,7 +144,7 @@ jobs:
       - name: Editor and dlsend
         run: |
           make -f editor.mk PROFILE=release -j"$(nproc)"
-          make -f remote_run/dlsend.mk
+          make -f dsi_link/send/dlsend.mk
       - name: PC host (node_tree)
         run: make -C examples/node_tree pc -j"$(nproc)"
       # The plain class reference (tools/plain_reference.py), which the release job puts in every zip. Made
@@ -197,7 +197,7 @@ jobs:
       - name: Editor and dlsend
         run: |
           make -f editor.mk PROFILE=release -j"$(sysctl -n hw.ncpu)"
-          make -f remote_run/dlsend.mk
+          make -f dsi_link/send/dlsend.mk
       - name: PC host (node_tree)
         run: make -C examples/node_tree pc -j"$(sysctl -n hw.ncpu)"
       - name: Package
@@ -416,13 +416,19 @@ jobs:
         with:
           name: reference
           path: reference
-      - name: The class reference into every zip
+      - uses: actions/download-artifact@v4
+        with:
+          name: dlreceive
+          path: dist
+      - name: The class reference and the DSi's receiver into every zip
         run: |
           for z in dist/duality-*.zip; do
             folder=$(basename "$z" .zip)
             folder=${folder%-full}
             mkdir -p "add/$folder"
             cp -r reference "add/$folder/"
+            mkdir -p "add/$folder/dsi_link/receive"
+            cp dist/dlreceive.nds "add/$folder/dsi_link/receive/"
             (cd add && zip -qr "../$z" "$folder")
           done
       # The unstripped editors (docs/crash-reports-plan.md, R3). The macOS job may have failed.
@@ -435,14 +441,10 @@ jobs:
         with:
           name: sources
           path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: dlrun
-          path: dist
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.zip
             dist/*.tar
-            dist/dlrun.nds
+            dist/dlreceive.nds
           draft: true

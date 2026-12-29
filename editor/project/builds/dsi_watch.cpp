@@ -23,7 +23,7 @@ std::optional<std::string> DsiWatch::takeProgramStarted()
 
 bool DsiWatch::receiverRunning() const
 {
-    return program_ == remote::RECEIVER_PROGRAM;
+    return program_ == dsi_link::RECEIVER_PROGRAM;
 }
 
 void DsiWatch::ensureWatching(const std::string &mac, OutputLog &log)
@@ -36,7 +36,7 @@ void DsiWatch::ensureWatching(const std::string &mac, OutputLog &log)
 
 void DsiWatch::start(const std::string &mac)
 {
-    watcher_.start(mac, [this](const remote::WatchEvent &event) {
+    watcher_.start(mac, [this](const dsi_link::WatchEvent &event) {
         std::lock_guard lock(mutex_);
         pending_.push_back(event);
     });
@@ -44,30 +44,30 @@ void DsiWatch::start(const std::string &mac)
 
 std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
 {
-    std::vector<remote::WatchEvent> events;
+    std::vector<dsi_link::WatchEvent> events;
     {
         std::lock_guard lock(mutex_);
         events.swap(pending_);
     }
     std::optional<std::vector<BuildProblem>> problems;
-    for (const remote::WatchEvent &event : events)
+    for (const dsi_link::WatchEvent &event : events)
     {
         if (!event.isMessage)
         {
             log.info("DSi: " + event.status);
             continue;
         }
-        const remote::WatchMessage &message = event.message;
-        if (message.kind == remote::WatchKind::Frames)
+        const dsi_link::WatchMessage &message = event.message;
+        if (message.kind == dsi_link::WatchKind::Frames)
         {
-            if (!receiverRunning()) // dlrun's own frames say nothing about the game
+            if (!receiverRunning()) // dlreceive's own frames say nothing about the game
                 frames_.add(message.frames);
             continue;
         }
-        const std::string line = remote::describeWatchMessage(message);
+        const std::string line = dsi_link::describeWatchMessage(message);
         if (line.empty())
             continue;
-        if (message.kind == remote::WatchKind::Panic)
+        if (message.kind == dsi_link::WatchKind::Panic)
         {
             log.error("DSi: " + line);
             BuildProblem problem;
@@ -77,14 +77,14 @@ std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
             problems = std::vector<BuildProblem>{problem};
             continue;
         }
-        if (message.kind == remote::WatchKind::Program)
+        if (message.kind == dsi_link::WatchKind::Program)
         {
             problems = std::vector<BuildProblem>{}; // a new run: the last panic is history
             frames_.clear();                        // and so are the last one's figures
             program_ = message.text;
             programStarted_ = message.text;
         }
-        if (message.kind == remote::WatchKind::Dropped)
+        if (message.kind == dsi_link::WatchKind::Dropped)
             log.warning("DSi: " + line);
         else
             log.info("DSi: " + line);

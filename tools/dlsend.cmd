@@ -1,5 +1,5 @@
 @echo off
-rem Send a build to a DSi running dlrun.nds or a debug build over Wi-Fi (docs/learning/remote-run.html).
+rem Send a build to a DSi running dlreceive.nds or a debug build over Wi-Fi (docs/learning/remote-run.html).
 rem   dlsend GAME.nds [--code NNNN] [--to ADDRESS] [--watch [--frames]]
 rem   dlsend --watch [--frames]
 rem   dlsend --find
@@ -8,7 +8,7 @@ setlocal
 set MSYSTEM=UCRT64
 set CHERE_INVOKING=1
 pushd "%~dp0.."
-C:\msys64\usr\bin\bash.exe -lc "make -s -f remote_run/dlsend.mk"
+C:\msys64\usr\bin\bash.exe -lc "make -s -f dsi_link/send/dlsend.mk"
 if errorlevel 1 (popd & exit /b 1)
 popd
 "%~dp0..\build\tools\dlsend.exe" %*

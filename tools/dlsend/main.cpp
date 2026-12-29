@@ -1,4 +1,4 @@
-// dlsend: send a build to a DSi running dlrun.nds or a debug build (docs/learning/remote-run.html).
+// dlsend: send a build to a DSi running dlreceive.nds or a debug build (docs/learning/remote-run.html).
 //
 //   dlsend GAME.nds                  find the DSi and send; asks for the pairing code once
 //   dlsend GAME.nds --code 1234      the code the DSi shows (remembered per DSi afterwards)
@@ -10,9 +10,9 @@
 //
 // Exit code 0 when the DSi confirmed the build (checksum matched, saved as sd:/duality/run.nds).
 
-#include "remote_run/dsi_watcher.h"
-#include "remote_run/protocol.h"
-#include "remote_run/sender.h"
+#include "dsi_link/send/dsi_watcher.h"
+#include "dsi_link/protocol.h"
+#include "dsi_link/send/sender.h"
 
 #include <chrono>
 #include <csignal>
@@ -40,17 +40,17 @@ int usage()
 int watch(const std::string &mac, bool frames)
 {
     std::signal(SIGINT, [](int) { interrupted = 1; });
-    remote::DsiWatcher watcher;
-    watcher.start(mac, [frames](const remote::WatchEvent &event) {
+    dsi_link::DsiWatcher watcher;
+    watcher.start(mac, [frames](const dsi_link::WatchEvent &event) {
         if (!event.isMessage)
         {
             std::printf("[link] %s\n", event.status.c_str());
         }
-        else if (event.message.kind != remote::WatchKind::Frames || frames)
+        else if (event.message.kind != dsi_link::WatchKind::Frames || frames)
         {
-            std::string line = remote::describeWatchMessage(event.message);
+            std::string line = dsi_link::describeWatchMessage(event.message);
             if (!line.empty())
-                std::printf("%s%s\n", event.message.kind == remote::WatchKind::Log ? "" : "[dsi] ", line.c_str());
+                std::printf("%s%s\n", event.message.kind == dsi_link::WatchKind::Log ? "" : "[dsi] ", line.c_str());
         }
         std::fflush(stdout);
     });
@@ -60,13 +60,13 @@ int watch(const std::string &mac, bool frames)
     return 0;
 }
 
-std::vector<remote::FoundDsi> findWithRetry()
+std::vector<dsi_link::FoundDsi> findWithRetry()
 {
     // Two tries: the DSi's radio may be dozing (round trips of 250 ms were measured).
     for (int attempt = 0; attempt < 2; attempt++)
     {
         std::string error;
-        auto found = remote::findDsis(1500, error);
+        auto found = dsi_link::findDsis(1500, error);
         if (!error.empty())
         {
             std::fprintf(stderr, "Find: %s\n", error.c_str());
@@ -78,10 +78,10 @@ std::vector<remote::FoundDsi> findWithRetry()
     return {};
 }
 
-void printDsi(const remote::FoundDsi &dsi)
+void printDsi(const dsi_link::FoundDsi &dsi)
 {
     std::printf("  %-15s  %s  %s%s\n", dsi.address.c_str(), dsi.mac.c_str(), dsi.ownerName.c_str(),
-                dsi.linkVersion == remote::LINK_VERSION ? "" : "  (other link version: update dlrun.nds)");
+                dsi.linkVersion == dsi_link::LINK_VERSION ? "" : "  (other link version: update dlreceive.nds)");
 }
 
 } // namespace
@@ -114,12 +114,12 @@ int main(int argc, char **argv)
     if (romPath.empty() && watchAfter)
         return watch("", frames);
 
-    std::vector<remote::FoundDsi> found = findWithRetry();
+    std::vector<dsi_link::FoundDsi> found = findWithRetry();
     if (findOnly)
     {
         if (found.empty())
         {
-            std::printf("No DSi answered. Is dlrun.nds running and on the same network as the PC?\n");
+            std::printf("No DSi answered. Is dlreceive.nds running and on the same network as the PC?\n");
             return 1;
         }
         for (const auto &dsi : found)
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
     }
 
     // Which DSi.
-    const remote::FoundDsi *target = nullptr;
+    const dsi_link::FoundDsi *target = nullptr;
     int matches = 0;
     for (const auto &dsi : found)
         if (address.empty() || dsi.address == address)
@@ -141,7 +141,7 @@ int main(int argc, char **argv)
     if (!target && address.empty())
     {
         if (found.empty())
-            std::fprintf(stderr, "No DSi answered. Is dlrun.nds running and on the same network as the PC?\n");
+            std::fprintf(stderr, "No DSi answered. Is dlreceive.nds running and on the same network as the PC?\n");
         else
         {
             std::fprintf(stderr, "Several DSis answered; pick one with --to:\n");
@@ -154,10 +154,10 @@ int main(int argc, char **argv)
     {
         address = target->address;
         std::printf("DSi %s (%s) at %s\n", target->ownerName.c_str(), target->mac.c_str(), address.c_str());
-        if (target->linkVersion != remote::LINK_VERSION)
+        if (target->linkVersion != dsi_link::LINK_VERSION)
         {
-            std::fprintf(stderr, "Its dlrun.nds speaks link version %u, this dlsend %u: copy the new dlrun.nds.\n",
-                         unsigned(target->linkVersion), unsigned(remote::LINK_VERSION));
+            std::fprintf(stderr, "Its dlreceive.nds speaks link version %u, this dlsend %u: copy the new dlreceive.nds.\n",
+                         unsigned(target->linkVersion), unsigned(dsi_link::LINK_VERSION));
             return 1;
         }
     }
@@ -165,10 +165,10 @@ int main(int argc, char **argv)
     // The pairing code: typed, or remembered for this DSi.
     bool typedCode = code != 0;
     if (!typedCode && target)
-        code = remote::loadPairingCode(target->mac);
+        code = dsi_link::loadPairingCode(target->mac);
     if (code == 0)
     {
-        std::fprintf(stderr, "Not paired yet: add --code with the 4-digit code dlrun shows on the DSi.\n");
+        std::fprintf(stderr, "Not paired yet: add --code with the 4-digit code dlreceive shows on the DSi.\n");
         return 1;
     }
 
@@ -182,7 +182,7 @@ int main(int argc, char **argv)
 
     auto start = std::chrono::steady_clock::now();
     int lastPercent = -1;
-    std::string failure = remote::sendRom(address, code, rom, [&](uint32_t sent, uint32_t total) {
+    std::string failure = dsi_link::sendRom(address, code, rom, [&](uint32_t sent, uint32_t total) {
         int percent = int(uint64_t(sent) * 100 / total);
         if (percent != lastPercent)
         {
@@ -203,7 +203,7 @@ int main(int argc, char **argv)
         return 1;
     }
     if (typedCode && target)
-        remote::savePairingCode(target->mac, code);
+        dsi_link::savePairingCode(target->mac, code);
     std::printf("Saved on the DSi as sd:/duality/run.nds (%u KB in %.1f s, %.0f KB/s, checksum matched).\n",
                 unsigned(rom.size() / 1024), seconds, rom.size() / 1024.0 / seconds);
     if (watchAfter)

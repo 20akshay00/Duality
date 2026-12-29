@@ -196,7 +196,7 @@ void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
     if (p.console != "DS" && p.console != "DSi")
         errors.push_back("\"console\" '" + p.console + "': \"DS\" (runs on both) or \"DSi\" (DSi only)");
     if (!p.link.empty() && p.link != "receiver")
-        errors.push_back("\"link\" '" + p.link + "': \"receiver\" (dlrun) or left out");
+        errors.push_back("\"link\" '" + p.link + "': \"receiver\" (dlreceive) or left out");
     for (const auto &[key, value] : p.limits)
     {
         const EngineLimit *limit = findEngineLimit(key);

@@ -6,13 +6,13 @@
 
 #pragma once
 
-#include "remote_run/frames_history.h"
+#include "dsi_link/send/frames_history.h"
 
 class DsiPanel
 {
 public:
     static constexpr const char *WINDOW_ID = "DSi###DsiPanel";
 
-    // `receiver`: dlrun is running, no game.
-    void draw(const remote::FramesHistory &frames, bool watching, bool receiver);
+    // `receiver`: dlreceive is running, no game.
+    void draw(const dsi_link::FramesHistory &frames, bool watching, bool receiver);
 };

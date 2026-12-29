@@ -2,7 +2,7 @@
 
     python tools/dsi_session.py FOLDER ROM.nds [ROM.nds ...]
 
-Open dlrun on the DSi, before or after starting this: it waits up to 15 minutes for the DSi, and nobody has to
+Open dlreceive on the DSi, before or after starting this: it waits up to 15 minutes for the DSi, and nobody has to
 touch the console again. Each ROM is a debug build that plays by itself, from `build CHECKS=LIST DEBUG=1` or `build REPLAY=FILE
 DEBUG=1`, and each takes the place of the one before. Its log goes to FOLDER/NAME.log, which
 tools/compare_checks.py reads. The next ROM goes out when the last one says it has ended, or stops with a message,

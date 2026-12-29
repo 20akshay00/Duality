@@ -2,7 +2,7 @@
 // editor's exe (editor.mk builds it into the program with windres, so Explorer and a pinned
 // taskbar shortcut show the logo). The sizes Windows asks for, each a PNG inside the .ico.
 //
-// With --png, one size as a PNG (dlrun's art: remote_run/receiver/make_art.py).
+// With --png, one size as a PNG (dlreceive's art: dsi_link/receive/make_art.py).
 //
 //     logo_icon OUT.ico
 //     logo_icon --png SIZE OUT.png

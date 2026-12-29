@@ -17,9 +17,10 @@ Walkthroughs: docs/learning/ds-video.html, compositor.html, 3d.html (sections 4 
   it). A game with local wireless play has that program too, with `radio_awake_arm7.c`: without it the
   host's radio can sleep for good. Plain C; the FIFO channels are in its header. Its I2C handler replaces libnds' one only when the
   ARM9 asks (`programs.cpp`): installed at start-up it kept Wi-Fi from joining.
-- `remote/`: the DSi's end of the Wi-Fi link (docs/learning/remote-run.html), built only with `DL_LINK`
-  (`build DEBUG=1`, and dlrun, which adds `DL_RECEIVER`). `debug_link.h` is what the platform calls;
-  `resident_loader.h` also serves `DL_START_PROGRAMS`. The PC's end and the messages are in `remote_run/`.
+- `dsi_link/`: the DSi's end of the Wi-Fi link (docs/learning/remote-run.html), built only with `DL_LINK`
+  (`build DEBUG=1`, and dlreceive, which adds `DL_RECEIVER`). `debug_link.h` is what the platform calls;
+  `resident_loader.h` also serves `DL_START_PROGRAMS`. The PC's end, the messages and
+  dlreceive's screens are in the repository's top `dsi_link/`.
 - `local_link/`: `RadioLink`, local wireless play over dswifi, behind `platform/local_link.h`. Linked
   only into a game with a `LocalSession` in a scene (duality.mk, `LOCAL_PLAY_LIB`).
 

@@ -1,6 +1,6 @@
 // Starting another program on the DS / DSi (platform.h, startProgram; os.h, os::startProgram).
 //
-// The loader TWiLight Menu++ left in RAM does the work (remote/resident_loader.h): it was kept at
+// The loader TWiLight Menu++ left in RAM does the work (dsi_link/resident_loader.h): it was kept at
 // start-up (platform.cpp, init), and here it is pointed at the file and entered. Builds without it
 // (no START_PROGRAMS, no debug link) keep no loader and refuse.
 
@@ -13,7 +13,7 @@
 #include "duality/platform/nds/arm7/dsi_system_fifo.h"
 #endif
 #if defined(DL_DSI_SYSTEM) && defined(DL_LINK)
-#include "duality/platform/nds/remote/debug_link.h"
+#include "duality/platform/nds/dsi_link/debug_link.h"
 #endif
 
 #include <nds.h>
@@ -21,7 +21,7 @@
 #include <cstring>
 
 #if defined(DL_LINK) || defined(DL_START_PROGRAMS)
-#include "duality/platform/nds/remote/resident_loader.h"
+#include "duality/platform/nds/dsi_link/resident_loader.h"
 
 #include <fat.h>
 
@@ -41,7 +41,7 @@ const char *startProgram(const char *path)
     const int n = std::snprintf(full, sizeof full, "%s%s", fatGetDefaultDrive(), path);
     if (n <= 0 || n >= int(sizeof full))
         return "path too long";
-    return remote::startThroughResidentLoader(full, nullptr);
+    return dsi_link::startThroughResidentLoader(full, nullptr);
 #else
     (void)path;
     return "built without START_PROGRAMS := 1";

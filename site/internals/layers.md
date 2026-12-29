@@ -23,7 +23,7 @@ From the bottom:
 
 Layers on the same rank are siblings and may not include each other. `render/` cannot include
 `audio/`, and neither can include `save/`. The same holds for the Wi-Fi link: its message format,
-`remote_run/protocol.h`, sits at rank 0 so that the DS side (in `platform/nds/remote/`) and the PC
+`dsi_link/protocol.h`, sits at rank 0 so that the DS side (in `platform/nds/dsi_link/`) and the PC
 side can both include it.
 
 Layers 5 to 7 are PC-only and never end up in a ROM. A game sits above `nodes/` and the frame loop.
@@ -42,7 +42,7 @@ in the table is arbitrary, and a comment says so.
 ## What the check enforces
 
 `python tools/check_layers.py` reads every `#include "..."` under `duality/`, `editor/` and
-`remote_run/`, resolves it to a file in the repository, and reports three kinds of problem:
+`dsi_link/`, resolves it to a file in the repository, and reports three kinds of problem:
 
 - an include into a higher layer, or into a sibling layer
 - an include into a later subfolder of a folder listed in `ORDERS`

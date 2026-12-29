@@ -20,7 +20,7 @@
 #   GAME_AUTHOR   := someone          # optional
 #   GAME_ICON     := icon.bmp         # optional, 32x32 BMP or PNG (16 colours); defaults to duality's icon
 #   CONSOLE       := DS               # DS (default: runs on a DS and a DSi) or DSi (DSi only)
-#   LINK          := receiver         # dlrun only: every build has the Wi-Fi link and receives builds
+#   LINK          := receiver         # dlreceive only: every build has the Wi-Fi link and receives builds
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   START_SCENE_OTHER := inventory    # a one-screen scene on the other screen at start (optional)
@@ -174,7 +174,7 @@ MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
 # DEBUG=1 on the DS: a debug build, with the Wi-Fi link to the PC (docs/learning/remote-run.html; DL_LINK,
-# duality/platform/nds/remote/debug_link.h): logs, panics and frame timings go to the editor, and
+# duality/platform/nds/dsi_link/debug_link.h): logs, panics and frame timings go to the editor, and
 # the next build sent replaces it. Still -O2, so timings stay real. Its ROM, build/ds-debug/NAME.nds,
 # is never the release ROM. (On the PC, `build pc DEBUG=1` means -O0 for gdb.)
 DEBUG ?= 0
@@ -226,7 +226,7 @@ ifneq ($(strip $(CHECKS)),)
     REPLAY_OBJ    := $(DS_REPLAY_DIR)/checks.cpp.o
     SAVE_NAME     := $(NAME)_checks
 endif
-# LINK=receiver: dlrun (project.json's "link"); its objects apart, as they're built with DL_RECEIVER.
+# LINK=receiver: dlreceive (project.json's "link"); its objects apart, as they're built with DL_RECEIVER.
 ifeq ($(LINK),receiver)
     GAME_VARIANT := $(GAME_VARIANT)-receiver
 else ifneq ($(LINK),)
@@ -397,8 +397,8 @@ ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_maxmod.elf
 LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
 LIBS     := -lmm9 -lnds9 -lstdc++ -lc
 # A debug build: the ARM7 program with Wi-Fi and Maxmod, and dswifi's ARM9 half. LINK=receiver
-# (dlrun's project.json, "link"): every build is like that, and the link acts as the receiver
-# (DL_RECEIVER: duality/platform/nds/remote/debug_link.h; docs/learning/remote-run.html, R3b).
+# (dlreceive's project.json, "link"): every build is like that, and the link acts as the receiver
+# (DL_RECEIVER: duality/platform/nds/dsi_link/debug_link.h; docs/learning/remote-run.html, R3b).
 ifneq ($(filter 1,$(DEBUG))$(filter receiver,$(LINK)),)
     ARM7ELF    := $(BLOCKSDS)/sys/arm7/main_core/arm7_dswifi_maxmod.elf
     LIBDIRS    += $(BLOCKSDS)/libs/dswifi
@@ -414,7 +414,7 @@ ifeq ($(LINK),receiver)
     DS_DEFINES += -DDL_RECEIVER
 endif
 # START_PROGRAMS := 1 (the game's Makefile): os::startProgram can start another .nds, through the
-# loader TWiLight Menu++ leaves in RAM (duality/platform/nds/remote/resident_loader.h). It keeps a
+# loader TWiLight Menu++ leaves in RAM (duality/platform/nds/dsi_link/resident_loader.h). It keeps a
 # copy of that loader from start-up, up to 40 KB of RAM. Debug builds have it anyway (DL_LINK).
 ifeq ($(START_PROGRAMS),1)
     DS_DEFINES += -DDL_START_PROGRAMS

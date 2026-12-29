@@ -4,7 +4,7 @@
 
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/remote_messages.h"
-#include "remote_run/dsi_choice.h"
+#include "dsi_link/send/dsi_choice.h"
 
 #include <SDL3/SDL.h>
 
@@ -489,8 +489,8 @@ bool GameRunner::dsiGameEnded()
 {
     if (target_ != PlayTarget::DsiWifi || state_ != State::Running)
         return false;
-    // dlrun keeps its link up for half a second after a send, before the game starts: a watch
-    // connecting then hears dlrun, though the game is on its way.
+    // dlreceive keeps its link up for half a second after a send, before the game starts: a watch
+    // connecting then hears dlreceive, though the game is on its way.
     if (SDL_GetTicks() - sentMillis_ < 5000)
         return false;
     state_ = State::Idle;
@@ -511,9 +511,9 @@ void GameRunner::quitOnDsi()
     worker_ = std::thread([this, mac] {
         addLine(LogLevel::Info, "Play: asking the game on the DSi to quit...");
         std::string error;
-        const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
-        const remote::FoundDsi *dsi = nullptr;
-        for (const remote::FoundDsi &each : found)
+        const std::vector<dsi_link::FoundDsi> found = dsi_link::findDsis(1000, error);
+        const dsi_link::FoundDsi *dsi = nullptr;
+        for (const dsi_link::FoundDsi &each : found)
             if (each.mac == mac)
                 dsi = &each;
         if (!dsi)
@@ -522,9 +522,9 @@ void GameRunner::quitOnDsi()
                                        "(L+R+START+SELECT quits it)");
             return;
         }
-        const std::string problem = remote::sendQuit(dsi->address, remote::loadPairingCode(mac));
+        const std::string problem = dsi_link::sendQuit(dsi->address, dsi_link::loadPairingCode(mac));
         if (problem.empty())
-            addLine(LogLevel::Info, "Play: the game on the DSi is quitting (back to dlrun)");
+            addLine(LogLevel::Info, "Play: the game on the DSi is quitting (back to dlreceive)");
         else
             addLine(LogLevel::Warning, "Play: the DSi didn't quit: " + problem);
     });
@@ -574,36 +574,36 @@ void GameRunner::sendToDsi(const PlayRequest &r)
     std::string error;
     addLine(LogLevel::Info, "Play: looking for the DSi on the network...");
     dsiStage_ = DsiStage::Finding;
-    const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
+    const std::vector<dsi_link::FoundDsi> found = dsi_link::findDsis(1000, error);
     dsiStage_ = DsiStage::None;
     if (!error.empty())
         return fail("can't look for the DSi: " + error);
     if (stopping_)
         return fail("stopped");
-    const remote::DsiChoice choice = remote::chooseDsi(found, r.dsiMac, remote::loadPairingCode);
-    if (choice.kind == remote::DsiChoiceKind::NoneFound)
-        return fail("no DSi answered. Is the PC's hotspot on, and dlrun (or a debug build) running on the DSi?");
-    if (choice.kind == remote::DsiChoiceKind::OldLink)
+    const dsi_link::DsiChoice choice = dsi_link::chooseDsi(found, r.dsiMac, dsi_link::loadPairingCode);
+    if (choice.kind == dsi_link::DsiChoiceKind::NoneFound)
+        return fail("no DSi answered. Is the PC's hotspot on, and dlreceive (or a debug build) running on the DSi?");
+    if (choice.kind == dsi_link::DsiChoiceKind::OldLink)
         return fail("the DSi runs an older link (version " + std::to_string(choice.candidates.front().linkVersion) +
-                    "): copy the new remote_run/receiver/dlrun.nds to its SD card and start it");
+                    "): copy the new dsi_link/receive/dlreceive.nds to its SD card and start it");
 
     std::string mac = choice.chosen.mac;
     uint32_t code = choice.pairingCode;
     bool typed = false;
     DsiQuestion question;
-    question.choices = choice.kind == remote::DsiChoiceKind::Several ? choice.candidates
-                                                                     : std::vector<remote::FoundDsi>{choice.chosen};
-    if (choice.kind != remote::DsiChoiceKind::Chosen)
+    question.choices = choice.kind == dsi_link::DsiChoiceKind::Several ? choice.candidates
+                                                                     : std::vector<dsi_link::FoundDsi>{choice.chosen};
+    if (choice.kind != dsi_link::DsiChoiceKind::Chosen)
     {
         if (!ask(question, mac, code))
             return fail("no DSi chosen; nothing sent");
-        typed = remote::loadPairingCode(mac) != code;
+        typed = dsi_link::loadPairingCode(mac) != code;
     }
 
     for (;;)
     {
-        const remote::FoundDsi *target = nullptr;
-        for (const remote::FoundDsi &dsi : question.choices)
+        const dsi_link::FoundDsi *target = nullptr;
+        for (const dsi_link::FoundDsi &dsi : question.choices)
             if (dsi.mac == mac)
                 target = &dsi;
         if (!target)
@@ -634,7 +634,7 @@ void GameRunner::sendToDsi(const PlayRequest &r)
                 addLine(LogLevel::Info, "Play: all sent; the DSi is saving it to its SD card and checking it...");
             }
         };
-        const std::string problem = remote::sendRom(target->address, code, rom, progress);
+        const std::string problem = dsi_link::sendRom(target->address, code, rom, progress);
         dsiStage_ = DsiStage::None;
         sendBytes_ = 0;
         if (problem.empty())
@@ -644,7 +644,7 @@ void GameRunner::sendToDsi(const PlayRequest &r)
             snprintf(timing, sizeof timing, " in %.1f s (%.0f KB/s)", seconds,
                      seconds > 0 ? double(rom.size()) / 1024.0 / seconds : 0.0);
             if (typed)
-                remote::savePairingCode(mac, code);
+                dsi_link::savePairingCode(mac, code);
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 sentDsi_ = mac;

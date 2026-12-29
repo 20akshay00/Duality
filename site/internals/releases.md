@@ -3,8 +3,9 @@
 A release is a set of zips for Windows, Linux and macOS, built by the CI workflow
 (`.github/workflows/build.yml`) and attached to a GitHub release. Each system has a slim zip, which
 uses a toolchain the user installed, and a full zip, which carries the toolchain with it. Every zip
-holds the editor built for release. A released editor writes a log and, when it crashes, a report
-that the maintainer can turn into source lines.
+holds the editor built for release, `dlsend`, and `dlreceive.nds` in `dsi_link/receive/`, the program that
+receives builds on a DSi. The release page also has `dlreceive.nds` on its own. A released
+editor writes a log and, when it crashes, a report that the maintainer can turn into source lines.
 
 ## The toolchain in the full zips
 

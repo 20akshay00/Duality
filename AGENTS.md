@@ -107,12 +107,12 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   are PC-only, never in a ROM; so is
   `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above asset_pipeline/, hooked into
   `platform/pc`).
-- **Wi-Fi link to a DSi** (docs/learning/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
-  `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
-  `START_PROGRAMS := 1`, for `os::startProgram`); `remote_run/`: `protocol.h` (messages),
-  `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
+- **Wi-Fi link to a DSi** (docs/learning/remote-run.html): the DSi's end in `duality/platform/nds/dsi_link/` (built with
+  `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlreceive; `resident_loader` also with
+  `START_PROGRAMS := 1`, for `os::startProgram`); `dsi_link/`: `protocol.h` (messages),
+  `receive/` (dlreceive.nds), `send/` (the PC side: `sender.cpp`, `dsi_watcher.cpp`; `tools\dlsend GAME.nds [--watch]`; the
   editor's Project > Watch the DSi, `editor/project/builds/dsi_watch`). The editor's Play target
-  "DSi (Wi-Fi)" (R5): `game_runner` + `remote_run/dsi_choice`, panel `editor/panels/output/dsi_panel`.
+  "DSi (Wi-Fi)" (R5): `game_runner` + `dsi_link/send/dsi_choice`, panel `editor/panels/output/dsi_panel`.
 - **`hardware_probes/`**: throwaway raw-libnds ROMs, each answering one hardware question (`wifi/`: R0's
   round trips and speed; `dual_3d/`: 3D on both screens; `multipass/`: one picture in two halves; `power_button/`: the DSi power chip's raw presses and the time it allows, C2; `local_wireless/`: C3a's host and join, round trips and packet sizes). Not part of the engine; outside the layer check.
 - **Editor** (`editor/`, above everything; its AGENTS.md): `document/` (plain C++, tested:
