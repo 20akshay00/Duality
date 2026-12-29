@@ -20,9 +20,9 @@ class Game : public Node2D
 
 public:
     /// The scene each piece of crockery is made from.
-    const SceneData *crockeryScene = nullptr;
+    ScenePool<Falling> crockery;
     /// The scene each cactus is made from.
-    const SceneData *cactusScene = nullptr;
+    ScenePool<Falling> cacti;
     /// Where the things on the shelf are added.
     NodeRef<Node2D> things;
     /// The cat, which knocks things off the shelf.
@@ -41,8 +41,6 @@ public:
     void ready() override
     {
         save::load(highScore); // with no save yet, highScore keeps its defaults
-        crockery_.init(*this, *crockeryScene);
-        cacti_.init(*this, *cactusScene);
         for (int i = 0; i < Places; i++)
             stock(i);
         showHud();
@@ -91,14 +89,14 @@ private:
     void stock(int place)
     {
         Random &rng = Random::game();
-        int cacti = 0;
+        int cactiThere = 0;
         for (const Falling *thing : shelf_)
         {
             if (thing != nullptr && thing->bad)
-                cacti++;
+                cactiThere++;
         }
-        const bool cactus = cacti < 2 && rng.chance(1, 3);
-        ScenePool<Falling> &pool = cactus ? cacti_ : crockery_;
+        const bool cactus = cactiThere < 2 && rng.chance(1, 3);
+        ScenePool<Falling> &pool = cactus ? cacti : crockery;
         Falling *thing = pool.spawn(*things);
         thing->position = {40 + 44 * place, 139};
         if (!cactus)
@@ -142,8 +140,6 @@ private:
         tree()->changeScene("game_over", Transition::fade(30));
     }
 
-    ScenePool<Falling> crockery_;
-    ScenePool<Falling> cacti_;
     Falling *shelf_[Places] = {}; // what stands in each place; nullptr once the cat is sent to it
     int lastPlace_ = 2;           // where the cat was sent last; it starts in the middle
     int score_ = 0;

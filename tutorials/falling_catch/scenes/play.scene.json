@@ -1,7 +1,7 @@
 {
   "nodes": [
     { "name": "Game", "type": "Game",
-      "props": { "crockeryScene": "crockery", "cactusScene": "cactus", "things": "Things", "cat": "Cat",
+      "props": { "crockery": "crockery", "cacti": "cactus", "things": "Things", "cat": "Cat",
                  "mouse": "Mouse", "scoreLabel": "Hud/Score", "livesLabel": "Hud/Lives", "bestLabel": "Hud/Best" } },
     { "name": "Shelf", "type": "Background2D", "parent": ".",
       "props": { "texture": "shelf", "layer": "Back", "screens": "Top" } },

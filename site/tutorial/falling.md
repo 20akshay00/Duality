@@ -103,41 +103,31 @@ class Game : public Node2D
 
 public:
     /// The scene each piece of crockery is made from.
-    const SceneData *crockeryScene = nullptr;
+    ScenePool<Falling> crockery;
     /// The scene each cactus is made from.
-    const SceneData *cactusScene = nullptr;
+    ScenePool<Falling> cacti;
     /// Where the falling things are added.
     NodeRef<Node2D> things;
-
-    void ready() override
-    {
-        crockery_.init(*this, *crockeryScene);
-        cacti_.init(*this, *cactusScene);
-    }
 
     /// Connected to the timer's timeout: drops crockery, or one time in four a cactus.
     void dropSomething(Timer &)
     {
         Random &rng = Random::game();
         const bool cactus = rng.chance(1, 4);
-        ScenePool<Falling> &pool = cactus ? cacti_ : crockery_;
+        ScenePool<Falling> &pool = cactus ? cacti : crockery;
         Falling *thing = pool.spawn(*things);
         thing->position = {rng.range(16, 240), 139};
         thing->speed = rng.fx(1_fx, 1.5_fx);
         if (!cactus)
             thing->sprite->frame = rng.range(0, 3); // cup, vase or clock
     }
-
-private:
-    ScenePool<Falling> crockery_;
-    ScenePool<Falling> cacti_;
 };
 ```
 
 A copy of a scene in the running game is called an **instance**, and each one needs memory. The DS has 4 MB of
-it for the whole game, so a `ScenePool` uses the same places over and over. `ready()` runs once as the scene
-starts, and its two `init` calls tell each pool which scene to make instances of. A pool takes more places from
-the scene's memory when all of its own are in use.
+it for the whole game, so a `ScenePool` uses the same places over and over, and takes more from the scene's memory
+only when all of its own are in use. The type in the angle brackets, `Falling`, is the script at the root of the
+scenes it makes.
 
 Each call to `dropSomething` then does the following:
 
@@ -151,13 +141,13 @@ Each call to `dropSomething` then does the following:
 When a thing calls `queueFree()`, its place in the pool is free again at the end of that frame. A game that
 never frees its things runs out of memory in the end, and stops with an error that lists its pools.
 
-Save `game.h`, and set the three new fields of `Game` in the Inspector. A `const SceneData *` field is a scene,
-chosen from a list of the project's scenes:
+Save `game.h`, and set the three new fields of `Game` in the Inspector. A pool shows up there as a
+scene, chosen from a list of the project's scenes:
 
 | Field | Value |
 |---|---|
-| `crockeryScene` | `crockery` |
-| `cactusScene` | `cactus` |
+| `crockery` | `crockery` |
+| `cacti` | `cactus` |
 | `things` | `Things` |
 
 So far nothing calls `dropSomething`. The timer sends its `timeout`

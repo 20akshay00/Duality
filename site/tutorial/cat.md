@@ -188,14 +188,14 @@ part:
     void stock(int place)
     {
         Random &rng = Random::game();
-        int cacti = 0;
+        int cactiThere = 0;
         for (const Falling *thing : shelf_)
         {
             if (thing != nullptr && thing->bad)
-                cacti++;
+                cactiThere++;
         }
-        const bool cactus = cacti < 2 && rng.chance(1, 3);
-        ScenePool<Falling> &pool = cactus ? cacti_ : crockery_;
+        const bool cactus = cactiThere < 2 && rng.chance(1, 3);
+        ScenePool<Falling> &pool = cactus ? cacti : crockery;
         Falling *thing = pool.spawn(*things);
         thing->position = {40 + 44 * place, 139};
         if (!cactus)
@@ -237,7 +237,7 @@ The two need somewhere to remember the shelf. Put these beside `score_`:
     int lastPlace_ = 2;           // where the cat was sent last; it starts in the middle
 ```
 
-Fill all five places at the start, in `ready()`, after the pools' `init` calls:
+Fill all five places at the start, at the top of `ready()`:
 
 ```{code-block} cpp
 :caption: source/game.h, in ready()

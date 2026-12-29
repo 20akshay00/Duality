@@ -25,6 +25,11 @@ Names use `camelCase`, and scripts are C++ classes.
 | `Input.is_action_just_pressed("jump")` | `input::pressed("jump")` |
 | `create_tween().tween_property(...)` | `createTween().tweenProperty(...)` |
 | `queue_free()` | `queueFree()` |
+| `@export var bullet: PackedScene` | `ScenePool<Bullet> bullets;`, public, with a `///` comment |
+| `add_child(bullet.instantiate())` | `bullets.spawn(*this)` |
+| `move_toward(x, 0, 0.1)`, `clamp(x, 0, 9)`, `lerp(a, b, 0.5)` | `moveToward(x, 0, 0.1)`, `clamp(x, 0, 9)`, `lerp(a, b, 0.5)`, and [more](../reference/maths-functions.md) |
+| `a.distance_to(b)`, `a.direction_to(b)` | `a.distanceTo(b)`, `a.directionTo(b)` |
+| `Geometry2D`, `Geometry3D` | [`geometry2d::`](../reference/geometry2d.md) and [`geometry3d::`](../reference/geometry3d.md), with fewer functions |
 
 ## What works differently
 
@@ -34,9 +39,9 @@ frame. A game with too much to do slows down.
 **Numbers with a fraction are `fx12`.** The DS has no hardware for `float`. `fx12` is a fixed point
 number in steps of 1/4096. The course shows [what that means](../onboarding/machine.md#no-floats).
 
-**Instances come from a pool.** In place of `scene.instantiate()`, a script holds a `const SceneData *`
-and a `ScenePool`, and calls `spawn()`. The pool uses the memory of freed instances again. The first
-tutorial [builds one](../tutorial/falling.md#dropping-them).
+**Instances come from a pool.** A script's `ScenePool` is a scene you choose in the Inspector, and `spawn()`
+makes an instance of it and adds it to the tree. The pool uses the memory of freed instances again, so an instance
+can't have a pool of its own. The first tutorial [uses two](../tutorial/falling.md#dropping-them).
 
 **There are two screens.** A scene covers both, or each screen has a scene of its own. A sprite or background
 says which screens it may appear on, because each screen has [its own video memory](../onboarding/screens.md).

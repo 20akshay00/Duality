@@ -18,14 +18,25 @@ constexpr size_t GROWTH_BYTES = 1024;
 
 void ScenePoolBase::init(Node &owner, const SceneData &scene, const TypeInfo &rootType)
 {
-    DL_ASSERT(!scene_, "ScenePool '%s': init called twice", scene.name);
+    DL_ASSERT(!tree_, "ScenePool '%s': init called twice, or after a spawn", scene.name);
     SceneTree *tree = owner.tree();
     DL_ASSERT(tree, "ScenePool '%s': init needs its owner '%s' inside the scene tree (call it from ready())",
               scene.name, owner.name());
     for (const ScenePoolBase *p = tree->pools_; p; p = p->next_)
         DL_ASSERT(!p->contains(&owner), "ScenePool '%s': owner '%s' is itself a pool instance ('%s'); "
                   "pools inside instances aren't supported yet", scene.name, owner.name(), p->scene_->name);
+    setUp(tree, &scene, rootType);
+}
 
+const SceneData &ScenePoolBase::chosenScene() const
+{
+    DL_ASSERT(scene_, "ScenePool: no scene to spawn: choose one in the Inspector, or name it in init()");
+    return *scene_;
+}
+
+void ScenePoolBase::setUp(SceneTree *tree, const SceneData *chosen, const TypeInfo &rootType)
+{
+    const SceneData &scene = *chosen;
     SceneInfo info = checkScene(scene); // panics on bad data, naming the scene; once, not per spawn
     DL_ASSERT(info.rootType->inherits(rootType), "ScenePool<%s>: scene '%s' has a %s at its root, not a %s",
               rootType.name, scene.name, info.rootType->name, rootType.name);
@@ -49,7 +60,7 @@ void ScenePoolBase::init(Node &owner, const SceneData &scene, int capacity, cons
 
 ScenePoolBase::~ScenePoolBase()
 {
-    if (!scene_)
+    if (!tree_)
         return;
     for (SlotBatch *b = batches_; b; b = b->next)
         for (int i = 0; i < b->count; i++)
@@ -103,7 +114,7 @@ int ScenePoolBase::slotsToGrowBy() const
     return int(std::min(room, wanted));
 }
 
-bool ScenePoolBase::full() const { return scene_ && active_ == capacity_ && slotsToGrowBy() == 0; }
+bool ScenePoolBase::full() const { return tree_ && active_ == capacity_ && slotsToGrowBy() == 0; }
 
 void ScenePoolBase::panicFull() const
 {
@@ -137,9 +148,20 @@ ScenePoolBase::Slot *ScenePoolBase::slotAt(const void *address) const
 
 // --- Spawning and freeing -----------------------------------------------------------------
 
-Node *ScenePoolBase::spawnNode(Node &parent)
+Node *ScenePoolBase::spawnNode(Node &parent, const TypeInfo &rootType)
 {
-    DL_ASSERT(scene_, "ScenePool: spawn before init");
+    if (!tree_)
+    {
+        const SceneData &scene = chosenScene();
+        SceneTree *tree = parent.tree();
+        DL_ASSERT(tree, "ScenePool '%s': the first spawn needs its parent '%s' inside the scene tree", scene.name,
+                  parent.name());
+        // The pool is a member of the node that owns it, so its own address says whose memory it is in.
+        for (const ScenePoolBase *p = tree->pools_; p; p = p->next_)
+            DL_ASSERT(!p->contains(this), "ScenePool '%s' belongs to a pool instance ('%s'); "
+                      "pools inside instances aren't supported yet", scene.name, p->scene_->name);
+        setUp(tree, &scene, rootType);
+    }
     if (active_ == capacity_)
     {
         const int more = slotsToGrowBy();

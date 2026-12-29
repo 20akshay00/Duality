@@ -59,7 +59,7 @@ public:
         if (over_ || !lamplighter)
             return;
         lamplighter->flare();
-        if (wisp && (wisp->globalPosition() - lamplighter->globalPosition()).length() < flareReach)
+        if (wisp && wisp->globalPosition().distanceTo(lamplighter->globalPosition()) < flareReach)
             wisp->flare();
     }
 

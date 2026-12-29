@@ -90,7 +90,8 @@ public:
     /// Where the line through a point of the screen starts, in global coordinates: the camera's position
     /// (Perspective), or the point on the near plane under it (Orthogonal). `screenPoint` is in pixels of
     /// the screen the 3D picture is on (0..256, 0..192, y down), so a touch on the bottom screen maps
-    /// directly when 3D is shown there. With projectRayNormal: the line a touch points along, for a raycast.
+    /// directly when 3D is shown there. With projectRayNormal: the line a touch points along, for a raycast
+    /// or `geometry3d::rayIntersectsPlane`.
     Vector3 projectRayOrigin(Vector2 screenPoint) const;
     /// The direction (length 1, global) of the line through a point of the screen, away from the camera.
     /// See projectRayOrigin.
