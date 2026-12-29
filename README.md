@@ -54,7 +54,19 @@ public:
 
 <img src="docs/media/section-start.svg" alt="Getting started" width="100%">
 
-The easiest start is a release's full zip, which carries the editor, the engine and the compilers. Take the
+You make a DS game on your PC. The DS has a different kind of processor, so your C++ code has to go through
+a *toolchain*: the compiler and related programs that turn code into something the console can run.
+Duality uses [BlocksDS](https://blocksds.skylyrac.net), a free toolchain for DS homebrew (games made
+without Nintendo's official tools), which also has the basic libraries for the console's hardware.
+
+What comes out is a *ROM*, a single `.nds` file with the whole game in it. You can play it in an *emulator*, a
+PC program that imitates the console, or on a real one: a DS needs a flashcart, which is a cartridge that
+loads games from a memory card, and a DSi with homebrew installed can load them from its SD card. Duality can
+also build your game as an ordinary PC program, called the *PC host*, for trying things out quickly.
+
+### Installing
+
+The easiest start is a release's full zip, which carries the editor, the engine and the toolchain. Take the
 one for your system whose name ends in `-full.zip` from the
 [releases page](https://github.com/20akshay00/Duality/releases). If none is listed there yet, build
 Duality from source as described below.
@@ -69,8 +81,9 @@ On Windows the full zip needs nothing else. On Linux you also need `g++` and `ma
 [Homebrew](https://brew.sh) packages; [Install](site/getting-started/install.md) lists them. The
 toolchain stays in Duality's own `toolchain/` folder, and Edit > Remove toolchain deletes it.
 
-Play runs the game on your PC. To run it in [melonDS](https://melonds.kuribo64.net) or
-[DeSmuME](https://desmume.org), set their paths under Edit > Editor settings.
+Play runs the game in the PC host at first. To run the ROM in an emulator, such as
+[melonDS](https://melonds.kuribo64.net) or
+[DeSmuME](https://desmume.org), install it and set its path under Edit > Editor settings.
 
 ### Building from source
 
@@ -91,9 +104,9 @@ make -f editor.mk && build/editor/duality-editor examples/showcase
 
 A game also builds without the editor, from its own folder:
 
-| | Windows | Linux and macOS |
-|---|---|---|
-| Build the ROM | `build` | `make` |
+|                  | Windows  | Linux and macOS                  |
+| ---------------- | -------- | -------------------------------- |
+| Build the ROM    | `build`  | `make`                           |
 | Run it on the PC | `run pc` | `make pc && ./build/pc/showcase` |
 
 Linux and macOS builds have seen little use so far; please
@@ -108,7 +121,7 @@ the editor tells the build where Duality is, and the path in the Makefile only m
 
 The documentation is in [`site/`](site/index.md):
 
-- [Your first scene](site/getting-started/index.md), then a whole 2D game in [Falling Catch](site/tutorial/index.md)
+- [Your first scene](site/getting-started/index.md), then a whole 2D game in [Shelf Life](site/tutorial/index.md)
 - [What Duality can do](site/features.md), feature by feature
 - [The DS course](site/onboarding/index.md), on how the hardware works
 
@@ -118,15 +131,12 @@ interactive demonstrations, so some links there lead nowhere. The editor has the
 
 To change Duality itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**Status:** 2D and 3D are both in place; APIs may still change. Tested on melonDS,
-DeSmuME and a DSi.
-
 <br>
 
 <a id="ai-disclosure"></a>
 <img src="docs/media/section-ai.svg" alt="AI disclosure" width="100%">
 
-This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
+This codebase was largely vibe-coded using Claude Opus 5.5 and 5.6. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
 
 My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner.
 
@@ -134,8 +144,7 @@ My goal was to quickly get it to a state where I can write my own games by hand 
 
 <img src="docs/media/section-before.svg" alt="Before Duality" width="100%">
 
-These open engines and libraries made DS games easier long before AI could write code for anyone, and the
-people behind them learned the hardware the hard way. Thank you.
+DS game development has been accessible in varying degrees far before AI could write code. A non-exhaustive account of these efforts have been listed below to acknowledge their role in making this project possible. 
 
 **3D**
 - [Nitro Engine](https://github.com/AntonioND/nitro-engine) by AntonioND

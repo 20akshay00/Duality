@@ -56,7 +56,7 @@ by the same converters the build uses.
 
 The conversion runs on a worker thread (`AssetLoader`, `editor/project/node_types/asset_loader.h`).
 A game never built in its folder has no cache of its 3D textures, and encoding them takes 26 s for
-examples/looktest and 44 s for examples/wizard; the editor stays usable meanwhile. The worker
+examples/hilltop and 44 s for examples/hedge_wizard; the editor stays usable meanwhile. The worker
 (`ProjectAssets::convert`) only makes data and registers nothing, since the engine's lists
 (`Texture::find` and the others) are read by the preview on the user interface thread without locks.
 The finished data is registered there in one step (`ProjectAssets::adopt`), after the previews are

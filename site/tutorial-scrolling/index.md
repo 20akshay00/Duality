@@ -9,7 +9,7 @@ You play the knight with the buttons and the stagehand with the stylus.
 The first three chapters make a small platformer: a level drawn from tiles, a character who runs and jumps, and a
 camera that follows. You can stop there if that's all you need. The fourth adds the backstage.
 
-Make [Falling Catch](../tutorial/index.md) first, or at least its first two chapters. Adding nodes, attaching
+Make [Shelf Life](../tutorial/index.md) first, or at least its first two chapters. Adding nodes, attaching
 scripts, input actions, and connecting signals work the same way here and aren't explained again.
 
 ## What you need

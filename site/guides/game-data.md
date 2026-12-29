@@ -96,7 +96,7 @@ columns beside them, like the showcase's `heal`:
 
 What the player carries is an `ItemBag<N>`, which holds up to N kinds of item with a count each. It goes in your save
 struct (the struct of values the game keeps, as in
-[Falling Catch](../tutorial/game-over.md#saving-the-best-score)), next to the rest of the player's progress:
+[Shelf Life](../tutorial/game-over.md#saving-the-best-score)), next to the rest of the player's progress:
 
 ```{code-block} cpp
 :caption: examples/showcase/source/satchel.h

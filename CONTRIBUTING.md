@@ -32,7 +32,7 @@ If you make games against the same clone, change the engine in a second working 
 
 ## Finding your way
 
-The [internals](site/internals/index.md) explain how each part is built and why, one page per subsystem. Read the page of the
+The [internals](site/internals/index.md) explain how each part is built and why. Read the page of the
 part you want to change, and start with [Layers and include rules](site/internals/layers.md) if you're new to the
 code. [AGENTS.md](AGENTS.md) has the commands and a map of the folders. It's written for people as much as for coding agents.
 
@@ -50,8 +50,8 @@ code. [AGENTS.md](AGENTS.md) has the commands and a map of the folders. It's wri
   answer.
 - Third-party code goes in `third_party/` with its licence, and gets a line in [CREDITS.md](CREDITS.md).
 
-Most of duality was written with an AI coding agent, as the [README](README.md#ai-disclosure) says. You may use one too.
-Read what it wrote before you send it, and be ready to explain it.
+Most of duality was written with an AI coding agent, as the [README](README.md#ai-disclosure) says. You may use one too as long as you are able to explain the rationale behind any decisions.
+
 
 ## Working on the documentation
 

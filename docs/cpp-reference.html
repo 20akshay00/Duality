@@ -1118,7 +1118,7 @@ const char *signatureName() { return __PRETTY_FUNCTION__; }
     va_end(args);
     ...
 }`,
-    where: ["examples/catcher/source/catcher.cpp", "duality/platform/pc/panic.cpp"] },
+    where: ["examples/fruit_basket/source/catcher.cpp", "duality/platform/pc/panic.cpp"] },
   { name: "Order of static destruction", since: "C++98", cat: "Memory",
     summary: "At exit, static objects are destroyed in the reverse order of their construction. A global is constructed before main(); a function-local static on first use, later. So the function-local one is destroyed FIRST, and a global that still uses it in its destructor reaches a dead object. The PC host hit exactly this: the scene tree (global) unloaded its sprites after the SDL host (function-local) was gone. Fix: tear down explicitly, in the right order, before exit().",
     code: `SceneTree tree_;                       // global: built before main, destroyed last
@@ -1165,13 +1165,13 @@ std::signal(SIGILL, onCrash);`,
     code: `if (Brick *b = c.collider->as<Brick>(); b && !b->isQueuedForFree())
     brickHit.emit(*b);
 // b is out of scope here`,
-    where: ["examples/bricks/source/bricks.cpp", "duality/nodes/servers/renderer_3d.cpp"] },
+    where: ["examples/rebound/source/bricks.cpp", "duality/nodes/servers/renderer_3d.cpp"] },
   { name: "[[maybe_unused]]", since: "C++17", cat: "Attributes",
     summary: "Tells the compiler that a variable, parameter or function may go unused on purpose, so it doesn't warn. Used where a range-for loop only counts elements and never reads the loop variable.",
     code: `int count = 0;
 for ([[maybe_unused]] Node &n : dots->children())
     count++;`,
-    where: ["examples/bricks/source/bricks.cpp"] },
+    where: ["examples/rebound/source/bricks.cpp"] },
 ];
 
 const SINCE_CLASS = s => s === "GCC" ? "ext" : (s === "C++98" ? "old" : "new");

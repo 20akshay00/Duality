@@ -1,0 +1,9 @@
+{
+  "name": "features_3d",
+  "title": "3D features",
+  "subtitle": "Engine example (3D)",
+  "author": "github.com/20akshay00",
+  "startScene": "cube",
+  "vramRecipe": "3D",
+  "screenPlan": { "BG0": "3D", "BG2": "Off", "BG3": "Off" }
+}

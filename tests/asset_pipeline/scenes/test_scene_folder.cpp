@@ -154,13 +154,13 @@ TEST(scene_run_rejects_a_file_name_that_is_no_identifier)
 
 TEST(scene_run_knows_the_models_collision_meshes)
 {
-    // examples/cube/models/level.glb has a "Ground-col" node: its model scene names the collision mesh
+    // examples/features_3d/models/level.glb has a "Ground-col" node: its model scene names the collision mesh
     // "level/Ground", which the run must know though it reads only the models' JSON.
     SceneRunInputs in;
     in.sceneFiles = sceneFiles("duality_scene_run_collision", {"walk.scene.json"});
-    in.artRoot = "examples/cube/art";
-    in.materialRoot = "examples/cube/materials";
-    in.modelRoot = "examples/cube/models";
+    in.artRoot = "examples/features_3d/art";
+    in.materialRoot = "examples/features_3d/materials";
+    in.modelRoot = "examples/features_3d/models";
     in.start = "walk"; // the models' scenes are scenes too
     std::string fontsCpp;
     const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
@@ -170,7 +170,7 @@ TEST(scene_run_knows_the_models_collision_meshes)
 
 TEST(scene_run_budgets_models_from_the_model_runs_costs)
 {
-    // A scene instancing examples/cube's level model. The scene run reads only the models' JSON, so its
+    // A scene instancing examples/features_3d's level model. The scene run reads only the models' JSON, so its
     // polygons come from the costs the model run writes beside models.cpp (asset_costs.h).
     const fs::path dir = fs::temp_directory_path() / "duality_scene_run_costs";
     fs::remove_all(dir);
@@ -180,9 +180,9 @@ TEST(scene_run_budgets_models_from_the_model_runs_costs)
                { "name": "Level", "parent": ".", "instance": "level" } ] })";
     SceneRunInputs in;
     in.sceneFiles = {(dir / "walk.scene.json").generic_string()};
-    in.artRoot = "examples/cube/art";
-    in.materialRoot = "examples/cube/materials";
-    in.modelRoot = "examples/cube/models";
+    in.artRoot = "examples/features_3d/art";
+    in.materialRoot = "examples/features_3d/materials";
+    in.modelRoot = "examples/features_3d/models";
     in.start = "walk";
     std::string fontsCpp;
     auto reportLine = [](const GeneratedCpp &run) {

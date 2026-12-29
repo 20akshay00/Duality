@@ -1,6 +1,6 @@
 # The walk scene's slowdown: findings (2026-12-06)
 
-examples/cube `walk` crawls in melonDS and on the DSi, and eventually freezes on the DSi (3d-plan.md, Known
+examples/features_3d `walk` crawls in melonDS and on the DSi, and eventually freezes on the DSi (3d-plan.md, Known
 issues). This page records what was measured, what was changed to measure it, and what is only suggested.
 Nothing here is committed.
 
@@ -70,7 +70,7 @@ steep slope, walls and pillars at most 1.2 ms and 4 slides. Every loop in the ca
 
 ## The working tree's scratch changes (to remove or keep deliberately)
 
-- `examples/cube/source/walking_player.h`: timing, counters, the label text.
+- `examples/features_3d/source/walking_player.h`: timing, counters, the label text.
 - `duality/core/math/geometry/collision_mesh.cpp`: counters and `platform::ticks()` (a layer violation:
   scratch only); the box and plane rejections (suggestion 1).
 - `duality/core/math/geometry/rounded_core.cpp`: the `#pragma GCC target("arm")`, the clock hook and
@@ -135,7 +135,7 @@ in the converter's output, `PhysicsServer3D::piecesNear`, and moveAndSlide by su
 889 tests pass (new: hand cases, 20 000 random triangles against `coreSegmentDistance`, a 3 m-a-frame fall
 onto a 0.1 m slab, an evenly and an unevenly scaled mesh).
 
-melonDS, release ROM, examples/cube `walk` (scratch timer, removed), µs of moveAndSlide:
+melonDS, release ROM, examples/features_3d `walk` (scratch timer, removed), µs of moveAndSlide:
 
 | Case | Push-out | Lean cast | Main's cast |
 |---|---|---|---|

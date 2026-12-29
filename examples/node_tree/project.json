@@ -1,6 +1,6 @@
 {
   "name": "node_tree",
-  "title": "Duality: node tree",
+  "title": "Node tree",
   "subtitle": "Engine example",
   "author": "github.com/20akshay00",
   "startScene": "node_tree"

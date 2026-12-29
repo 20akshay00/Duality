@@ -88,12 +88,12 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 the top screen, fall through the gap onto the bottom screen and speed up; a paddle on the bottom screen (stylus or
 D-pad) catches them. A catch scores, a miss costs a life, three misses end the game. It needs objects created and
 destroyed while the game runs, nodes reacting to each other, overlap tests, and random numbers.</p>
-<div class="banner"><b>Status: phase 4 done (4a&ndash;4d)</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
+<div class="banner"><b>Status: phase 4 done (4a&ndash;4d)</b> (design agreed 2026-11-24): <code>examples/fruit_basket</code> drops fruit on the DS and
 the PC, spawned from <code>fruit.scene.json</code> into a pool. Fruit and paddle are <code>Area2D</code>s; a fruit's own
 <code>areaEntered</code> is connected to its <code>onTouch</code> in the scene file, which emits <code>caught</code> to the game. F2 in the PC
 host shows the shapes. 4d: three lives, game over and restart, a best score, rising difficulty. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
 <code>ScenePool</code>, the <code>Scene</code> property type; <b>4b</b> signals, with connections in scene files; <b>4c</b> <code>Area2D</code> and
-the overlap pass; <b>4d</b> <code>examples/catcher</code>. Decisions at the end.</div>
+the overlap pass; <b>4d</b> <code>examples/fruit_basket</code>. Decisions at the end.</div>
 <nav class="toc">
   <a href="#frame">1. A frame, with the new passes</a><a href="#spawn">2. Spawning: scenes into pools</a>
   <a href="#signals">3. Signals</a><a href="#areas">4. Area2D and overlaps</a><a href="#random">5. Random numbers</a>

@@ -34,16 +34,16 @@ docs/learning/3d.html.
 | 3D-13 editor 3D editing | done 2026-12-05, 19171d9; 3d.html 5l |
 | 3D-14 skeletal animation | done: part 1 77787e4, part 2 e64397f; owner checked (2026-12-09); 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
-| 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
-| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
-| 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
-| 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); frame rate measured in melonDS 2026-12-11 (holds 60, step 1 below); a new game agreed 2026-12-11 (new project; the look test stays as a demo; vibrant cartoony look, free camera, spells on quick slots, occasional rune drawing on the bottom screen); R1 built 2026-12-12 on branch 3d20-wizard (examples/wizard: the clearing, the big-headed wizard, the sky, fog, motes; PC seen); seen by the owner 2026-12-12 (look ok; staff through the hat, head wobble, pale wizard, camera pulled in near the edge: fixed); a night set added (scene `mystic`); the hang casting into the burning thicket found and fixed (libnds' oamUpdate took DMA 3 from the 3D list: platform.cpp copySpriteTable), the fire now leaves the staff, the flare halved: the replay's worst second 0 dropped, slowest 12.7 ms (melonDS); R2 built 2026-12-12 on branch 3d20-r2-feel (Y swings the camera behind, a steeper view, a lighter, lower jump, Rise / Fall / Land); owner: "the feel is bang on"; R3 begun 2026-12-12 (camera and spells agreed, the story still open: see R3 below); the art workflow and kit 2026-12-12, 78d0e7a (examples/wizard/CLAUDE.md); next: R3's story |
-| 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/cube `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
+| 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/more_polygons_3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
+| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/features_3d "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
+| 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/features_3d "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
+| 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/features_3d `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/features_3d `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/hilltop, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); frame rate measured in melonDS 2026-12-11 (holds 60, step 1 below); a new game agreed 2026-12-11 (new project; the look test stays as a demo; vibrant cartoony look, free camera, spells on quick slots, occasional rune drawing on the bottom screen); R1 built 2026-12-12 on branch 3d20-wizard (examples/hedge_wizard: the clearing, the big-headed wizard, the sky, fog, motes; PC seen); seen by the owner 2026-12-12 (look ok; staff through the hat, head wobble, pale wizard, camera pulled in near the edge: fixed); a night set added (scene `mystic`); the hang casting into the burning thicket found and fixed (libnds' oamUpdate took DMA 3 from the 3D list: platform.cpp copySpriteTable), the fire now leaves the staff, the flare halved: the replay's worst second 0 dropped, slowest 12.7 ms (melonDS); R2 built 2026-12-12 on branch 3d20-r2-feel (Y swings the camera behind, a steeper view, a lighter, lower jump, Rise / Fall / Land); owner: "the feel is bang on"; R3 begun 2026-12-12 (camera and spells agreed, the story still open: see R3 below); the art workflow and kit 2026-12-12, 78d0e7a (examples/hedge_wizard/CLAUDE.md); next: R3's story |
+| 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/features_3d `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
 | (all others) | not started |
 
 Known issues, to fix before the release:
-- **Fixed 2026-12-09 (d394b1e): examples/cube "walk" slowed down and froze on the DSi (found 2026-12-06, in 3D-17's check).** The picture
+- **Fixed 2026-12-09 (d394b1e): examples/features_3d "walk" slowed down and froze on the DSi (found 2026-12-06, in 3D-17's check).** The picture
   freezes, with no panic, after a minute or less of turning and walking; the Wi-Fi log stops with it. Likely not
   3D-17: with the geometry tests switched off (its log: 0 test runs) it froze the same way (owner: frozen when
   the player reached the incline; the log stopped after about 20 s). The log
@@ -60,7 +60,7 @@ Known issues, to fix before the release:
   "Decision"; the lean cast (`scratch/lean-cast`) is the fallback. Built 2026-12-09:
   melonDS walking 0.29 ms average, worst frame 0.57 ms (walk-slowdown-findings.md); DSi frame rate fine
   and no freeze on the incline (owner, 2026-12-09). **Fixed.**
-- **Multipass seam line (3D-16 part 2).** In examples/multipass3d, melonDS, the PC and the DSi show a dark line at x = 128
+- **Multipass seam line (3D-16 part 2).** In examples/more_polygons_3d, melonDS, the PC and the DSi show a dark line at x = 128
   for a moment as the spheres turn edge-on. PC captures (2026-12-06): column 128 darker than both neighbours on
   the shaded faces, the right half's colours well below the left's at the seam (row 57: 29,17,7 | 16,9,3).
   Cause not found: a flat-shaded test quad drawn whole and in halves matched within 1 step. Next check: render
@@ -252,7 +252,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   channels in use).
 - Build: `GeometryList` (packed commands, built in frame memory), a raw `Gx` level; DMA submission
   to the FIFO, swap buffers, sort/depth mode, polygon/vertex counters into the resource monitor.
-  A hand-coded spinning cube (test example `examples/cube`, code only).
+  A hand-coded spinning cube (test example `examples/features_3d`, code only).
 - Done when: the cube in melonDS (owner checks); counters in the monitor; DMA channel use documented.
 
 ### 3D-5 PC renderer 1: the geometry engine (large: may take two sessions)
@@ -278,7 +278,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Build: registry property types (Vector3, Basis/rotation, Transform3D); `Node3D` (transform,
   visible, inherited), `Camera3D` (fov / ortho, near, far, current), `MeshInstance3D` with built-in
   primitive meshes generated at build (Box, Plane, Sphere, Cylinder); the 3D renderer walks the tree
-  and builds the GeometryList; scene format bump; examples/cube as a scene file.
+  and builds the GeometryList; scene format bump; examples/features_3d as a scene file.
 - Done when: the cube scene on DS and PC; tests for transforms and tree walk.
 
 ### 3D-8 2D drawn through 3D
@@ -347,7 +347,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   (play, stop, speed, loop), renderer draws skinned surfaces; converter: glTF skins (inverse bind
   applied per vertex, vertices grouped by bone with restores) and animations (resampled); the
   model's scene gets the Skeleton3D and AnimationPlayer; a walking character made by a Blender
-  script, examples/cube `walker` scene. Done when: it walks on the PC host (owner: DS).
+  script, examples/features_3d `walker` scene. Done when: it walks on the PC host (owner: DS).
 - Part 2: crossfade (play with a blend time, two animations blended), `animationFinished` /
   `animationStarted` signals, `BoneAttachment3D`; editor: animations listed in the inspector,
   preview in the 3D view; docs/learning/3d.html section, cpp-reference, archive/architecture.md.
@@ -448,14 +448,14 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
 - **The game:** a character runs and jumps through a few areas (CharacterBody3D, 3D-19); the bottom screen
   free for a map, HUD or touch. Setting (owner, 2026-12-10, replacing a clockwork-tower climb agreed earlier
   that day): a wizard in ruins, with spells combined from elements (below); its areas not yet agreed. The look
-  test is a stone ruin ledge in `examples/looktest`; `examples/observatory` (act 1) is kept for reference only.
+  test is a stone ruin ledge in `examples/hilltop`; `examples/observatory` (act 1) is kept for reference only.
 - **First step (proposed): a look test.** One small area, baked by Cycles into textures, in melonDS and on
   the DSi: is it nicer, and what does it cost (texture KB, triangles, frame time)? The pipeline it needs:
   UV unwrap for the bake (Blender's lightmap pack), bake, scale down and reduce to a DS format (3D-3's
   converter), checked by eye against the Cycles render.
 - The vignettes in examples/showcase (one small scene per trick, for the docs) still stand.
 - **Look test, built 2026-12-10 (owner chose: stone ruin ledge; Compressed4x4 under `3DBigTextures`).**
-  `examples/looktest`: `models/ruin_blender.py` builds a ruin about 8 x 8 m (bevelled, noise-roughened blocks,
+  `examples/hilltop`: `models/ruin_blender.py` builds a ruin about 8 x 8 m (bevelled, noise-roughened blocks,
   a broken arch, a column, floating stones, rubble on grass), joins it into one object, smart-UV-projects it
   into one 512 x 512 image (islands 8 texels apart, so no 4x4 block spans two), bakes Cycles' combined
   light without glossy (256 samples, about 30 s on the CPU) and exports it with one unlit, back-culled
@@ -480,7 +480,7 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   Bevels cut to one segment to pay for them. Frame: 1598 polygons, 3428 vertices, 196 KB of texture.
   Found: Compressed4x4 texels need slot 0, so `3DBigTextures` holds 128 KB of them; texture overflow is
   found only at run time. Every finding is in docs/baked-3d-art.md.
-- **First playable slice (2026-12-10), scene `play` in examples/looktest (the start scene; `run look` for the
+- **First playable slice (2026-12-10), scene `play` in examples/hilltop (the start scene; `run look` for the
   view).** The ruin is solid (its mesh exported as "Ruin-col"). `WizardPlayer`: the D-pad walks relative to the
   camera and turns the wizard to face its way, B jumps (0.7 m), A held sprays fire (`effects/spell_fire`);
   `CameraRig` follows with easing, L / R turn it. `Bramble`: brambles (`models/brambles_blender.py`, cut-out cards)
@@ -524,8 +524,8 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
     realistic stone. The owner wants the game **vibrant, mystical and cartoony**. Two bottom-screen ideas
     were tried in words and dropped: the ground beneath the wizard as a 2D cross-section, and the shadow
     world (an interactive mock-up, artifact "The shadow below"). Neither felt right.
-  - **Decided:** this is **a new game**, not a restyle of the look test: `examples/looktest` stays as it is,
-    a demo and reference, and the game starts afresh in a new project, `examples/wizard` (working name),
+  - **Decided:** this is **a new game**, not a restyle of the look test: `examples/hilltop` stays as it is,
+    a demo and reference, and the game starts afresh in a new project, `examples/hedge_wizard` (working name),
     taking from the look test only what fits. Spells are cast with **buttons**, from **quick slots** (owner:
     a few spells assigned to buttons, others swapped in). The bottom screen is ordinary most of
     the time (map, what the wizard carries) and becomes **a rune-drawing moment now and then**, used as
@@ -556,7 +556,7 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
     3. **The spells (R3):** which spells, how many quick slots and on which buttons, how they're swapped,
        whether spells combine.
   - **Steps, one per session:**
-    - **R1 The new game's look.** New project `examples/wizard`; game code copied from the look test where it fits
+    - **R1 The new game's look.** New project `examples/hedge_wizard`; game code copied from the look test where it fits
       (player, camera rig, brambles). A big-headed wizard about 1 m tall (new Blender script, under 250
       triangles, bright robe, glowing staff tip); a small diorama clearing in the reference style
       (faceted rock columns, grass-topped ledges with jagged grass edges, stone steps, leaf clumps and
@@ -677,9 +677,9 @@ Targets are guesses, checked with the monitor (F4) and on the DS.
 - Build: a `Particles3D` node drawing pooled, camera-facing textured squares; effect files that describe
   them; a runtime API that combines layers, so a game makes a spell's look from an element and a form.
   No particles exist yet, 2D or 3D (checked 2026-12-10).
-- Done when: examples/cube gains a `sparks` scene (fire spray, frost ring, a combined steam burst) seen by
+- Done when: examples/features_3d gains a `sparks` scene (fire spray, frost ring, a combined steam burst) seen by
   the owner in melonDS, with its frame time and polygon counts measured on the DS (see Costs).
-- Branch: `3d21-particles`, so it doesn't meet 3D-20's examples/looktest work. 3D-20 touches no engine code
+- Branch: `3d21-particles`, so it doesn't meet 3D-20's examples/hilltop work. 3D-20 touches no engine code
   meanwhile.
 
 **What a particle is.** A square of one texture frame, facing the camera, with a position, velocity,

@@ -30,6 +30,8 @@ described in `FORK.md`.
   through the C++ library's headers.
 - `shared/public/system.h`: a failed check calls `ink_fail_handler` (`duality_ink_fail.cpp`, the
   engine's crash screen) instead of `fprintf` and `abort`.
+- `shared/public/system.h` (`optional`): an empty one holds a zero value instead of unset memory. The
+  flag was always checked first, but GCC warned in the engine's files that copy one.
 - `shared/public/config.h`: the build switches (C strings, no exceptions, no run-time type
   information) are set in the header for every program but dlstory, so all files see the same
   classes. The limits are `DL_INK_*` settings with measured defaults (below).

@@ -22,7 +22,7 @@ The settings are saved in `project.json`.
 
 ## A scene for the top screen
 
-Falling Catch had one scene over both screens. This game has a scene for each, so the courtyard takes only the top
+Shelf Life had one scene over both screens. This game has a scene for each, so the courtyard takes only the top
 one:
 
 1. Make a new scene with Ctrl+N and click 3D scene. The root is a {doc}`Node3D <../reference/node3d>`, a node with

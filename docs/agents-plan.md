@@ -41,7 +41,7 @@ Decided 2026-12-27:
 ## A1: engine notes for any agent
 
 The repository has 15 `CLAUDE.md` files. A search for the owner, Claude, and machine paths found them in
-two: the root's and examples/wizard's. The other 13 need only the rename.
+two: the root's and examples/hedge_wizard's. The other 13 need only the rename.
 
 1. Rename every `CLAUDE.md` to `AGENTS.md` with `git mv`, and add the one-line `CLAUDE.md` files.
 2. Sort the root notes' lines by whom they are for:
@@ -56,7 +56,7 @@ two: the root's and examples/wizard's. The other 13 need only the rename.
 | `..\emulators\`, `C:\MinGW64` | `dsbrew/CLAUDE.md`; the `MELONDS` and `DESMUME` variables stay |
 | "Never build from Claude's Bash tool: it has no TMP" | stays, reworded: GCC fails in a shell without `TMP` |
 
-3. In examples/wizard's notes, replace "the owner" with the person, and the Blender path with "Blender 4.4".
+3. In examples/hedge_wizard's notes, replace "the owner" with the person, and the Blender path with "Blender 4.4".
 4. `tools/check_notes.py` looks for files named `CLAUDE.md`: change it to `AGENTS.md`, and make it fail on
    a `CLAUDE.md` that holds anything but the import, so the two can't drift apart.
 5. Update the live mentions (`tools/check_layers.py`, `tools/test.sh`, `site/internals/testing.md`,
@@ -113,7 +113,7 @@ What went wrong, all fixed since:
 
 What it did without:
 
-- The generated class reference. It read the headers, falling_catch and a few site pages: 171,000 characters
+- The generated class reference. It read the headers, shelf_life and a few site pages: 171,000 characters
   before it wrote anything, 25,000 of them the engine's own notes and README. The owner asked for less
   reading and less reinventing, which led to A2's item 4 and the notes' "Use what is there".
 - Help with 2D art. It drew the art with a Python script and checked it by eye.
@@ -132,5 +132,5 @@ Left as they are: `--print` on a missing node says so but exits with 0, and the 
 - **A5, stepping a running game**: `run step` and `--step` (`duality/pc_tools/step_session.h`; described in
   site/internals/pc-host.md, "Stepping", with its decision). A 40-line bot played A3's game through it, its
   source untouched: 50 seconds of play in 11.
-- **A6, art recipes**: a general starting point drawn from examples/wizard's Blender kit, the 2D scripts in
-  tutorials/falling_catch, and docs/baked-3d-art.md. The largest piece.
+- **A6, art recipes**: a general starting point drawn from examples/hedge_wizard's Blender kit, the 2D scripts in
+  tutorials/shelf_life, and docs/baked-3d-art.md. The largest piece.

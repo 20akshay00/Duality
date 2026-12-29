@@ -29,7 +29,7 @@ fi
 
 "$MAKE" -f tools/test.mk -j"$(getconf _NPROCESSORS_ONLN)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe
-# A replay of the look test in the PC host, end to end (needs its PC build).
+# A replay of examples/hilltop in the PC host, end to end (needs its PC build).
 bash tools/replay_test.sh
 python3 tools/plain_reference.py --test
 # The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).

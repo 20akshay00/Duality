@@ -1,7 +1,7 @@
 # Baked 3D art for DS games
 
 How to make 3D levels for a Duality game with Blender scripts and light baked by Cycles, Blender's path
-tracer, and what that costs on the DS. Everything here was found while building `examples/looktest`
+tracer, and what that costs on the DS. Everything here was found while building `examples/hilltop`
 (3D-20, December 2026). Its scripts are the working reference: `models/ruin_blender.py` (a level piece),
 `models/sky_blender.py` (a sky dome), `models/lighting.py` (the light both share).
 
@@ -114,10 +114,10 @@ formats go in the 64 KB left in slot 1. A texture that doesn't fit stops the gam
 
 ## Characters
 
-`examples/looktest/models/wizard_blender.py` makes the player: 248 triangles, ten bones, four actions,
+`examples/hilltop/models/wizard_blender.py` makes the player: 248 triangles, ten bones, four actions,
 one 128 x 128 texture.
 
-- Every part follows one bone with weight 1, as the DS draws a skinned mesh (examples/cube's
+- Every part follows one bone with weight 1, as the DS draws a skinned mesh (examples/features_3d's
   `walker_blender.py` set the pattern). Build each part as a few-sided ring of faces (4 to 8 sides) and
   give it its bone; smooth shading hides the facets.
 - Light moves with a character, so bake only its colour and the shade a sky gives (ambient occlusion):
@@ -155,7 +155,7 @@ one 128 x 128 texture.
 - Footsteps belong to the animation, not to distance walked: play the walk at the speed the character
   moves (`AnimationPlayer::speedScale` = speed / the distance one cycle covers), so the feet don't slide,
   and play a step as each foot comes down in the cycle.
-- Sounds can be made by a script too (`examples/looktest/sounds/make_sounds.py`: filtered noise, slides,
+- Sounds can be made by a script too (`examples/hilltop/sounds/make_sounds.py`: filtered noise, slides,
   crackles; mono 22,050 Hz WAV), so a game needs no third-party audio for its effects.
 - Budget: about 250 triangles for the player beside a 1300-triangle level leaves about 300 for
   particles and anything else before the DS's 2048.
@@ -199,12 +199,12 @@ one 128 x 128 texture.
 - At 1024 texels for 360 degrees the panorama has about 2.8 texels a degree, against the screen's 4
   pixels a degree. Far hills look soft, which suits haze; land just below the ledge looks blocky.
 
-## The cartoony look (examples/wizard)
+## The cartoony look (examples/hedge_wizard)
 
 The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. Its scripts:
 `models/clearing_blender.py` (the level, built from a kit of shared modules), `models/wizard_blender.py`
 (a big-headed wizard), `models/sky_blender.py`, `models/lighting.py`. The workflow for adding art in this
-style, and the kit's functions: examples/wizard/AGENTS.md.
+style, and the kit's functions: examples/hedge_wizard/AGENTS.md.
 
 | Per frame | Polygons | Texture memory |
 |---|---|---|

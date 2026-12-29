@@ -1,6 +1,6 @@
 # Engine gaps found while building the wizard game (plan, 2026-12-10)
 
-Building the 3D-20 look test and its first playable slice (`examples/looktest`, scene `play`) showed
+Building the 3D-20 look test and its first playable slice (`examples/hilltop`, scene `play`) showed
 where the engine made a game work around it. This file lists each gap as a piece of work.
 
 **One piece per session.** To catch up, a session reads this file's *Status*, its own piece, and the files
@@ -27,7 +27,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G7 sky node | done 2026-12-12, commit "G7: Sky3D, a sky drawn behind everything" |
 | G8 per-texture formats in model import settings | done 2026-12-12, commit "G8: per-texture formats in model import settings" |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
-| G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
+| G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/features_3d`, replay `sprite_crowd.txt`) |
 | G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (docs/learning/phase-log.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
 | G12a navigation: grid search and 2D | done 2026-12-13, commit "G12a: navigation, a grid search and 2D agents" (archive/architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
 | G12b navigation: 3D bake, agents and editor | done 2026-12-13, commit "G12b: navigation in 3D, a baked grid, walking and flying agents" (archive/architecture.md, "Navigation"): 4.4 us a unit in melonDS, default 200 kept; bake 4 ms on the PC |
@@ -76,7 +76,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   (`collision_mesh_builder.h`), and a body gets every triangle in the columns it touches, at any height.
   Build: the collision mesh builder computes the most triangles any body-sized footprint could meet (the
   capsule's radius plus a frame's move, over the cells) and fails past the engine's capacity, naming the
-  place. `most_triangles_near_a_body` in `examples/looktest/models/ruin_blender.py` is a working
+  place. `most_triangles_near_a_body` in `examples/hilltop/models/ruin_blender.py` is a working
   reference; it errs high.
 - **Polygons and vertices per scene.** The build prints each model's count but no scene total. Build: a
   scene line in the build summary with the sum of what can be drawn at once (instances, particles' maximum
@@ -113,7 +113,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 - **Found:**
   - No layers or bone masks: casting while walking replaces the walk (the legs stop). A game wants the
     upper body casting while the legs keep walking.
-  - No queue: the wind-up then the held cast is coded in `examples/looktest/source/wizard_player.h` by
+  - No queue: the wind-up then the held cast is coded in `examples/hilltop/source/wizard_player.h` by
     comparing animation names and asking whether the wind-up still plays.
   - No events: "the fire starts at the thrust" can't be marked in the animation; the script infers it
     from the wind-up ending.
@@ -129,7 +129,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 ## G5 Groups
 
 - **Found:** finding "every bramble" needed a static list inside the `Bramble` class
-  (`examples/looktest/source/bramble.h`). Every interactive kind (enemies, switches, pickups) would repeat
+  (`examples/hilltop/source/bramble.h`). Every interactive kind (enemies, switches, pickups) would repeat
   it.
 - **Build:** Godot-style groups on `Node`: `addToGroup(name)`, `isInGroup`, a scene file key
   (`"groups": ["burnable"]`), and `SceneTree::nodesInGroup(name, out, capacity)` or a callback form. No
@@ -140,7 +140,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 
 ## G6 Follow camera that stays out of walls
 
-- **Found:** `examples/looktest/source/camera_rig.h` eases after the wizard and turns with L / R. Nothing
+- **Found:** `examples/hilltop/source/camera_rig.h` eases after the wizard and turns with L / R. Nothing
   keeps the camera out of walls or inside the level: it starts beyond the ground's edge, and in a walled
   level it would pass through walls.
 - **Build:** a node like Godot's SpringArm3D: its child (the camera) sits at the end of an arm, and a
@@ -152,7 +152,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 ## G7 Sky node
 
 - **Found:** a sky dome must follow the camera's position but never its turn; the look test does it with
-  a game script (`examples/looktest/source/sky_follow.h`). The dome mesh, its panorama and its pitfalls are
+  a game script (`examples/hilltop/source/sky_follow.h`). The dome mesh, its panorama and its pitfalls are
   in docs/baked-3d-art.md, "The sky".
 - **Build:** a small engine node (`Sky3D` or a `ScreenEnvironment` property) that draws a mesh at the
   current camera's position, first, without writing depth, so its radius doesn't matter against the far
@@ -171,7 +171,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 ## G9 Tidy the look test's workarounds
 
 - **Depends:** G4 to G8, whichever are done.
-- **Do:** replace the workarounds in `examples/looktest` (the bramble's static list went with G5): the hand-coded
+- **Do:** replace the workarounds in `examples/hilltop` (the bramble's static list went with G5): the hand-coded
   cast sequence (G4), `SkyFollow` (G7), the camera rig (G6), the separate tufts model (G8). Attach the
   spell's fire to the staff's bone with a `BoneAttachment3D` instead of an offset guessed from the pose.
   Rebuild the models once G1 lands and record the new polygon counts in docs/baked-3d-art.md.
@@ -373,7 +373,7 @@ while open); this piece removes the cause for every game.
   not; a step over `maxStep` blocks the edge; a low ceiling blocks; walls grown by the radius; the
   flyable flag; an override wins); a search over stairs; `setBlocked`.
 - **Done when:**
-  - in `examples/looktest`'s `play` scene, a walking enemy reaches the wizard around the ruin's walls and
+  - in `examples/hilltop`'s `play` scene, a walking enemy reaches the wizard around the ruin's walls and
     up a ramp or stairs, and a flying enemy crosses over a low wall the walker goes around;
   - in melonDS, a replay measures the cost of one search on that level and of the agents replanning at
     once, and the cost stays within G12a's budget;

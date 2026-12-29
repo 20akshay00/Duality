@@ -1,6 +1,6 @@
 {
   "name": "recipe_tour",
-  "title": "Duality: recipe tour",
+  "title": "Recipe tour",
   "subtitle": "Engine example (each capture recipe in turn)",
   "author": "github.com/20akshay00",
   "startScene": "dual_top",

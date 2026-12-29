@@ -3,7 +3,7 @@
 When the player switches the DS off, everything in its memory is gone. What should still be there tomorrow has to go
 into a file on the SD card. In duality you make a list of those things, and one call writes them all.
 
-[Falling Catch](../tutorial/game-over.md#saving-the-best-score) saves a single number this way. This guide does it for
+[Shelf Life](../tutorial/game-over.md#saving-the-best-score) saves a single number this way. This guide does it for
 a game with more to remember.
 
 ## What to keep

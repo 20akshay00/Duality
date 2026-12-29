@@ -18,7 +18,7 @@ at the end of this page cover that behaviour.
 4. The unit tests, `build/tests/host_tests.exe`, built incrementally by `tools/test.mk` from
    `tests/`, whose folders mirror the source folders. They cover the engine, the asset pipeline,
    the PC's hardware models, and the editor's plain-C++ parts.
-5. `tools/replay_test.sh`: a replay of the look test in the PC host, end to end, when its PC build
+5. `tools/replay_test.sh`: a replay of `examples/hilltop` in the PC host, end to end, when its PC build
    exists.
 6. The docs reader's tests, `build/tests/dldoc_tests.exe`, where libclang is installed.
 

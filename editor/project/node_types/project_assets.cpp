@@ -106,7 +106,7 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
 void ProjectAssets::beforeConvert(const AssetLoadRequest &request)
 {
     // The build's cache of 3D texture encodings (duality.mk's TEXTURE_CACHE): without it the models'
-    // Compressed4x4 textures are encoded again on every open, about 36 s for examples/wizard.
+    // Compressed4x4 textures are encoded again on every open, about 36 s for examples/hedge_wizard.
     setTexture3DCacheFolder(request.projectFolder + "/build/texture_cache");
 }
 
