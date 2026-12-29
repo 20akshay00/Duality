@@ -112,6 +112,12 @@ a scene after building all its nodes and before any `ready()`, through `getNode<
 node or one of the wrong type stops loading with a message. It does what `getNode<T>()` in `ready()`
 would, with the path moved into the scene file where the editor can set it.
 
+A `WeakNodeRef<T>` isn't a property. A script sets it to a node that may be freed, and it's empty from then on.
+The references that aren't empty are in one linked list, and a node that one was set to keeps a flag in a spare
+bit. A flagged node walks the list when it is freed or destroyed and empties the references to it. The
+alternative was a serial number in every node for each reference to compare. That would have cost 4 bytes a node,
+and a comparison with memory that may hold something else by then.
+
 ## Scripts
 
 A game's classes are registered by the build, so a game writes no `DL_TYPE`. A script is one header
