@@ -102,5 +102,5 @@ These are the files in your game's folder:
 | `icon.bmp` | the picture the DS shows beside the game's title |
 | `Makefile`, `build.cmd`, `run.cmd` | for building without the editor |
 
-Next, a whole game: [Falling Catch](../tutorial/index.md) takes five short chapters, and you've already done the
+Next, a whole game: [Shelf Life](../tutorial/index.md) takes five short chapters, and you've already done the
 first few steps. If something here didn't work, see [When something goes wrong](troubleshooting.md).

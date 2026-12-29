@@ -1,0 +1,8 @@
+{
+  "name": "scene_per_screen",
+  "title": "A scene per screen",
+  "subtitle": "Engine example",
+  "author": "github.com/20akshay00",
+  "startScene": "inventory",
+  "startSceneOther": "level"
+}

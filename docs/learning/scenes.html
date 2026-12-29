@@ -558,7 +558,7 @@ frame. <code>changeScenes(top, bottom, transition)</code> changes both screens i
 <pre>app::stage().swapScreens(Transition::fade(12));
 app::stage().moveScene(Screen::Bottom, Screen::Top, Transition::wipe(16, Side::Top));
 app::stage().changeScenes("level1", "map", Transition::fade(20));</pre>
-<p>The example <code>examples/screens</code> does this: a level on the top screen, an inventory below whose buttons
+<p>The example <code>examples/scene_per_screen</code> does this: a level on the top screen, an inventory below whose buttons
 swap the screens, move the inventory over (the level there goes) and start the level again on the other screen.
 Each scene's counter shows that a swap or a move never reloads it.</p>
 <p><b>In the editor</b> (step 3). The canvas toolbar's layout menu sets a scene's layout: <i>Both screens</i>,

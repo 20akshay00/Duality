@@ -57,10 +57,10 @@ so its grid needs more information than "wall or not".
 
 ## A 3D level
 
-The example `examples/looktest` has two enemies chasing a wizard around a ruin, in its scene `play`. A
+The example `examples/hilltop` has two enemies chasing a wizard around a ruin, in its scene `play`. A
 {doc}`NavigationRegion3D <../reference/navigationregion3d>` covers the ruin, which is 8 by 8 metres. The
 region's position is the grid's corner with the lowest x and z. From there the grid runs `columns` cells along x
-and `rows` along z, each `cellSize` metres square, so the look test's 32 by 32 cells of 0.25 m make 8 metres
+and `rows` along z, each `cellSize` metres square, so Hilltop's 32 by 32 cells of 0.25 m make 8 metres
 each way. Rotation and scale are ignored.
 
 The cells are worked out when you build the game, which is called **baking**, so the DS only loads the result.
@@ -72,7 +72,7 @@ and a ledge doesn't. Only {doc}`StaticBody3D <../reference/staticbody3d>`s on th
 `collisionMask` count. The build prints a line for each region, starting
 `navigation play:Navigation: 32x32 cells`, and that line tells you the bake happened.
 
-Match the agent's size to the enemy's body. The look test's walker has a capsule of radius 0.22 m,
+Match the agent's size to the enemy's body. Hilltop's walker has a capsule of radius 0.22 m,
 and the region's `agentRadius` is 0.25 m. Drag the radius below and see what goes wrong:
 
 <div data-widget="door-too-narrow">This demonstration needs JavaScript.</div>
@@ -111,7 +111,7 @@ default) stays on the floor, goes up the ramps and stairs the region allows, and
 heads for the region's `flyHeight` and keeps to it, crossing walls lower than that. The bake marks
 each cell for both kinds, so one region serves both.
 
-The look test shows the difference. The wizard can stand on a ledge 1.2 m high, which is far more
+Hilltop shows the difference. The wizard can stand on a ledge 1.2 m high, which is far more
 than the region's `maxStep` of 0.2 m, so the walker has to go round and up the steps. The wisp
 flies at 2 m and goes straight over.
 
@@ -125,12 +125,12 @@ In 3D, only static bodies are baked, so the grid doesn't know about anything tha
 the game runs. Put such bodies on a physics layer outside the region's `collisionMask`, so the bake
 ignores them, and close their cells yourself with `setBlocked()`. The next search sees the change.
 
-The look test's brambles do this. They cover the foot of the steps until the wizard burns them. Their
+Hilltop's brambles do this. They cover the foot of the steps until the wizard burns them. Their
 body is on layer 2, and the region bakes from layer 1, so the cells under them are closed when the
 scene starts and opened when they burn. This is the part of their script that does it:
 
 ```{code-block} cpp
-:caption: examples/looktest/source/bramble.h, shortened
+:caption: examples/hilltop/source/bramble.h, shortened
 
 void ready() override
 {
@@ -185,7 +185,7 @@ void onNoPath() { brain.change(GuardState::Return); }   // give up and go home
 
 A region spends at most `expansionsPerFrame` units of work a frame on its queue. A unit is one cell
 the search expands, or one cell checked while the path is straightened into corners. In melonDS a
-unit costs about 4.7 µs on average in the 2D chase and 4.4 µs in the 3D look test (not yet measured
+unit costs about 4.7 µs on average in the 2D chase and 4.4 µs in Hilltop, in 3D (not yet measured
 on a DS), so the default budget of 200 keeps navigation under 1 ms of the 16.7 ms frame.
 
 Choose a budget and set the enemies off:
@@ -224,14 +224,14 @@ internals page {doc}`Physics, collision and navigation <../internals/physics>`.
 
 ## Try it
 
-Open `examples/looktest` and play the `play` scene. Select the Navigation node to see its cells,
+Open `examples/hilltop` and play the `play` scene. Select the Navigation node to see its cells,
 burn the brambles and watch the walker take the steps while the wisp floats over the ledge. To watch
 the same run every time, build the PC version (`build pc`) and run the replay:
 
 ```{code-block} text
-:caption: in examples/looktest
+:caption: in examples/hilltop
 
-build\pc\looktest.exe --input replays\walk_up_the_steps.txt --print Wizard:position
+build\pc\hilltop.exe --input replays\walk_up_the_steps.txt --print Wizard:position
 ```
 
 For 2D, run `run chase` in `examples/showcase`, then select its Navigation node in the editor and

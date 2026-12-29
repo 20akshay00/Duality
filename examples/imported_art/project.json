@@ -1,0 +1,7 @@
+{
+  "name": "imported_art",
+  "title": "Imported art",
+  "subtitle": "Pixel art from Aseprite files",
+  "author": "github.com/20akshay00",
+  "startScene": "gallery"
+}

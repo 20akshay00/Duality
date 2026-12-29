@@ -1,6 +1,6 @@
 # A lamplighter that walks
 
-In Falling Catch, Left always moved the mouse left. In a 3D game the camera can turn, and a player
+In Shelf Life, Left always moved the mouse left. In a 3D game the camera can turn, and a player
 expects Up to walk away from the camera whichever way it faces. So the lamplighter's script has to
 turn the D-pad's direction by the camera's before it moves.
 

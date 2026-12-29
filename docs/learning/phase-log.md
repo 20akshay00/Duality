@@ -558,7 +558,7 @@ subsystem's internals page or in the plan of its piece.
 ## Phase 4: spawning, signals, collision (first game)
 
 > **Design (agreed 2026-11-24):** [spawning-signals-collision.html](spawning-signals-collision.html),
-> with interactive pool, signal and overlap simulations. The game is **Catcher** (`examples/catcher`).
+> with interactive pool, signal and overlap simulations. The game is **Catcher** (`examples/fruit_basket`).
 
 - **Spawning:** reusable objects are scene files, instanced by `ScenePool<T>` with the normal
   loader into fixed slots taken from scene memory in the owner's `ready()` (slot size = the
@@ -793,7 +793,7 @@ subsystem's internals page or in the plan of its piece.
   - `Texture::fromData`, `TextureData`, `format()`, `frameCount()`, `tiles(screen, frame)`,
     `paletteSlot(screen)`.
   - `render::setPalette` now writes extended palette 0.
-  - `examples/gallery`: ten of the owner's Aseprite files in subfolders of `art/` (PNG
+  - `examples/imported_art`: ten of the owner's Aseprite files in subfolders of `art/` (PNG
     reading is covered by the tests). Eight 4bpp textures take 7 slots on the top screen (the enemy and the base share
     one). Two 8bpp textures use extended palettes; a procedural checkerboard uses palette 0.
     One 4bpp sprite rotates. Identical on DS and PC.
@@ -915,7 +915,7 @@ subsystem's internals page or in the plan of its piece.
     the PC bank. Effects over 10 s get a warning. MP3 left for 7b.
   - Catcher: music fading in at the start, catch and miss sounds, at game over the music fades
     under a jingle; a restart fades the music back in. CC0 sounds (Kenney, sauer2) in
-    `examples/catcher/sounds/`, credited. Soundbank: 138 KB (DS), 72 KB (PC; GBA format keeps
+    `examples/fruit_basket/sounds/`, credited. Soundbank: 138 KB (DS), 72 KB (PC; GBA format keeps
     8-bit samples).
   - Checked: the PC host's dump of 15 s shows the fade-in, the music, the two miss sounds, the
     fade-out under the jingle and silence after, at the right times. The DS ROM runs the game
@@ -1381,7 +1381,7 @@ subsystem's internals page or in the plan of its piece.
   `enabled`, `collideWithBodies` / `collideWithAreas`, `hitFromInside` and `excludeParent`.
   Its answer is computed when first asked in a frame and kept for the rest of it;
   `forceRaycastUpdate()` recomputes it now.
-- **Bricks** (`examples/bricks`): walls and 70 bricks as static bodies; the paddle a
+- **Bricks** (`examples/rebound`): walls and 70 bricks as static bodies; the paddle a
   character body moved with `moveAndCollide`; the ball a character body bouncing, with the
   angle off the paddle depending on where it lands. A `RayCast2D` shows the aim as dots. The
   field spans both screens.
@@ -1913,7 +1913,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   frame only (`SceneTree::geometry` and `rawThreeD` are nullptr on the right one) and `ThreeDState::half`
   tells the platform. The DS's `captureHalf` (VBlank) swaps the banks when a new left half swaps in, and
   captures nothing when no new list swapped in (a half drawn again would add the right half twice). The PC
-  model blends as the DS does; the editor's preview draws the picture whole. Demo: `examples/multipass3d`
+  model blends as the DS does; the editor's preview draws the picture whole. Demo: `examples/more_polygons_3d`
   (24 spheres, both faces: 3072 polygons).
   Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
   hardware reason.
@@ -1994,7 +1994,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `platform::writeTextureMemory` / `writeTexturePalette` (the DS lends each bank to the CPU, finding it with
   `vramHome`); an `UploadedTexture3D` from before a recipe change is stale (`current()`), its holder uploads again.
   The PC keeps texture memory in `DisplayEmulator` for 3D-6. Monitor: 3D polygons, vertices and list bytes (the
-  Overview's "3D" table once a scene draws 3D). `examples/cube`: a spinning cube by raw commands, a code-made
+  Overview's "3D" table once a scene draws 3D). `examples/features_3d`: a spinning cube by raw commands, a code-made
   checker texture. Not yet: the PC draws no 3D (3D-5, 3D-6); the DS's own RAM_COUNT isn't read.
 - **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/learning/3d.html, section 5d). `platform/pc/ds_display/geometry_engine.h`:
   `GeometryEngine` reads the packed list (the dummy word after a group ending without parameters, as GeometryList
@@ -2027,7 +2027,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   THREE_D_PRIORITY, alpha below 31 blended with a second target at its own alpha like a bitmap sprite. The monitor
   gains "3D busiest line" (most polygons on one line: the per-line limit counted, not emulated). Added later:
   toon / highlight (3D-8, 3D-9), fog (3D-9), shadow polygons, edge marking, AA and the rear-plane bitmap (3D-10).
-  `examples/cube` gains `startTurnX` / `startTurnY` and `scenes/cube_still.scene.json`, the pose
+  `examples/features_3d` gains `startTurnX` / `startTurnY` and `scenes/cube_still.scene.json`, the pose
   tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot (tests/data/3d/cube_still_melonds.png;
   skipped while missing). Tests: test_rendering_engine.cpp, test_texture_sampler.cpp.
 - **Built (3D-7, 2026-12-01): the 3D nodes** (docs/learning/3d.html, section 5f). `nodes/3d/`: `Node3D` (position, rotation as
@@ -2050,7 +2050,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   columns' lengths; shear not represented) and MTX_SCALE (scale x 2^scaleShift: mode 2 scales the position matrix
   only, so normals keep their length). No camera: nothing. Registry: `PropType::Vector3`, `EulerAngles` (degrees in
   files, 6 bytes of binary radians), `Mesh` (by name); **scene format 7**; tweens move both new value types
-  (`TweenValue` grew a third part); the editor's inspector edits them (x/y/z, a mesh list). `examples/cube`: scene
+  (`TweenValue` grew a third part); the editor's inspector edits them (x/y/z, a mesh list). `examples/features_3d`: scene
   `cube` (a Turntable script carrying the camera, the four meshes, a Spinner script by a looping `tweenMethod`) and
   scene `raw` (the 3D-4 cube by raw commands, now `RawCube`); Start switches. Tests:
   tests/nodes/3d/test_nodes_3d.cpp (transforms, current camera, meshes, the camera-relative matrix, scene files, and
@@ -2100,7 +2100,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   fog (begin / end in metres -> `render/3d/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
   edgeColor, antialiasing, alphaScissorThreshold (ALPHA_TEST_REF), wBuffer, toon bands, highlight ramp.
   `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
-  engine draws fog (`applyFog`); edges and AA came with 3D-10. `examples/cube` scene `garden`. Meshes were copied
+  engine draws fog (`applyFog`); edges and AA came with 3D-10. `examples/features_3d` scene `garden`. Meshes were copied
   into the frame's list (the sphere 2284 words), so the cube example set `DL_GEOMETRY_WORDS=16384` until 3D-9b.
 - **Built (3D-9b, 2026-12-03): call lists** (docs/learning/3d.html, section 5c; 3d-plan.md "Made in 3D-9b"). A mesh is no
   longer copied: `GeometryList::callPacked` records a `GeometryCall` (own words before it, the mesh's words, count)
@@ -2133,7 +2133,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `SceneTree::rawThreeD()` hands out `RawThreeDRegisters` (nodes/servers/raw_three_d_registers.h: a `ThreeDState`
   and a `GxSwap`), which replace the environment's for the frames they're asked for in (reset with the main
   engine's scene). `TextureMemory::allocateSlot` + `textures_3d::reserveRearPlane` / `writeRearPlane` (rows) /
-  `releaseRearPlane` hold the bitmap (the `3DAllVram` recipe). `examples/cube`: RawCube switches `edgeMarking`,
+  `releaseRearPlane` hold the bitmap (the `3DAllVram` recipe). `examples/features_3d`: RawCube switches `edgeMarking`,
   `antialiasing`, `shadowVolume`, `rearPlane`, the commands in `source/raw_cube_scene.h` (shared with the test),
   scenes `cube_edges`, `cube_smooth`, `cube_shadow`, `cube_rear`, each compared with a melonDS screenshot in
   tests/data/3d/ (85 %: measured 87.27 / 86.50 / 94.18 / 97.61 %).
@@ -2150,7 +2150,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   line per model when it changes), the materials run merges the models' materials (a material file of the same name
   wins), the scene run registers the meshes by name (`ModelParts::Names`: only the glTF's JSON) and adds the models'
   scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
-  host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
+  host's scene_files makes model scenes like map scenes. `examples/features_3d` scene `models` (models/props.glb, made by a
   Blender script).
 - **Built (G1, 2026-12-10): quads from glTF** (docs/engine-gaps-plan.md, G1). glTF stores triangles, and the DS draws a
   four-sided face as one polygon, so the converter pairs triangles back into quads (`pairQuads`) and chains the quads
@@ -2206,7 +2206,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   30 bones), vertices = bone scale x inverse bind x position (normals likewise), the skeleton's one scaleShift
   covering vertices and every pose; animations sampled from glTF's step / linear / cubic channels, rotations kept
   on one hemisphere; import settings `animationFps`, `playOnce`; the scene gets a Skeleton3D (skinned meshes
-  under it) and an AnimationPlayer, bones and bare armatures are no nodes. examples/cube `animation` scene,
+  under it) and an AnimationPlayer, bones and bare armatures are no nodes. examples/features_3d `animation` scene,
   models/walker.glb from models/walker_blender.py. Part 2: crossfade, BoneAttachment3D, the editor, docs 5m.
 - **Built (3D-14 part 2, 2026-12-05): crossfades, attachments, the editor** (3d-plan.md "Made in 3D-14 part 2"; the
   owner chose all four recommendations, then to build adding nodes inside an instance in this piece). `AnimationPlayer`:
@@ -2225,7 +2225,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `SceneDocument::parentOf` gives the owning instance for such a node and `innerParentOf` the place, `childrenOf`
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
-  examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
+  examples/features_3d `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
 - **Built (G4, 2026-12-11): animation layers, a queue, markers** (engine-gaps-plan.md G4; the owner chose all four
   recommendations). A second `AnimationPlayer` on the same skeleton with `boneMask` (a bone name: it and every bone
   below it; one masked player a skeleton, a second panics) drives `Skeleton3D`'s masked layer
@@ -2238,7 +2238,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (`"markers": { "CastStart": { "Fire": 0.25 } }`, seconds; Blender's glTF export drops timeline markers), stored
   as `AnimationMarker`s in samples (a looping animation's end is its start); `markerReached(player, name)` as time
   passes one, in order, before `animationFinished`. The Inspector offers the model's bones for `boneMask`.
-  examples/looktest: the wizard walks slower while casting, the cast on `UpperBody` (mask "Spine").
+  examples/hilltop: the wizard walks slower while casting, the cast on `UpperBody` (mask "Spine").
 - **Built (3D-15, 2026-12-05): 3D on both screens** (docs/learning/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
   chose no swap over Nitro Engine's R5, after a raw probe (`hardware_probes/dual_3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
   two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of
@@ -2253,7 +2253,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   sub PD 0 at the line's row) in the line tables too. PC (`DisplayEmulator`): each engine's capture kept as 15-bit +
   alpha bit; the bottom shows its old capture on its own frames, as the DS does. A Single main scene arriving with a new
   recipe and no scene on the other screen lays that screen out all Off if its old plan doesn't fit (the start).
-  examples/dual3d. Known limits: the raw 3D registers are shared by both trees; translucent 3D over 2D flickers on the
+  examples/both_screens_3d. Known limits: the raw 3D registers are shared by both trees; translucent 3D over 2D flickers on the
   top (captured opaque); no backdrop gradients; the 3D layers don't slide.
 - **Designed (3D-19, 2026-12-06): 3D collision and bodies** (3d-plan.md "Made in 3D-19"; the owner chose each
   recommendation). Moving shapes are spheres and capsules (moving boxes later); fixed shapes any of sphere, box,
@@ -2329,7 +2329,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   edge only to 4 mm, an eighth of a texel at the default size. The matrix changes inside a BEGIN, as skinned
   meshes' restores already do. Cost: 26 words and 1 polygon a quad like the one before it (38 with a new
   texture, palette and attributes). Not pickable by pixel in the editor's 3D view (its own-word polygons have no
-  call owner): its marker selects it. Example: `examples/cube`, scene `sprites` (replay `sprite_crowd.txt`
+  call owner): its marker selects it. Example: `examples/features_3d`, scene `sprites` (replay `sprite_crowd.txt`
   shows 64).
 - **Built (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
   hardware draws the last frame, so sprite VRAM and the image tile pool are kept by a `FrameSafeAllocator`
@@ -2352,7 +2352,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)
   and a line lying on a surface counts as in front (`ViewLine::onSurfaces`), so a `-col` mesh's edges show on
   the floor drawn from it. The scene run registers the models' collision mesh names as it does their meshes'
-  (it read only the JSON, so a scene naming "level/Ground" failed). examples/cube's "walk" scene: a
+  (it read only the JSON, so a scene naming "level/Ground" failed). examples/features_3d's "walk" scene: a
   CharacterBody3D (`WalkingPlayer`) with the walker model and a following camera, on `models/level.glb`
   (made by `models/level_blender.py`: ramp, platform, a too-steep slope, walls, pillars).
 - **Built (3D-17 part 1, 2026-12-06): culling and translucent order.** `platform::runGeometryTests` runs a short
@@ -2377,7 +2377,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   by their rest box; nullptr when the engine wasn't free. Budget: the monitor shows meshes culled; the DS
   logs one line a second when DISP3DCNT says polygons were dropped or a line came out late (its own copy of
   the flags; `threeDLoad`'s stay the game's). No per-line threshold until the DSi measurement (O-8).
-  Demo: examples/cube `run pc pick` (a Single scene that moves itself to the touch screen).
+  Demo: examples/features_3d `run pc pick` (a Single scene that moves itself to the touch screen).
 - **Built (3D-18 part 1, 2026-12-06): shadow volumes.** The raw level is a material flag,
   `StandardMaterial3D::shadowVolume`: the renderer sends each surface twice, its back faces as the mask (shadow
   mode, ID 0) and then its front faces as the shadow (shadow mode, the material's polygonId, 0 counting as 1,
@@ -2386,7 +2386,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   before its shadow, with manual sorting. The node is `ShadowVolume3D` (nodes/3d): `mesh` (none: the built-in
   cylinder) and `shadowColor`. It builds its material on each call, taking the ID of its parent
   MeshInstance3D's first material, so the caster isn't darkened (owner's choice over an explicit ID). It is
-  box-tested like a mesh. examples/cube `walk`: a volume under the player, 2 m down. Tests:
+  box-tested like a mesh. examples/features_3d `walk`: a volume under the player, 2 m down. Tests:
   tests/nodes/3d/test_shadow_volume3d.cpp (one renders a whole frame through the PC model).
 - **Built (3D-18 part 2, 2026-12-09): outline colours.** A material's `outlineColor` (alpha 0: none, the
   ScreenEnvironment's `edgeColor` and its polygonId as it is). The DS has one edge colour per group of 8 polygon
@@ -2422,4 +2422,4 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   "Particles drawn". Not yet: a `Particles2D` sharing the simulation; effects in the editor's preview (no pool
   there, and effects aren't loaded at run time); texture frames need an Aseprite file (PNGs are one frame).
   Tests: tests/render/test_particles.cpp, test_particle_quads.cpp, tests/nodes/3d/test_particles3d.cpp,
-  tests/asset_pipeline/test_effect_converter.cpp. Demo: examples/cube `sparks`.
+  tests/asset_pipeline/test_effect_converter.cpp. Demo: examples/features_3d `sparks`.

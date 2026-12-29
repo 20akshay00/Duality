@@ -143,7 +143,7 @@ rest of the two seconds, then call `calm`.
 
 ## The end and the best time
 
-The game remembers the fastest time to light all five lanterns. As in Falling Catch, that takes a small struct and a
+The game remembers the fastest time to light all five lanterns. As in Shelf Life, that takes a small struct and a
 file for what outlives a scene. Make `source/best_time.h`:
 
 ```{code-block} cpp

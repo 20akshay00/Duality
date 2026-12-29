@@ -1,6 +1,6 @@
 # One world, two screens
 
-In Falling Catch, a cup leaves the shelf on the top screen and lands on a cushion on the bottom one.
+In Shelf Life, a cup leaves the shelf on the top screen and lands on a cushion on the bottom one.
 The DS draws its two screens separately, each 256 pixels wide and 192 high (the course shows
 [how](../onboarding/screens.md)), so something has to join them up.
 

@@ -199,7 +199,7 @@ The game-over scene can now say how the score compares. Add this at the end of i
 
 Press F5, set a score, close the game, and start it again. The best is still there.
 
-That's the whole game, and `tutorials/falling_catch` has the finished version to compare with. Next, make a
+That's the whole game, and `tutorials/shelf_life` has the finished version to compare with. Next, make a
 platformer that scrolls, [Toy Theatre](../tutorial-scrolling/index.md), or a small game in 3D,
 [Lantern Courtyard](../tutorial-3d/index.md). You can also give this one something new with a guide, such as
 [enemies that find their way](../guides/navigation.md).

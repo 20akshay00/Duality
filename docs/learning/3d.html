@@ -419,7 +419,7 @@ a texture coordinate, a vertex ... Each is an 8-bit code followed by its paramet
 into one <code>GeometryList</code> (<code>platform/three_d/geometry_list.h</code>), the typed level over
 <code>platform/three_d/gx_command.h</code> (the codes, how many parameters each takes, and their encodings), and the DS sends the
 list to the hardware in one DMA transfer.</p>
-<pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (section 5f; examples/cube, scene raw)</span>
+<pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (section 5f; examples/features_3d, scene raw)</span>
 if (GeometryList *gx = tree()->geometry())   <span class="c">// the main engine's tree only</span>
 {
     gx->matrixMode(GxMatrixMode::Projection);
@@ -572,7 +572,7 @@ pixel-centre rule. Moving our sample point to the pixel's top or left corner mak
 tilted faces: the DS's interpolation rounding, which isn't documented. Colours are exact wherever the pixels agree.</li>
 </ul>
 <p class="small">Tests: <code>tests/platform/test_geometry_engine.cpp</code>: hand-worked results for each rule, and
-<code>examples/cube</code>'s own list (one face straight on, three turned, six with back faces).</p>
+<code>examples/features_3d</code>'s own list (one face straight on, three turned, six with back faces).</p>
 
 <h2 id="rendering">5e. The rendering engine on the PC (3D-6)</h2>
 <p>The second half of the 3D pipeline: <b>rasterizing</b>, deciding which pixels each polygon of the
@@ -641,7 +641,7 @@ some right-edge pixels) differ along edges by a pixel here and there.</td></tr>
 </table></div>
 
 <h3>The melonDS comparison</h3>
-<p><code>run cube_still</code> (in <code>examples/cube</code>) shows the cube held still at 30&deg; and 45&deg;. A screenshot of it
+<p><code>run cube_still</code> (in <code>examples/features_3d</code>) shows the cube held still at 30&deg; and 45&deg;. A screenshot of it
 from melonDS saved as <code>tests/data/3d/cube_still_melonds.png</code> (the top screen, or both, at 1&times; or any whole
 multiple) is the reference for the pixel test in <code>tests/platform/test_rendering_engine.cpp</code>: of the pixels
 either picture draws, 85 % must be within 3 five-bit steps per channel. The first comparison (2026-11-30, melonDS 1.0 RC)
@@ -730,7 +730,7 @@ about half of a closed shape is culled before RAM, so <em>kept</em> is lower) an
 <p class="small">Tests: <code>tests/nodes/3d/test_nodes_3d.cpp</code>: transforms through the tree, the current camera, the
 built-in meshes, the camera-relative matrix, scene-file properties, and the renderer's list run through the PC's geometry engine
 (a box straight on keeps one face, turned 45&deg; two; about half of a sphere or cylinder is kept).
-Example: <code>examples/cube</code>, scene <code>cube</code> (the nodes; the D-pad turns the camera) and scene <code>raw</code>
+Example: <code>examples/features_3d</code>, scene <code>cube</code> (the nodes; the D-pad turns the camera) and scene <code>raw</code>
 (the raw commands of section 5c); Start switches between them.</p>
 
 <h2 id="quads">5g. 2D drawn through 3D (3D-8)</h2>
@@ -970,7 +970,7 @@ Z-buffer the fog then jumps in close to the camera.</p>
 and their command words), and about 26 more with a texture (the texture matrix). Texture coordinates made the built-in
 meshes larger: the sphere is 2284 words for 128 polygons, the cylinder 647, so a scene of several round meshes outgrows the
 default 8192-word list (the cube example asks for 16384). Lighting costs nothing on the CPU (the geometry engine does it).</p>
-<p class="small">Example: <code>examples/cube</code>, the <code>garden</code> scene (Start from the cube scene): a sun and a
+<p class="small">Example: <code>examples/features_3d</code>, the <code>garden</code> scene (Start from the cube scene): a sun and a
 fill light, a checker floor repeated, a clay box with a little shine, a toon ball, a glass block, an unshaded lamp, and two
 rows of posts fading into the fog.</p>
 
@@ -1053,7 +1053,7 @@ strength.</li>
 translucent polygons by hand. Giving the caster the shadow's ID keeps the shadow off the caster itself. Marks are cleared
 when a mask follows other polygons. GBATEK's wording ("only if the Stencil Buffer bits are zero") seems to say the opposite of
 step 2. We follow melonDS's reading, and the melonDS screenshot agrees (below). Nodes for shadows come in 3D-18. For now
-the raw commands do it (<code>examples/cube</code>, <code>cube_shadow</code>).</p>
+the raw commands do it (<code>examples/features_3d</code>, <code>cube_shadow</code>).</p>
 
 <h3>The raw registers</h3>
 <p><code>ScreenEnvironment</code> has properties for edge marking, antialiasing and fog. For the rest, a script asks its tree
@@ -1070,7 +1070,7 @@ frame:</p>
 <code>priority</code> stays the 2D renderer's, and manual sorting is also on while sprites are drawn as quads.</p>
 
 <h3>The melonDS comparisons</h3>
-<p><code>examples/cube</code> has a still scene per pass, the cube of <code>cube_still</code> with one switch on:
+<p><code>examples/features_3d</code> has a still scene per pass, the cube of <code>cube_still</code> with one switch on:
 <code>cube_edges</code> (a yellow outline, polygon ID 8), <code>cube_smooth</code> (antialiasing), <code>cube_shadow</code> (a
 floor and the cube's shadow volume) and <code>cube_rear</code> (a striped sky whose middle band is nearer than the cube's back,
 scrolled 32 pixels). The commands are in <code>source/raw_cube_scene.h</code>, which the test also uses. Each gets a
@@ -1500,7 +1500,7 @@ Reading line n instead would be fresh but drawn one line low; <code>hardware_pro
 <p><button id="stepBack">&larr; frame</button> <button id="stepFwd">frame &rarr;</button>
 <span class="small">T<sub>n</sub>: the top scene as drawn in frame n; B<sub>n</sub>: the bottom scene.</span></p>
 <p><b>In a game.</b> Set <code>"vramRecipe": "3DDual"</code>, load a Single scene on each screen, each with its own
-<code>Camera3D</code> (<code>examples/dual3d</code>). The top scene's plan has <code>"BG0": "3D"</code> and BG2 Off; the
+<code>Camera3D</code> (<code>examples/both_screens_3d</code>). The top scene's plan has <code>"BG0": "3D"</code> and BG2 Off; the
 bottom's has <code>"BG2": "3D"</code>. <code>SceneStage</code> hands the frame's command list to each tree in turn
 (<code>tree()-&gt;geometry()</code> is <code>nullptr</code> on the other frames), and <code>ThreeDState::picture</code>
 tells the platform whose picture a list draws. The DS finds out which picture the 3D engine is drawing in the VBlank
@@ -1539,7 +1539,7 @@ keeps one bit of alpha and a transparent texel would let the TV's body show thro
 <p><b>In a game.</b> Set <code>"vramRecipe": "3DViewport"</code>; the main screen's plan leaves BG2 Off. Add a
 <code>SubViewport</code> with a <code>Camera3D</code> child, and a material
 <code>{ "albedoViewport": "TvView", "shadingMode": "Unshaded" }</code> on the screen's mesh
-(<code>examples/tv3d</code>). Cameras under a SubViewport are never the scene's camera.</p>
+(<code>examples/render_to_texture</code>). Cameras under a SubViewport are never the scene's camera.</p>
 <p><b>What it costs.</b> The same 2D memory as <code>"3DDual"</code> (R10 is R9 with C holding the viewports instead
 of the bottom screen's picture), so the two can't be on together: the 3D engine would have to draw three pictures by
 turns. Sprites aren't drawn as 3D quads while the recipe is on.</p>

@@ -1,0 +1,7 @@
+{
+  "name": "fruit_basket",
+  "title": "Fruit Basket",
+  "subtitle": "First test game",
+  "author": "github.com/20akshay00",
+  "startScene": "title"
+}

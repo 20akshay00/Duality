@@ -1,0 +1,8 @@
+# The hang the owner hit (2026-12-12, fixed: platform.cpp copySpriteTable): burn the thicket and keep
+# casting through its flare and after. Also the heaviest frames: build REPLAY=replays/burn_and_keep_casting.txt.
+# Replay: build pc, then build\pc\hedge_wizard.exe --input replays\burn_and_keep_casting.txt
+0-15     Up      # up the path
+16-75    Left    # in front of the thicket
+76-86    Up      # face it
+90-500   A       # burn it, and keep casting through the flare
+200-260  Up      # walk into the fire's smoke while casting

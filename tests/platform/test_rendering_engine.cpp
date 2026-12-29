@@ -2,7 +2,7 @@
 // vertices, as the geometry engine leaves them) drawn into the 3D picture, one rule per test:
 // clearing, coverage, depth, interpolation, translucency and order, wireframe, the special passes
 // (edge marking, antialiasing, shadow volumes, the rear plane bitmap), textures. Then the whole
-// path through DisplayEmulator, and examples/cube's still scenes against melonDS screenshots.
+// path through DisplayEmulator, and examples/features_3d's still scenes against melonDS screenshots.
 
 #include "duality/core/color.h"
 #include "duality/core/math/linalg/projection.h"
@@ -11,7 +11,7 @@
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/ds_display/rendering_engine.h"
 #include "duality/platform/three_d/texel_format.h"
-#include "examples/cube/source/raw_cube_scene.h" // the still scenes' commands, shared with the DS
+#include "examples/features_3d/source/raw_cube_scene.h" // the still scenes' commands, shared with the DS
 #include "tests/check.h"
 #include "third_party/lodepng/lodepng.h"
 
@@ -620,7 +620,7 @@ struct RenderedScreens
     std::vector<uint32_t> top = std::vector<uint32_t>(W * H), bottom = std::vector<uint32_t>(W * H);
 };
 
-// The still scenes of examples/cube (source/raw_cube.h, raw_cube_scene.h): the cube turned
+// The still scenes of examples/features_3d (source/raw_cube.h, raw_cube_scene.h): the cube turned
 // startTurnX = 2731 (30 degrees) about x and startTurnY = 4096 (45 degrees) about y, textured, with
 // the scene's switch (scenes/cube_still, cube_edges, cube_smooth, cube_shadow, cube_rear). The
 // checker lands at the start of texture and palette memory, as on the DS; the rear plane bitmap

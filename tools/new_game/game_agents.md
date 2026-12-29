@@ -16,7 +16,7 @@ given to make. Read it, and don't change it from a game.
   `ENGINE/duality/nodes/`, where every member has a `///` comment.
 - Coming from Godot, name by name: `ENGINE/site/getting-started/from-godot.md`
 - How-to guides (menus, saving, sound, navigation, data): `ENGINE/site/guides/`
-- A small complete game: `ENGINE/tutorials/falling_catch/`. Many features, one per scene:
+- A small complete game: `ENGINE/tutorials/shelf_life/`. Many features, one per scene:
   `ENGINE/examples/showcase/`
 
 ## The game's files
