@@ -131,16 +131,16 @@ in it, so transparent pixels cost as much as solid ones, and an affine sprite co
 much per pixel in its double-size box. When the time runs out, the rest of the table isn't drawn
 on that line.
 
-How much time is there? GBATEK only documents it for the Game Boy Advance, whose sprite hardware
-the DS's grew out of. There, a line has 1210 cycles; a sprite costs its width in cycles, or 10
-plus twice the width of its doubled box when it's turned or scaled. The DS's own figure isn't
-written down anywhere, so we measured it on a DSi with this chapter's example project:
-**(measurement pending)**. By those numbers 128 sprites 8 pixels wide fit on a line easily, 18 of
-64 pixels do, and a turned 64-pixel sprite costs 266 cycles, so only 4 of those would.
+How much time is there? We found no figure for the DS written down and haven't measured one yet, so
+the numbers here are the Game Boy Advance's, which GBATEK documents and whose sprite hardware the
+DS's grew out of. There, a line has 1210 cycles; a sprite costs its width in cycles, or 10 plus
+twice the width of its doubled box when it's turned or scaled. That is plenty for 128 sprites 8
+pixels wide and enough for 18 of 64 pixels, but a turned 64-pixel sprite costs 266 cycles, so only
+4 of those would fit.
 
 Below is a game screen drawn the way the engine draws it, line by line, with the sprites taken in
-table order until each line's time runs out, and each line's total in the graph beside it (using
-the Game Boy Advance's numbers until the DS's are measured). The enemies and the turning boss fit.
+table order until each line's time runs out, and each line's total in the graph beside it, with
+the Game Boy Advance's numbers. The enemies and the turning boss fit.
 Now make the enemies spin:
 
 <div data-widget="line-budget" data-budget="1210">This demonstration needs JavaScript.</div>
