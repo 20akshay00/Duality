@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {"name": "Garden", "type": "Node2D"},
+    {"name": "Ground", "type": "TileMapLayer", "parent": ".", "props": {"map": "garden/Ground"}},
+    {"name": "Things", "type": "Node2D", "parent": ".", "props": {"ySortEnabled": true}},
+    {"name": "Knight", "type": "Walker", "parent": "Things", "props": {"shape": "Rect", "halfSize": [6, 4], "position": [72, 216], "upDirection": [0, 0], "sprite": "Sprite"}},
+    {"name": "Sprite", "type": "Sprite2D", "parent": "Things/Knight", "props": {"texture": "knight", "position": [0, -11]}},
+    {"name": "Camera", "type": "Camera2D", "parent": "Things/Knight", "props": {"screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 384, "limitBottom": 256}},
+    {"name": "Tree1", "instance": "tree", "parent": "Things", "props": {"position": [128, 168]}},
+    {"name": "Tree2", "instance": "tree", "parent": "Things", "props": {"position": [216, 104]}},
+    {"name": "Tree3", "instance": "tree", "parent": "Things", "props": {"position": [328, 208]}}
+  ]
+}

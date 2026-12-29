@@ -55,6 +55,7 @@ guides/navigation
 guides/game-data
 guides/timing
 guides/art
+guides/top-down
 guides/sound
 guides/saving
 guides/menus-and-touch

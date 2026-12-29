@@ -438,16 +438,17 @@ def stage():
                         "type": "map", "version": "1.10"})
 
 
-save("backdrop", backdrop())
-save("backstage", backstage())
-save("wheel", wheel())
-save("rope", rope())
-save("handle", handle())
-save("cloud", cloud())
-save("strings", strings())
-save("gate", gate())
-save("light", light(0), light(1), light(2))
-save("actor", actor(0.6, -0.8), actor(4.4, -4, 0, 2.5), actor(0.6, 0, 1, 1.5), actor(-4, 4.4, 0, 2.5),
-     actor(-2.6, 3.4, 1, 3.5, air=True))
-tiles()
-stage()
+if __name__ == "__main__":
+    save("backdrop", backdrop())
+    save("backstage", backstage())
+    save("wheel", wheel())
+    save("rope", rope())
+    save("handle", handle())
+    save("cloud", cloud())
+    save("strings", strings())
+    save("gate", gate())
+    save("light", light(0), light(1), light(2))
+    save("actor", actor(0.6, -0.8), actor(4.4, -4, 0, 2.5), actor(0.6, 0, 1, 1.5), actor(-4, 4.4, 0, 2.5),
+         actor(-2.6, 3.4, 1, 3.5, air=True))
+    tiles()
+    stage()

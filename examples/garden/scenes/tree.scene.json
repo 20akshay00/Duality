@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    {"name": "Tree", "type": "StaticBody2D", "props": {"shape": "Rect", "halfSize": [6, 4]}},
+    {"name": "Sprite", "type": "Sprite2D", "parent": ".", "props": {"texture": "tree", "position": [0, -26]}}
+  ]
+}

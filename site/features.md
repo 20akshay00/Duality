@@ -4,7 +4,7 @@
 
 A script says where a body wants to go, and duality moves it, stops it at walls, and tells the script what it touched.
 
-- [CharacterBody2D](tutorial-scrolling/actor.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls; [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
+- [CharacterBody2D](tutorial-scrolling/actor.md) and [CharacterBody3D](tutorial-3d/walking.md#a-body-that-walks) move and slide along walls, seen from the side or [from above](guides/top-down.md); [StaticBody2D](reference/staticbody2d.md) and [StaticBody3D](reference/staticbody3d.md) are the walls.
 - [Lifts, doors, and presses](reference/staticbody2d.md): a `StaticBody2D` or a [StaticBody3D](reference/staticbody3d.md) moved by a tween or a path carries the characters standing on it, pushes those in its way, and tells a character when it is crushed.
 - [Crates](reference/characterbody2d.md): a character with a `pushStrength` pushes those with a `weight`, up to four in a row, and they stack and ride lifts. Templates > Crates in the editor adds a crate, or a block that moves by whole cells (2D).
 - [Area2D](tutorial/falling.md#catching) and [Area3D](tutorial-3d/lanterns.md#a-lantern-as-its-own-scene) report what enters them, for pickups and triggers.
