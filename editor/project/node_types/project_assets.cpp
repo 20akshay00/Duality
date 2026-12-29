@@ -70,8 +70,8 @@ void ProjectAssets::readTypes(const std::string &projectFolder, const std::strin
                     gameTextures.push_back({t["name"], {t.value("width", 0), t.value("height", 0)}});
     }
     else
-        messages.push_back("no build/registry.json yet: build the game once so the editor knows its node types "
-                           "(until then they show as plain nodes)");
+        messages.push_back("the game's node types aren't compiled yet: until they are, its own nodes show as plain ones and "
+                           "scenes aren't checked");
 
     // The catalog: the game's registry and docs, or without a build the engine's own types
     // without docs (reading them needs dldoc's C++ parser; the build the editor starts for a
@@ -191,11 +191,17 @@ void ProjectAssets::adopt(ConvertedAssets c, std::vector<std::string> &messages)
         materials_.add(m);
     models_ = std::make_unique<RuntimeModels>();
     models_->adopt(std::move(c.models), ModelParts::All);
+    addPlaceholders(messages);
+    soundNames_ = std::move(c.soundNames);
+    hasAssets_ = true;
+}
 
+void ProjectAssets::addPlaceholders(std::vector<std::string> &messages)
+{
     for (const auto &[name, size] : gameTextures_)
     {
         if (Texture::find(name.c_str()))
-            continue; // compiled into the editor (an engine texture) or made above
+            continue; // compiled into the editor (an engine texture), from art/ or added before
         BakedArt art;
         if (placeholderArt(name, size.first, size.second, art))
             placeholders_.push_back(std::make_unique<RuntimeTexture>(std::move(art)));
@@ -203,8 +209,6 @@ void ProjectAssets::adopt(ConvertedAssets c, std::vector<std::string> &messages)
             messages.push_back("texture '" + name + "' (" + std::to_string(size.first) + "x" +
                                std::to_string(size.second) + ", drawn by game code) can't be shown in the editor");
     }
-    soundNames_ = std::move(c.soundNames);
-    hasAssets_ = true;
 }
 
 const BakedArt *ProjectAssets::art(const std::string &name) const

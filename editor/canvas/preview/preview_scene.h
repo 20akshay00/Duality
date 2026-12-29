@@ -51,7 +51,7 @@ public:
     PreviewScene &operator=(const PreviewScene &) = delete;
 
     // Converts and loads `sceneText`. Every problem (conversion, or an engine panic while
-    // loading) goes to `problems`; the scene loads whenever its root could be made. A Single
+    // loading) goes to `problems`, or only the engine's until the game's types are known; the scene loads whenever its root could be made. A Single
     // scene draws with its file's screen's engine, or `engine` if given (the scene alongside).
     void rebuild(const std::string &sceneName, const std::string &sceneText, const ProjectAssets &assets,
                  const std::vector<std::string> &sceneNames, const SceneTextSource &sources,

@@ -80,8 +80,10 @@ void PreviewScene::rebuild(const std::string &sceneName, const std::string &scen
     std::vector<std::string> artNames; // every texture is registered (ProjectAssets): none extra
     ConvertResult r = convertSceneForEditor(sceneText, assets.gameTypes(), sceneNames, assets.fontNames(), artNames,
                                             assets.soundNames(), assets.mapLayerNames(), sources);
-    for (const std::string &e : r.errors)
-        problems.push_back(e);
+    // Before the game's first build its types, and the textures its code draws, are all unknown: a complaint
+    // for each says nothing about the scene. A file that is no scene at all is still reported.
+    if (assets.hasGameTypes() || r.bytes.empty())
+        problems.insert(problems.end(), r.errors.begin(), r.errors.end());
     if (r.bytes.empty())
         return;
 

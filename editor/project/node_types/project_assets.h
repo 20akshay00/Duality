@@ -54,6 +54,9 @@ public:
     // a `build registry` (registry_refresh.h). The art, fonts and maps stay.
     void loadTypes(const std::string &projectFolder, const std::string &engineFolder,
                    std::vector<std::string> &messages);
+    // Pictures standing in for the textures game code draws (registry.json lists them), for those that have
+    // none yet. adopt() does this; call it after a loadTypes() that adopt() doesn't follow.
+    void addPlaceholders(std::vector<std::string> &messages);
     void clear();
     // Whether adopt() or load() has run since the last clear().
     bool hasAssets() const { return hasAssets_; }

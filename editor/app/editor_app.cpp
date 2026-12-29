@@ -593,6 +593,11 @@ void EditorApp::reloadTypes()
     unloadPreviews(); // game types convert to their engine bases by the table being replaced
     std::vector<std::string> messages;
     assets_.loadTypes(project_.folder(), engineFolder_, messages);
+    if (assets_.hasAssets()) // else the assets' load does it
+    {
+        assets_.addPlaceholders(messages);
+        refreshChoices(); // the Inspector lists the new textures
+    }
     for (const std::string &m : messages)
         log_.warning(m);
 }
