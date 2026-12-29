@@ -54,65 +54,68 @@ public:
 
 <img src="docs/media/section-start.svg" alt="Getting started" width="100%">
 
-You need [BlocksDS](https://blocksds.skylyrac.net) for the ROMs and a C++20 compiler with
-[SDL3](https://libsdl.org) for the editor and the PC host. The editor's Play button runs the game in
-[melonDS](https://melonds.kuribo64.net) or [DeSmuME](https://desmume.org); set their paths, or add
-other emulators, under Edit > Editor settings.
+The easiest start is a release's full zip, which carries the editor, the engine and the compilers. Take the
+one for your system whose name ends in `-full.zip` from the
+[releases page](https://github.com/20akshay00/Duality/releases). If none is listed there yet, build
+Duality from source as described below.
 
-The easiest start is a release's full zip (its name ends in `-full.zip`), which carries the toolchain.
-Unzip it into a folder whose path has no spaces, open `build/editor/duality-editor`, open
-`examples/showcase` and press Play. The toolchain lives in Duality's `toolchain/` folder and nowhere
-else; Edit > Remove toolchain deletes it. The smaller zip, without `-full`, is for people who have
-their own toolchain.
+1. Unzip it into a folder whose path has no spaces.
+2. Open `build/editor/duality-editor`.
+3. Open the project `examples/showcase` and press Play. The first build compiles the whole engine and
+   can take ten minutes or more.
 
-### Windows
+On Windows the full zip needs nothing else. On Linux you also need `g++` and `make`, and on macOS a few
+[Homebrew](https://brew.sh) packages; [Install](site/getting-started/install.md) lists them. The
+toolchain stays in Duality's own `toolchain/` folder, and Edit > Remove toolchain deletes it.
 
-The full zip needs nothing else. To set up a toolchain yourself, install [MSYS2](https://www.msys2.org)
-at `C:\msys64`, then the [Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/) inside
-it, BlocksDS with `wf-pacman -S blocksds-toolchain`, and the UCRT64 packages `gcc`, `sdl3` and
-`pkgconf` (`clang` too, for the editor's reference docs). The scripts in `tools/` start MSYS2 for you:
+Play runs the game on your PC. To run it in [melonDS](https://melonds.kuribo64.net) or
+[DeSmuME](https://desmume.org), set their paths under Edit > Editor settings.
 
-```sh
-tools\editor.cmd examples\showcase   # build and open the editor on a project
-cd examples\showcase
-build                                # build the ROM
-run                                  # build and open in melonDS; run pc for the PC host
-tools\test.cmd                       # the tests, from the repository folder
+### Building from source
+
+You need [BlocksDS](https://blocksds.skylyrac.net) for the ROMs, and a C++20 compiler with
+[SDL3](https://libsdl.org) for the editor and the PC host.
+[Your own toolchain](site/getting-started/install.md#your-own-toolchain) has the steps for each system.
+Then, on Windows:
+
+```bat
+tools\editor.cmd examples\showcase
 ```
 
-### Linux
-
-With the full zip, the editor installs the toolchain on its first start (about a minute, offline);
-you still need `g++` (or clang) and GNU make from your package manager. To set up a toolchain
-yourself, install Wonderful and BlocksDS as on Windows, under `/opt/wonderful`. The first build
-compiles SDL3 from `third_party/sdl3`, which needs CMake and the X11, Wayland and sound headers; its
-README lists Ubuntu's packages. The release runs on Ubuntu 22.04 and newer, where CI builds and
-checks it.
+On Linux, or on macOS with `gmake` in place of `make`:
 
 ```sh
 make -f editor.mk && build/editor/duality-editor examples/showcase
-cd examples/showcase
-make                                 # build the ROM, showcase.nds
-make pc && ./build/pc/showcase       # the PC host
-bash tools/test.sh                   # the tests, from the repository folder
 ```
 
-### macOS
+A game also builds without the editor, from its own folder:
 
-As on Linux, the full zip's editor installs the toolchain on its first start. Also run
-`brew install sdl3 pkgconf make coreutils`, then use `gmake` or put Homebrew's `gnubin` first on
-`PATH`. To set up a toolchain yourself, install Wonderful and BlocksDS under `/opt/wonderful`. The
-commands are the same as on Linux.
+| | Windows | Linux and macOS |
+|---|---|---|
+| Build the ROM | `build` | `make` |
+| Run it on the PC | `run pc` | `make pc && ./build/pc/showcase` |
 
-Linux and macOS builds have seen little use so far; please report what breaks.
+Linux and macOS builds have seen little use so far; please
+[report what breaks](https://github.com/20akshay00/Duality/issues).
+
+### Where to go next
 
 A game is a folder with a `project.json`, scripts in `source/`, scenes in `scenes/` and a two-line
 Makefile (`DUALITY ?= ../duality` and `include $(DUALITY)/duality.mk`). The folder can live anywhere:
 the editor tells the build where Duality is, and the path in the Makefile only matters when you run
 `make` yourself (or pass `DUALITY=/path/to/duality`). Copy an example to start.
 
-The [documentation site](site/index.md) walks through a first project and has the class reference.
-To change duality itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
+The documentation is in [`site/`](site/index.md):
+
+- [Your first scene](site/getting-started/index.md), then a whole 2D game in [Falling Catch](site/tutorial/index.md)
+- [What Duality can do](site/features.md), feature by feature
+- [The DS course](site/onboarding/index.md), on how the hardware works
+
+It isn't online as a website yet. GitHub shows the pages without the class reference and the course's
+interactive demonstrations, so some links there lead nowhere. The editor has the class reference under F1, and
+[CONTRIBUTING.md](CONTRIBUTING.md#working-on-the-documentation) says how to build the whole site.
+
+To change Duality itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Status:** 2D and 3D are both in place; APIs may still change. Tested on melonDS,
 DeSmuME and a DSi.

@@ -50,15 +50,30 @@ ordinary C++20 compiler with [SDL3](https://libsdl.org).
 
 1. Install [MSYS2](https://www.msys2.org) at `C:\msys64`.
 2. Inside it, install the [Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/), then
-   BlocksDS with `wf-pacman -S blocksds-toolchain`.
+   BlocksDS from its own package repository. If the first command only updates `wf-pacman`, run it again:
+
+   ```sh
+   wf-pacman -Syu wf-tools
+   wf-config repo enable blocksds
+   wf-pacman -Syu
+   wf-pacman -S blocksds-toolchain
+   ```
+
 3. In MSYS2's UCRT64 shell, install the PC's compiler and libraries:
 
    ```sh
-   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 \
+   pacman -S make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 \
              mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-clang
    ```
 
-4. From the duality folder, in an ordinary command prompt, build the editor and start it:
+4. In the same shell, go to the duality folder and download inklecate, which compiles conversations.
+   `examples/showcase` needs it, and so does any game with a story in it:
+
+   ```sh
+   bash tools/toolchain/inklecate.sh windows
+   ```
+
+5. From the duality folder, in an ordinary command prompt, build the editor and start it:
 
    ```sh
    tools\editor.cmd examples\showcase
@@ -68,9 +83,12 @@ ordinary C++20 compiler with [SDL3](https://libsdl.org).
 
 1. Install Wonderful and BlocksDS as above, under `/opt/wonderful`.
 2. Install a C++20 compiler and GNU make. Linux also needs CMake and the X11, Wayland and sound headers, to
-   build SDL3 from duality's copy. macOS needs the Homebrew packages in the table above, and `gmake`
+   build SDL3 from duality's copy; [its README](https://github.com/20akshay00/Duality/blob/main/third_party/sdl3/README.md)
+   lists Ubuntu's packages. macOS needs the Homebrew packages in the table above, and `gmake`
    in place of `make`.
-3. From the duality folder, build the editor and start it:
+3. From the duality folder, download inklecate, which compiles conversations, with
+   `bash tools/toolchain/inklecate.sh linux`, or `mac` in place of `linux`.
+4. Build the editor and start it:
 
    ```sh
    make -f editor.mk && build/editor/duality-editor examples/showcase

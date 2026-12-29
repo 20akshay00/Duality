@@ -83,7 +83,7 @@ crashes the stripped editor on purpose and checks that the report leads to the r
 ## Decisions
 
 **Nothing outside one folder.** The toolchain, logs and reports stay inside the duality folder, so
-deleting it removes everything, and a user's own installs are never changed. This was the owner's
+deleting it removes everything, and a user's own installs are never changed. This was the maintainer's
 condition for shipping a toolchain at all.
 
 **The toolchain a release was tested with, forever.** A release never updates its toolchain, so a
@@ -99,7 +99,7 @@ still could not be built from source with GCC 11.
 vendored code. A script that downloaded a pinned archive would have kept the repository smaller, by
 about 34 MB, and made the first build need the network.
 
-**Ubuntu 22.04 as the floor.** It is the system the owner tests on. AlmaLinux 8 would also have
+**Ubuntu 22.04 as the floor.** It is the system the maintainer tests on. AlmaLinux 8 would also have
 covered Ubuntu 20.04 and Debian 11, at the cost of an add-on GCC, Wayland and xkbcommon libraries
 older than SDL3 may accept, and no machine to test on.
 

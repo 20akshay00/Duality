@@ -24,7 +24,8 @@ Linux, macOS, flashcarts and the original DS are especially useful, because thos
    |---|---|
    | `tools\test.cmd` | `bash tools/test.sh` |
 
-The first build of each takes several minutes.
+The first build of each takes several minutes. The tests also need Python 3, which on Windows is the UCRT64 package
+`mingw-w64-ucrt-x86_64-python`.
 
 If you make games against the same clone, change the engine in a second working copy
 (`git worktree add ../duality-myfix -b myfix`), so that half-finished work doesn't break their builds.

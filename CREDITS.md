@@ -11,12 +11,12 @@ Code that ends up in a ROM, or in the PC host that runs the game.
 | Project | Author | Used for | Licence |
 |---|---|---|---|
 | [BlocksDS](https://github.com/blocksds/sdk) and its libnds | Antonio Niño Díaz and contributors | DS toolchain and hardware library | zlib / MIT-style (per component) |
-| [BlocksDS ARM7 core](https://github.com/blocksds/sdk) | Michael Noland, Jason Rogers, Dave Murphy, Antonio Niño Díaz | The ARM7 program of `DSI_SYSTEM := 1` builds, altered (`third_party/blocksds_arm7/`, v2.0.1) | zlib |
+| [BlocksDS ARM7 core](https://github.com/blocksds/sdk) | Michael Noland, Jason Rogers, Dave Murphy, Antonio Niño Díaz | The ARM7 program of `DSI_SYSTEM := 1` builds, altered (`third_party/blocksds_arm7/`, v2.1.0) | zlib |
 | [inkcpp](https://github.com/JBenda/inkcpp) | Julian Benda, Brook Jensen | Playing ink stories (dialogue) on the DS and the PC host; its compiler is `tools/dlstory` (`third_party/inkcpp/`, commit a9251cf) | MIT |
 | [Maxmod](https://github.com/blocksds/maxmod) | Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: BlocksDS's `libmm9` and ARM7 program on the DS; a headless player in the PC host (`third_party/maxmod/`, v1.25.0) | ISC |
 | [Ark Pixel](https://github.com/TakWolf/ark-pixel-font) | TakWolf | The default `Label` fonts (`third_party/ark-pixel-font/`) | SIL OFL 1.1 |
 | [font8x8](https://github.com/dhepper/font8x8) | Daniel Hepper, after IBM's VGA font via Marcel Sondaar | Debug text and the PC host's overlays (`third_party/font8x8/`) | Public domain |
-| [SDL3](https://libsdl.org) | Sam Lantinga and contributors | The PC host's window, input and timer (system package, not vendored) | zlib |
+| [SDL3](https://libsdl.org) | Sam Lantinga and contributors | The PC host's window, input and timer (`third_party/sdl3/` on Linux, the system's package elsewhere) | zlib |
 
 ## In the tools
 
@@ -64,9 +64,10 @@ its architecture.
 
 ## Assets
 
-Sounds in the examples and tests are CC0 and credited even though that isn't required:
+These sounds in the examples, tutorials and tests are CC0, and credited even though that isn't required:
 
 - Effects and jingles by [Kenney](https://kenney.nl): "Digital Audio", "Music Jingles", "Interface Sounds". The walkthrough [docs/learning/sound.html](docs/learning/sound.html) embeds five of them.
 - "Dark 8bit song" by sauer2, from [OpenGameArt](https://opengameart.org/content/dark-8bit-song).
 
-See [examples/catcher/sounds/README.md](examples/catcher/sounds/README.md).
+[examples/catcher/sounds/README.md](examples/catcher/sounds/README.md) names each file. The other sounds were made for
+duality, most of them by the `make_sounds.py` beside them or in the game's folder.

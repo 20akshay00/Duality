@@ -76,7 +76,6 @@ steep slope, walls and pillars at most 1.2 ms and 4 slides. Every loop in the ca
 - `duality/core/math/geometry/rounded_core.cpp`: the `#pragma GCC target("arm")`, the clock hook and
   counters in `castSegmentCore`; the face shortcut, deferred normals and hoisted axis (suggestion 1).
 - `tests/nodes/3d/test_walk_level_scratch.cpp`: the PC walk.
-- Scratch capture script: `C:\Users\saksh\AppData\Local\Temp\claude\s\897308819803\scratchpad\melon_capture.ps1`.
 
 ## Outcome (2026-12-06, later)
 
@@ -151,15 +150,15 @@ avoid.
 ## The worst frame (2026-12-09)
 
 Counters in the worst frame of a 30 s circle walk (melonDS; the timers add a little to every figure):
-14 pieces, 28 push tests (2 passes), 823 µs in them: 19 triangles rejected by their plane, 1 face case,
-8 edge cases (264 µs, about 33 µs each); taking the capsule into the mesh's metres, once per triangle,
-262 µs. Finding the pieces 126 µs; the final move, computing the shape again, 68 µs.
+14 pieces, 28 push tests (2 passes), 823 Âµs in them: 19 triangles rejected by their plane, 1 face case,
+8 edge cases (264 Âµs, about 33 Âµs each); taking the capsule into the mesh's metres, once per triangle,
+262 Âµs. Finding the pieces 126 Âµs; the final move, computing the shape again, 68 Âµs.
 
 Changed, each from those figures: the capsule is taken into a mesh's metres once per mesh and position;
 a triangle whose box misses the capsule's (grown by the radius) is rejected before the edge tests;
 `collision_object3d.cpp` and `character_body3d.cpp` compile as ARM; the final move shifts the stored
 shape; finding pieces reuses the mesh's stored inverse transform.
 
-After (no counters, 2 220 walking frames): standing 204 µs, walking 285 µs on average, worst frame
-574 µs, no frame over 1 ms. DSi (owner, 2026-12-09): the frame rate looks fine, and walking onto the
+After (no counters, 2 220 walking frames): standing 204 Âµs, walking 285 Âµs on average, worst frame
+574 Âµs, no frame over 1 ms. DSi (owner, 2026-12-09): the frame rate looks fine, and walking onto the
 incline no longer freezes it. Done.

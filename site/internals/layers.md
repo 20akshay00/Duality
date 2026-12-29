@@ -50,7 +50,7 @@ in the table is arbitrary, and a comment says so.
 
 `tools/test.cmd` runs the check with the tests, so a violation fails the test run like a broken
 test. The script's `ALLOWED` list can exempt one include path as a known debt; it is empty, and an
-entry needs the owner's agreement.
+entry needs the maintainer's agreement.
 
 A second rule is enforced by the build. `core/` and `nodes/` compile for the PC in the test build,
 which has no libnds, so a libnds include outside `platform/nds/` fails to compile.
