@@ -21,6 +21,7 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | ARM9 clock on a DSi in DSi mode | 134.06 MHz | [DSi Control Registers (SCFG)](https://problemkaputt.de/gbatek.htm#dsicontrolregistersscfg), SCFG_CLK |
 | ARM7 clock (runs sound, touch, Wi-Fi) | 33.51 MHz, the bus clock | [DS Memory Timings](https://problemkaputt.de/gbatek.htm#dsmemorytimings) |
 | Floating-point unit | none on either processor | ARM946E-S and ARM7TDMI technical reference manuals (GBATEK lists the cores, [DS Technical Data](https://problemkaputt.de/gbatek.htm#dstechnicaldata)) |
+| Cost of `fx12` and `float` operations | add 2 and 56 ARM9 cycles, compare 4.5 and 54, multiply 23 and 37, divide 122 and 132, a point through a 3x4 matrix 279 and 875; from fast code memory, `fx12` multiplies in 7 and moves the point in 91 | measured on a DSi at 67 MHz, `hardware_probes/float_cost` README |
 | Hardware divider | 32/32 bits: 18 bus cycles; 64/32 and 64/64: 34 | [DS Maths](https://problemkaputt.de/gbatek.htm#dsmaths), DIVCNT |
 | Hardware square root | 13 bus cycles | [DS Maths](https://problemkaputt.de/gbatek.htm#dsmaths), SQRTCNT |
 | Main RAM | 4 MB (DS), 16 MB (DSi) | [DS Technical Data](https://problemkaputt.de/gbatek.htm#dstechnicaldata); [DSi I/O Map](https://problemkaputt.de/gbatek.htm#dsiiomap) |
