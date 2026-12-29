@@ -112,6 +112,7 @@ the editor tells the build where Duality is, and the path in the Makefile only m
 `make` yourself (or pass `DUALITY=/path/to/duality`). Copy an example to start.
 
 The [documentation site](site/index.md) walks through a first project and has the class reference.
+To change duality itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Status:** 2D and 3D are both in place; APIs may still change. Tested on melonDS,
 DeSmuME and a DSi.

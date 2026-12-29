@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {"name": "Theatre", "type": "Node2D"},
+    {"name": "Far", "type": "Parallax2D", "parent": ".", "props": {"scrollScale": [0.4, 1]}},
+    {"name": "Backdrop", "type": "Background2D", "parent": "Far", "props": {"texture": "backdrop", "layer": "Back", "zIndex": -2}},
+    {"name": "Stage", "type": "TileMapLayer", "parent": ".", "props": {"map": "stage/Ground", "layer": "Front"}},
+    {"name": "Cloud", "type": "Scenery", "parent": ".", "props": {"shape": "Rect", "halfSize": [26, 4], "oneWay": true, "position": [322, 148], "travel": [0, -84]}},
+    {"name": "CloudPicture", "instance": "cloud_picture", "parent": "Cloud", "props": {"position": [0, 8]}},
+    {"name": "Gate", "type": "Scenery", "parent": ".", "props": {"shape": "Rect", "halfSize": [14, 32], "position": [576, 128], "travel": [0, -64]}},
+    {"name": "Sprite", "type": "Sprite2D", "parent": "Gate", "props": {"texture": "gate", "zIndex": -1}},
+    {"name": "Spotlight", "type": "Spotlight", "parent": ".", "props": {"shape": "Rect", "halfSize": [12, 32], "position": [688, 128], "mask": 1, "message": "../Hud/Message"}},
+    {"name": "LightPicture", "instance": "light_picture", "parent": "Spotlight"},
+    {"name": "Actor", "type": "Actor", "parent": ".", "props": {"shape": "Rect", "halfSize": [6, 12], "position": [40, 148], "sprite": "Sprite"}},
+    {"name": "Sprite", "type": "Sprite2D", "parent": "Actor", "props": {"texture": "actor", "position": [0, -2], "zIndex": 2}},
+    {"name": "Camera", "type": "Camera2D", "parent": "Actor", "props": {"screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 768, "limitBottom": 192}},
+    {"name": "Backstage", "type": "Background2D", "parent": ".", "props": {"texture": "backstage", "layer": "Back", "screens": "Bottom", "position": [0, 256], "zIndex": -2}},
+    {"name": "Crank", "type": "Crank", "parent": ".", "props": {"position": [80, 356]}},
+    {"name": "Sprite", "type": "Sprite2D", "parent": "Crank", "props": {"texture": "wheel", "screens": "Bottom"}},
+    {"name": "Rope", "type": "Rope", "parent": ".", "props": {"position": [208, 320]}},
+    {"name": "RopePicture", "instance": "rope_picture", "parent": "Rope"},
+    {"name": "Hud", "type": "CanvasLayer", "parent": "."},
+    {"name": "Message", "type": "Label", "parent": "Hud", "props": {"text": "Get to the spotlight", "position": [8, 6]}}
+  ],
+  "connections": [
+    {"from": "Crank", "signal": "moved", "to": "Cloud", "method": "moveTo"},
+    {"from": "Rope", "signal": "moved", "to": "Gate", "method": "moveTo"},
+    {"from": "Spotlight", "signal": "bodyEntered", "to": "Spotlight", "method": "reached"}
+  ]
+}

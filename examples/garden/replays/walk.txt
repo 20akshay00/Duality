@@ -1,0 +1,8 @@
+# Up against the first tree, round behind it, then left and up through the gap in the hedge.
+0-44 Right
+45-84 Up
+85-99 Left
+100-124 Up
+125-139 Right
+140-196 Left
+197-256 Up

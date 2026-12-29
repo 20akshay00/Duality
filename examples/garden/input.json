@@ -1,0 +1,6 @@
+{
+  "left": ["Left", "Y"],
+  "right": ["Right", "A"],
+  "up": ["Up", "X"],
+  "down": ["Down", "B"]
+}

@@ -25,7 +25,7 @@ what breaks.
 When the editor opens you see the project list. Choose Open project, pick the folder
 `examples/showcase`, and press F5. The first build compiles the whole engine, which can take
 ten minutes or more. Then a window opens with the DS's
-two screens in it, and duality works.
+two screens in it, and duality works. If it doesn't, see [When something goes wrong](troubleshooting.md).
 
 ## A code editor
 

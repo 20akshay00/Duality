@@ -38,7 +38,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | O-2 two screens, two 2D engines | done 2026-12-03, 04dbd78 |
 | O-3 VRAM | done 2026-12-03, 90f0f86 |
 | O-4 backgrounds and tile maps | done 2026-12-03, 8c2114a |
-| O-5 sprites | done 2026-12-03, 553f51a; **sprites per line to be measured on a DSi** (chapter says "measurement pending"; table in the example's README) |
+| O-5 sprites | done 2026-12-03, 553f51a; **sprites per line to be measured on a DSi** (chapter says the numbers are the Game Boy Advance's; table in the example's README) |
 | O-6 colour and palettes | done 2026-12-04, 8faf295 |
 | O-7 layering, transparency and windows | done 2026-12-04, 0e1574c |
 | O-8 3D | done 2026-12-05, 6a63b82; approval waits on **the per-line limit measured on a DSi** (same pattern as O-5) |

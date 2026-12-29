@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"name": "RopePicture", "type": "Node2D"},
+    {"name": "Handle", "type": "Sprite2D", "parent": ".", "props": {"texture": "handle", "screens": "Bottom"}},
+    {"name": "Cord1", "type": "Sprite2D", "parent": ".", "props": {"texture": "rope", "screens": "Bottom", "position": [0, -40]}},
+    {"name": "Cord2", "type": "Sprite2D", "parent": ".", "props": {"texture": "rope", "screens": "Bottom", "position": [0, -104]}},
+    {"name": "Cord3", "type": "Sprite2D", "parent": ".", "props": {"texture": "rope", "screens": "Bottom", "position": [0, -168]}}
+  ]
+}
