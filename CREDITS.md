@@ -69,5 +69,5 @@ These sounds in the examples, tutorials and tests are CC0, and credited even tho
 - Effects and jingles by [Kenney](https://kenney.nl): "Digital Audio", "Music Jingles", "Interface Sounds". The walkthrough [docs/learning/sound.html](docs/learning/sound.html) embeds five of them.
 - "Dark 8bit song" by sauer2, from [OpenGameArt](https://opengameart.org/content/dark-8bit-song).
 
-[examples/catcher/sounds/README.md](examples/catcher/sounds/README.md) names each file. The other sounds were made for
+[examples/fruit_basket/sounds/README.md](examples/fruit_basket/sounds/README.md) names each file. The other sounds were made for
 duality, most of them by the `make_sounds.py` beside them or in the game's folder.

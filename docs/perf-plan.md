@@ -24,7 +24,7 @@ editor. Nothing has been seen in the running editor or on the DSi yet.
 
 ## Measured
 
-DS, melonDS, examples/wizard replay `replays/burn_and_keep_casting.txt` (casting through the fire),
+DS, melonDS, examples/hedge_wizard replay `replays/burn_and_keep_casting.txt` (casting through the fire),
 worst second, 0 frames dropped before and after:
 
 | Stage | Before | After |
@@ -171,7 +171,7 @@ renderer's collect 650, sprites 680, text 270.
 
 ### Owner checks
 
-- On the DSi: the three replay ROMs (`build REPLAY=...` in examples/wizard, examples/platformer with
+- On the DSi: the three replay ROMs (`build REPLAY=...` in examples/hedge_wizard, examples/platformer with
   `START_SCENE=crowd`, examples/showcase); read the overlay's worst second and worst frame.
 - On the DSi, the showcase: the hub's tune starting at boot and again after a vignette, with no gap.
   Reads from an SD card may be slower than melonDS's, and the first eighth of a second is all that is
@@ -181,7 +181,7 @@ renderer's collect 650, sprites 680, text 270.
 ## Pass 2: the 3D view on real scenes (2026-12-24)
 
 The owner still felt lag orbiting in the 3D view. A scratch program (not committed) loaded
-examples/wizard and examples/looktest through the editor's own `ProjectAssets`, `PreviewScene` and
+examples/hedge_wizard and examples/hilltop through the editor's own `ProjectAssets`, `PreviewScene` and
 `View3DRenderer`, orbited 40 frames and dragged a mesh 40 frames. It also ran main's rendering engine
 on the same polygons in the same process, so both were timed under the same load and their pictures
 compared. A parallel build loaded the machine at 30 to 100%, so single runs varied by up to 2×.
@@ -268,7 +268,7 @@ melonDS (DS mode), worst second unless named, each read off the replay ROM's ove
 ### Owner checks (pass 3)
 
 - In the editor: open a game never built in its folder (delete `build/texture_cache` in a copy of
-  examples/wizard). The panels should open at once, the canvas show "Converting the game's assets: n
+  examples/hedge_wizard). The panels should open at once, the canvas show "Converting the game's assets: n
   of m" with the file, and the scene appear when it ends; Output says how long it took.
 - During that load: edit the scene (the edit should show after the swap), save an art file (the load
   restarts), close the game, open another, and quit the editor (it waits for the current file).

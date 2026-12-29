@@ -1,10 +1,10 @@
 # Key concepts
 
 Every duality game is made of the same few parts: nodes, scenes, scripts and signals. We'll look at them in
-Falling Catch, the game you make in the [first tutorial](../tutorial/index.md). A cat pushes
+Shelf Life, the game you make in the [first tutorial](../tutorial/index.md). A cat pushes
 crockery off a shelf, and you catch it with a mouse that carries a cushion.
 
-![Falling Catch: a cat on a shelf on the top screen, falling crockery, and a mouse with a cushion on the bottom screen](../tutorial/images/playing.png){.ds-screens}
+![Shelf Life: a cat on a shelf on the top screen, falling crockery, and a mouse with a cushion on the bottom screen](../tutorial/images/playing.png){.ds-screens}
 
 ## Nodes
 
@@ -19,7 +19,7 @@ Area2D, which notices what lands on it, with a Sprite2D inside it, which shows t
 ## The scene tree
 
 Nodes go inside other nodes, like files in folders. A node inside another is its **child**, and the whole
-arrangement is a **tree**. This is Falling Catch, as the editor's Scene panel shows it:
+arrangement is a **tree**. This is Shelf Life, as the editor's Scene panel shows it:
 
 :::{container} scene-tree
 - ![](../../editor/icons/nodes/Node2D.png){.dl-icon} Game
@@ -93,7 +93,7 @@ game. So a node announces what happens to it with a **signal**, and doesn't care
 `areaEntered` when another area touches it, a Timer sends `timeout`, and a button sends one when it's pressed.
 
 You connect a signal to a function in a script, usually in the editor's Signals tab. While you build
-Falling Catch, you make two connections like this:
+Shelf Life, you make two connections like this:
 
 | Node | Signal | Calls | What it does |
 |---|---|---|---|

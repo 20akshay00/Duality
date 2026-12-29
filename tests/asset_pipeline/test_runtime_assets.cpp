@@ -91,7 +91,7 @@ TEST(runtime_models_make_the_cube_examples_model)
     std::vector<std::string> errors, warnings;
     {
         RuntimeModels models;
-        models.load("examples/cube/models", ModelParts::All, errors, warnings);
+        models.load("examples/features_3d/models", ModelParts::All, errors, warnings);
         CHECK(errors.empty());
         CHECK(models.scenes().size() == 3); // props, walker (3D-14) and level (3D-19)
         const CollisionMesh *ground = CollisionMesh::find("level/Ground"); // made, not only named

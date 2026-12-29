@@ -195,7 +195,7 @@ The SD card can also be missing, most often in melonDS, which has no card until 
 Then `save::available()` is false, every load and store returns `Unavailable`, and the game runs on
 with its data in memory for the session. duality never stops the game over a save, because a full or
 missing card is the player's situation rather than a bug in your game, so it's up to you to tell
-them, the way Catcher's title screen says "no SD card: scores aren't saved".
+them, the way Fruit Basket's title screen says "no SD card: scores aren't saved".
 
 ## What you can change
 
@@ -227,4 +227,4 @@ still runs, saying that nothing is saved.
 Every number in this chapter, with where it comes from, is on [Numbers and sources](numbers.md).
 
 That's the last chapter. From here, the {doc}`class reference <../reference/index>` has every node and
-function, and `examples/catcher` is a whole small game that uses most of what the course covered.
+function, and `examples/fruit_basket` is a whole small game that uses most of what the course covered.

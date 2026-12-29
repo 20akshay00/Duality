@@ -7,7 +7,7 @@ lantern, which pushes the wisp back for a moment. The fastest time to light all 
 
 ![The courtyard on the top screen, the wisp beside the lamplighter, the flare button below](images/playing.png){.ds-screens}
 
-Make [Falling Catch](../tutorial/index.md) first. Scenes, scripts, signals, actions, and saves work the same way in
+Make [Shelf Life](../tutorial/index.md) first. Scenes, scripts, signals, actions, and saves work the same way in
 3D and aren't explained again here. New are the 3D scene itself, a character that walks relative to a camera, an
 enemy on a path, and a separate scene on each screen.
 

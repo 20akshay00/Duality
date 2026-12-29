@@ -61,7 +61,7 @@ blink.tweenProperty(*prompt, "visible", true, 20);
 
 A {doc}`Timer <../reference/timer>` is a node that sends the signal `timeout` when its `waitTime` is over. It repeats
 until you stop it, or goes off once with `oneShot` on. With `autostart` on, it begins as the scene starts. That's all
-you need for a new enemy every two seconds, and Falling Catch [drops its crockery](../tutorial/falling.md#dropping-them)
+you need for a new enemy every two seconds, and Shelf Life [drops its crockery](../tutorial/falling.md#dropping-them)
 this way at first.
 
 A script can also look at a Timer. Give a weapon a one-shot Timer called `Cooldown`, and the weapon can't fire again

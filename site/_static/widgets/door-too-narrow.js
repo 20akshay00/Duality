@@ -10,7 +10,7 @@
 //     <div data-widget="door-too-narrow"></div>
 //
 // The test is a top-down model of the bake's (a distance from the cell's middle to the walls in
-// plan; the bake uses a capsule over the floor), on a 0.25 m grid like the look test's.
+// plan; the bake uses a capsule over the floor), on a 0.25 m grid like Hilltop's.
 
 (function () {
   "use strict";

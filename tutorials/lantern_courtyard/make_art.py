@@ -55,7 +55,7 @@ def dithered(ramp, t, x, y):
     return ramp[i]
 
 
-# The courtyard's night: violet shade, a pale moon, cyan glows (examples/wizard's "mystic" palette).
+# The courtyard's night: violet shade, a pale moon, cyan glows (examples/hedge_wizard's "mystic" palette).
 SKY = [rgb(22, 14, 48), rgb(34, 22, 70), rgb(50, 34, 96), rgb(70, 50, 120)]
 STONE = [rgb(40, 32, 66), rgb(58, 48, 90), rgb(78, 66, 112), rgb(100, 86, 132)]
 PANEL = [rgb(16, 12, 34), rgb(26, 20, 50)]

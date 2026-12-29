@@ -117,7 +117,7 @@ goes to standard error. `run step ARGS` in a game's folder builds the game and s
 replay, so the same steps give the same game. With `--show` the window is visible and the game keeps the DS's
 speed. A panic ends the host with exit code 2 and its message on standard error.
 
-`tools/replay_test.sh` plays the look test's walk in steps, replays the recording, and checks that both end
+`tools/replay_test.sh` plays Hilltop's walk in steps, replays the recording, and checks that both end
 exactly where the plain replay does.
 
 ## Two games side by side

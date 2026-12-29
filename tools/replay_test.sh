@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# The PC host's replays, end to end (run by tools/test.sh): the look test's play scene replayed from
+# The PC host's replays, end to end (run by tools/test.sh): Hilltop's play scene replayed from
 # an input script with no window, its end state read with --print. The wizard must have burned the
 # thicket and climbed the steps onto the ledge (y about 1.77: the ledge's top, 1.2 m, plus half the
 # wizard's height).
 #
-# Needs a PC build of the look test (examples/looktest: build pc); skipped without one, and brought up to date
-# first: an old one would test the engine as it was, and not know the newer arguments. A change to the
-# look test's scene, tuning or collision can move the wizard: rerecord the script then
-# (build\pc\looktest.exe --record FILE) or retune it with --print.
+# Needs a PC build of examples/hilltop (build pc); skipped without one, and brought up to date
+# first: an old one would test the engine as it was, and not know the newer arguments. A change to
+# Hilltop's scene, tuning or collision can move the wizard: rerecord the script then
+# (build\pc\hilltop.exe --record FILE) or retune it with --print.
 set -e
 
-cd "$(dirname "$0")/../examples/looktest"
-EXE=build/pc/looktest.exe
-[ -x "$EXE" ] || EXE=build/pc/looktest
+cd "$(dirname "$0")/../examples/hilltop"
+EXE=build/pc/hilltop.exe
+[ -x "$EXE" ] || EXE=build/pc/hilltop
 if [ ! -x "$EXE" ]; then
-    echo "replay test skipped: no PC build of examples/looktest (build pc there)"
+    echo "replay test skipped: no PC build of examples/hilltop (build pc there)"
     exit 0
 fi
 MAKE="make"
 [ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe
 if ! BUILD=$("$MAKE" -j"$(getconf _NPROCESSORS_ONLN)" -Otarget pc 2>&1); then
     echo "$BUILD" | tail -n 30
-    echo "replay test FAILED: examples/looktest doesn't build (build pc there)"
+    echo "replay test FAILED: examples/hilltop doesn't build (build pc there)"
     exit 1
 fi
 

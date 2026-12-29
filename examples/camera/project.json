@@ -1,6 +1,6 @@
 {
   "name": "camera",
-  "title": "Duality: camera",
+  "title": "Camera",
   "subtitle": "A DSi's live picture",
   "author": "github.com/20akshay00",
   "startScene": "live",

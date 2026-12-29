@@ -320,7 +320,7 @@ fits only the DSi's 16 MB.
   - 11% of the steps can't be told: a blank wall (2.5 s of the turn) and blur in quick turns. Drift over a full
     circle could not be measured. So a ghost holds its place for seconds, not for a turn: it bobs by itself,
     keeps its last motion and fades when tracking is lost, and reappears near the view.
-  - One ghost over the live picture (`examples/ghost`, on a DSi 2026-12-28): the cheap search takes 2.9 ms a
+  - One ghost over the live picture (`examples/houseguest`, on a DSi 2026-12-28): the cheap search takes 2.9 ms a
     picture, 3.2 at most, and 11% of 1,280 pictures were lost. The owner: mostly fine; it drifts after moving
     too fast, as expected.
   - The view where the ghost took its place, remembered as 32x24 cells and searched for in later pictures
@@ -371,11 +371,11 @@ for the whole run (site/internals/assets-and-memory.md). This is the largest pie
   | showcase (42 scene files) | 75 | 0 | 48 | 1276 | 826 | 2225 (54%) |
   | launcher | 397 | 0 | 65 | 824 | 852 | 2137 (52%) |
   | lantern_courtyard (3D) | 19 | 300 | 166 | 739 | 680 | 1904 (46%) |
-  | falling_catch (2D) | 106 | 0 | 132 | 793 | 699 | 1729 (42%) |
+  | shelf_life (2D) | 106 | 0 | 132 | 793 | 699 | 1729 (42%) |
 
   - A baked 3D level costs about 250 KB. 200 KB of it is the ground's and the sky's Compressed4x4 textures, which only
     go to video memory. The wizard has about 1.8 MB left, room for about seven more such levels.
-  - 2D art is small: the platformer's map takes 8 KB, and all of falling_catch's pictures take 106 KB.
+  - 2D art is small: the platformer's map takes 8 KB, and all of shelf_life's pictures take 106 KB.
   - The engine's own zeroed blocks, about 690 KB, are larger than any game's art. Two were reserved in games that had
     no use for them: 128 KB for the pixels of imported bitmaps and 64 KB for the pieces of large maps. Since 2026-12-28
     the generated code brings them only where they are needed (site/internals/assets-and-memory.md), and the wizard takes

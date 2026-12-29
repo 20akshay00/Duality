@@ -1,0 +1,11 @@
+{
+  "name": "render_to_texture",
+  "title": "Render to texture",
+  "subtitle": "Engine example (render-to-texture)",
+  "author": "github.com/20akshay00",
+  "startScene": "room",
+  // Render-to-texture (docs/learning/3d.html section 7): a SubViewport's picture goes into bank C, a texture
+  // on the scene's frames; main BG2 shows the scene on the viewport's frames, so the plan leaves it Off.
+  "vramRecipe": "3DViewport",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" }
+}

@@ -175,7 +175,7 @@ Made in 3D-7 (2026-12-01; the first three by the owner, the rest in the piece, f
   at Godot's default sizes, sized by the node's scale. 3D-11's glTF meshes take the same form.
 - **A default light until 3D-9**: one white directional light from the upper left, fixed to the camera; white diffuse,
   grey ambient. Built-in meshes carry normals (no texture coordinates until 3D-9 / 3D-11).
-- **examples/cube has two scenes**: `cube` (the nodes) and `raw` (the 3D-4 cube by raw commands); Start switches.
+- **examples/features_3d has two scenes**: `cube` (the nodes) and `raw` (the 3D-4 cube by raw commands); Start switches.
 - No `Transform3D` property type: scene files hold position / rotation / scale, as Node2D's do.
 - Node3D finds its 3D parent by walking up (parents propagate first); `InheritedState` stays 2D. Visibility is shared
   between 2D and 3D (Godot keeps them apart).
@@ -335,7 +335,7 @@ Made in 3D-11 (2026-12-05; the first four by the owner, the rest in the piece, f
   - The cost line ("models/props.glb: 984 polygons, ...") is printed by the build when models.cpp changes.
   - The editor's `mapScene(s)` became `convertedScene(s)` (maps' and models' scenes). Model files in the FileSystem
     panel and drop-import of .glb/.gltf are left for 3D-13 (a .gltf brings its .bin and images).
-  - examples/cube: garden -> models -> raw; models/props.glb made by a Blender script (Suzanne smooth, a two-material
+  - examples/features_3d: garden -> models -> raw; models/props.glb made by a Blender script (Suzanne smooth, a two-material
     hut with a 64x64 PNG), materials/props/Clay.material.json replaces the model's Clay.
 
 Made in 3D-13 (2026-12-05; the owner chose all four recommendations):

@@ -90,9 +90,9 @@ make -f editor.mk && build/editor/duality-editor examples/showcase
 
 A game also builds without the editor, from its own folder:
 
-| | Windows | Linux and macOS |
-|---|---|---|
-| Build the ROM | `build` | `make` |
+|                  | Windows  | Linux and macOS                  |
+| ---------------- | -------- | -------------------------------- |
+| Build the ROM    | `build`  | `make`                           |
 | Run it on the PC | `run pc` | `make pc && ./build/pc/showcase` |
 
 Linux and macOS builds have seen little use so far; please
@@ -107,7 +107,7 @@ the editor tells the build where Duality is, and the path in the Makefile only m
 
 The documentation is in [`site/`](site/index.md):
 
-- [Your first scene](site/getting-started/index.md), then a whole 2D game in [Falling Catch](site/tutorial/index.md)
+- [Your first scene](site/getting-started/index.md), then a whole 2D game in [Shelf Life](site/tutorial/index.md)
 - [What Duality can do](site/features.md), feature by feature
 - [The DS course](site/onboarding/index.md), on how the hardware works
 
@@ -117,15 +117,12 @@ interactive demonstrations, so some links there lead nowhere. The editor has the
 
 To change Duality itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**Status:** 2D and 3D are both in place; APIs may still change. Tested on melonDS,
-DeSmuME and a DSi.
-
 <br>
 
 <a id="ai-disclosure"></a>
 <img src="docs/media/section-ai.svg" alt="AI disclosure" width="100%">
 
-This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
+This codebase was largely vibe-coded using Claude Opus 5.5 and 5.6. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
 
 My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner.
 
@@ -133,8 +130,7 @@ My goal was to quickly get it to a state where I can write my own games by hand 
 
 <img src="docs/media/section-before.svg" alt="Before Duality" width="100%">
 
-These open engines and libraries made DS games easier long before AI could write code for anyone, and the
-people behind them learned the hardware the hard way. Thank you.
+DS game development has been accessible in varying degrees far before AI could write code. A non-exhaustive account of these efforts have been listed below to acknowledge their role in making this project possible. 
 
 **3D**
 - [Nitro Engine](https://github.com/AntonioND/nitro-engine) by AntonioND

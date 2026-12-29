@@ -1,0 +1,12 @@
+# The play scene: walk to the thicket, burn it, and climb the steps onto the ledge.
+# Replay: build pc, then build\pc\hilltop.exe --input replays\walk_up_the_steps.txt --print Wizard:position
+# (the wizard ends on the ledge: y about 1.77, the ledge's top plus half the wizard's height).
+0-59     Up      # towards the ruin
+60-100   Left    # in front of the thicket
+101-112  Up      # face it
+120-200  A       # burn it (45 frames of fire)
+210-214  Right   # line up with the steps
+233-419  Up      # up the steps and onto the ledge
+260-275  Right   # steer: the camera swings as the wizard walks
+300-315  Right
+340-350  Right

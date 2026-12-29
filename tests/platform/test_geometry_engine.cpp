@@ -467,7 +467,7 @@ TEST(geometry_engine_reads_a_packed_list)
     CHECK(e.building().polygonCount == 0);
 }
 
-// examples/cube's list: a cube of side 2 at z = -4 under a 70-degree perspective.
+// examples/features_3d's list: a cube of side 2 at z = -4 under a 70-degree perspective.
 TEST(geometry_engine_keeps_the_cubes_visible_faces)
 {
     static constexpr int8_t FACES[6][4][3] = {

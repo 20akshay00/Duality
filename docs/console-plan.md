@@ -257,7 +257,7 @@ A new example game uses it.
      its game differ.
      Checked with two PC programs playing input scripts: same positions, dice and button presses at the
      end; a scene that reads `input::held` stops both, at the same frame.
-     Cost in every DS game, used or not (examples/bricks, 2026-12-24): 8 KB of code and 6 KB of data.
+     Cost in every DS game, used or not (examples/rebound, 2026-12-24): 8 KB of code and 6 KB of data.
      Step 4 should see whether a game without a `LocalSession` can leave it out.
    - **3c, done 2026-12-24.** `templates/lobby/` (Templates > Local play > Lobby): one list on the bottom
      screen whose rows are what there is to choose now (host or join, the hosts found, the players), with
@@ -284,7 +284,7 @@ A new example game uses it.
      by itself, and the others get none of it. The converter finds the node (scripts derived from
      it too) and the generated scenes.cpp then calls `dlStartLocalPlay()`. nodes/lockstep/ and the radio are
      linked as a library, which the linker takes only for that call. A game without a session is
-     about 15 KB smaller than before (examples/bricks).
+     about 15 KB smaller than before (examples/rebound).
      The ARM7 program is duality's own, `arm7_local_play.elf`, because of the radio's sleep (4c).
      **Open:** a debug build. Its radio is the PC link's, so for now a session there ends at once as
      `Unavailable`, with a line in the log. Handing the radio over for the session and taking it back

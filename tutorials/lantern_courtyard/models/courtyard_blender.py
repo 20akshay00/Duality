@@ -1,7 +1,7 @@
 # Makes models/courtyard.glb (the docs site's second tutorial, site/tutorial-3d/): a small paved courtyard
-# on a floating island at night, in examples/wizard's cartoony "mystic" look, its light baked by Cycles
+# on a floating island at night, in examples/hedge_wizard's cartoony "mystic" look, its light baked by Cycles
 # into one 512 x 512 texture that the DS shows unlit. The pieces, materials and bake steps are the wizard
-# example's kit (examples/wizard/models, its AGENTS.md); what is here is only the courtyard's layout.
+# example's kit (examples/hedge_wizard/models, its AGENTS.md); what is here is only the courtyard's layout.
 #
 # The parts: a round grass island with a jagged lip over an earth cliff; a square of paving stones in its
 # middle; low broken walls of sandstone blocks on three sides (the front, towards the start, is open), with

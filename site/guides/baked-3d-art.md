@@ -17,10 +17,10 @@ DS, with a {doc}`DirectionalLight3D <../reference/directionallight3d>`, and cast
 needs a second bake of the room swapped in. The bake also leaves out glossy reflections, because they depend on
 where the eye is. What's left looks the same from every direction, so the camera can go anywhere.
 
-We'll follow `examples/wizard`, a cartoony clearing on a floating island. Its art is made by Python scripts that
+We'll follow `examples/hedge_wizard`, a cartoony clearing on a floating island. Its art is made by Python scripts that
 Blender runs without a window, and you need to know your way around Blender a little. If you'd rather build a
 level by hand, the bake settings below work the same from Blender's menus. A second example,
-`examples/looktest`, is a realistic ruin made the same way. The timings come from melonDS, a DS emulator.
+`examples/hilltop`, is a realistic ruin made the same way. The timings come from melonDS, a DS emulator.
 
 ## The budget for one area
 
@@ -53,7 +53,7 @@ fit stops it with "3D texture memory full" and a list of what took the room.
 The clearing comes from `models/clearing_blender.py`. To run it, open a terminal in the `models/` folder:
 
 ```{code-block} text
-:caption: in examples/wizard/models
+:caption: in examples/hedge_wizard/models
 
 "C:/Program Files/Blender Foundation/Blender 4.4/blender.exe" --background --factory-startup \
     --python clearing_blender.py -- clearing.glb
@@ -64,7 +64,7 @@ level breaks a budget. Commit the script, the `.glb` it writes and its reference
 the game never needs Blender and every change to the level is a reviewable change to numbers.
 
 To make a new level, copy `clearing_blender.py` and change its layout. The pieces come from a kit of
-modules beside it, listed in `examples/wizard/AGENTS.md`: `level_shapes.py` has columns, steps,
+modules beside it, listed in `examples/hedge_wizard/AGENTS.md`: `level_shapes.py` has columns, steps,
 boulders, leaf clumps and the jagged grass lip round an outline; `level_bake.py` joins, unwraps, bakes
 and exports, in that order. A piece a second level could use goes into the kit.
 
@@ -90,7 +90,7 @@ camera sees most. It scales each face's islands by a weight before packing them 
 The level's import settings sit beside it in `models/clearing.import.json`:
 
 ```{code-block} json
-:caption: examples/wizard/models/clearing.import.json
+:caption: examples/hedge_wizard/models/clearing.import.json
 
 { "maxTextureSize": 512, "format3d": "Compressed4x4" }
 ```
@@ -111,7 +111,7 @@ exporter writes that as `KHR_materials_unlit`, which the converter reads as Unsh
 
 Set the view transform to Standard. A bake writes its values as they are, and nothing past 1.0 survives
 in the PNG, so a bright colour under a strong sun clips to white. The wizard's rule is that the
-strongest channel of any colour stays at 0.5 or below, with the sun at energy 2.4. The look test keeps
+strongest channel of any colour stays at 0.5 or below, with the sun at energy 2.4. Hilltop keeps
 its stone at 0.3 to 0.5 under a sun of 2.6.
 
 The sun and the shade live in one file, `models/lighting.py`, which every bake and the sky's panorama
@@ -149,7 +149,7 @@ Leave out faces nothing touches, and make a flight of steps one ramp of 4 triang
 slopes up to 45 degrees, and the walk up a ramp is smoother than up the steps' edges. The converter
 files triangles in columns on the ground plane, and a body gets every triangle in the columns it
 touches at any height, so stacked geometry adds up. `check_collision` sweeps the level and stops the
-script past 48; the look test's ruin peaks at 45.
+script past 48; Hilltop's ruin peaks at 45.
 
 Don't fence the island's rim with an invisible wall. The camera's
 {doc}`SpringArm3D <../reference/springarm3d>` hits it near the edge and pulls the camera in. Let the
@@ -225,10 +225,10 @@ Each script saves Cycles' picture from the game's starting view at the DS's 256 
 `build pc` and a replay save the game's screens with no window:
 
 ```{code-block} text
-:caption: in examples/wizard
+:caption: in examples/hedge_wizard
 
 build pc
-build\pc\wizard.exe --mute --input replays\walk_to_the_tier.txt --frames 120 --capture 2,60 shots
+build\pc\hedge_wizard.exe --mute --input replays\walk_to_the_tier.txt --frames 120 --capture 2,60 shots
 ```
 
 The PC host draws what the DS would, but it doesn't measure the DS's time. For that,
@@ -243,7 +243,7 @@ the scene runs on a DSi, are still open; the numbers above are melonDS's.
 
 ## Try it
 
-Open `examples/wizard`, run `build`, then `run` to play it in melonDS. Walk to the thicket at the foot of the
+Open `examples/hedge_wizard`, run `build`, then `run` to play it in melonDS. Walk to the thicket at the foot of the
 steps, burn it with A, and climb onto the tier (B jumps, L and R turn the camera). Then change a number in
 `models/style_materials.py`, such as a grass colour, run the clearing's script again and rebuild. The {doc}`3D
 rendering internals <../internals/rendering-3d>` explain what the engine does with the model once it's built.

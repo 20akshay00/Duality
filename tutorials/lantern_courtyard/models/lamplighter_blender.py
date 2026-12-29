@@ -1,5 +1,5 @@
 # Makes models/lamplighter.glb (the docs site's second tutorial): the player, a small big-headed lamplighter
-# about 0.95 m tall to the hood's tip, in examples/wizard's cartoony look (built as its wizard_blender.py
+# about 0.95 m tall to the hood's tip, in examples/hedge_wizard's cartoony look (built as its wizard_blender.py
 # is). A rust-orange hooded cloak with a pale hem, a mustard scarf, dark boots, and a pole as tall as the
 # lamplighter with a lantern hanging from its top. The lantern's panes glow (their own material, "Glow":
 # an emission colour the scene's light can't dim).
@@ -355,7 +355,7 @@ for poly, lit_up in zip(mesh.polygons, glowing):
 
 
 # --- The actions --------------------------------------------------------------------------------------
-# Pose rotations are in each bone's own axes (as in examples/wizard's wizard_blender.py): turn(a) about x
+# Pose rotations are in each bone's own axes (as in examples/hedge_wizard's wizard_blender.py): turn(a) about x
 # swings a bone hanging down (arm, thigh, lamp) backwards for a > 0, and tips a bone pointing up (spine,
 # head) forwards for a > 0; turn(-a, Z) takes the left arm out, turn(a, Z) the right. The lantern hangs
 # straight down when its turn about x undoes the arm's and the pole's together (2 degrees at rest), and
