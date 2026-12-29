@@ -38,11 +38,11 @@ fields after `things`:
     int lives = 3;
 ```
 
-The score itself is a private matter of the game's, and so is the function that shows everything. Put these in the
-`private:` part, beside the two pools:
+The score itself is a private matter of the game's, and so is the function that shows everything. Put these in a
+`private:` part at the end of the class:
 
 ```{code-block} cpp
-:caption: source/game.h, in private:
+:caption: source/game.h, at the end of the class
 
 private:
     void showHud()
@@ -59,7 +59,19 @@ private:
 so nothing is allocated. A label is redrawn only when its text changes, so showing the same score again costs next
 to nothing.
 
-Call `showHud()` at the end of `ready()`, so the numbers are there from the start. Then let `caught` count in
+`ready()` runs once as the scene starts. Give `Game` one, above `dropSomething`, so the numbers are there from the
+start:
+
+```{code-block} cpp
+:caption: source/game.h, above dropSomething()
+
+    void ready() override
+    {
+        showHud();
+    }
+```
+
+Then let `caught` count in
 place of its `debug::log` line:
 
 ```{code-block} cpp

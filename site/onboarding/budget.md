@@ -146,7 +146,7 @@ because it doesn't emulate the cache. Only a real DS does.
 - Scene memory: Project Settings > Engine limits, or `"limits": { "sceneMemory": 131072 }` in
   project.json, for 128 KB. It comes out of the 4 MB of main RAM, and a scene that needs more
   than 64 KB is often holding something that belongs in a pool.
-- A pool's size: the number given to `ScenePool::init` in `ready()`, usually from a property so it
+- A pool's size: the number given to `ScenePool`'s `init` in `ready()`, usually from a property so it
   can be changed in the editor. Without a number the pool grows as it needs to.
 - Every other fixed size the same way: the connection and tween pools, the Labels in a tree, a
   Label's length and the rest. The page lists them under Advanced, with what each one costs, and

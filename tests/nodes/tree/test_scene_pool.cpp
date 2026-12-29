@@ -53,6 +53,28 @@ public:
 
 DL_TYPE(Spawner, DL_FIELD(shotScene), DL_FIELD(maxShots));
 
+// The pool itself as the Scene property, never set up by hand.
+class PropertySpawner : public Node2D
+{
+    DL_NODE(PropertySpawner, Node2D)
+
+public:
+    ScenePool<Shot> shots;
+};
+
+DL_TYPE(PropertySpawner, DL_FIELD(shots));
+
+// A root that is a Shot and owns a pool: what an instance can't have.
+class SplittingShot : public Shot
+{
+    DL_NODE(SplittingShot, Shot)
+
+public:
+    ScenePool<Shot> splinters;
+};
+
+DL_TYPE(SplittingShot, DL_FIELD(splinters));
+
 namespace {
 
 struct TestScene
@@ -325,4 +347,99 @@ TEST(pool_and_queue_free_mistakes_are_reported)
     ScenePool<Shot> twice;
     twice.init(spawner, shotScene(), 1);
     CHECK_PANICS(twice.init(spawner, shotScene(), 1));
+}
+
+// --- The pool as a property ---------------------------------------------------------------
+
+namespace {
+
+const SceneData &propertyLevel(const char *name, const char *shots)
+{
+    shotScene();
+    plainScene();
+    static scenes::Registrar plain(plainScene());
+    auto *scene = new TestScene(name, [&] {
+        SceneWriter w;
+        int spawner = w.addNode("PropertySpawner", "spawner");
+        if (shots)
+            w.setScene(spawner, "shots", shots);
+        return w;
+    }());
+    return scene->data;
+}
+
+} // namespace
+
+TEST(pool_property_spawns_without_init)
+{
+    SceneTree tree;
+    tree.loadScene(propertyLevel("pool_property", "pool_shot"));
+    PropertySpawner &spawner = *tree.root()->as<PropertySpawner>();
+    CHECK(spawner.shots.scene() == &shotScene());
+    CHECK(tree.firstPool() == nullptr && !spawner.shots.full()); // no memory before the first spawn
+
+    Shot *shot = spawner.shots.spawn(spawner);
+    CHECK(shot->damage == 4 && spawner.shots.active() == 1 && spawner.shots.grows());
+    CHECK(tree.firstPool() == &spawner.shots);
+    shot->queueFree();
+    tree.applyFrees();
+    CHECK(spawner.shots.active() == 0);
+    CHECK(spawner.shots.spawn(spawner) == shot); // the same slot
+
+    // The property reads back as its scene, and doesn't change once the slots have their size.
+    const Property *p = PropertySpawner::TYPE.findProperty("shots");
+    CHECK(p && p->type == PropType::Scene);
+    const SceneData *value = nullptr, *other = &plainScene();
+    p->set(spawner, &other);
+    p->get(spawner, &value);
+    CHECK(value == &shotScene());
+
+    // The scene goes and comes back: a new pool, from nothing.
+    tree.changeScene(propertyLevel("pool_property_again", "pool_shot"));
+    tree.applySceneChange();
+    CHECK(tree.firstPool() == nullptr);
+    CHECK(tree.root()->as<PropertySpawner>()->shots.spawn(*tree.root()) != nullptr);
+}
+
+TEST(pool_property_takes_a_capacity)
+{
+    SceneTree tree;
+    tree.loadScene(propertyLevel("pool_property_capacity", "pool_shot"));
+    PropertySpawner &spawner = *tree.root()->as<PropertySpawner>();
+    spawner.shots.init(spawner, 2);
+    CHECK(spawner.shots.capacity() == 2 && !spawner.shots.grows());
+    spawner.shots.spawn(spawner);
+    CHECK_PANICS(spawner.shots.init(spawner)); // set up already
+    spawner.shots.spawn(spawner);
+    CHECK(spawner.shots.full());
+    CHECK_PANICS(spawner.shots.spawn(spawner));
+}
+
+TEST(pool_property_mistakes_are_reported)
+{
+    SceneTree tree;
+    tree.loadScene(propertyLevel("pool_property_empty", nullptr));
+    PropertySpawner &empty = *tree.root()->as<PropertySpawner>();
+    CHECK_PANICS(empty.shots.spawn(empty)); // no scene chosen
+    CHECK_PANICS(empty.shots.init(empty));
+
+    SceneTree wrongTree;
+    wrongTree.loadScene(propertyLevel("pool_property_wrong", "pool_plain"));
+    PropertySpawner &wrong = *wrongTree.root()->as<PropertySpawner>();
+    CHECK_PANICS(wrong.shots.spawn(wrong)); // the root is a Node2D, not a Shot
+
+    // A pool inside an instance, found by the pool's own address.
+    static TestScene splitting("pool_splitting", [] {
+        SceneWriter w;
+        int shot = w.addNode("SplittingShot", "shot");
+        w.setScene(shot, "splinters", "pool_shot");
+        return w;
+    }());
+    static scenes::Registrar registrar(splitting.data);
+    SceneTree nestedTree;
+    nestedTree.loadScene(propertyLevel("pool_property_nested", "pool_splitting"));
+    PropertySpawner &outer = *nestedTree.root()->as<PropertySpawner>();
+    SplittingShot *shot = outer.shots.spawn(outer)->as<SplittingShot>();
+    CHECK(shot != nullptr);
+    CHECK_PANICS(shot->splinters.spawn(outer));
 }

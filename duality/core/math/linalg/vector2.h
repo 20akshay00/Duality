@@ -7,6 +7,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/fixed.h"
 #include "duality/core/math/scalar/intrinsics.h"
+#include "duality/core/math/scalar/number_functions.h"
 #include "duality/core/math/scalar/trig.h"
 
 #include <cstdint>
@@ -19,7 +20,10 @@
 ///     Vector2 position{100, 50};
 ///     Vector2 velocity = Vector2{3, -2}.normalized() * 4; // 4 pixels a frame, up and right
 ///     position += velocity;
-///     if ((target - position).length() < 8) ...            // within 8 pixels
+///     if (position.distanceTo(target) < 8) ...             // within 8 pixels
+///     position = position.moveToward(target, 2);           // 2 pixels closer, and never past it
+///
+/// `Vector2::ZERO`, `ONE`, `RIGHT`, `LEFT`, `UP` (0, -1) and `DOWN` (0, 1) are ready-made.
 ///
 /// Arithmetic: `+ -` between vectors, `* /` by an fx12 or an int (on either side for `*`),
 /// their `+= -= *= /=` forms, unary `-`, and `== !=`.
@@ -28,6 +32,13 @@ struct Vector2
 {
     /// The components: x to the right, y down.
     fx12 x, y;
+
+    // Godot's named directions, defined below the struct (its type is incomplete in here).
+    static const Vector2 ZERO, ONE, RIGHT, LEFT, UP, DOWN;
+
+    /// The vector of length 1 that points along `angle`, in angle units: `{1, 0}` for 0, and
+    /// `{0, 1}`, down the screen, for a quarter turn (8192).
+    static constexpr Vector2 fromAngle(int angle) { return {cosFx(angle), sinFx(angle)}; }
 
     /// The opposite vector.
     constexpr Vector2 operator-() const { return {-x, -y}; }
@@ -99,6 +110,43 @@ struct Vector2
         return len == 0 ? Vector2{} : *this / len;
     }
 
+    /// The distance to the point `to`. Works for any two points.
+    constexpr fx12 distanceTo(Vector2 to) const { return (to - *this).length(); }
+    /// The vector of length 1 that points from here to the point `to`; zero if they are the same.
+    constexpr Vector2 directionTo(Vector2 to) const { return (to - *this).normalized(); }
+
+    /// The direction as an angle, clockwise on screen from pointing right, in angle units: -16384 to
+    /// 16384. The angle of the zero vector is 0.
+    constexpr int angle() const { return atan2Fx(y, x); }
+    /// The turn from this direction to that of `o`, the short way round, positive clockwise on screen.
+    constexpr int angleTo(Vector2 o) const { return angleDifference(angle(), o.angle()); }
+    /// The angle of the line from here to the point `to`: a node's `rotation` that makes it point there.
+    constexpr int angleToPoint(Vector2 to) const { return (to - *this).angle(); }
+
+    /// The point `weight` of the way from here to `to`: 0 gives this, 1 gives `to`.
+    constexpr Vector2 lerp(Vector2 to, fx12 weight) const { return *this + (to - *this) * weight; }
+    /// This point moved towards `to` by `step` pixels, in a straight line, without going past it.
+    constexpr Vector2 moveToward(Vector2 to, fx12 step) const
+    {
+        const Vector2 way = to - *this;
+        const fx12 distance = way.length();
+        return distance <= step ? to : *this + way.scaledByRatio(step, distance);
+    }
+
+    /// The vector, shortened to `longest` if it is longer: a top speed in every direction.
+    constexpr Vector2 limitLength(fx12 longest) const
+    {
+        const fx12 len = length();
+        return len <= longest ? *this : scaledByRatio(longest, len);
+    }
+    /// Each component kept between those of `low` and `high`: a point kept inside a rectangle.
+    constexpr Vector2 clamp(Vector2 low, Vector2 high) const
+    {
+        return {::clamp(x, low.x, high.x), ::clamp(y, low.y, high.y)};
+    }
+    /// The vector turned a quarter turn anticlockwise on screen: `RIGHT` becomes `UP`.
+    constexpr Vector2 orthogonal() const { return {y, -x}; }
+
     // Off a surface with unit normal n (Godot's names): bounce reflects the part
     // into the surface, slide removes it.
     /// The vector bounced off a surface whose normal is `n` (length 1): the part into the surface
@@ -125,12 +173,27 @@ struct Vector2
     }
 
 private:
+    // The vector times num / den, multiplied first: the ratio itself, as an fx12, would be too coarse
+    // for a short step along a long way.
+    constexpr Vector2 scaledByRatio(fx12 num, fx12 den) const
+    {
+        auto scale = [&](fx12 c) { return fx12::fromRaw(hw::div64(int64_t(c.raw()) * num.raw(), den.raw())); };
+        return {scale(x), scale(y)};
+    }
+
     // X^2 + Y^2 of the raw integers, in 64 bits (so no overflow): |v|^2 at scale 2^24.
     constexpr int64_t rawSumOfSquares() const
     {
         return int64_t(x.raw()) * x.raw() + int64_t(y.raw()) * y.raw();
     }
 };
+
+inline constexpr Vector2 Vector2::ZERO{0, 0};
+inline constexpr Vector2 Vector2::ONE{1, 1};
+inline constexpr Vector2 Vector2::RIGHT{1, 0};
+inline constexpr Vector2 Vector2::LEFT{-1, 0};
+inline constexpr Vector2 Vector2::UP{0, -1}; // y grows down the screen
+inline constexpr Vector2 Vector2::DOWN{0, 1};
 
 // A run of points kept elsewhere (a view, not a copy): a polygon's corners, as a
 // PointList property passes them (nodes/object/registry.h).

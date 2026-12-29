@@ -64,6 +64,7 @@ The game runs in frames, about 60 a second, and these count in frames or seconds
 - [Paths](tutorial-3d/lanterns.md#the-wisp-on-a-path) move a node along a curve, with [Path2D](reference/path2d.md) and [Path3D](reference/path3d.md).
 - [Pausing](reference/pausing.md) stops the world while a menu runs, holds it for a hit-stop, and slows it down.
 - [ScenePool](tutorial/falling.md#dropping-them) creates instances of a scene while the game runs, without allocating.
+- [Maths functions](reference/maths-functions.md) such as `moveToward`, `lerp` and `remap`, and questions about lines and shapes in [2D](reference/geometry2d.md) and [3D](reference/geometry3d.md).
 
 ## Menus and touch
 

@@ -40,6 +40,8 @@ Write your own version of something only when the engine's doesn't fit. Besides 
 | For | Use |
 |---|---|
 | things that come and go (shots, enemies, pickups) | `ScenePool`, `duality/nodes/tree/scene_pool.h` |
+| clamping, easing towards a value, angles, distances | `clamp`, `moveToward`, `lerp`, `remap`, `rotateToward` (`reference/maths-functions.md`); `Vector2`'s and `Vector3`'s methods |
+| lines crossing, nearest points, point in polygon, a touch on the ground | `reference/geometry2d.md`, `reference/geometry3d.md` |
 | delays and repeats, movement and fades | `Timer`, `createTween()` |
 | a script with states, steps that wait | `StateMachine`, coroutines (`reference/coroutines.md`) |
 | chance, and weighted choices | `duality/core/random.h`; weighted tables, `site/guides/game-data.md` |

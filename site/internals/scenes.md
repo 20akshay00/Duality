@@ -129,19 +129,23 @@ the transition's closing half covers the screen, loads the new scene, and opens 
 `ScenePool<T>` creates instances of a scene while the game runs:
 
 ```cpp
-ScenePool<Fruit> pool;
-void ready() override { pool.init(*this, *fruitScene); }
-void process() override { Fruit *f = pool.spawn(*this); }
+ScenePool<Fruit> fruit; // a Scene property: the Inspector chooses the scene
+void process() override { Fruit *f = fruit.spawn(*this); }
 ```
 
-`init` runs the loader's check pass once and checks that the scene's root is a `Fruit`. `spawn` loads
-the scene into a free slot with the ordinary loader, skipping the check, and adds it to the parent.
+The first `spawn` sets the pool up: it runs the loader's check pass once and checks that the scene's root is
+a `Fruit`. `init(*this)` in `ready()` does the same earlier, so a wrong scene is reported as the level loads,
+and `init(*this, scene)` takes a scene the code chooses. A pool without `init` belongs to the tree of its
+first spawn's parent, so one that spawns into the other screen's scene needs it.
+
+Every `spawn` loads the scene into a free slot with the ordinary loader, skipping the check, and adds it to
+the parent.
 When no slot is free, the pool takes more from the owner's scene memory, about 1 KB at a time and at
 least one slot. `queueFree()` on an instance's root returns its slot to the pool at the end of the
 frame. The pool keeps its slots until the scene that holds it unloads. A pool inside a pooled
 instance is not supported.
 
-`init(*this, *fruitScene, 12)` takes exactly twelve slots at once and never more, so any spawn within
+`init(*this, 12)` takes exactly twelve slots at once and never more, so any spawn within
 the twelve has its memory.
 
 `full()` says whether the next `spawn` would fail, because a pool with a capacity has reached it or
