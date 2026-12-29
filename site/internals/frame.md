@@ -26,7 +26,8 @@ frame, and the order below is the order in that function.
    bodies that moved then carry and push characters ([physics](physics.md#moving-platforms)), and the
    cameras follow their targets.
 7. The overlap pass. Areas and bodies that started or stopped overlapping send `areaEntered` and
-   `areaExited`.
+   `areaExited`. Then each `VisibleOnScreenNotifier2D` whose box came into view or left it sends
+   `screenEntered` or `screenExited`.
 8. Frees. The nodes queued with `queueFree()` leave the tree, and their pool slots are freed.
 9. Audio. Music fades step.
 10. Rendering. The renderer walks both trees and writes a `DisplayState`, a plain description of

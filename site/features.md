@@ -23,6 +23,7 @@ The DS draws 2D with sprites and up to four image layers a screen, and the engin
 - [Background2D](tutorial/one-world.md#the-two-backgrounds) shows a large image on an image layer.
 - [TileMapLayer](reference/tilemaplayer.md) shows a map [made in Tiled](tutorial-scrolling/stage.md), of any size: a large one is read from the card as the camera nears its parts. With `changeableCells`, scripts change its tiles while the game runs or build a map from nothing, for digging, breakable blocks, and generated levels. The changes can go into the save file.
 - [Camera2D](tutorial-scrolling/scrolling.md#the-camera) scrolls, and [Parallax2D](tutorial-scrolling/scrolling.md#a-backdrop-far-away) scrolls far layers slower than near ones.
+- [VisibleOnScreenNotifier2D](reference/visibleonscreennotifier2d.md) tells a script when something comes into view or leaves it, to wake an enemy or free a bullet.
 - [CanvasLayer](tutorial/score.md#labels-on-a-canvaslayer) keeps a HUD in place while the camera moves.
 - [Particles2D](reference/particles2d.md) makes dust, sparks and explosions from up to 64 small pictures.
 - [GradientEffect](reference/gradienteffect.md), [WaveEffect](reference/waveeffect.md) and [PerspectiveEffect](reference/perspectiveeffect.md) change the picture line by line, for skies, water and floors seen in perspective.

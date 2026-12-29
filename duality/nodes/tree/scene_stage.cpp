@@ -241,6 +241,7 @@ void SceneStage::updatePhysics()
     {
         t.physics().update();
         t.physics3d().update();
+        t.updateScreenNotifiers();
     }
 }
 

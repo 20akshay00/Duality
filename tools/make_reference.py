@@ -39,7 +39,7 @@ REPO = Path(__file__).resolve().parent.parent
 ICON_DIR = REPO / "editor" / "icons" / "nodes"
 FAMILIES = {  # family -> (its name on the badge, icons drawn in it)
     "2d": ("2D", {"AnimatedSprite2D", "Background2D", "Camera2D", "Marker2D", "Node2D", "Parallax2D",
-                  "Sprite2D", "TileMapLayer"}),
+                  "Sprite2D", "TileMapLayer", "VisibleOnScreenNotifier2D"}),
     "3d": ("3D", {"Camera3D", "DirectionalLight3D", "MeshInstance3D", "Node3D", "RearPlane3D", "ShadowVolume3D",
                   "Sky3D", "Sprite3D", "AnimatedSprite3D", "SubViewport"}),
     "physics": ("Physics", {"Area2D", "CharacterBody2D", "CollisionObject2D", "PhysicsBody2D", "RayCast2D",

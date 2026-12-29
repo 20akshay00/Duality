@@ -3,7 +3,7 @@
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "editor/canvas/view_2d/gizmos/camera_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/collision_shape_gizmo.h"
-#include "editor/canvas/view_2d/gizmos/control_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/size_box_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/label_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/physics/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
@@ -25,7 +25,8 @@ GizmoSet::GizmoSet()
     byType_["Camera2D"] = std::make_unique<CameraGizmo>();
     byType_["TileMapLayer"] = std::make_unique<TileMapGizmo>();
     byType_["Label"] = std::make_unique<LabelGizmo>();
-    byType_["Control"] = std::make_unique<ControlGizmo>();
+    byType_["Control"] = std::make_unique<SizeBoxGizmo>();
+    byType_["VisibleOnScreenNotifier2D"] = std::make_unique<SizeBoxGizmo>();
     byType_["Parallax2D"] = std::make_unique<ParallaxGizmo>();
     byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
     byType_["ScreenAnchor2D"] = std::make_unique<ScreenAnchorGizmo>();
