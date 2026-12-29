@@ -40,6 +40,7 @@ Write your own version of something only when the engine's doesn't fit. Besides 
 | For | Use |
 |---|---|
 | things that come and go (shots, enemies, pickups) | `ScenePool`, `duality/nodes/tree/scene_pool.h` |
+| remembering a node that may be freed (a target) | `WeakNodeRef`, `duality/nodes/object/weak_node_ref.h` |
 | clamping, easing towards a value, angles, distances | `clamp`, `moveToward`, `lerp`, `remap`, `rotateToward` (`reference/maths-functions.md`); `Vector2`'s and `Vector3`'s methods |
 | lines crossing, nearest points, point in polygon, a touch on the ground | `reference/geometry2d.md`, `reference/geometry3d.md` |
 | delays and repeats, movement and fades | `Timer`, `createTween()` |

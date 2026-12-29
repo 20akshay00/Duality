@@ -104,6 +104,8 @@ Node::~Node()
         tweensOnDestroy(); // nor any tween step
     if (groupCount_)
         GroupMemberships::removeAll(*this); // nor any group query
+    if (weaklyReferenced_)
+        emptyWeakRefs();
     // Children are owned elsewhere: unlink them rather than destroy them.
     while (firstChild_)
         removeChild(*firstChild_);

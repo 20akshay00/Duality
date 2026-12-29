@@ -339,6 +339,7 @@ private:
     friend struct TweenPool; // keeps tweenRefs_ (tween.cpp)
     friend struct GroupMemberships; // keeps groupCount_
     friend struct CoroutinePool;    // keeps ownsCoroutines_ (coroutine.cpp)
+    friend class WeakNodeRefBase;   // keeps weaklyReferenced_ (weak_node_ref.cpp)
 
     void enterTree(SceneTree &tree);
     void exitTree();
@@ -347,6 +348,7 @@ private:
     void tweensOnExit();    // tween.cpp: stop the tweens this node owns
     void tweensOnDestroy(); // ... and drop the steps aimed at it
     void coroutinesOnExit(); // coroutine.cpp: stop the coroutines this node owns
+    void emptyWeakRefs();    // weak_node_ref.cpp: the WeakNodeRefs to this node
 
     const char *name_ = nullptr;
     Node *parent_ = nullptr;
@@ -361,6 +363,7 @@ private:
     bool readyDone_ : 1 = false;
     bool queuedFree_ : 1 = false;
     bool ownsCoroutines_ : 1 = false; // a coroutine of its own started (0: leaving skips the scan)
+    bool weaklyReferenced_ : 1 = false; // a WeakNodeRef was set to it (0: freeing it skips the list)
     ProcessMode processMode_ : 3 = ProcessMode::Inherit;
     uint8_t groupCount_ = 0; // its pairs in GroupMemberships (0: ~Node skips the scan)
     uint16_t tweenRefs_ = 0; // tweens this node owns + tween steps aimed at it (0: nothing to tell)

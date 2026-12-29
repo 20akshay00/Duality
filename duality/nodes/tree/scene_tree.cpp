@@ -459,6 +459,8 @@ void SceneTree::releaseInstances(Node &node)
         releaseInstances(*child);
         child = next;
     }
+    if (node.weaklyReferenced_)
+        node.emptyWeakRefs(); // a node of the scene itself isn't destroyed yet, but is gone for the game
     if (ScenePoolBase *pool = poolOf(node))
         pool->release(node);
 }

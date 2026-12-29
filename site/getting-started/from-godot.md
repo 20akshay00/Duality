@@ -25,6 +25,7 @@ Names use `camelCase`, and scripts are C++ classes.
 | `Input.is_action_just_pressed("jump")` | `input::pressed("jump")` |
 | `create_tween().tween_property(...)` | `createTween().tweenProperty(...)` |
 | `queue_free()` | `queueFree()` |
+| `if is_instance_valid(target)` | `if (target)`, with a [`WeakNodeRef<Enemy> target;`](../reference/weaknoderef.md) |
 | `@export var bullet: PackedScene` | `ScenePool<Bullet> bullets;`, public, with a `///` comment |
 | `add_child(bullet.instantiate())` | `bullets.spawn(*this)` |
 | `move_toward(x, 0, 0.1)`, `clamp(x, 0, 9)`, `lerp(a, b, 0.5)` | `moveToward(x, 0, 0.1)`, `clamp(x, 0, 9)`, `lerp(a, b, 0.5)`, and [more](../reference/maths-functions.md) |
