@@ -137,7 +137,9 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         ImGui::End();
         return;
     }
-    if (updating)
+    if (updating && !engineProgress.empty())
+        ImGui::TextColored(colour(monitor_style::WARN), "Compiling the engine: %s", engineProgress.c_str());
+    else if (updating)
         ImGui::TextColored(colour(monitor_style::WARN), "Updating the game's types...");
     if (!doc || doc->selected < 0 || doc->selected >= doc->nodeCount())
     {

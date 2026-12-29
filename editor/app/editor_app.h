@@ -217,6 +217,7 @@ private:
     RemoteInspector remoteInspector_;
     RemoteScene remote_; // the running game's trees during Play on the PC host (F12b)
     RegistryRefresh registry_;
+    bool engineCompileSaid_ = false; // Output has the note that this types build compiles the engine
     FileSystemPanel fileSystem_;
     ProjectSettingsWindow projectSettings_;
     EditorSettingsWindow editorSettings_;

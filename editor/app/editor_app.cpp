@@ -168,6 +168,8 @@ void EditorApp::finishTypeBuild()
                                                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
         const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
         ImGui::Text("Finishing the game's type build (%d s)...", int(seconds.count()));
+        if (const EngineCompileProgress engine = registry_.engineProgress(); engine.total() > 0)
+            ImGui::Text("Compiling the engine: %s", engine.text().c_str());
         ImGui::TextDisabled("Close again to quit now; the build then finishes on its own.");
         ImGui::End();
         ImGui::Render();
@@ -646,6 +648,13 @@ void EditorApp::pollRegistry()
     }
     }
     inspector_.updating = registry_.running();
+    const EngineCompileProgress engine = registry_.engineProgress();
+    inspector_.engineProgress = engine.text();
+    if (engine.total() > 0 && !engineCompileSaid_)
+        log_.info("Compiling the engine for this game: " + std::to_string(engine.total()) +
+                  " files, which can take several minutes. This happens on the first build, after an update and "
+                  "after a change to the engine limits; later builds reuse the result.");
+    engineCompileSaid_ = engine.total() > 0;
 }
 
 std::optional<std::string> EditorApp::sceneText(const std::string &name)

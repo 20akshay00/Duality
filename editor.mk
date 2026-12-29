@@ -112,7 +112,7 @@ ifeq ($(OS),Windows_NT)
     EDITOR_DLLS := $(patsubst /ucrt64/bin/%,$(OUT)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libiconv-2.dll /ucrt64/bin/libwinpthread-1.dll))
 endif
 
-# dlstory, which the Story panel runs after inklecate (editor/project/builds/story_compiler.h): the
+# dlstory, which the Story panel runs after inklecate (editor/project/stories/story_compiler.h): the
 # same program duality.mk builds for games, in the same place.
 DLSTORY      := build/tools/dlstory$(EXE_SUFFIX)
 DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp duality/asset_pipeline/fonts/latin1_text.cpp \

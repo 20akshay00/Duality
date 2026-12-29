@@ -32,6 +32,7 @@ only, and update *Status* at the end.
 - docs/docs-site-plan.md: the online docs site and DS onboarding course (read its *Catching up*).
 - docs/docs-overhaul-plan.md: the rework of that site (menu, audience, look); wins over docs-site-plan.md.
 - docs/agents-plan.md: duality for coding agents: these notes, notes for games, checking a game from a terminal.
+- docs/engine-limits-build-plan.md: changing an engine limit without compiling the whole engine again (agreed, not built).
 - docs/perf-plan.md: the 2026-12-23 performance pass (editor and DS frame), its measurements and what is open.
 
 Not split into pieces: docs/2d-todo.md (what 2D still lacks) and docs/editor-plan.md (the editor's design,

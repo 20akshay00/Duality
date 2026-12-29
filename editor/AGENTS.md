@@ -15,9 +15,9 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   panel's operations on them, and the view templates a game copies in (`view_templates.h`); `node_types/`: the type catalog and what reads it (script templates, signal
   connections, configuration warnings, the preview's assets and the worker thread that converts them, `asset_loader.h`); `builds/`: Play and export
   (`game_runner.h`), the running game's Remote tree (`remote_scene.h`), the registry build, the build's problems, the DSi watch, the toolchain's search and its install or
-  removal (`toolchain_install.h`), the Story panel's compiles (`story_compiler.h`); `stories/`: a story's outline and
+  removal (`toolchain_install.h`), and the count of engine files a long build compiles (`engine_compile_progress.h`); `stories/`: the Story panel's compiles (`story_compiler.h`), a story's outline and
   its play-through on the engine's own `LoadedStory`, with a scratch bag over data/items.json (`registered_item_table.h`) and scratch flags over data/flags.json (`registered_flag_table.h`); `strings/`: strings.csv as the Strings panel edits it
-  (`string_sheet.h`) and a key's rename into the scenes (`key_rename.h`). The six don't include each other.
+  (`string_sheet.h`) and a key's rename into the scenes (`key_rename.h`). The six don't include each other, but for `story_compiler` running programs with `builds/`.
 - `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, `text_match` (a filter's match), pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
   payloads, the screen plan's fields, `property_fields/` (a property's field by its type, for the Inspector, the Animation panel and materials), and `AppCommandList` (named commands with shortcuts, drawn as menu
   items). Above `project/` because the icons read the type catalog.

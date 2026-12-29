@@ -61,7 +61,10 @@ void EditorApp::drawPlayButtons()
     const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
     const PlayTarget target = settings_.playTarget();
     // While Play builds (or sends to the DSi), the stage in place of the name: never silent.
-    const std::string stage = runner_.playStage();
+    std::string stage = runner_.playStage();
+    // Play waits for the types' build, which may be compiling the engine.
+    if (const EngineCompileProgress engine = registry_.engineProgress(); pendingPlay_ && engine.total() > 0)
+        stage = "Engine " + engine.text();
     const std::vector<EmulatorEntry> &emulators = settings_.emulators();
     const EmulatorEntry *emulator = findEmulator(emulators, settings_.playEmulator());
     const char *targetName = !stage.empty()                   ? stage.c_str()
@@ -73,7 +76,8 @@ void EditorApp::drawPlayButtons()
     const float nameWidth = std::min(ImGui::CalcTextSize(targetName).x, ImGui::GetFontSize() * 12);
     const float comboWidth = std::max({ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("DSi (Wi-Fi)").x,
                                        ImGui::CalcTextSize("DSi connecting").x,
-                                       ImGui::CalcTextSize("Building 000 s").x, nameWidth}) +
+                                       ImGui::CalcTextSize("Building 000 s").x,
+                                       ImGui::CalcTextSize("Engine 000/000").x, nameWidth}) +
                              arrow + style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
     // Inside the bar with a little room above and below, not down to the tabs under it.

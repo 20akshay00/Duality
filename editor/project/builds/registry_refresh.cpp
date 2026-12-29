@@ -38,6 +38,14 @@ void RegistryRefresh::abandon()
         worker_.detach();
 }
 
+EngineCompileProgress RegistryRefresh::engineProgress() const
+{
+    if (!running_ || !result_)
+        return {};
+    std::lock_guard<std::mutex> lock(result_->mutex);
+    return result_->engine;
+}
+
 std::string RegistryRefresh::command() const
 {
 #ifdef _WIN32
@@ -95,7 +103,10 @@ void RegistryRefresh::start()
     const std::vector<std::string> args = gameBuildCommand(engine_, targets);
     const EnvironmentChanges environment = environment_;
     worker_ = std::thread([result = result_, folder, args, environment, shown = command()] {
-        ProcessResult run = runProcess(args, "", folder, environment);
+        ProcessResult run = runProcess(args, "", folder, environment, [&](std::string_view piece) {
+            std::lock_guard<std::mutex> lock(result->mutex);
+            result->engine.read(piece);
+        });
         std::string output = run.started ? std::move(run.output) : "couldn't run " + shown + ": " + run.output;
         {
             std::lock_guard<std::mutex> lock(result->mutex);

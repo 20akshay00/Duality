@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "editor/project/builds/story_compiler.h"
+#include "editor/project/stories/story_compiler.h"
 #include "editor/project/stories/story_outline.h"
 #include "editor/project/stories/registered_flag_table.h"
 #include "editor/project/stories/registered_item_table.h"

@@ -5,7 +5,7 @@
 // compiled registry's. So it watches the game's source/ folder, and a moment after a
 // .h or .cpp file there is saved it runs the game's `build registry` in the background:
 // the changed game files are compiled, the converter is linked (the engine's objects are
-// shared and already built) and run for build/registry.json only, and dldoc rewrites
+// shared; the first build with a game's settings compiles them, which takes minutes: engineProgress) and run for build/registry.json only, and dldoc rewrites
 // build/docs.json.
 // When it succeeds the app reloads the types (the inspector and the add-node dialog
 // show the new field); when it fails its output goes to the Output panel.
@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "editor/project/builds/engine_compile_progress.h"
 #include "editor/project/builds/run_process.h"
 
 #include <atomic>
@@ -65,6 +66,8 @@ public:
     bool running() const { return running_; }
     // The build's process is still going (running() stays true until poll reports it).
     bool building() const { return running_ && result_ && !result_->finished; }
+    // How far the running build is with compiling the engine; total() is 0 when it hasn't much to compile.
+    EngineCompileProgress engineProgress() const;
     // Quitting without waiting: the build goes on in its own process, its messages lost.
     void abandon();
     // The last build's command line, for the log.
@@ -90,6 +93,7 @@ private:
     {
         std::mutex mutex;
         std::string output;
+        EngineCompileProgress engine;
         int exitCode = 0;
         std::atomic<bool> finished{false};
     };

@@ -1075,6 +1075,18 @@ PC_FONTS_DATA_CPP := $(PC_ENGINE_DIR)/gen/ibm_plex_fonts.cpp
 PLEX           := $(DUALITY)/third_party/ibm-plex
 PC_ENGINE_OBJS += $(PC_FONTS_DATA_CPP).o
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
+
+# A build that must compile much of the engine says so first, with the count: it takes minutes. The editor
+# reads this line and counts the files off (editor/project/builds/engine_compile_progress.h). Fewer than 20
+# files take seconds: no line. Nor on the pass before build/project.mk exists (no NAME yet), whose flags
+# lack the game's limits. A changed header isn't counted: only make's own run finds those files.
+ENGINE_BUILD_OBJS := $(if $(filter registry pc,$(MAKECMDGOALS)),$(CONVERTER_OBJS)) \
+                     $(if $(filter pc,$(MAKECMDGOALS)),$(PC_ENGINE_OBJS)) \
+                     $(if $(filter-out all,$(MAKECMDGOALS)),,$(CONVERTER_OBJS) $(ENGINE_OBJS) $(LOCAL_PLAY_OBJS))
+ENGINE_MISSING    := $(if $(strip $(NAME)),$(filter-out $(wildcard $(ENGINE_BUILD_OBJS)),$(ENGINE_BUILD_OBJS)))
+ifneq ($(word 20,$(ENGINE_MISSING)),)
+    $(info $()  ENGINE  $(words $(ENGINE_MISSING)) engine files to compile: the first build with these settings, later ones reuse them)
+endif
 # Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
 $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(TABLES_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
     $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)

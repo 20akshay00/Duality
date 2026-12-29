@@ -23,8 +23,8 @@ deletes the compilers again. The Linux and macOS versions have had little use so
 what breaks.
 
 When the editor opens you see the project list. Choose Open project, pick the folder
-`examples/showcase`, and press F5. The first build compiles the whole engine, which can take
-ten minutes or more. Then a window opens with the DS's
+`examples/showcase`, and press F5. The editor compiles the whole engine the first time, starting when
+the project opens, which can take ten minutes or more. The Inspector and the Play bar count the files. Then a window opens with the DS's
 two screens in it, and duality works. If it doesn't, see [When something goes wrong](troubleshooting.md).
 
 ## A code editor

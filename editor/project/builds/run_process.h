@@ -4,8 +4,10 @@
 
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct SDL_Environment;
@@ -33,5 +35,7 @@ struct ProcessResult
 // `args`: the program and its arguments. `windowsCommandLine`: if not empty, the exact
 // line Windows' CreateProcess gets instead of one made from `args` (cmd.exe's quoting
 // isn't the usual one); ignored elsewhere. `folder`: the working directory ("" for ours).
+// `onOutput`: called with each piece of output as it comes, on this thread.
 ProcessResult runProcess(const std::vector<std::string> &args, const std::string &windowsCommandLine,
-                         const std::string &folder, const EnvironmentChanges &environment = {});
+                         const std::string &folder, const EnvironmentChanges &environment = {},
+                         const std::function<void(std::string_view)> &onOutput = {});

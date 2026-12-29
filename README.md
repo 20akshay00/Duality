@@ -61,8 +61,9 @@ Duality from source as described below.
 
 1. Unzip it into a folder whose path has no spaces.
 2. Open `build/editor/duality-editor`.
-3. Open the project `examples/showcase` and press Play. The first build compiles the whole engine and
-   can take ten minutes or more.
+3. Open the project `examples/showcase` and press Play. The editor starts compiling the engine as soon as
+   the project opens, and the first Play compiles it again for the game itself. Together that can take ten
+   minutes or more. The editor counts the files, and later builds reuse them.
 
 On Windows the full zip needs nothing else. On Linux you also need `g++` and `make`, and on macOS a few
 [Homebrew](https://brew.sh) packages; [Install](site/getting-started/install.md) lists them. The

@@ -39,6 +39,7 @@ public:
     bool openScript = false; // set when its "Open script" button is clicked (the app runs the command)
     std::vector<std::string> warnings; // the selected node's configuration warnings, shown under its header
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
+    std::string engineProgress; // "120/278" while that build compiles the engine, else ""
     AnimationPreview *animationPreview = nullptr; // an AnimationPlayer's Play buttons play in the canvas
     ParticlesPreview *particlesPreview = nullptr; // a Particles2D's Play button plays it in the canvas
     SoundPreview *soundPreview = nullptr; // an AudioStreamPlayer's Play button plays its sound

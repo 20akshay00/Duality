@@ -1,4 +1,4 @@
-#include "editor/project/builds/story_compiler.h"
+#include "editor/project/stories/story_compiler.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/stories/story_sources.h"

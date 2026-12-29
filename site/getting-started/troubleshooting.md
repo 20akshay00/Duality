@@ -11,7 +11,7 @@ Output first.
 | "No DS toolchain found" | The window lists the places duality looked in and what was wrong with each. The easiest cure is the [full zip](install.md#the-full-zip), which has the compilers in it. If you installed your own, set its folders under Edit > Editor settings, Paths. |
 | "duality's own toolchain is installed but doesn't work" | On Linux and macOS this happens after you move duality's folder. Choose Edit > Reinstall toolchain. |
 | "is in a folder whose path has a space" | Move duality, or the game, to a path without spaces, such as `C:\duality`. A user name with a space in it counts too. |
-| The build seems stuck the first time | It's compiling the whole engine, which can take ten minutes or more. It does so again after you change a number under Project settings > Engine limits. |
+| The build seems stuck the first time | It's compiling the whole engine, which can take ten minutes or more. The Play bar shows how far it is, as in `Engine 120/322`. It compiles the engine again after you change a number under Project settings > Engine limits, after you install a new version, and for a kind of build you haven't used for two weeks. |
 | An error in one of your scripts | Start with the first error in Problems. The ones after it are often caused by it. |
 | An error that names a scene, a picture or a map | The message says which file and what's wrong with it, such as a picture with too many colours. |
 | Errors that make no sense after an update of duality | Delete the folder `build` in your game's folder, which holds only generated files, and press Play again. |

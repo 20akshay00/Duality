@@ -34,7 +34,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp editor/output_log/log_file.cpp editor/output_log/crash_report_folder.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
         editor/project/node_types/type_catalog.cpp editor/project/node_types/asset_loader.cpp editor/project/node_types/script_template.cpp editor/project/node_types/picture_node.cpp editor/project/node_types/property_label.cpp editor/project/node_types/material_fields.cpp \
-        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/builds/remote_scene.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/game_folder/material_text.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/game_folder/view_templates.cpp editor/project/builds/build_problems.cpp editor/project/builds/engine_compile_progress.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/builds/remote_scene.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/game_folder/material_text.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
         editor/project/stories/story_outline.cpp editor/project/stories/story_playthrough.cpp editor/project/stories/registered_item_table.cpp editor/project/stories/registered_flag_table.cpp editor/project/strings/string_sheet.cpp editor/project/strings/key_rename.cpp editor/panels/story/ink_tokens.cpp \
         dsi_link/send/watch_stream.cpp dsi_link/send/dsi_choice.cpp dsi_link/send/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
@@ -73,7 +73,9 @@ all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe) $(TEST_S
 # the compiler's DLLs on PATH.
 $(OUT)/host_tests.exe: $(OBJS)
 	@echo "  LD      $@"
-	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS) $(if $(filter Windows_NT,$(OS)),-lws2_32)
+	@# The objects in a response file: on the command line they pass Windows' 32 KB limit.
+	$(file >$@.objects,$(OBJS))
+	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ @$@.objects $(if $(filter Windows_NT,$(OS)),-lws2_32)
 
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"

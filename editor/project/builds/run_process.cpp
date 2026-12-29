@@ -18,7 +18,8 @@ SDL_Environment *createChildEnvironment(const EnvironmentChanges &changes)
 }
 
 ProcessResult runProcess(const std::vector<std::string> &args, const std::string &windowsCommandLine,
-                         const std::string &folder, const EnvironmentChanges &environmentChanges)
+                         const std::string &folder, const EnvironmentChanges &environmentChanges,
+                         const std::function<void(std::string_view)> &onOutput)
 {
     ProcessResult result;
     std::vector<const char *> argv;
@@ -51,6 +52,8 @@ ProcessResult runProcess(const std::vector<std::string> &args, const std::string
         {
             const size_t n = out ? SDL_ReadIO(out, buffer, sizeof buffer) : 0;
             result.output.append(buffer, n);
+            if (n > 0 && onOutput)
+                onOutput({buffer, n});
             if (n > 0)
                 continue;
             if (ended)

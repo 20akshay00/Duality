@@ -83,6 +83,7 @@ void GameRunner::play(const PlayRequest &request)
     stopping_ = false;
     target_ = request.target;
     state_ = State::Building;
+    engineProgress_ = {}; // no worker runs here
     worker_ = std::thread([this, request] { work(request); });
 }
 
@@ -134,6 +135,11 @@ void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial, st
 {
     if (transcript)
         transcript->append(bytes, n);
+    if (buildStartMillis_ != 0)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        engineProgress_.read({bytes, n});
+    }
     partial.append(bytes, n);
     size_t start = 0;
     for (size_t nl; (nl = partial.find('\n', start)) != std::string::npos; start = nl + 1)
@@ -466,7 +472,13 @@ std::optional<std::string> GameRunner::takeSentDsi()
 std::string GameRunner::playStage() const
 {
     if (const uint64_t start = buildStartMillis_; start != 0)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // Once the engine is done, the rest of the build: seconds again.
+        if (engineProgress_.compiled() < engineProgress_.total())
+            return "Engine " + engineProgress_.text();
         return "Building " + std::to_string((SDL_GetTicks() - start) / 1000) + " s";
+    }
     switch (dsiStage_.load())
     {
     case DsiStage::Finding:

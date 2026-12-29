@@ -25,6 +25,7 @@
 
 #include "editor/output_log/output_log.h"
 #include "editor/project/builds/emulator_command.h"
+#include "editor/project/builds/engine_compile_progress.h"
 #include "editor/project/builds/play_target.h"
 #include "editor/project/builds/run_process.h"
 #include "dsi_link/send/sender.h"
@@ -103,7 +104,8 @@ public:
     bool dsiGameEnded();
     // The MAC of the DSi a build was just sent to, once (the app remembers it and watches it).
     std::optional<std::string> takeSentDsi();
-    // What Play is doing, for the target's label: "Building 12 s" (any target), then for the
+    // What Play is doing, for the target's label: "Building 12 s" (any target), or
+    // "Engine 120/322" while much of the engine is compiled (engine_compile_progress.h); then for the
     // DSi "Finding DSi", "DSi connecting", "DSi 45 %", "DSi saving" (writing and checking it on
     // its SD card); "" when none of these.
     std::string playStage() const;
@@ -131,8 +133,9 @@ private:
     std::atomic<PlayTarget> target_{PlayTarget::PcHost};
     std::atomic<bool> stopping_{false};
 
-    std::mutex mutex_; // guards the members below it, except the atomics
+    mutable std::mutex mutex_; // guards the members below it, except the atomics
     std::vector<LogLine> pending_;
+    EngineCompileProgress engineProgress_; // the build's
     SDL_Process *process_ = nullptr; // the build or game running, for Stop
     SDL_Process *secondPlayer_ = nullptr; // the second game (twoPlayers)
     bool secondPlayerOver_ = false;       // the first game ended: the second ends too, even while starting
