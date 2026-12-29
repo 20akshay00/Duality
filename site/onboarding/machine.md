@@ -161,8 +161,8 @@ accident.
 Division needs one more trick, because the ARM9 has no divide instruction either. The DS adds a small
 hardware divider next to it (36 cycles for a 32-bit division, 68 for the 64-bit one that fx12 needs) and a
 square-root unit (26 cycles), and duality's maths uses both. Handing over the numbers and fetching the answer
-costs time too, so in the table a division takes about five times as long as a multiplication. In a loop that runs
-often, multiply by 0.25 instead of dividing by 4.
+costs time too, so in the table a division takes about five times as long as a multiplication. Dividing by a
+whole power of two written in the code, as in `x / 4`, is cheap, because the compiler turns it into a shift.
 
 ## DS or DSi
 
