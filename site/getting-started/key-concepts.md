@@ -84,7 +84,8 @@ a second. Here each frame moves the crockery down, and `queueFree()` removes it 
 
 Because `speed` is public and has a `///` comment, the editor shows it next to the built-in properties, so you
 can try other speeds without touching the code. `fx12` is duality's type for numbers with a fraction, which
-the DS can't handle as `float` (the DS course explains [why](../onboarding/machine.md#no-floats)).
+the DS has no hardware to handle as `float` (the DS course shows
+[what that costs](../onboarding/machine.md#no-floats)).
 
 ## Signals
 

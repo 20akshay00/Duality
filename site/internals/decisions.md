@@ -44,9 +44,11 @@ slowing down. See [the asset pipeline and memory](assets-and-memory.md).
 
 All gameplay maths uses fixed-point types (`fx12`, 12 fractional bits), and trigonometry comes from
 tables built at compile time. The ARM9 has no floating-point unit, so `float` would be emulated in
-software. Integer maths also gives the same bits on the DS and the PC, which makes PC tests exact
-predictions of the DS. The cost is range and precision: a game must keep its values inside the
-type's range, and rotations are good to about 0.1 %. See [testing](testing.md).
+software: moving a point through a 3x4 matrix takes 875 cycles with `float` and 279 with `fx12` (91
+in `DL_HOT` code), measured on a DSi by `hardware_probes/float_cost`. Integer maths also gives the
+same bits on the DS and the PC, which makes PC tests exact predictions of the DS. The cost is range
+and precision: a game must keep its values inside the type's range, and rotations are good to about
+0.1 %. See [testing](testing.md).
 
 ## Servers read the nodes
 
