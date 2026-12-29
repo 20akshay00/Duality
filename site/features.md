@@ -113,6 +113,7 @@ The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides
 - [Files on the SD card](reference/card-files.md) outside the save.
 - [A game's own files in the ROM](reference/rom-files.md): whatever is in the project's `files/` folder, packed as it is.
 - [The DSi's power button](internals/frame.md#the-dsis-power-button) gives the game a last chance to save before the console turns off.
+- [Wireless play](reference/localsession.md) between consoles near each other, without the internet. It has been tried in melonDS and on the PC, not yet between real consoles; `examples/pond_hockey` is a game for two.
 - [Idle frames](internals/frame.md#idle-frames) let a calm screen use less battery.
 
 ## Testing and shipping
@@ -123,4 +124,4 @@ The DS mixes 16 channels in hardware. The guide [Sound effects and music](guides
 - [Stepping](internals/pc-host.md#stepping) lets a program play a few frames at a time and read the nodes in between.
 - [Notes for coding agents](guides/coding-agents.md) can go into a new game, and tell an agent how to write, build and check it.
 - [Logs and checks](reference/debug.md) for development, and [crash reports](internals/releases.md#logs-and-crash-reports) from players.
-- [The DS onboarding course](onboarding/index.md) explains what the hardware costs, chapter by chapter.
+- [The DS course](onboarding/index.md) explains what the hardware costs, chapter by chapter.
