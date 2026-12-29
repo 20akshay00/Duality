@@ -416,7 +416,7 @@ private:
 	}
 
 	bool _has_value = false;
-	T    _value;
+	T    _value{}; // duality: was left unset, and GCC warned wherever an empty one was copied
 };
 #endif
 } // namespace ink
