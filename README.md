@@ -56,13 +56,16 @@ public:
 
 You make a DS game on your PC. The DS has a different kind of processor, so your C++ code has to go through
 a *toolchain*: the compiler and related programs that turn code into something the console can run.
-Duality uses [BlocksDS](https://blocksds.skylyrac.net), a free toolchain for DS homebrew (games made
-without Nintendo's official tools), which also has the basic libraries for the console's hardware.
+Duality uses [BlocksDS](https://blocksds.skylyrac.net), a free toolchain for DS homebrew, which also has the basic libraries for the console's hardware.
 
 What comes out is a *ROM*, a single `.nds` file with the whole game in it. You can play it in an *emulator*, a
 PC program that imitates the console, or on a real one: a DS needs a flashcart, which is a cartridge that
-loads games from a memory card, and a DSi with homebrew installed can load them from its SD card. Duality can
-also build your game as an ordinary PC program, called the *PC host*, for trying things out quickly.
+loads games from a memory card, and a DSi can load them from its SD card once it has been modded. The
+[DSi modding guide](https://dsi.cfw.guide) walks you through that, and the
+[DS-Homebrew wiki](https://wiki.ds-homebrew.com) covers running homebrew on the other consoles.
+
+Duality can also build your game as an ordinary PC program, called the *PC host*, for trying things out
+quickly.
 
 ### Installing
 
