@@ -320,7 +320,7 @@ Attaching one means making that class and changing the node's type to it.
   that are too big or badly shaped (e.g. not a valid sprite size) are flagged.
 - **v1:** Previews: art with its Aseprite tags as animations, played; sounds and music played (on
   the PC host's audio); fonts as sample text; maps in miniature.
-- **v1:** Drag onto the canvas: a texture makes a Sprite2D, a scene makes an instance, a map makes
+- **v1:** Drag onto the canvas: a texture makes a Sprite2D (a Background2D if larger than 64x64), a scene makes an instance, a map makes
   its layers' scene instance.
 - **v1:** **Import:** drop files from the OS into a folder; they are copied in and converted.
   "Open in Aseprite / Tiled / default app" from the context menu.

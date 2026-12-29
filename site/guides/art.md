@@ -16,8 +16,8 @@ The size of a picture decides what the DS can do with it.
 | up to 64x64 pixels | a sprite, which moves, turns, and scales freely | {doc}`Sprite2D <../reference/sprite2d>` |
 | wider or taller than 64 | a background, one large image on a layer | {doc}`Background2D <../reference/background2d>` |
 
-For a sprite, drag the picture from the FileSystem panel onto a node in the Scene panel, and the editor adds a
-Sprite2D with it. For a background, add a Background2D yourself and choose the picture as its `texture`.
+Drag the picture from the FileSystem panel onto a node in the Scene panel, and the editor adds the one of these two
+that can show it.
 
 The DS has sprites in twelve sizes: squares of 8, 16, 32, and 64 pixels, and the rectangles 16x8, 32x8, 32x16, 64x32,
 8x16, 8x32, 16x32, and 32x64. A picture of any other size is placed in the middle of the next one that holds it, and

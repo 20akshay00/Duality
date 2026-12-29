@@ -20,6 +20,7 @@
 #include "editor/document/value_edits/set_properties_command.h"
 #include "editor/document/value_edits/set_scene_settings_command.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
+#include "editor/project/node_types/picture_node.h"
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/editor_icons.h"
@@ -274,9 +275,14 @@ void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &
     const OrderedJson position = OrderedJson::array({std::lround(local.x), std::lround(local.y)});
     OrderedJson node;
     if (texture)
-        node = OrderedJson{{"name", assetNodeName(*texture)},
-                           {"type", "Sprite2D"},
-                           {"props", OrderedJson{{"texture", *texture}, {"position", position}}}};
+    {
+        const Texture *art = Texture::find(texture->c_str());
+        node = pictureNode(*texture, art);
+        node["props"]["position"] = position;
+        if (node["type"] == "Background2D") // its position is its corner: the picture's middle goes at the drop
+            node["props"]["position"] = OrderedJson::array(
+                {std::lround(local.x) - art->width() / 2, std::lround(local.y) - art->height() / 2});
+    }
     else
         node = OrderedJson{{"name", assetNodeName(*scene)},
                            {"instance", *scene},

@@ -11,6 +11,8 @@
 #include "editor/document/tree_edits/rename_node_command.h"
 #include "editor/document/value_edits/set_editable_children_command.h"
 #include "editor/document/value_edits/set_properties_command.h"
+#include "duality/render/textures/texture.h"
+#include "editor/project/node_types/picture_node.h"
 #include "editor/project/node_types/script_template.h"
 #include "editor/project/node_types/type_catalog.h"
 #include "editor/widgets/asset_drag.h"
@@ -701,12 +703,10 @@ void SceneTreePanel::dropTarget(SceneDocument &doc, int index, const std::string
 {
     if (!ImGui::BeginDragDropTarget())
         return;
-    // An asset from the FileSystem panel: a Sprite2D or an instance, as this node's child.
+    // An asset from the FileSystem panel: a picture's node or an instance, as this node's child.
     std::optional<OrderedJson> asset;
     if (std::optional<std::string> texture = asset_drag::accept(asset_drag::TEXTURE))
-        asset = OrderedJson{{"name", assetNodeName(*texture)},
-                            {"type", "Sprite2D"},
-                            {"props", OrderedJson{{"texture", *texture}}}};
+        asset = pictureNode(*texture, Texture::find(texture->c_str()));
     else if (std::optional<std::string> scene = asset_drag::accept(asset_drag::SCENE))
         asset = OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}};
     else if (std::optional<std::string> model = asset_drag::accept(asset_drag::MODEL))
