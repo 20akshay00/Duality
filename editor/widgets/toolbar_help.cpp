@@ -55,7 +55,7 @@ constexpr ToolbarHelpEntry ENTRIES[] = {
      "in the console's language."},
     {"play.target", "Play", "Play target", "",
      "Where Play runs the game. An emulator: the game starts in it. DSi (Wi-Fi): a debug "
-     "build, sent to a DSi running dlrun (docs/learning/remote-run.html). On the PC host, Restart on save "
+     "build, sent to a DSi running dlreceive (site/guides/dsi.md, Testing on a DSi). On the PC host, Restart on save "
      "rebuilds the running game when a script is saved and restarts it in the same scene."},
     {"animation.pin", "Animation", "Pin", "",
      "Keeps this player when another AnimationPlayer is selected. Unpinned, the panel shows the player "

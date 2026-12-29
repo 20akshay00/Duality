@@ -15,7 +15,7 @@
 //       "meshLayers": ["world", "cave"],    // optional: the same for meshes and the lights that light them
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
-//       "link": "receiver",                   // optional: dlrun only (docs/learning/remote-run.html, R3b)
+//       "link": "receiver",                   // optional: dlreceive only (docs/learning/remote-run.html, R3b)
 //       "limits": { "sceneMemory": 262144 }   // optional: engine limits other than the default
 //     }                                       // (engine_limits_table.h; the build passes -DDL_...)
 //
@@ -47,8 +47,8 @@ struct ProjectFile
     // which nothing changes is skipped, saving battery. Off by default.
     bool lowProcessorMode = false;
     // "link": "" (the default: the Wi-Fi link only in debug builds, DEBUG=1) or "receiver" (every
-    // build has the link and acts as dlrun, the program that receives builds and starts them;
-    // docs/learning/remote-run.html, R3b). Not shown in the editor: only dlrun's project sets it.
+    // build has the link and acts as dlreceive, the program that receives builds and starts them;
+    // docs/learning/remote-run.html, R3b). Not shown in the editor: only dlreceive's project sets it.
     std::string link;
     bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
     ScreenPlanSpec screenPlan;

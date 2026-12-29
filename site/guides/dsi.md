@@ -6,9 +6,10 @@ copying files to the SD card.
 
 ## Getting the DSi ready
 
-The DSi runs a small receiver program, `dlrun.nds`. It comes with each duality release, and
-`remote_run/receiver` in the engine folder builds it (`build` in that folder). Copy it to the DSi's SD card
-once, and start it from TWiLight Menu++ whenever you want to test.
+The DSi runs a small receiver program, `dlreceive.nds`. In a release's zip it is in the `dsi_link/receive`
+folder, and the release page also has it as a separate download. If you cloned the repository instead, run
+`build` in that folder to make it. Copy it to the DSi's SD card once, and start it from TWiLight Menu++, which
+lists it as "duality receiver", whenever you want to test.
 
 The PC and the DSi must be on the same network, and the network must let them reach each other. A phone or PC
 hotspot with a WPA2 password works. The DSi keeps WPA2 networks in System Settings > Internet > Connection
@@ -18,11 +19,11 @@ servers are gone, and the network still works for duality.
 ## Playing a build on the DSi
 
 In the editor, pick the Play target DSi (Wi-Fi) and press Play. The editor makes a debug build, finds the DSi
-running dlrun and sends the build. The first time, dlrun shows a four-digit pairing code that you type in the
+running dlreceive and sends the build. The first time, dlreceive shows a four-digit pairing code that you type in the
 editor, and the editor keeps it for that DSi.
 
 The game starts as soon as the build has arrived. Press Play again and the new build replaces the running one.
-To quit back to dlrun, press the power button or hold L, R, Start and Select.
+To quit back to dlreceive, press the power button or hold L, R, Start and Select.
 
 From a terminal, `tools\dlsend` does the same with a build you made with `build DEBUG=1`:
 

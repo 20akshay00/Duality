@@ -1928,7 +1928,7 @@ void EditorApp::drawDsiQuestion()
     {
         if (!question->why.empty())
             ImGui::TextColored(ImColor(monitor_style::ERR), "%s", question->why.c_str());
-        const std::vector<remote::FoundDsi> &choices = question->choices;
+        const std::vector<dsi_link::FoundDsi> &choices = question->choices;
         dsiChoice_ = std::clamp(dsiChoice_, 0, int(choices.size()) - 1);
         if (choices.size() > 1)
         {
@@ -1943,12 +1943,12 @@ void EditorApp::drawDsiQuestion()
         }
         else
             ImGui::Text("%s's DSi at %s", choices[0].ownerName.c_str(), choices[0].address.c_str());
-        const remote::FoundDsi &dsi = choices[dsiChoice_];
-        const uint32_t saved = remote::loadPairingCode(dsi.mac);
+        const dsi_link::FoundDsi &dsi = choices[dsiChoice_];
+        const uint32_t saved = dsi_link::loadPairingCode(dsi.mac);
         const bool needCode = question->askCode || saved == 0;
         if (needCode)
         {
-            ImGui::TextUnformatted("Type the pairing code dlrun shows on the DSi (four digits).");
+            ImGui::TextUnformatted("Type the pairing code dlreceive shows on the DSi (four digits).");
             if (ImGui::IsWindowAppearing())
                 ImGui::SetKeyboardFocusHere();
             ImGui::SetNextItemWidth(ImGui::CalcTextSize("00000").x + ImGui::GetStyle().FramePadding.x * 2);
@@ -2089,10 +2089,10 @@ void EditorApp::updateSceneWarnings(SceneDocument *active, const SceneTextSource
 void EditorApp::drawProblems()
 {
     std::optional<std::vector<BuildProblem>> fromDsi = dsiWatch_.poll(log_);
-    // Back in dlrun (the game quit: Stop, the combo, the power button): Play is over.
+    // Back in dlreceive (the game quit: Stop, the combo, the power button): Play is over.
     if (std::optional<std::string> program = dsiWatch_.takeProgramStarted();
-        program && *program == remote::RECEIVER_PROGRAM && runner_.dsiGameEnded())
-        log_.info("Play: the game on the DSi ended (dlrun is back)");
+        program && *program == dsi_link::RECEIVER_PROGRAM && runner_.dsiGameEnded())
+        log_.info("Play: the game on the DSi ended (dlreceive is back)");
     if (fromDsi)
     {
         const bool panicked = !fromDsi->empty();

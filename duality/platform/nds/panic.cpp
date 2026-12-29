@@ -2,7 +2,7 @@
 
 #include "duality/core/assert.h"
 #if defined(DL_LINK)
-#include "duality/platform/nds/remote/debug_link.h"
+#include "duality/platform/nds/dsi_link/debug_link.h"
 #endif
 
 #include <nds.h>

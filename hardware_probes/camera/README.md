@@ -10,7 +10,7 @@ Answers what E10's engine part needs to know and the headers can't say: docs/eng
 - **What it reports**: numbered lines, on the bottom screen, in `sd:/camera_probe.txt` (each line is
   closed at once, and a line comes before every call that could hang), and to the PC, with the pictures.
   The next run starts with the previous one's lines as `prev|`.
-- **Running it**: open dlrun on the DSi, `tools\dlsend.cmd duality-camera-probe.nds`, then
+- **Running it**: open dlreceive on the DSi, `tools\dlsend.cmd duality-camera-probe.nds`, then
   `python -u listen.py OUT_FOLDER --to ADDRESS` with the address dlsend prints.
 
 The pictures show whatever the cameras see. They stay on the SD card (`camera_probe_photo.raw`) and in

@@ -51,7 +51,7 @@ resets or powers off at once. Duality's ARM7 (`duality/platform/nds/arm7/`) puts
 place of that one, sends the ARM9 one message and waits. The press then takes the lid's path:
 `RawInput::powerPressed`, `onPowerButton()` on every node in step 1 (muting doesn't hide it, and it
 wakes an idle frame), then, after step 12, `platform::powerButtonHandled()` answers the ARM7. A tap
-then ends the ARM7's main loop, which returns to the loader (TWiLight Menu++, dlrun) or restarts;
+then ends the ARM7's main loop, which returns to the loader (TWiLight Menu++, dlreceive) or restarts;
 a held press powers off. If no answer comes within 3 s (a stuck ARM9), the ARM7 acts anyway. The
 PC host's F8 presses the button; after the frame the host quits.
 

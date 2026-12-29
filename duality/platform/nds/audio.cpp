@@ -30,7 +30,7 @@ bool musicLoaded[MAX_IDS];
 alignas(4) mm_word oneSampleBank[5] = {1, 0, 0, 0, 0xFFFFFFFF};
 
 // Maxmod halts the program ("Maxmod not initialized") if it's called before mmInit. A game with no
-// sounds never starts it, yet the Wi-Fi link stops the sound before a build arrives (dlrun has
+// sounds never starts it, yet the Wi-Fi link stops the sound before a build arrives (dlreceive has
 // none): the stops below do nothing until initAudio.
 bool maxmodStarted = false;
 

@@ -131,7 +131,7 @@ TEST(project_file_names_its_console)
 
 TEST(project_file_marks_the_receiver)
 {
-    const std::string text = "{\n  \"name\": \"dlrun\",\n  \"title\": \"dlrun\",\n  \"link\": \"receiver\"\n}\n";
+    const std::string text = "{\n  \"name\": \"dlreceive\",\n  \"title\": \"dlreceive\",\n  \"link\": \"receiver\"\n}\n";
     ProjectFile p;
     std::vector<std::string> errors;
     CHECK(readProjectFile(text, p, errors) && p.link == "receiver");

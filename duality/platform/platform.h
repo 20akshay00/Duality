@@ -281,7 +281,7 @@ const char *cardRoot();
 
 // Starts the .nds file at `path` (from the card's root) and quits (os.h, os::startProgram).
 // Returns only when it can't, with the reason. DS / DSi: through the loader TWiLight Menu++ left
-// in RAM (nds/remote/resident_loader.h), in builds with START_PROGRAMS=1. PC host: says which
+// in RAM (nds/dsi_link/resident_loader.h), in builds with START_PROGRAMS=1. PC host: says which
 // program it would start, then quits.
 const char *startProgram(const char *path);
 
