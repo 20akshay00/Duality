@@ -38,8 +38,9 @@ Names use `camelCase`, and scripts are C++ classes.
 **There is no `delta`.** The DS draws 59.83 frames a second, always, so speeds are in pixels (or metres) per
 frame. A game with too much to do slows down.
 
-**Numbers with a fraction are `fx12`.** The DS has no hardware for `float`. `fx12` is a fixed point
-number in steps of 1/4096. The course shows [what that means](../onboarding/machine.md#no-floats).
+**Numbers with a fraction are `fx12`.** The DS has no hardware for `float`, so adding two takes 56 cycles where
+`fx12` takes 2. `fx12` is a fixed point number in steps of 1/4096. The course shows
+[what that means, and what each operation costs](../onboarding/machine.md#no-floats).
 
 **Instances come from a pool.** A script's `ScenePool` is a scene you choose in the Inspector, and `spawn()`
 makes an instance of it and adds it to the tree. The pool uses the memory of freed instances again, so an instance

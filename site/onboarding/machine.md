@@ -121,12 +121,32 @@ message saying which one, instead of failing somewhere strange ten minutes later
 A speed of one and a half pixels per frame sounds harmless, but the DS has trouble with the half. Neither processor has a {term}`floating-point unit <FPU>`,
 the hardware that does arithmetic on `float` and `double`. You *can* still write `float` in C++,
 and the compiler turns each operation into a call to library code that does it with many integer
-instructions. Use floats freely and your frame is gone.
+instructions. A few of them a frame do no harm, but they add up fast, as the table below shows.
 
 DS games use {term}`fixed point` instead. A number with a fraction is stored as a whole number,
 scaled up. duality's {doc}`fx12 <../reference/fx12>` scales by 4096, so 1.0 is stored
 as 4096, 0.5 as 2048, and the smallest step is 1/4096, about 0.00024. Adding two fx12 numbers is
-an ordinary integer addition, one cycle. Multiplying is an integer multiplication and a shift.
+an ordinary integer addition. Multiplying is an integer multiplication and a shift.
+
+Here is what each costs in ARM9 cycles, measured on a DSi running at the DS's 67 MHz:
+
+| Operation | `fx12` | `float` |
+|---|---|---|
+| Add | 2 | 56 |
+| Compare (`<`) | 4.5 | 54 |
+| Multiply | 23 | 37 |
+| Divide | 122 | 132 |
+| Move a point through a 3x4 matrix (9 multiplications, 9 additions) | 279 | 875 |
+
+Moving a thousand points, as a 3D game might, takes 25% of a frame with fx12 and 78% with `float`. Most of the
+difference comes from adding and comparing, which the ARM9 does on whole numbers in an instruction or two.
+Multiplying gains less, because ordinary game code is compiled to Thumb, a compact form of the ARM9's
+instructions that has no 64-bit multiplication, so every fx12 multiplication calls a small function. In the
+engine's fast code memory, which uses the full instructions, it takes 7 cycles, and the thousand points take 8%
+of a frame.
+
+(These are best cases, with everything already in the cache or in fast memory, and can be off by a cycle
+or two.)
 
 The price is that most decimals can't be stored exactly. 0.1 times 4096 is 409.6, so it's stored as 410,
 which stands for 0.100098, a tiny bit too big. For a position that's invisible. Add it up a thousand times
@@ -139,8 +159,10 @@ code, `fx12 speed = 1.5;`, it's converted while compiling, so it costs nothing a
 accident.
 
 Division needs one more trick, because the ARM9 has no divide instruction either. The DS adds a small
-hardware divider next to it (36 cycles for a 32-bit division) and a square-root unit (26 cycles),
-and duality's maths uses both.
+hardware divider next to it (36 cycles for a 32-bit division, 68 for the 64-bit one that fx12 needs) and a
+square-root unit (26 cycles), and duality's maths uses both. Handing over the numbers and fetching the answer
+costs time too, so in the table a division takes about five times as long as a multiplication. Dividing by a
+whole power of two written in the code, as in `x / 4`, is cheap, because the compiler turns it into a shift.
 
 ## DS or DSi
 

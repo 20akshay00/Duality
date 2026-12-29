@@ -24,7 +24,7 @@ Most of the time it's `process()`, because that's where your code is, and the co
 with the number of nodes. A few things cost far more than they look. Remember the cache misses
 from chapter 1, where following pointers between scattered objects made almost every read a 46-cycle
 wait. A division is another one: the ARM9 has no divide instruction, so an fx12 division goes
-through the hardware divider and takes dozens of cycles where a multiplication takes a few.
+through the hardware divider and takes about 122 cycles where a multiplication takes 23.
 Anything a node does every frame is paid once per node, 60 times a second.
 
 So when the log names `process`, the question is which node, and for that you measure.
