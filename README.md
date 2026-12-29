@@ -54,7 +54,19 @@ public:
 
 <img src="docs/media/section-start.svg" alt="Getting started" width="100%">
 
-The easiest start is a release's full zip, which carries the editor, the engine and the compilers. Take the
+You make a DS game on your PC. The DS has a different kind of processor, so your C++ code has to go through
+a *toolchain*: the compiler and related programs that turn code into something the console can run.
+Duality uses [BlocksDS](https://blocksds.skylyrac.net), a free toolchain for DS homebrew (games made
+without Nintendo's official tools), which also has the basic libraries for the console's hardware.
+
+What comes out is a *ROM*, a single `.nds` file with the whole game in it. You can play it in an *emulator*, a
+PC program that imitates the console, or on a real one: a DS needs a flashcart, which is a cartridge that
+loads games from a memory card, and a DSi with homebrew installed can load them from its SD card. Duality can
+also build your game as an ordinary PC program, called the *PC host*, for trying things out quickly.
+
+### Installing
+
+The easiest start is a release's full zip, which carries the editor, the engine and the toolchain. Take the
 one for your system whose name ends in `-full.zip` from the
 [releases page](https://github.com/20akshay00/Duality/releases). If none is listed there yet, build
 Duality from source as described below.
@@ -68,8 +80,9 @@ On Windows the full zip needs nothing else. On Linux you also need `g++` and `ma
 [Homebrew](https://brew.sh) packages; [Install](site/getting-started/install.md) lists them. The
 toolchain stays in Duality's own `toolchain/` folder, and Edit > Remove toolchain deletes it.
 
-Play runs the game on your PC. To run it in [melonDS](https://melonds.kuribo64.net) or
-[DeSmuME](https://desmume.org), set their paths under Edit > Editor settings.
+Play runs the game in the PC host at first. To run the ROM in an emulator, such as
+[melonDS](https://melonds.kuribo64.net) or
+[DeSmuME](https://desmume.org), install it and set its path under Edit > Editor settings.
 
 ### Building from source
 
