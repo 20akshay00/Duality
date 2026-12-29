@@ -1,3 +1,6 @@
 # Line endings: LF in every text file, on every platform (git converts nothing on checkout;
 # editors on Windows handle LF). Binary files are detected and left alone.
 * text=auto eol=lf
+
+# Left out of git archive, so out of the release zips (tools/package_release.sh) and GitHub's source zips.
+/hardware_probes export-ignore

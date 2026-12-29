@@ -4,6 +4,8 @@
 #include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
+#include "duality/nodes/2d/on_screen/screen_place.h"
+#include "duality/nodes/2d/on_screen/visible_on_screen_notifier2d.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/gui/screen_anchor2d.h"
@@ -524,6 +526,62 @@ void SceneTree::removeAnchor(ScreenAnchor2D &anchor)
         {
             *a = anchor.nextAnchor;
             anchor.nextAnchor = nullptr;
+            return;
+        }
+}
+
+void SceneTree::updateScreenNotifiers()
+{
+    if (!notifiers_)
+        return;
+    // The world point at each screen's top left, once for all: through its camera, and for what is under
+    // a CanvasLayer.
+    Vector2 origins[2][ENGINE_COUNT];
+    for (int e = 0; e < ENGINE_COUNT; e++)
+        for (bool canvasLayer : {false, true})
+            origins[canvasLayer][e] = screenOrigin(*this, Engine(e), viewLayout_, canvasLayer);
+    const Screens drawn = drawnScreens();
+
+    for (VisibleOnScreenNotifier2D *n = notifiers_; n; n = nextToCheck_)
+    {
+        nextToCheck_ = n->nextNotifier_; // removeScreenNotifier() moves it on if a handler removes that one
+        if (!pausing::runs(*n))
+            continue; // hears nothing now, and is compared again once it runs
+        const Vector2 half = n->size / 2, at = n->globalPosition();
+        bool inView = false;
+        for (int e = 0; e < ENGINE_COUNT && !inView; e++)
+        {
+            if (!includes(drawn, Engine(e)))
+                continue;
+            const Vector2 p = at - origins[n->underCanvasLayer_][e];
+            inView = p.x + half.x > 0 && p.x - half.x < viewLayout_.width && p.y + half.y > 0 &&
+                     p.y - half.y < viewLayout_.height;
+        }
+        if (inView == n->onScreen_)
+            continue;
+        n->onScreen_ = inView;
+        const pausing::InputOf input(n);
+        (inView ? n->screenEntered : n->screenExited).emit();
+    }
+    nextToCheck_ = nullptr;
+}
+
+void SceneTree::addScreenNotifier(VisibleOnScreenNotifier2D &notifier)
+{
+    // At the front: one added by a handler is checked from the next frame.
+    notifier.nextNotifier_ = notifiers_;
+    notifiers_ = &notifier;
+}
+
+void SceneTree::removeScreenNotifier(VisibleOnScreenNotifier2D &notifier)
+{
+    if (nextToCheck_ == &notifier)
+        nextToCheck_ = notifier.nextNotifier_;
+    for (VisibleOnScreenNotifier2D **n = &notifiers_; *n; n = &(*n)->nextNotifier_)
+        if (*n == &notifier)
+        {
+            *n = notifier.nextNotifier_;
+            notifier.nextNotifier_ = nullptr;
             return;
         }
 }

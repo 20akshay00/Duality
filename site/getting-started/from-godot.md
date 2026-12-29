@@ -25,6 +25,7 @@ Names use `camelCase`, and scripts are C++ classes.
 | `Input.is_action_just_pressed("jump")` | `input::pressed("jump")` |
 | `create_tween().tween_property(...)` | `createTween().tweenProperty(...)` |
 | `queue_free()` | `queueFree()` |
+| `VisibleOnScreenNotifier2D` | [the same](../reference/visibleonscreennotifier2d.md), with a `size` centred on the node instead of a `rect` |
 | `if is_instance_valid(target)` | `if (target)`, with a [`WeakNodeRef<Enemy> target;`](../reference/weaknoderef.md) |
 | `@export var bullet: PackedScene` | `ScenePool<Bullet> bullets;`, public, with a `///` comment |
 | `add_child(bullet.instantiate())` | `bullets.spawn(*this)` |
@@ -37,8 +38,9 @@ Names use `camelCase`, and scripts are C++ classes.
 **There is no `delta`.** The DS draws 59.83 frames a second, always, so speeds are in pixels (or metres) per
 frame. A game with too much to do slows down.
 
-**Numbers with a fraction are `fx12`.** The DS has no hardware for `float`. `fx12` is a fixed point
-number in steps of 1/4096. The course shows [what that means](../onboarding/machine.md#no-floats).
+**Numbers with a fraction are `fx12`.** The DS has no hardware for `float`, so adding two takes 56 cycles where
+`fx12` takes 2. `fx12` is a fixed point number in steps of 1/4096. The course shows
+[what that means, and what each operation costs](../onboarding/machine.md#no-floats).
 
 **Instances come from a pool.** A script's `ScenePool` is a scene you choose in the Inspector, and `spawn()`
 makes an instance of it and adds it to the tree. The pool uses the memory of freed instances again, so an instance

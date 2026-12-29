@@ -1,6 +1,7 @@
-#include "editor/canvas/view_2d/gizmos/control_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/size_box_gizmo.h"
 
 #include "editor/canvas/view_2d/gizmos/shape_geometry.h"
+#include "duality/nodes/2d/on_screen/visible_on_screen_notifier2d.h"
 #include "duality/nodes/gui/control.h"
 
 #include <cmath>
@@ -11,15 +12,26 @@ constexpr ImU32 BOX = IM_COL32(120, 170, 255, 255);
 
 float toFloat(fx12 v) { return float(v.raw()) / 4096.0f; }
 
+// The node's `size`; nullptr for a type without one.
+Vector2 *sizeOf(Node &node)
+{
+    if (Control *c = node.as<Control>())
+        return &c->size;
+    if (VisibleOnScreenNotifier2D *n = node.as<VisibleOnScreenNotifier2D>())
+        return &n->size;
+    return nullptr;
+}
+const Vector2 *sizeOf(const Node &node) { return sizeOf(const_cast<Node &>(node)); }
+
 // The box in the world: centre and half size.
 bool box(const Node &node, CanvasPoint &centre, CanvasPoint &half)
 {
-    const Control *c = node.as<Control>();
-    if (!c)
+    const Vector2 *size = sizeOf(node);
+    if (!size)
         return false;
-    const CanvasTransform t = CanvasTransform::of(*c);
+    const CanvasTransform t = CanvasTransform::of(*node.as<Node2D>());
     centre = {t.x, t.y};
-    half = {toFloat(c->size.x) / 2, toFloat(c->size.y) / 2};
+    half = {toFloat(size->x) / 2, toFloat(size->y) / 2};
     return true;
 }
 
@@ -37,7 +49,7 @@ bool changesHeight(int handle) { return handle != 5 && handle != 7; }
 
 } // namespace
 
-void ControlGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool selected, int hoveredHandle) const
+void SizeBoxGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool selected, int hoveredHandle) const
 {
     CanvasPoint c, h;
     if (!box(node, c, h))
@@ -50,13 +62,13 @@ void ControlGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool select
             gizmo_style::drawHandle(canvas.draw, canvas.screen(handlePoint(c, h, i)), hoveredHandle == i, i >= 4);
 }
 
-bool ControlGizmo::contains(const Node &node, CanvasPoint world) const
+bool SizeBoxGizmo::contains(const Node &node, CanvasPoint world) const
 {
     CanvasPoint c, h;
-    return box(node, c, h) && std::fabs(world.x - c.x) <= h.x && std::fabs(world.y - c.y) <= h.y;
+    return node.is<Control>() && box(node, c, h) && std::fabs(world.x - c.x) <= h.x && std::fabs(world.y - c.y) <= h.y;
 }
 
-bool ControlGizmo::bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) const
+bool SizeBoxGizmo::bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) const
 {
     CanvasPoint c, h;
     if (!box(node, c, h))
@@ -66,7 +78,7 @@ bool ControlGizmo::bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) 
     return true;
 }
 
-int ControlGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, CanvasPoint mouse) const
+int SizeBoxGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, CanvasPoint mouse) const
 {
     CanvasPoint c, h;
     if (!box(node, c, h))
@@ -77,46 +89,46 @@ int ControlGizmo::handleAt(const GizmoCanvas &canvas, const Node &node, CanvasPo
     return -1;
 }
 
-void ControlGizmo::begin(Node &node, int handle)
+void SizeBoxGizmo::begin(Node &node, int handle)
 {
-    if (const Control *c = node.as<Control>())
+    if (const Vector2 *size = sizeOf(node))
     {
         active_ = &node;
         handle_ = handle;
-        start_ = c->size;
+        start_ = *size;
     }
 }
 
-void ControlGizmo::drag(Node &node, int, CanvasPoint world, int grid)
+void SizeBoxGizmo::drag(Node &node, int, CanvasPoint world, int grid)
 {
-    Control *control = node.as<Control>();
+    Vector2 *size = sizeOf(node);
     CanvasPoint c, h;
-    if (!control || &node != active_ || !box(node, c, h))
+    if (!size || &node != active_ || !box(node, c, h))
         return;
     // About the centre: the side follows the mouse, the opposite one mirrors it.
     const float x = float(canvas_snap::toGrid(world.x, grid)), y = float(canvas_snap::toGrid(world.y, grid));
     if (changesWidth(handle_))
-        control->size.x = std::max(1, canvas_snap::toPixel(2 * std::fabs(x - c.x)));
+        size->x = std::max(1, canvas_snap::toPixel(2 * std::fabs(x - c.x)));
     if (changesHeight(handle_))
-        control->size.y = std::max(1, canvas_snap::toPixel(2 * std::fabs(y - c.y)));
+        size->y = std::max(1, canvas_snap::toPixel(2 * std::fabs(y - c.y)));
 }
 
-OrderedJson ControlGizmo::finish(Node &node, std::string &label, std::string &)
+OrderedJson SizeBoxGizmo::finish(Node &node, std::string &label, std::string &)
 {
     OrderedJson values = OrderedJson::object();
-    const Control *control = node.as<Control>();
-    if (!control || &node != active_)
+    const Vector2 *size = sizeOf(node);
+    if (!size || &node != active_)
         return values;
     active_ = nullptr;
-    if (control->size != start_)
-        values["size"] = shapePoint({toFloat(control->size.x), toFloat(control->size.y)});
-    label = "Resize " + std::string(control->name());
+    if (*size != start_)
+        values["size"] = shapePoint({toFloat(size->x), toFloat(size->y)});
+    label = "Resize " + std::string(node.name());
     return values;
 }
 
-void ControlGizmo::cancel(Node &node)
+void SizeBoxGizmo::cancel(Node &node)
 {
-    if (Control *control = node.as<Control>(); control && &node == active_)
-        control->size = start_;
+    if (Vector2 *size = sizeOf(node); size && &node == active_)
+        *size = start_;
     active_ = nullptr;
 }

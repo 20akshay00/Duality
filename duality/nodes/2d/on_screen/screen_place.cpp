@@ -1,4 +1,4 @@
-#include "duality/nodes/2d/canvas/screen_place.h"
+#include "duality/nodes/2d/on_screen/screen_place.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/canvas/canvas_layer.h"

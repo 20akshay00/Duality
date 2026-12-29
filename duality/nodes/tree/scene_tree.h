@@ -5,6 +5,7 @@
 //   propagate()   computes every Node2D's global transform and visibility, parents first
 //   updateCameras()  each Camera2D's view, from where its target is now (camera2d.h)
 //   physics().update()  the overlap pass: areaEntered / areaExited (collision.h)
+//   updateScreenNotifiers()  screenEntered / screenExited (visible_on_screen_notifier2d.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
 // The app loop calls them once per frame, in this order, with the stage's passes between them
@@ -64,6 +65,7 @@
 
 class Camera2D;
 class ScreenAnchor2D;
+class VisibleOnScreenNotifier2D;
 class SceneStage;
 class ParticlePool;
 class ScenePoolBase;
@@ -268,6 +270,11 @@ public:
     // moves each to its target after the cameras.
     void addAnchor(ScreenAnchor2D &anchor);
     void removeAnchor(ScreenAnchor2D &anchor);
+    // VisibleOnScreenNotifier2Ds: registered while in the tree. The app loop runs updateScreenNotifiers()
+    // after the overlap pass; it emits their signals, whose handlers may remove any of them.
+    void updateScreenNotifiers();
+    void addScreenNotifier(VisibleOnScreenNotifier2D &notifier);
+    void removeScreenNotifier(VisibleOnScreenNotifier2D &notifier);
 
     /// The number of nodes in the tree, as of the last frame's process pass.
     size_t nodeCount() const { return nodeCount_; }
@@ -331,6 +338,8 @@ private:
     static constexpr int MAX_CAMERAS = DL_CAMERAS;
     Camera2D *cameras_[MAX_CAMERAS] = {};
     ScreenAnchor2D *anchors_ = nullptr; // a list through ScreenAnchor2D::nextAnchor
+    VisibleOnScreenNotifier2D *notifiers_ = nullptr;    // a list through nextNotifier_
+    VisibleOnScreenNotifier2D *nextToCheck_ = nullptr;  // updateScreenNotifiers: the one after this
     int cameraCount_ = 0;
     ScreenLayout viewLayout_;
 

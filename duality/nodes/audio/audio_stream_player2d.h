@@ -1,6 +1,6 @@
 // AudioStreamPlayer2D: an effect heard from a place in the 2D world (Godot's node of that name):
 // panned by where the node shows on its screen, quieter with its distance from the screen's middle.
-// The screen is the one the node is on, seen through its Camera2D (nodes/2d/canvas/screen_place.h).
+// The screen is the one the node is on, seen through its Camera2D (nodes/2d/on_screen/screen_place.h).
 
 #pragma once
 
