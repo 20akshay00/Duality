@@ -779,9 +779,10 @@ registry: $(DLSCENE) $(GEN_SRCS) $(DOCS_JSON)
 # skipped and the editor shows what it had. A dldoc already built counts only if it runs (with no
 # arguments it prints its usage and exits with 2): one built against another MSYS2 lacks its DLLs
 # here and exits with 127, and then the docs are skipped instead of failing the build.
-HAS_LIBCLANG := $(if $(wildcard $(DLDOC)),$(shell "$(DLDOC)" >/dev/null 2>&1; test $$? -eq 2 && echo 1),\
+# (strip: the line break before the second $(shell) is a space in its answer.)
+HAS_LIBCLANG := $(strip $(if $(wildcard $(DLDOC)),$(shell "$(DLDOC)" >/dev/null 2>&1; test $$? -eq 2 && echo 1),\
                     $(shell $(HOST_CXX) -std=c++20 -fsyntax-only \
-                    $(DUALITY)/tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1))
+                    $(DUALITY)/tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1)))
 ifeq ($(HAS_LIBCLANG),1)
 DOC_INPUTS := $(shell find -L $(DUALITY)/duality $(SOURCEDIRS) -name '*.h' -o -name '*.cpp' 2>/dev/null)
 $(DOCS_JSON): $(DLDOC) $(DOC_INPUTS) $(GEN_SRCS) | $(TABLES_H)
