@@ -45,7 +45,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | O-9 sound | done 2026-12-06, f908280 (facts lists for O-10, O-11: 5440f9a); owner to check the three widgets and `09-sound` on melonDS / a DS |
 | O-10 time and memory | done 2026-12-06, b23e25a; owner to check `heap-vs-pool`, `unaligned-load` and `10-budget` on melonDS / a DS |
 | O-11 input and saves | done 2026-12-06; owner to check `touch-calibration`, `save-versions` and `11-input-save` on melonDS / a DS; **a store's time on a DSi** to measure (table in the example's README) |
-| H-1 hosting | later (repo is private; local preview until then) |
+| H-1 hosting | GitHub Pages; workflow written 2026-12-30 (`.github/workflows/pages.yml`), not yet run on GitHub: it skips itself while the repo is private |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
 Walkthrough errors found in R-1, not fixed yet: art.html shows `setFrame(3)` (Sprite2D has a `frame`
@@ -162,8 +162,9 @@ Made in O-10 (2026-12-06):
   read from a misaligned address), which does.
 
 Open (decided in the piece named):
-- Host: Read the Docs (versions per release, translations, previews of pull requests) or GitHub
-  Pages (simpler; one version) (H-1). Read the Docs wins once there are releases to keep apart.
+- Host: GitHub Pages for now (simpler; one version, always main) (H-1, 2026-12-30). Read the Docs
+  (versions per release, translations, previews of pull requests) wins once there are releases to
+  keep apart.
 
 ## Background (from the 2026-12-02 discussion)
 
@@ -615,11 +616,15 @@ The numbers above are from memory in the 2026-12-02 discussion. O-0 checked each
 
 ### H-1 Hosting
 
-When the repo is public. Read the Docs (`.readthedocs.yaml`, versions per release) or GitHub Pages
-(a workflow building with Sphinx). The reference needs `dldoc` (libclang) on the build machine:
-either build it in CI (Windows runner + MSYS2, or Linux with the `clang` package) or commit the
-engine's docs.json for the site build. Recommendation at the time of writing: commit the
-generated engine docs.json (small, reviewable diffs), so the site build needs only Python.
+GitHub Pages, by `.github/workflows/pages.yml`: a push to main that changes the site or the engine's
+headers builds the site and publishes it at https://20akshay00.github.io/Duality/. The reference
+needs `dldoc` (libclang), so the workflow runs on Windows with MSYS2 and builds it there, as
+build.yml does for the plain reference. A docs.json in git, the earlier recommendation, would have
+let the site build with only Python, but it is half a megabyte that every `///` edit would have to
+remake.
+
+Left to do, once the repo is public: Settings > Pages > Source: GitHub Actions, then Actions >
+pages > Run workflow for the first publish; then link the site from the README.
 
 ### X-1 The engine in the browser
 

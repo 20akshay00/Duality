@@ -36,7 +36,8 @@ The hardware models' tests compare their pixels with captures from melonDS.
 
 The continuous integration (CI) workflow, `.github/workflows/build.yml`, runs on Linux. It installs
 the toolchain and runs `tools/test.sh`, then builds the editor, the DS ROMs of the examples, the PC
-hosts and the release packages.
+hosts and the release packages. A second workflow, `pages.yml`, builds this site and publishes it on
+GitHub Pages.
 
 ## Measuring
 
