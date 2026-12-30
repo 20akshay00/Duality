@@ -1,0 +1,86 @@
+# Builds the docs site (site/) and publishes it on GitHub Pages (docs/docs-site-plan.md, H-1). It always
+# shows main: one version, no older ones kept.
+#
+# One-time setup on GitHub: Settings > Pages > Source: GitHub Actions. While the repository is private
+# the jobs are skipped, so pushes use no minutes for them; after making it public, start the first
+# publish by hand (Actions > pages > Run workflow).
+#
+# Windows, because the class reference needs dldoc and so a recent libclang, set up as in build.yml's
+# "Class reference" step.
+
+name: pages
+
+on:
+  push:
+    branches: [main]
+    # What the pages are made from. The reference comes from the /// docs in duality/.
+    paths:
+      - 'site/**'
+      - 'duality/**'
+      - 'docs/media/**'
+      - 'editor/icons/**'
+      - 'third_party/ibm-plex/**'
+      - 'tools/dldoc/**'
+      - 'tools/make_reference.py'
+      - 'tools/plain_reference.py'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push replaces one still waiting, never one under way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            python
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-clang
+      # Any game's registry will do. docs.json goes where site/make.py looks for it: newer than the
+      # headers, so make.py uses it as it is and needs no libclang outside MSYS2.
+      - name: Reference data (registry.json, docs.json)
+        shell: msys2 {0}
+        run: |
+          make -C examples/node_tree registry -j"$(nproc)"
+          mkdir -p build/site
+          build/tools/dldoc --out build/site/docs.json --engine-root duality
+      # Sphinx runs in Windows' own Python, not MSYS2's.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Site
+        run: |
+          python site/make.py setup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python site/make.py build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
